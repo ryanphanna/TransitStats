@@ -234,7 +234,7 @@ async function initPanelData() {
 
     // Map only holds the primary-agency setting, which only affects text-in
     // trip logging — pointless to show at all without a linked phone.
-    if (!Profile.phone) {
+    if (!Profile.hasPhone()) {
         document.querySelector('.settings-panel-tab[data-settings-tab="map"]')?.classList.add('hidden');
     }
 

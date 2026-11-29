@@ -15,6 +15,7 @@
  *  - Nothing here tells the user they were "invited" in user-facing text.
  */
 const { normalizePhoneNumber } = require('./otp');
+const { writeLinkedPhoneMasked } = require('./linked-phone');
 const {
   WELCOME_TEXT,
   SETUP_TEXT,
@@ -163,6 +164,7 @@ function createInviteHandlers({
       log.info('Phone already linked during invite setup', { traceId });
       return true;
     }
+    await writeLinkedPhoneMasked(db, account.uid, phoneNumber, log);
 
     try {
       await sendSignInEmail(invite.email);

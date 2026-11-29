@@ -8,11 +8,12 @@ import { initializeIdentityPicker, updateUsernameDisplay } from './profile-ident
 import {
     BUILT_IN_AGENCY_OPTIONS,
     displayAgencyName,
-    formatPhoneNumber,
     getConfiguredAgency,
     getEmojiUsername,
     getMapStopMode,
+    hasLinkedPhone,
     isEmojiUsername,
+    linkedPhoneDisplay,
 } from './profile-fields.js';
 
 export { displayAgencyName, formatPhoneNumber } from './profile-fields.js';
@@ -42,15 +43,20 @@ export const Profile = {
         this.syncAgencyOptions();
     },
 
+    /** True when a phone is linked, by phone sign-in or by text. */
+    hasPhone() {
+        return hasLinkedPhone(this.phone, this.data);
+    },
+
     /**
-     * Load user data and phone number mappings.
+     * Load the profile and the signed-in phone.
      */
     async load(user) {
         if (!user) return;
         
         try {
             // Check cache first to avoid redundant reads
-            if (this.data && this.phone) {
+            if (this.data && this.hasPhone()) {
                 window.currentUserProfile = this.data;
                 // The settings panel is built after the dashboard first loads the
                 // profile, so its controls still need filling from the cached data.
@@ -67,18 +73,9 @@ export const Profile = {
                 this.data = await this.ensureProfile(user);
             }
 
+            // A phone used to sign in. A phone linked by texting REGISTER only
+            // shows up as the masked copy on the profile (see hasPhone()).
             this.phone = user.phoneNumber || null;
-
-            // Admins can read the legacy phone mapping; regular users cannot.
-            if (!this.phone && window.isAdmin && user.email) {
-                const emailPhoneSnap = await db.collection('phoneNumbers')
-                    .where('email', '==', user.email)
-                    .limit(1)
-                    .get();
-                if (!emailPhoneSnap.empty) {
-                    this.phone = emailPhoneSnap.docs[0].id;
-                }
-            }
 
             if (!this.data?.username) {
                 const usernameSnap = await db.collection('usernames')
@@ -207,12 +204,13 @@ export const Profile = {
         const mapStopModeEl = document.getElementById('settings-map-stop-mode');
 
         if (emailEl) emailEl.textContent = email || auth.currentUser?.email || '—';
-        if (phoneEl) phoneEl.textContent = formatPhoneNumber(this.phone);
+        if (phoneEl) phoneEl.textContent = linkedPhoneDisplay(this.phone, this.data);
 
         // Primary agency only affects text-in trip logging, so it's only
         // relevant once a phone number is actually linked.
-        document.getElementById('settings-agency-row')?.classList.toggle('hidden', !this.phone);
-        document.getElementById('settings-agency-no-phone')?.classList.toggle('hidden', !!this.phone);
+        const hasPhone = this.hasPhone();
+        document.getElementById('settings-agency-row')?.classList.toggle('hidden', !hasPhone);
+        document.getElementById('settings-agency-no-phone')?.classList.toggle('hidden', hasPhone);
 
         const nameEl = document.getElementById('settings-name');
         if (nameEl) nameEl.value = this.getDisplayName();

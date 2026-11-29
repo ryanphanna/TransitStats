@@ -30,6 +30,7 @@ const {
 const { getConfiguredPrimaryAgency } = require('./primary-agency');
 const { isPhoneConfirmed } = require('./phone-confirmation');
 const text = require('./sms-text');
+const { writeLinkedPhoneMasked } = require('./linked-phone');
 const { incompleteTripUpdate } = require('./trip-updates');
 const { KNOWN_AGENCIES } = require('./constants');
 const {
@@ -329,6 +330,7 @@ async function handleVerificationCode(phoneNumber, code, traceId = null) {
       return;
     }
     await db.collection('phoneNumbers').doc(phoneNumber).update({ loginConfirmed: true });
+    await writeLinkedPhoneMasked(db, existingLink.userId, phoneNumber);
     await clearPendingState(phoneNumber);
     await sendSmsReply(phoneNumber, text.UNLOCKED_TEXT);
     return;
@@ -348,6 +350,7 @@ async function handleVerificationCode(phoneNumber, code, traceId = null) {
     // The code went to the account's own email, so this number is proven.
     loginConfirmed: true,
   });
+  await writeLinkedPhoneMasked(db, userId, phoneNumber);
 
   await clearPendingState(phoneNumber);
 

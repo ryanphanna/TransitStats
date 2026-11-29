@@ -69,6 +69,21 @@ export function formatPhoneNumber(value) {
     return phone || 'Not linked';
 }
 
+/**
+ * The phone shown in Settings. A phone used to sign in comes from Firebase
+ * Auth; a phone linked by text comes from the masked copy the server writes to
+ * the rider's own profile (phoneNumbers itself is server-only).
+ */
+export function linkedPhoneDisplay(authPhone, profile = {}) {
+    if (authPhone) return formatPhoneNumber(authPhone);
+    const masked = profile?.linkedPhoneMasked;
+    return typeof masked === 'string' && masked ? masked : 'Not linked';
+}
+
+export function hasLinkedPhone(authPhone, profile = {}) {
+    return !!authPhone || (typeof profile?.linkedPhoneMasked === 'string' && profile.linkedPhoneMasked !== '');
+}
+
 export function getConfiguredAgency(profile = {}) {
     const value = profile.defaultAgencyMode === 'automatic'
         ? profile.primaryAgency

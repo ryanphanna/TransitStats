@@ -402,14 +402,14 @@ describe('firestore.rules: account isolation and invite-only writes', () => {
     }
 
     // 1b: client-writable profile fields are an allowlist
-    test.each(['email', 'pilot', 'phoneNumber', 'phone', 'phoneVerified', 'smsLinked'])(
+    test.each(['email', 'pilot', 'phoneNumber', 'phone', 'phoneVerified', 'smsLinked', 'linkedPhoneMasked'])(
         'invited owner cannot create a profile containing %s', async (field) => {
             await invite('user@example.com');
             const db = authedDb('user_1', 'user@example.com');
             await assertFails(setDoc(doc(db, 'profiles/user_1'), { ...base, [field]: 'x' }));
         });
 
-    test.each(['email', 'pilot', 'phoneNumber', 'isAdmin', 'isPremium'])(
+    test.each(['email', 'pilot', 'phoneNumber', 'linkedPhoneMasked', 'isAdmin', 'isPremium'])(
         'invited owner cannot set or change %s on an existing profile', async (field) => {
             await invite('user@example.com');
             await seedProfile('user_1');

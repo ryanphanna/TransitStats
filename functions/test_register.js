@@ -11,7 +11,7 @@ const { FieldValue: realFieldValue } = require('firebase-admin/firestore');
 function load({ authUid = 'auth-uid', verification = null, link = null, allowed = true } = {}) {
   const path = require.resolve('./lib/handlers-commands');
   delete require.cache[path];
-  const calls = { sms: [], phoneUpdates: [], phoneSets: [], profileQueries: [], authLookups: [] };
+  const calls = { sms: [], phoneUpdates: [], phoneSets: [], profileSets: [], profileQueries: [], authLookups: [] };
   const store = { verification: verification && { expiresAt: { toDate: () => new Date(Date.now() + 60000) }, ...verification } };
 
   const dbModule = {
@@ -49,7 +49,10 @@ function load({ authUid = 'auth-uid', verification = null, link = null, allowed 
       collection: (name) => ({
         add: async () => {},
         doc: (id) => ({
-          set: async (value) => { if (name === 'phoneNumbers') calls.phoneSets.push({ id, value }); },
+          set: async (value, options) => {
+            if (name === 'phoneNumbers') calls.phoneSets.push({ id, value });
+            if (name === 'profiles') calls.profileSets.push({ id, value, options });
+          },
           update: async (value) => {
             if (name === 'phoneNumbers') calls.phoneUpdates.push({ id, value });
             if (name !== 'smsVerification' || !store.verification) return;
@@ -113,6 +116,10 @@ test('verification links the phone to the Auth uid, ignoring any profile with a 
   assert.equal(calls.phoneSets[0].value.userId, 'auth-uid');
   // Replying with the emailed code is what confirms a number.
   assert.equal(calls.phoneSets[0].value.loginConfirmed, true);
+  // The rider's own profile gets a masked copy for Settings (last 4 only).
+  assert.deepEqual(calls.profileSets, [{
+    id: 'auth-uid', value: { linkedPhoneMasked: '(•••) •••-0143' }, options: { merge: true },
+  }]);
 });
 
 test('verification does not link when the Auth account is gone or unverified', async () => {
@@ -166,6 +173,7 @@ test('a code reply confirms an existing invite link in place, even when its emai
   await mod.handleVerificationCode('+15195550143', '123456');
   assert.deepEqual(calls.phoneSets, []);
   assert.deepEqual(calls.phoneUpdates, [{ id: '+15195550143', value: { loginConfirmed: true } }]);
+  assert.deepEqual(calls.profileSets.map(set => [set.id, set.value]), [['invite-uid', { linkedPhoneMasked: '(•••) •••-0143' }]]);
 });
 
 test('a code for a different email never confirms an existing link', async () => {
@@ -176,6 +184,7 @@ test('a code for a different email never confirms an existing link', async () =>
   await mod.handleVerificationCode('+15195550143', '123456');
   assert.deepEqual(calls.phoneUpdates, []);
   assert.deepEqual(calls.phoneSets, []);
+  assert.deepEqual(calls.profileSets, []);
 });
 
 test('REGISTER from an unconfirmed number does not reveal the owner\'s email', async () => {
@@ -193,4 +202,11 @@ test('REGISTER with an email we can\'t match gets the approved wording, with no 
   await mod.handleRegister('+15195550143', 'nobody@example.com');
   assert.equal(calls.sms.at(-1), 'No account found for that email. Try the one you signed in with, or visit transitstats.fyi.');
   assert.doesNotMatch(calls.sms.at(-1), /invite/i);
+});
+
+test('maskPhone keeps only the last four digits', () => {
+  const { maskPhone } = require('./lib/linked-phone');
+  assert.equal(maskPhone('+14165550123'), '(•••) •••-0123');
+  assert.equal(maskPhone('+447700900123'), '••• 0123');
+  assert.equal(maskPhone(''), null);
 });

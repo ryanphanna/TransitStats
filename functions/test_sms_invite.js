@@ -9,6 +9,7 @@ const {
   createInviteHandlers, WELCOME_TEXT, SETUP_TEXT, CONFIRM_TEXT, NOT_INVITED_TEXT, SETUP_PROBLEM_TEXT, PROVISIONED_CLAIM,
 } = require('./lib/sms-invite');
 const { setInvitePhone } = require('./scripts/set-invite-phone');
+const { backfillLinkedPhones } = require('./scripts/backfill-linked-phone');
 
 class AlreadyExists extends Error { constructor() { super('already exists'); this.code = 6; } }
 
@@ -17,7 +18,7 @@ function fakeDb(seed = {}) {
   const ref = (collection, id) => ({
     id,
     async get() { const v = data.get(`${collection}/${id}`); return { exists: Boolean(v), data: () => v }; },
-    async set(value) { data.set(`${collection}/${id}`, value); },
+    async set(value, options) { data.set(`${collection}/${id}`, options?.merge ? { ...data.get(`${collection}/${id}`), ...value } : value); },
     async create(value) { if (data.has(`${collection}/${id}`)) throw new AlreadyExists(); data.set(`${collection}/${id}`, value); },
     async update(value) { data.set(`${collection}/${id}`, { ...data.get(`${collection}/${id}`), ...value }); },
     async delete() { data.delete(`${collection}/${id}`); },
@@ -27,6 +28,11 @@ function fakeDb(seed = {}) {
     collection(collection) {
       return {
         doc: id => ref(collection, id),
+        async get() {
+          return { docs: [...data.entries()]
+            .filter(([key]) => key.startsWith(`${collection}/`))
+            .map(([key, item]) => ({ id: key.slice(collection.length + 1), data: () => item })) };
+        },
         async add(value) { data.set(`${collection}/auto-${data.size}`, value); },
         where(field, _op, value) {
           const run = () => [...data.entries()]
@@ -98,6 +104,8 @@ test('invited, no account yet: creates the account and profile, links the phone,
   assert.equal(profile.isAdmin, false);
   assert.equal(profile.isPremium, false);
   assert.equal(profile.userId, 'uid-new@example.com');
+  // Settings shows the linked number from the profile, masked to the last 4.
+  assert.equal(profile.linkedPhoneMasked, '(•••) •••-0123');
   assert.equal(adminAuth.calls.links.length, 1);
   assert.equal(adminAuth.calls.links[0].settings.handleCodeInApp, true);
   const mail = [...db.data.entries()].find(([key]) => key.startsWith('mail/'));
@@ -265,4 +273,21 @@ test('script: normalises the phone, refuses unknown invites, duplicates and link
   await assert.rejects(setInvitePhone({ db, email: 'a@example.com', phone: '12', FieldValueImpl: fv }), /not a valid phone/);
   await assert.rejects(setInvitePhone({ db, email: 'a@example.com', phone: '+14165550999', FieldValueImpl: fv }), /already on the invite for b@example.com/);
   await assert.rejects(setInvitePhone({ db, email: 'a@example.com', phone: '+14165550888', FieldValueImpl: fv }), /already linked/);
+});
+
+test('backfill script: writes the masked phone to each linked profile, keeps other fields, supports --dry-run', async () => {
+  const seed = {
+    [`phoneNumbers/${PHONE}`]: { userId: 'u1', email: 'a@example.com' },
+    'phoneNumbers/+14165550999': { userId: 'u2', email: 'b@example.com' },
+    'phoneNumbers/+14165550888': { email: 'orphan@example.com' },
+    'profiles/u1': { displayName: 'A', isAdmin: false },
+    'profiles/u2': { linkedPhoneMasked: '(•••) •••-0999' },
+  };
+  const dry = fakeDb(seed);
+  assert.deepEqual(await backfillLinkedPhones({ db: dry, dryRun: true }), { links: 3, written: 1, unchanged: 1, skipped: 1 });
+  assert.equal(dry.data.get('profiles/u1').linkedPhoneMasked, undefined);
+
+  const db = fakeDb(seed);
+  await backfillLinkedPhones({ db });
+  assert.deepEqual(db.data.get('profiles/u1'), { displayName: 'A', isAdmin: false, linkedPhoneMasked: '(•••) •••-0123' });
 });
