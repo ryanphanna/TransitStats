@@ -95,6 +95,7 @@ async function init() {
     MapRouteViews.init({
         getTrips: () => TripController.allTrips || [],
         initialView: parseMapView(location.search),
+        isAdmin: isAdmin === true,
     });
     window.addEventListener('ts:trips-synced', () => MapRouteViews.refresh());
     ModalManager.init();

@@ -115,17 +115,29 @@ describe('MapRouteViews', () => {
         Object.assign(MapRouteViews, { view: 'stops', _control: null, _buttons: [], _tripLines: null, _tripLinesRequest: null, _ridden: null, _riddenRequest: null, _networkDrawn: null, _corridorCaches: { trips: null, ridden: null }, _clean: { trips: false, ridden: false } });
     });
 
+    it('gives non-admins the plain stop map: no switch, no pill, and the URL view is ignored', () => {
+        MapRouteViews.init({ getTrips: () => trips, initialView: 'ridden' });
+        MapRouteViews.init({ isAdmin: false, getTrips: () => trips, initialView: 'trips' });
+        MapRouteViews.refresh();
+        expect(document.querySelector('.map-view-control')).toBeNull();
+        expect(document.querySelector('.map-view-caption')).toBeNull();
+        expect(markers.onMap).toBe(true);
+        expect(MapEngine.autoFitSuspended).toBe(false);
+        expect(atlasRoutes.loadAtlasRoutes).not.toHaveBeenCalled();
+        expect(atlasRoutes.loadAgencyRouteList).not.toHaveBeenCalled();
+    });
+
     it('opens on the stop map, unchanged, without fetching routes', () => {
-        MapRouteViews.init({ getTrips: () => trips });
+        MapRouteViews.init({ isAdmin: true, getTrips: () => trips });
         expect(markers.onMap).toBe(true);
         expect(document.querySelector('.map-view-caption').classList.contains('hidden')).toBe(true);
-        expect([...document.querySelectorAll('.map-view-option')].map(b => b.textContent)).toEqual(['Stops', 'Trip lines', 'Routes ridden']);
+        expect([...document.querySelectorAll('.map-view-option')].map(b => b.textContent)).toEqual(['Stops', 'Trips', 'Routes']);
         expect(atlasRoutes.loadAtlasRoutes).not.toHaveBeenCalled();
         expect(atlasRoutes.loadAgencyRouteList).not.toHaveBeenCalled();
     });
 
     it('Routes ridden hides stops, fetches routes and hides the pill while loading; Stops brings them back', () => {
-        MapRouteViews.init({ getTrips: () => trips });
+        MapRouteViews.init({ isAdmin: true, getTrips: () => trips });
         document.querySelector('[data-map-view="ridden"]').click();
         expect(markers.onMap).toBe(false);
         expect(atlasRoutes.loadAgencyRouteList).toHaveBeenCalledWith('TTC');
@@ -140,7 +152,7 @@ describe('MapRouteViews', () => {
     });
 
     it('opens the view the URL asks for', () => {
-        MapRouteViews.init({ getTrips: () => trips, initialView: 'trips' });
+        MapRouteViews.init({ isAdmin: true, getTrips: () => trips, initialView: 'trips' });
         expect(markers.onMap).toBe(false);
         expect(atlasRoutes.loadAtlasRoutes).toHaveBeenCalledTimes(1);
         expect(document.querySelector('[data-map-view="trips"]').getAttribute('aria-pressed')).toBe('true');
@@ -159,7 +171,7 @@ describe('MapRouteViews', () => {
         MapEngine._isFirstLoad = false;
         MapEngine._deferInitialView = false;
 
-        MapRouteViews.init({ getTrips: () => trips, initialView: 'ridden' });
+        MapRouteViews.init({ isAdmin: true, getTrips: () => trips, initialView: 'ridden' });
         expect(MapEngine.autoFitSuspended).toBe(true);
         await vi.waitFor(() => expect(MapEngine.map.fitBounds).toHaveBeenCalledTimes(1));
         expect(MapEngine.map.fitBounds).toHaveBeenCalledWith(networkBounds, expect.objectContaining({ maxZoom: 12, padding: [60, 60] }));
@@ -191,7 +203,7 @@ describe('MapRouteViews', () => {
         MapEngine._deferInitialView = false;
         const tripsNow = trips;
 
-        MapRouteViews.init({ getTrips: () => tripsNow, initialView: 'ridden' });
+        MapRouteViews.init({ isAdmin: true, getTrips: () => tripsNow, initialView: 'ridden' });
         await vi.waitFor(() => expect(document.querySelector('.map-view-caption').classList.contains('hidden')).toBe(false));
         document.querySelector('[data-map-view="trips"]').click();
         await vi.waitFor(() => expect(atlasRoutes.loadAtlasRoutes).toHaveBeenCalled());

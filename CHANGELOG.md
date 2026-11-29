@@ -17,10 +17,10 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **Your profile name is now asked for as your first name**, and names with swear words are turned away.
 - **Recap is admin-only for now.** The Recap button and page are hidden from other riders.
 - **The header buttons (Recap, Profile, Settings, Log out) are slimmer** and sit closer together, so they take less room above the map.
-- **The Routes ridden and Trip lines views no longer lag when you move the map.**
-- **Trip lines and Routes ridden zoom to your lines** when you open them, clear of the side card, instead of leaving the map zoomed out so far your routes were a speck.
+- **The Trips and Routes map views no longer lag when you move the map or switch between views.**
+- **Opening the dashboard on Trips or Routes zooms to your lines**, clear of the side card, instead of leaving the map zoomed out so far your routes were a speck.
 - **Style updates show up right after a release** instead of up to an hour later, so new parts of the page no longer appear unstyled.
-- **The trip map is now part of your dashboard map.** A Views switch on the map picks Stops (the usual map), Trip lines (your trips drawn along their routes, darker for ones you repeat) or Routes ridden (every route of your main agency in grey, the parts you've ridden in green, with how many you've ridden). Each view says what its lines mean, and old trip map links open the dashboard.
+- **The trip map is now part of the dashboard map, for admins for now.** A Views switch on the map picks Stops (the usual map), Trips (your trips drawn along their routes, darker for ones you repeat) or Routes (every route of your main agency in grey, the parts you've ridden in green, with how many you've ridden). Each view says what its lines mean, and old trip map links open the dashboard.
 - **Route lines load on the trip map again.** The page asked for every agency's routes at once and the server turned most requests away, so the Ridden view showed "routes are unavailable" and many trip lines were missing.
 - **Saving no longer stops working about an hour after you sign in.** Sign-ins couldn't renew, so saves and imports hung until you signed in again; this was a Google Cloud key setting, fixed for the website and the iOS app.
 - **Settings → Sharing shows your real sharing setting.** It could show sharing as off and your identity as ??? when your profile was public.

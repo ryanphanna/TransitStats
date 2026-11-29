@@ -1,4 +1,4 @@
-// Dashboard map views. "Stops" is the normal dashboard map; "Trip lines"
+// Dashboard map views. "Stops" is the normal dashboard map; "Trips"
 // draws trips along Atlas route shapes (repeated trips darker) and "Routes
 // ridden" shows every route of the rider's main agency in grey with the
 // ridden stretches in colour. Only one view is shown at a time, and route
@@ -20,8 +20,8 @@ import { tripAgency } from './shared/trip-stats.js';
 
 export const MAP_VIEWS = Object.freeze([
     { id: 'stops', label: 'Stops' },
-    { id: 'trips', label: 'Trip lines' },
-    { id: 'ridden', label: 'Routes ridden' },
+    { id: 'trips', label: 'Trips' },
+    { id: 'ridden', label: 'Routes' },
 ]);
 
 /** The view a URL asks for (`?view=trips|ridden`); anything else is the stop map. */
@@ -40,7 +40,7 @@ export function describeMapView({ view, state = 'loading', agency = '', counts =
     if (view === 'trips') {
         if (state === 'empty') return { ...none, status: 'No trips with a known route yet' };
         if (state === 'loading') return none;
-        if (state === 'error') return { ...none, status: 'Route lines didn’t load. Tap Trip lines to retry.' };
+        if (state === 'error') return { ...none, status: 'Route lines didn’t load. Tap Trips to retry.' };
         // Guessed exits (admin-only) stay dashed on the map but out of the count.
         const { complete = 0 } = counts || {};
         return { ...none, count: { value: formatCount(complete), label: complete === 1 ? 'trip' : 'trips' } };
@@ -48,7 +48,7 @@ export function describeMapView({ view, state = 'loading', agency = '', counts =
     if (view === 'ridden') {
         if (state === 'empty' || !agency) return { ...none, status: 'No trips yet, so no routes ridden' };
         if (state === 'loading') return none;
-        if (state === 'error') return { ...none, status: `${agency} routes didn’t load. Tap Routes ridden to retry.` };
+        if (state === 'error') return { ...none, status: `${agency} routes didn’t load. Tap Routes to retry.` };
         const { ridden = 0, total = 0 } = counts || {};
         const label = `/ ${formatCount(total)} ${agency} ${total === 1 ? 'route' : 'routes'}`;
         return { ...none, count: { value: formatCount(ridden), label } };
@@ -138,9 +138,13 @@ export const MapRouteViews = {
     // { view, done: null | 'corridors' | 'network', center, zoom }.
     _fit: null,
 
-    /** Adds the Views switch to the dashboard map and opens `initialView`. */
-    init({ getTrips, initialView = 'stops' } = {}) {
-        if (!MapEngine.map || this._control) return;
+    /**
+     * Adds the Views switch to the dashboard map and opens `initialView`.
+     * Admin-only for now: anyone else gets the plain stop map, no switch and no
+     * route data, whatever the URL asks for.
+     */
+    init({ getTrips, initialView = 'stops', isAdmin = false } = {}) {
+        if (isAdmin !== true || !MapEngine.map || this._control) return;
         this._getTrips = typeof getTrips === 'function' ? getTrips : () => MapEngine.trips || [];
         this._networkLayer = L.layerGroup();
         this._corridorLayers = { trips: L.layerGroup(), ridden: L.layerGroup() };
