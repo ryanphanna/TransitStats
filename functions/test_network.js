@@ -669,13 +669,16 @@ test('observe: writes durationsByHour alongside flat durations', async () => {
   await NetworkEngine.observe(db, 'u1', {
     route: '510', agency: 'TTC', direction: 'Westbound',
     startStopName: 'King / Spadina', endStopName: 'Spadina Station', duration: 12,
+    // Fixed start in the agency's timezone: 2026-01-15 14:30 Toronto (19:30 UTC), so the
+    // expected bucket does not depend on the machine's local timezone.
+    startTime: new Date('2026-01-15T19:30:00Z'), timezone: 'America/Toronto',
   });
 
   const graphDoc = Object.values(db._store).find(d => d && d.edges);
   assert.ok(graphDoc, 'graph doc should have been written');
   const edge = Object.values(graphDoc.edges)[0];
   assert.ok(edge.durationsByHour, 'durationsByHour should exist on edge');
-  const hourKey = new Date().getHours().toString();
+  const hourKey = '14';
   assert.ok(Array.isArray(edge.durationsByHour[hourKey]), 'current hour bucket should be an array');
   assert.ok(edge.durationsByHour[hourKey].includes(12), 'duration should be in hour bucket');
 });
