@@ -25,6 +25,7 @@ const { publicProfile } = require('./lib/public-profile');
 const { publicProfileOg } = require('./lib/public-profile-og');
 const { publicProfilePage } = require('./lib/public-profile-page');
 const { onDocumentWritten, onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
+const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { defineSecret } = require('firebase-functions/params');
 const { getAuth } = require('firebase-admin/auth');
 const { createInviteHandlers } = require('./lib/sms-invite');
@@ -84,6 +85,8 @@ exports.onStopCreated = onDocumentCreated('stops/{stopId}', async (event) => {
 exports.onTripFinalized = onDocumentWritten('trips/{tripId}', async (event) => {
   const before = event.data.before?.data();
   const after = event.data.after?.data();
+  // Any trip change (create, edit, delete) marks the rider's saved public profile as changed.
+  await markPublicProfileChanged(after?.userId || before?.userId);
   if (!before || !after) return;
 
   const tripId = event.params.tripId;
@@ -124,6 +127,37 @@ exports.onTripFinalized = onDocumentWritten('trips/{tripId}', async (event) => {
     }
   }
   if (Object.keys(update).length > 0) await applyTripUpdate(event, tripId, update);
+});
+
+async function markPublicProfileChanged(userId) {
+  try {
+    const { markPublicProfileCacheDirty } = require('./lib/public-profile-cache');
+    await markPublicProfileCacheDirty(getFirestore(), userId);
+  } catch (err) {
+    console.error('Marking the public profile copy as changed failed', err.message);
+  }
+}
+
+// A PRESTO import, edit or delete marks the rider's saved public profile as changed.
+exports.onPrestoTransactionWritten = onDocumentWritten('prestoTransactions/{transactionId}', async (event) => {
+  await markPublicProfileChanged(event.data.after?.data()?.userId || event.data.before?.data()?.userId);
+});
+
+// Rebuilds saved public profiles marked changed, so most profile views read one
+// saved document instead of every trip. A view that lands before the rebuild
+// recomputes on the spot, so nobody sees stale totals.
+exports.rebuildPublicProfileCaches = onSchedule({ schedule: 'every 10 minutes', timeoutSeconds: 300, memory: '512MiB' }, async () => {
+  const { listDirtyPublicProfileCaches } = require('./lib/public-profile-cache');
+  const { rebuildPublicProfileCache } = require('./lib/public-profile');
+  const userIds = await listDirtyPublicProfileCaches(getFirestore());
+  for (const userId of userIds) {
+    try {
+      const outcome = await rebuildPublicProfileCache(userId);
+      console.log(`rebuildPublicProfileCaches ${userId}: ${outcome}`);
+    } catch (err) {
+      console.error(`rebuildPublicProfileCaches ${userId} failed`, err.message);
+    }
+  }
 });
 
 async function applyTripUpdate(event, tripId, update) {

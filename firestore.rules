@@ -247,6 +247,12 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Saved public profile totals and map points, read and written by the
+    // publicProfile functions (Admin SDK) only.
+    match /publicProfileCache/{userId} {
+      allow read, write: if false;
+    }
+
     // Server-only settings (e.g. config/turnstile mode), changed via the console.
     match /config/{docId} {
       allow read, write: if false;

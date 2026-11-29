@@ -14,7 +14,23 @@ const logger = require('./logger');
 const { getMapStopMode } = require('./profile-fields');
 const { unmatchedImportedRides, projectPrestoTripsForStats } = require('./ride-merge');
 const { buildPrestoTrips } = require('./presto-trips');
-const { countedTrips, computeSummaryStats, storedTripTimeZone } = require('./trip-stats');
+const {
+  ACTIVE_TRIP_WINDOW_MS,
+  countedTrips,
+  computeSummaryStats,
+  isActiveTrip,
+  recentWindowCounts,
+  storedTripTimeZone,
+  tripStartDate,
+} = require('./trip-stats');
+const {
+  readPublicProfileCache,
+  writePublicProfileCache,
+  deletePublicProfileCache,
+} = require('./public-profile-cache');
+
+// recentStarts keeps a day more than the 30-day window needs.
+const RECENT_WINDOW_MS = 31 * 24 * 60 * 60 * 1000;
 const { stopBelongsToAgency } = require('./agency-aliases');
 
 function normalizeStopLabel(value) {
@@ -121,18 +137,191 @@ function resolveTripLocation(location, stopName, agency, stopIndex) {
  * The rides a public profile counts and its totals. The same list as the
  * dashboard and ASK (countedRides in trip-stats), with the merge run once:
  * prestoTrips are the imported rides the rider did not also log.
+ *
+ * Also returns what a saved copy needs to stay exact as time passes:
+ * recentStarts (start times of counted rides from the last 31 days, so the
+ * 7- and 30-day counts can be recounted at view time) and validUntil (when an
+ * unfinished trip turns six hours old and starts counting, or null).
  */
 function publicProfileRides(tripDocs, prestoRecords, { now = Date.now(), countUnreadableTexts } = {}) {
   const historyTrips = countedTrips(tripDocs, now, countUnreadableTexts);
   // Rides the user also logged as trips are already counted and mapped.
   const prestoTrips = unmatchedImportedRides(historyTrips, buildPrestoTrips(prestoRecords));
+  const statTrips = [...historyTrips, ...projectPrestoTripsForStats(prestoTrips)];
   // Days are counted in each trip's stored timezone (Toronto when it has
   // none), never the server clock.
-  const stats = computeSummaryStats([...historyTrips, ...projectPrestoTripsForStats(prestoTrips)], {
+  const stats = computeSummaryStats(statTrips, {
     now: new Date(now),
     timeZoneFor: storedTripTimeZone,
   });
-  return { historyTrips, prestoTrips, stats };
+  const recentCutoff = now - RECENT_WINDOW_MS;
+  const recentStarts = statTrips
+    .map(trip => tripStartDate(trip)?.getTime())
+    .filter(ms => Number.isFinite(ms) && ms >= recentCutoff)
+    .sort((a, b) => a - b);
+  let validUntil = null;
+  for (const trip of tripDocs || []) {
+    if (!isActiveTrip(trip, now)) continue;
+    const startMs = tripStartDate(trip)?.getTime();
+    if (!Number.isFinite(startMs)) continue;
+    const countsFrom = startMs + ACTIVE_TRIP_WINDOW_MS;
+    if (validUntil === null || countsFrom < validUntil) validUntil = countsFrom;
+  }
+  return { historyTrips, prestoTrips, stats, recentStarts, validUntil };
+}
+
+/**
+ * Reads a rider's trips, PRESTO rows and stops and computes everything the
+ * profile shows that comes from their rides (not from the profile doc).
+ */
+async function computePublicProfileData(userId, { resolveStops = true, now = Date.now() } = {}) {
+  // The public profile switch is the permission boundary. Once the profile
+  // is public, expose the same history as the signed-in map through the
+  // aggregate-only response. Individual trip documents remain private.
+  const [tripsSnap, prestoSnap, stopsSnap] = await Promise.all([
+    db.collection('trips').where('userId', '==', userId).get(),
+    db.collection('prestoTransactions').where('userId', '==', userId).get(),
+    db.collection('stops').get(),
+  ]);
+  const tripDocs = [];
+  tripsSnap.forEach((doc) => { tripDocs.push(doc.data()); });
+  const prestoRecords = prestoSnap.docs
+    .map(doc => doc.data())
+    .filter(record => record.type === 'fare_payment');
+  const stops = stopsSnap.docs.map(doc => doc.data());
+  const { historyTrips, prestoTrips, stats, recentStarts, validUntil } =
+    publicProfileRides(tripDocs, prestoRecords, { now });
+
+  const pointsByStop = new Map();
+  let stopIndex = null;
+  let stopIndexPromise = null;
+  const getStopIndex = async () => {
+    if (!resolveStops) return null;
+    if (!stopIndexPromise) {
+      stopIndexPromise = getStopsLibrary().then(buildStopLocationIndex);
+    }
+    stopIndex = await stopIndexPromise;
+    return stopIndex;
+  };
+  const addPoint = (location, type, name) => {
+    if (location?.lat == null || location?.lng == null) return;
+    const lat = Number(location.lat);
+    const lng = Number(location.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    const key = `${type}:${lat}:${lng}`;
+    const existing = pointsByStop.get(key);
+    if (existing) {
+      existing.usage += 1;
+      if (name) existing.names = existing.names ? [...new Set([...existing.names, name])] : [name];
+      return;
+    }
+    pointsByStop.set(key, {
+      lat,
+      lng,
+      type,
+      usage: 1,
+      ...(name ? { names: [name] } : {}),
+    });
+  };
+  for (const trip of historyTrips) {
+    // The stop library is read only when a trip lacks saved coordinates.
+    const boardingLocation = resolveTripLocation(
+      trip.boardingLocation || trip.boardLocation,
+      trip.startStopName || trip.startStop,
+      trip.agency,
+      stopIndex,
+    ) || resolveTripLocation(
+      trip.boardingLocation || trip.boardLocation,
+      trip.startStopName || trip.startStop,
+      trip.agency,
+      await getStopIndex(),
+    );
+    const exitLocation = resolveTripLocation(
+      trip.exitLocation,
+      trip.endStopName || trip.endStop,
+      trip.agency,
+      stopIndex,
+    ) || resolveTripLocation(
+      trip.exitLocation,
+      trip.endStopName || trip.endStop,
+      trip.agency,
+      await getStopIndex(),
+    );
+    addPoint(boardingLocation, 'start');
+    addPoint(exitLocation, 'end');
+  }
+
+  const prestoLabelIndex = buildPrestoLabelIndex(stops);
+  prestoTrips.forEach((trip) => {
+    const { startRecord, endRecord } = trip;
+
+    // Only uniquely resolved PRESTO locations are exposed. Ambiguous
+    // directional candidates remain stored but do not get guessed publicly.
+    const startCandidates = uniquePrestoStopCandidates(startRecord, prestoLabelIndex);
+    if (startCandidates.length === 1) {
+      addPoint(startCandidates[0].location, 'start', startCandidates[0].name);
+    }
+    if (endRecord) {
+      const endCandidates = uniquePrestoStopCandidates(endRecord, prestoLabelIndex);
+      if (endCandidates.length === 1) {
+        addPoint(endCandidates[0].location, 'end', endCandidates[0].name);
+      }
+    }
+  });
+
+  return {
+    data: {
+      totalTrips: stats.totalTrips,
+      totalHours: stats.totalHours,
+      daysRidden: stats.daysRidden,
+      agencies: stats.agencies,
+      routes: stats.routes,
+      countries: stats.countries,
+      recentStarts,
+      points: [...pointsByStop.values()],
+    },
+    validUntil,
+  };
+}
+
+/**
+ * The ride data for a public profile: the saved copy when it is still good,
+ * otherwise computed now and saved. A failed save never fails the request.
+ */
+async function loadPublicProfileData(userId, { resolveStops = true } = {}) {
+  // Only the default (stop-resolving) form is saved; the other is a debug view.
+  if (!resolveStops) return (await computePublicProfileData(userId, { resolveStops })).data;
+  try {
+    const cached = await readPublicProfileCache(db, userId);
+    if (cached) return cached;
+  } catch (err) {
+    logger.warn('Public profile cache read failed', { error: err.message });
+  }
+  const computedAt = Date.now();
+  const { data, validUntil } = await computePublicProfileData(userId, { now: computedAt });
+  try {
+    await writePublicProfileCache(db, userId, data, { computedAt, validUntil });
+  } catch (err) {
+    logger.warn('Public profile cache write failed', { error: err.message });
+  }
+  return data;
+}
+
+/**
+ * Rebuilds one saved copy marked changed (the scheduled job). A rider whose
+ * profile is no longer public loses the copy; it is rebuilt on their next
+ * public view.
+ */
+async function rebuildPublicProfileCache(userId) {
+  const profile = await getUserProfile(userId);
+  if (!profile || !profile.isPublic) {
+    await deletePublicProfileCache(db, userId);
+    return 'deleted';
+  }
+  const computedAt = Date.now();
+  const { data, validUntil } = await computePublicProfileData(userId, { now: computedAt });
+  const saved = await writePublicProfileCache(db, userId, data, { computedAt, validUntil, onlyIfExists: true });
+  return saved ? 'rebuilt' : 'skipped';
 }
 
 async function handlePublicProfile(req, res) {
@@ -170,6 +359,8 @@ async function handlePublicProfile(req, res) {
       return;
     }
 
+    // Privacy, name and username checks are read live on every request; only
+    // the ride data below may come from the saved copy.
     const profile = await getUserProfile(userId);
     if (!profile || !profile.isPublic) {
       res.status(403).json({ error: 'This profile is private' });
@@ -185,99 +376,10 @@ async function handlePublicProfile(req, res) {
       if (claimedDoc.exists && claimedDoc.data()?.uid === userId) trustedUsername = claimed;
     }
 
-    // The public profile switch is the permission boundary. Once the profile
-    // is public, expose the same history as the signed-in map through the
-    // aggregate-only response below. Individual trip documents remain private.
-    const [tripsSnap, prestoSnap, stopsSnap] = await Promise.all([
-      db.collection('trips').where('userId', '==', userId).get(),
-      db.collection('prestoTransactions').where('userId', '==', userId).get(),
-      db.collection('stops').get(),
-    ]);
-    const tripDocs = [];
-    tripsSnap.forEach((doc) => { tripDocs.push(doc.data()); });
-    const prestoRecords = prestoSnap.docs
-      .map(doc => doc.data())
-      .filter(record => record.type === 'fare_payment');
-    const stops = stopsSnap.docs.map(doc => doc.data());
-    const { historyTrips, prestoTrips, stats } = publicProfileRides(tripDocs, prestoRecords);
-
-    const pointsByStop = new Map();
-    let stopIndex = null;
-    let stopIndexPromise = null;
-    const getStopIndex = async () => {
-      if (!resolveStops) return null;
-      if (!stopIndexPromise) {
-        stopIndexPromise = getStopsLibrary().then(buildStopLocationIndex);
-      }
-      stopIndex = await stopIndexPromise;
-      return stopIndex;
-    };
-    const addPoint = (location, type, name) => {
-      if (location?.lat == null || location?.lng == null) return;
-      const lat = Number(location.lat);
-      const lng = Number(location.lng);
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-      const key = `${type}:${lat}:${lng}`;
-      const existing = pointsByStop.get(key);
-      if (existing) {
-        existing.usage += 1;
-        if (name) existing.names = existing.names ? [...new Set([...existing.names, name])] : [name];
-        return;
-      }
-      pointsByStop.set(key, {
-        lat,
-        lng,
-        type,
-        usage: 1,
-        ...(name ? { names: [name] } : {}),
-      });
-    };
-    for (const trip of historyTrips) {
-      if (includePoints) {
-        const boardingLocation = resolveTripLocation(
-          trip.boardingLocation || trip.boardLocation,
-          trip.startStopName || trip.startStop,
-          trip.agency,
-          stopIndex,
-        ) || await resolveTripLocation(
-          trip.boardingLocation || trip.boardLocation,
-          trip.startStopName || trip.startStop,
-          trip.agency,
-          await getStopIndex(),
-        );
-        const exitLocation = resolveTripLocation(
-          trip.exitLocation,
-          trip.endStopName || trip.endStop,
-          trip.agency,
-          stopIndex,
-        ) || await resolveTripLocation(
-          trip.exitLocation,
-          trip.endStopName || trip.endStop,
-          trip.agency,
-          await getStopIndex(),
-        );
-        addPoint(boardingLocation, 'start');
-        addPoint(exitLocation, 'end');
-      }
-    }
-
-    const prestoLabelIndex = buildPrestoLabelIndex(stops);
-    prestoTrips.forEach((trip) => {
-      const { startRecord, endRecord } = trip;
-
-      // Only uniquely resolved PRESTO locations are exposed. Ambiguous
-      // directional candidates remain stored but do not get guessed publicly.
-      const startCandidates = uniquePrestoStopCandidates(startRecord, prestoLabelIndex);
-      if (startCandidates.length === 1) {
-        addPoint(startCandidates[0].location, 'start', startCandidates[0].name);
-      }
-      if (endRecord) {
-        const endCandidates = uniquePrestoStopCandidates(endRecord, prestoLabelIndex);
-        if (endCandidates.length === 1) {
-          addPoint(endCandidates[0].location, 'end', endCandidates[0].name);
-        }
-      }
-    });
+    const data = await loadPublicProfileData(userId, { resolveStops });
+    // The 7- and 30-day counts are recounted against now, so a saved copy
+    // never shows last week's numbers.
+    const recent = recentWindowCounts((data.recentStarts || []).map(ms => new Date(ms)), new Date());
 
     // Briefly cacheable so new devices don't repeat the aggregation; short
     // enough that turning a profile private hides it within a minute.
@@ -289,16 +391,16 @@ async function handlePublicProfile(req, res) {
       emoji: profile.emoji || null,
       defaultAgency: profile.defaultAgency || null,
       mapStopMode: getMapStopMode(profile),
-      totalTrips: stats.totalTrips,
-      totalHours: stats.totalHours,
+      totalTrips: data.totalTrips,
+      totalHours: data.totalHours,
       // Keep the existing response keys for clients that have not refreshed yet.
-      thisMonth: stats.thisMonth,
-      thisWeek: stats.thisWeek,
-      daysRidden: stats.daysRidden,
-      agencies: stats.agencies,
-      routes: stats.routes,
-      countries: stats.countries,
-      points: includePoints ? [...pointsByStop.values()] : [],
+      thisMonth: recent.thisMonth,
+      thisWeek: recent.thisWeek,
+      daysRidden: data.daysRidden,
+      agencies: data.agencies,
+      routes: data.routes,
+      countries: data.countries,
+      points: includePoints ? data.points : [],
     });
   } catch (err) {
     logger.error('Public profile lookup failed', { error: err.message, username: requestedUsername });
@@ -340,3 +442,5 @@ async function getPublicProfilePayload(username, {
 exports.publicProfile = onRequest({ concurrency: 80, maxInstances: 10 }, handlePublicProfile);
 exports.getPublicProfilePayload = getPublicProfilePayload;
 exports.publicProfileRides = publicProfileRides;
+exports.computePublicProfileData = computePublicProfileData;
+exports.rebuildPublicProfileCache = rebuildPublicProfileCache;

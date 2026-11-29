@@ -241,8 +241,8 @@ function ridingStreaks(trips, options = {}) {
     return { longest, current, daysRidden: days.length };
 }
 
-/** Trip counts for lifetime, the last 30 and 7 days, and distinct days ridden. */
-function computePeriodCounts(trips, { now = new Date(), timeZoneFor = null } = {}) {
+/** Rides started in the last 7 and 30 days, from their start dates. */
+function recentWindowCounts(startDates, now = new Date()) {
     const sevenDaysAgo = new Date(now);
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
     const thirtyDaysAgo = new Date(now);
@@ -250,19 +250,27 @@ function computePeriodCounts(trips, { now = new Date(), timeZoneFor = null } = {
 
     let thisWeek = 0;
     let thisMonth = 0;
+    (startDates || []).forEach(date => {
+        if (date >= sevenDaysAgo) thisWeek++;
+        if (date >= thirtyDaysAgo) thisMonth++;
+    });
+    return { thisMonth, thisWeek };
+}
+
+/** Trip counts for lifetime, the last 30 and 7 days, and distinct days ridden. */
+function computePeriodCounts(trips, { now = new Date(), timeZoneFor = null } = {}) {
+    const startDates = [];
     const riddenDays = new Set();
     (trips || []).forEach(trip => {
         const date = tripStartDate(trip);
         if (!date) return;
         riddenDays.add(tripLocalDay(trip, { timeZoneFor }).dayKey);
-        if (date >= sevenDaysAgo) thisWeek++;
-        if (date >= thirtyDaysAgo) thisMonth++;
+        startDates.push(date);
     });
 
     return {
         lifetime: trips?.length || 0,
-        thisMonth,
-        thisWeek,
+        ...recentWindowCounts(startDates, now),
         daysRidden: riddenDays.size,
     };
 }
@@ -480,4 +488,4 @@ function computeSummaryStats(trips, options = {}) {
     };
 }
 
-module.exports = { ACTIVE_TRIP_WINDOW_MS, DEFAULT_TRIP_TIME_ZONE, AGENCY_COUNTRIES, agencyCountry, tripStartDate, isActiveTrip, isHistoryTrip, isUnreadableText, COUNT_UNREADABLE_TEXTS, isCountedTrip, countedTrips, countedRides, finishedTrips, storedTripTimeZone, tripDayKey, DAY_NAMES, weekStartKey, tripLocalDay, tripLocalHour, tripsBetweenDays, sortedCounts, tripsByDate, ridingStreaks, computePeriodCounts, tripAgency, tripsByAgency, countAgencies, countCountries, routeCounts, tripsByRoute, countRoutes, boardingStop, exitStop, stopIdentityResolver, stopLabeler, tripsByStop, durationSummary, totalTripHours, computeSummaryStats };
+module.exports = { ACTIVE_TRIP_WINDOW_MS, DEFAULT_TRIP_TIME_ZONE, AGENCY_COUNTRIES, agencyCountry, tripStartDate, isActiveTrip, isHistoryTrip, isUnreadableText, COUNT_UNREADABLE_TEXTS, isCountedTrip, countedTrips, countedRides, finishedTrips, storedTripTimeZone, tripDayKey, DAY_NAMES, weekStartKey, tripLocalDay, tripLocalHour, tripsBetweenDays, sortedCounts, tripsByDate, ridingStreaks, recentWindowCounts, computePeriodCounts, tripAgency, tripsByAgency, countAgencies, countCountries, routeCounts, tripsByRoute, countRoutes, boardingStop, exitStop, stopIdentityResolver, stopLabeler, tripsByStop, durationSummary, totalTripHours, computeSummaryStats };

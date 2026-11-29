@@ -31,6 +31,7 @@ const UID_DOC_COLLECTIONS = [
   'conversations',
   'loginActivity',
   'profiles',
+  'publicProfileCache', // saved public profile totals and map points
 ];
 
 // Collections keyed by a phone number (or the app's `web:{uid}` identity).

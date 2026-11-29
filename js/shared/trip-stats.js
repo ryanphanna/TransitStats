@@ -240,8 +240,8 @@ export function ridingStreaks(trips, options = {}) {
     return { longest, current, daysRidden: days.length };
 }
 
-/** Trip counts for lifetime, the last 30 and 7 days, and distinct days ridden. */
-export function computePeriodCounts(trips, { now = new Date(), timeZoneFor = null } = {}) {
+/** Rides started in the last 7 and 30 days, from their start dates. */
+export function recentWindowCounts(startDates, now = new Date()) {
     const sevenDaysAgo = new Date(now);
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
     const thirtyDaysAgo = new Date(now);
@@ -249,19 +249,27 @@ export function computePeriodCounts(trips, { now = new Date(), timeZoneFor = nul
 
     let thisWeek = 0;
     let thisMonth = 0;
+    (startDates || []).forEach(date => {
+        if (date >= sevenDaysAgo) thisWeek++;
+        if (date >= thirtyDaysAgo) thisMonth++;
+    });
+    return { thisMonth, thisWeek };
+}
+
+/** Trip counts for lifetime, the last 30 and 7 days, and distinct days ridden. */
+export function computePeriodCounts(trips, { now = new Date(), timeZoneFor = null } = {}) {
+    const startDates = [];
     const riddenDays = new Set();
     (trips || []).forEach(trip => {
         const date = tripStartDate(trip);
         if (!date) return;
         riddenDays.add(tripLocalDay(trip, { timeZoneFor }).dayKey);
-        if (date >= sevenDaysAgo) thisWeek++;
-        if (date >= thirtyDaysAgo) thisMonth++;
+        startDates.push(date);
     });
 
     return {
         lifetime: trips?.length || 0,
-        thisMonth,
-        thisWeek,
+        ...recentWindowCounts(startDates, now),
         daysRidden: riddenDays.size,
     };
 }
