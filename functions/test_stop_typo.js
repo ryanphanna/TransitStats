@@ -114,3 +114,14 @@ test('the question copies the house style: one line, reply 1', () => {
     '\n\nDid you mean Queens Quay W / Dan Leckie Way? Reply 1 to use it.');
   assert.doesNotMatch(text.stopTypoQuestion('X'), /\bI\b/);
 });
+
+test('over-long or oversized-word input gets no suggestion, fast (CodeQL #57)', async () => {
+  const start = Date.now();
+  assert.equal(await suggest('Queens Quay / ' + 'a'.repeat(100000)), null);
+  assert.equal(await suggest('x'.repeat(101)), null);
+  assert.equal(await suggest('Queens Quay / ' + 'b'.repeat(41)), null);
+  assert.equal(await suggest({ length: 1e9 }), null);
+  assert.ok(Date.now() - start < 500);
+  const result = await suggest('Queens Quay / Dan Leslie');
+  assert.equal(result.stop.stopCode, '13367');
+});

@@ -26,6 +26,8 @@ const MIN_SCORE_NO_EXACT_WORD = 0.95; // ... when no distinctive word matches ex
 const MIN_MARGIN = 0.05;         // lead over the runner-up a spelling-only suggestion needs
 const MIN_WORD_SIMILARITY = 0.8; // every distinctive word needs a partner at least this close
 const MIN_HISTORY_RIDES = 2;     // rides on this route at a stop before history can break a tie
+const MAX_STOP_TEXT = 100;       // longest label we score (real stop names are under ~60); texted text is user-controlled
+const MAX_TOKEN_LENGTH = 40;     // longest single word we score, so jaro() never runs on huge strings
 
 const ABBREVIATIONS = {
   w: 'west', e: 'east', n: 'north', s: 'south',
@@ -53,12 +55,13 @@ const WEIGHT = { word: 1, generic: 0.5, compass: 0.3 };
  * "Queens Quay W / Dan Leckie Way" -> queens, quay, west (compass), dan, leckie.
  */
 function stopTokens(label) {
-  if (!label) return [];
+  if (typeof label !== 'string' || !label || label.length > MAX_STOP_TEXT) return [];
   const words = normalizeStopName(label)
     .replace(/['’.]/g, '')
     .split(/[^a-z0-9]+/)
     .filter(Boolean)
     .map(word => ABBREVIATIONS[word] || word);
+  if (words.some(word => word.length > MAX_TOKEN_LENGTH)) return [];
   const kept = words.filter(word => !FILLER.has(word));
   // In a station name the compass word is part of the name ("Lawrence West Station").
   const isStation = words.includes('station');
@@ -218,7 +221,8 @@ function round(n) {
  * @returns {Promise<{ stop: object, score: number, byHistory: boolean } | null>}
  */
 async function suggestStopCorrection({ typed, candidates, historyRides = null }) {
-  if (!typed || !Array.isArray(candidates) || candidates.length === 0) return null;
+  if (typeof typed !== 'string' || !typed || typed.length > MAX_STOP_TEXT) return null; // over-long text: no suggestion
+  if (!Array.isArray(candidates) || candidates.length === 0) return null;
   if (/^\d+$/.test(typed.trim())) return null; // a stop code is never a spelling typo
 
   const byStop = new Map();
@@ -288,4 +292,6 @@ module.exports = {
   MIN_SCORE,
   MIN_MARGIN,
   MIN_HISTORY_RIDES,
+  MAX_STOP_TEXT,
+  MAX_TOKEN_LENGTH,
 };
