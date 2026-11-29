@@ -1,10 +1,11 @@
-import { auth } from '../firebase.js';
+import { auth, db } from '../firebase.js';
 import { Auth } from '../auth.js';
 import { Profile } from '../profile.js';
 import { UI } from '../ui-utils.js';
 import { ModalManager } from './modal-engine.js';
 import { refreshIcons } from './icons.js';
 import { initPrestoImporter } from '../presto-importer.js';
+import { downloadMyData } from './data-export.js';
 
 const TABS = [
     { id: 'account', label: 'Account' },
@@ -79,6 +80,15 @@ export function panelMarkup() {
                                 <div class="settings-label-group">
                                     <span class="settings-main-label">Plan</span>
                                     <span id="settings-plan" class="settings-main-label settings-account-value text-xs">—</span>
+                                </div>
+                            </div>
+                            <div class="settings-row">
+                                <div class="settings-label-group">
+                                    <span class="settings-main-label">Your data</span>
+                                    <div class="settings-name-value-row">
+                                        <span class="settings-sub-label">Your trips, profile and imported PRESTO rides, as a .zip (JSON and a trips spreadsheet)</span>
+                                        <button id="btn-download-data" class="btn btn-link settings-text-action" type="button">Download</button>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -308,7 +318,27 @@ async function initPanelData() {
         }
     });
 
+    setupDownloadData(user);
+
     refreshIcons();
+}
+
+function setupDownloadData(user) {
+    const button = document.getElementById('btn-download-data');
+    button?.addEventListener('click', async () => {
+        if (button.disabled) return;
+        button.disabled = true;
+        button.textContent = 'Preparing…';
+        try {
+            await downloadMyData({ db, user });
+        } catch (error) {
+            console.error('Data download failed:', error);
+            UI.showNotification('Could not download your data. Please try again.');
+        } finally {
+            button.disabled = false;
+            button.textContent = 'Download';
+        }
+    });
 }
 
 export async function openSettingsPanel({ tab } = {}) {
