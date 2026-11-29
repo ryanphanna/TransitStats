@@ -103,7 +103,7 @@
 
 .auth-input-wrap:focus-within {
   border-color: var(--accent);
-  box-shadow: 0 0 0 4px var(--accent-soft);
+  box-shadow: none;
 }
 
 .auth-card .btn-primary {

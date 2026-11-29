@@ -12,11 +12,30 @@ body {
 }
 
 button:focus-visible,
-a:focus-visible,
-input:focus-visible,
-select:focus-visible {
+a:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--accent) 28%, transparent);
   outline-offset: 2px;
+}
+
+/* One focus treatment for text fields: thin accent border, no ring or outline. */
+input:is([type="text"], [type="email"], [type="tel"], [type="search"], [type="number"]):focus,
+input:not([type]):focus,
+textarea:focus,
+select:focus,
+input:is([type="text"], [type="email"], [type="tel"], [type="search"], [type="number"]):focus-visible,
+input:not([type]):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+  box-shadow: none;
+  border: 1.5px solid var(--accent);
+}
+
+/* Inputs nested in an auth wrapper: the wrapper draws the border. */
+.auth-input-wrap input:focus,
+.auth-input-wrap input:focus-visible,
+.auth-code-wrap .auth-code-input:focus {
+  border: 0;
 }
 
 .container {
