@@ -295,6 +295,19 @@ export function addMapPointMarkers({
 
 export function addZoomGatedPopup(marker, map, popup) {
     let popupBound = false;
+    // Show the pointing hand while over a stop dot. Setting it on the map
+    // container does not depend on Leaflet's canvas hover class winning over
+    // the map's grab cursor. Cleared on leave and when a drag starts.
+    const container = typeof map?.getContainer === 'function' ? map.getContainer() : null;
+    if (container) {
+        marker.on('mouseover', () => { container.style.cursor = 'pointer'; });
+        marker.on('mouseout', () => { container.style.cursor = ''; });
+        marker.on('remove', () => { container.style.cursor = ''; });
+        if (!map.__transitStatsCursorReset) {
+            map.__transitStatsCursorReset = true;
+            map.on('dragstart', () => { container.style.cursor = ''; });
+        }
+    }
     marker.on('click', () => {
         const previousMarker = map._transitStatsSelectedMarker;
         if (previousMarker && previousMarker !== marker) {

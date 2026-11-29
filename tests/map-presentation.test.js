@@ -93,6 +93,19 @@ describe('clusterMapPoints', () => {
 });
 
 describe('addZoomGatedPopup', () => {
+    it('shows a pointer cursor while hovering a stop dot', () => {
+        const events = {};
+        const container = { style: { cursor: '' } };
+        const marker = { on: (event, callback) => { events[event] = callback; } };
+        const map = { getContainer: () => container, on: vi.fn() };
+
+        addZoomGatedPopup(marker, map, 'Union Station');
+        events.mouseover();
+        expect(container.style.cursor).toBe('pointer');
+        events.mouseout();
+        expect(container.style.cursor).toBe('');
+    });
+
     it('zooms toward a pin before opening its popup', () => {
         const events = {};
         const marker = {
