@@ -189,8 +189,11 @@ export function panelMarkup() {
                                     </div>
                                 </div>
                                 <div id="settings-agency-field" class="settings-agency-field hidden">
-                                    <input type="search" id="settings-agency" class="minimal-input settings-agency-input" autocomplete="off" placeholder="Automatic" aria-label="Primary agency">
-                                    <button type="button" id="btn-clear-agency" class="btn btn-sm btn-ghost settings-agency-clear" title="Use automatic detection" aria-label="Use automatic detection">Auto</button>
+                                    <div class="settings-agency-search">
+                                        <i data-lucide="search" class="settings-agency-search-icon" aria-hidden="true"></i>
+                                        <input type="search" id="settings-agency" class="minimal-input settings-agency-input" autocomplete="off" placeholder="Search agencies" aria-label="Primary agency">
+                                    </div>
+                                    <button type="button" id="btn-clear-agency" class="btn btn-link settings-text-action" title="Use automatic detection">Use automatic</button>
                                 </div>
                             </div>
                             <div class="settings-row">

@@ -147,7 +147,8 @@ export const Profile = {
         const effectiveAutomatic = automatic || !selectedAgency;
 
         agencyEl.disabled = false;
-        agencyEl.placeholder = effectiveAutomatic ? 'Automatic' : 'Search agencies…';
+        agencyEl.placeholder = 'Search agencies';
+        document.getElementById('btn-clear-agency')?.classList.toggle('hidden', effectiveAutomatic);
         if (agencyDisplay && document.getElementById('settings-agency-field')?.classList.contains('hidden')) {
             agencyDisplay.textContent = effectiveAutomatic ? 'Automatic' : selectedAgency.label;
         }

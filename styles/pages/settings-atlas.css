@@ -121,13 +121,31 @@
   flex: 1 1 auto;
 }
 
-.settings-agency-clear {
+.settings-agency-search {
+  position: relative;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.settings-agency-search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  width: 0.9rem;
+  height: 0.9rem;
+  transform: translateY(-50%);
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.settings-agency-search .settings-agency-input {
+  width: 100% !important;
+  padding-left: 30px !important;
+}
+
+.settings-agency-field #btn-clear-agency {
   flex: 0 0 auto;
   white-space: nowrap;
-  min-height: 30px;
-  padding: 5px 9px !important;
-  font-size: 0.7rem !important;
-  border-radius: 12px;
 }
 
 .settings-identity-row {

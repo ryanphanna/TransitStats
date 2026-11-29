@@ -80,11 +80,12 @@
 
 .agency-autocomplete-option {
   display: flex;
-  align-items: baseline;
   justify-content: space-between;
+  align-items: center;
   width: 100%;
+  min-height: var(--control-height);
   gap: 12px;
-  padding: 9px 10px;
+  padding: 0 8px;
   border: 0;
   border-radius: 7px;
   background: transparent;
@@ -100,6 +101,23 @@
   background: var(--bg-muted);
 }
 
+.agency-autocomplete-option strong {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.agency-autocomplete-option span {
+  flex: 0 1 auto;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .agency-autocomplete-option span,
 .agency-autocomplete-empty {
   color: var(--text-muted);
@@ -107,7 +125,7 @@
 }
 
 .agency-autocomplete-empty {
-  padding: 9px 10px;
+  padding: 8px;
 }
 
 /* --- Settings panel (tabbed modal, replaces the old /settings page) --- */
