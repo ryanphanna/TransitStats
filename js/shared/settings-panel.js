@@ -6,8 +6,11 @@ import { ModalManager } from './modal-engine.js';
 import { refreshIcons } from './icons.js';
 import { initPrestoImporter } from '../presto-importer.js';
 import { downloadMyData } from './data-export.js';
+import { armTwoTap, initDeleteAccountFlow } from './delete-account-flow.js';
 import { createTurnstileClient } from './turnstile.js';
 import { normalizePhone } from '../phone-fields.js';
+
+export { armTwoTap };
 
 const TABS = [
     { id: 'account', label: 'Account' },
@@ -42,7 +45,8 @@ export function panelMarkup() {
                 </nav>
                 <div class="settings-panel-content">
                     <div class="settings-panel-pane active" data-settings-pane="account">
-                        <div class="settings-group">
+                        <div id="delete-account-flow" class="hidden"></div>
+                        <div id="account-settings-group" class="settings-group">
                             <div class="settings-row">
                                 <div class="settings-label-group">
                                     <span class="settings-main-label">Email</span>
@@ -115,7 +119,7 @@ export function panelMarkup() {
                                     <span class="settings-main-label">Delete account</span>
                                     <div class="settings-name-value-row">
                                         <span class="settings-sub-label">Removes your trips, profile, imports and phone link for good</span>
-                                        <button id="btn-delete-account" class="btn btn-link settings-text-action settings-danger-action" type="button">Delete</button>
+                                        <button id="btn-delete-account" class="btn btn-link settings-text-action settings-danger-action" type="button">Delete account…</button>
                                     </div>
                                 </div>
                             </div>
@@ -349,63 +353,30 @@ async function initPanelData() {
 
     setupPhoneLink(user);
     setupDownloadData(user);
-    setupDeleteAccount({ isAdmin });
+    setupDeleteAccount({ isAdmin, user });
 
     refreshIcons();
 }
 
-// Two-step destructive button: the first tap arms it ("Tap again to confirm",
-// red) for 3 seconds; a second tap inside that window runs onConfirm.
-export function armTwoTap(button, { label, onConfirm, confirmMs = 3000 }) {
-    let timer = null;
-    const disarm = () => {
-        clearTimeout(timer);
-        timer = null;
-        button.classList.remove('confirming');
-        button.textContent = label;
-    };
-    button.addEventListener('click', async () => {
-        if (button.disabled) return;
-        if (!timer) {
-            button.classList.add('confirming');
-            button.textContent = 'Tap again to confirm';
-            timer = setTimeout(disarm, confirmMs);
-            return;
-        }
-        disarm();
-        await onConfirm();
-    });
-    return { disarm };
-}
-
-function setupDeleteAccount({ isAdmin }) {
+function setupDeleteAccount({ isAdmin, user }) {
     const button = document.getElementById('btn-delete-account');
     if (!button) return;
     if (isAdmin) {
-        // The server refuses too; this just says so before anything is armed.
+        // The server refuses too; this just says so before anything opens.
         button.addEventListener('click', () => UI.showNotification('Admin accounts can’t be deleted here.'));
         return;
     }
-    armTwoTap(button, {
-        label: 'Delete',
-        onConfirm: async () => {
-            button.disabled = true;
-            button.textContent = 'Deleting…';
-            try {
-                await Auth.deleteAccount();
-            } catch (error) {
-                UI.showNotification(error.message || 'Could not delete your account. Please try again.');
-                button.disabled = false;
-                button.textContent = 'Delete';
-                return;
-            }
-            try {
-                await Auth.signOut();
-            } catch (error) {
-                console.warn('Sign-out after account deletion failed:', error);
-            }
-            window.location.href = '/';
-        },
+    const group = document.getElementById('account-settings-group');
+    const flow = document.getElementById('delete-account-flow');
+    const close = () => {
+        flow.classList.add('hidden');
+        flow.innerHTML = '';
+        group.classList.remove('hidden');
+    };
+    button.addEventListener('click', () => {
+        initDeleteAccountFlow({ container: flow, user, db, onClose: close });
+        group.classList.add('hidden');
+        flow.classList.remove('hidden');
     });
 }
 
