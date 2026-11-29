@@ -98,6 +98,23 @@ async function getRecentCompletedTrips(userId, limit = 50) {
     });
 }
 
+/**
+ * The user's most recently ended trip that wasn't discarded, for commands that act on
+ * "the trip I just took" (NOTES). Unlike getRecentCompletedTrips, it ignores the
+ * prediction/ML filter: unmatched stops, needs_review and incomplete trips still count.
+ */
+async function getLatestEndedTrip(userId) {
+  const snapshot = await db.collection('trips')
+    .where('userId', '==', userId)
+    .where('endTime', '!=', null)
+    .orderBy('endTime', 'desc')
+    .limit(5)
+    .get();
+
+  const doc = snapshot.docs.find(d => !d.data().discarded);
+  return doc ? { id: doc.id, ...doc.data() } : null;
+}
+
 async function getPendingState(phoneNumber) {
   const stateDoc = await db.collection('smsState').doc(phoneNumber).get();
   if (!stateDoc.exists) return null;
@@ -140,6 +157,7 @@ module.exports = {
   createTrip,
   getTripCount,
   getRecentCompletedTrips,
+  getLatestEndedTrip,
   hasBlockingCorrection,
   getPendingState,
   setPendingState,

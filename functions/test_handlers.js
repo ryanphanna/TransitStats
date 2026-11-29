@@ -104,6 +104,7 @@ function loadHandlers(overrides = {}) {
       return `trip_${calls.createTrip.length}`;
     },
     getRecentCompletedTrips: async () => [],
+    getLatestEndedTrip: async () => null,
     getStopsLibrary: async () => [],
     getConversationHistory: async () => [],
     saveConversationTurn: async () => {},
@@ -1755,11 +1756,11 @@ test('handleEndTrip: completion reply advertises NOTES follow-up', async () => {
 test('handleAddNotes: updates most recent completed trip notes', async () => {
   const { handlers, calls, restore } = loadHandlers({
     dbModule: {
-      getRecentCompletedTrips: async () => [{
+      getLatestEndedTrip: async () => ({
         id: 'recent_trip_1',
         route: '510',
         direction: 'Southbound',
-      }],
+      }),
     },
   });
 

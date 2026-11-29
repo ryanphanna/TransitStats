@@ -6,7 +6,7 @@ const {
 } = require('./twilio');
 const {
   getActiveTrip,
-  getRecentCompletedTrips,
+  getLatestEndedTrip,
   setPendingState,
   clearPendingState,
   storeVerificationCode,
@@ -128,7 +128,7 @@ async function handleAddNotes(phoneNumber, user, notes, traceId = null) {
     return;
   }
 
-  const [latestTrip] = await getRecentCompletedTrips(user.userId, 1);
+  const latestTrip = await getLatestEndedTrip(user.userId);
   if (!latestTrip) {
     await sendSmsReply(phoneNumber, text.NO_TRIP_FOR_NOTES);
     return;
