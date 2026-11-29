@@ -28,7 +28,7 @@ function setupShareMap() {
         const username = Profile.data?.username;
         if (!username || !Profile.data?.isPublic) {
             UI.showNotification(username ? 'Turn on your public profile first.' : 'Set up your public identity first.');
-            openSettingsPanel({ tab: 'sharing' });
+            openSettingsPanel({ tab: 'profile' });
             return;
         }
 

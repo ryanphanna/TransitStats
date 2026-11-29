@@ -207,10 +207,8 @@ export const Profile = {
         if (phoneEl) phoneEl.textContent = linkedPhoneDisplay(this.phone, this.data);
 
         // Primary agency only affects text-in trip logging, so it's only
-        // relevant once a phone number is actually linked.
-        const hasPhone = this.hasPhone();
-        document.getElementById('settings-agency-row')?.classList.toggle('hidden', !hasPhone);
-        document.getElementById('settings-agency-no-phone')?.classList.toggle('hidden', hasPhone);
+        // shown once a phone number is actually linked.
+        document.getElementById('settings-agency-row')?.classList.toggle('hidden', !this.hasPhone());
 
         const nameEl = document.getElementById('settings-name');
         if (nameEl) nameEl.value = this.getDisplayName();

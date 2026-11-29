@@ -8,16 +8,23 @@ import { initPrestoImporter } from '../presto-importer.js';
 
 const TABS = [
     { id: 'account', label: 'Account' },
-    { id: 'map', label: 'Map' },
     { id: 'profile', label: 'Profile' },
-    { id: 'sharing', label: 'Sharing' },
+    { id: 'preferences', label: 'Preferences' },
     { id: 'import', label: 'Import' },
 ];
+
+// Old tab names (links, other pages) open the tab their settings moved to.
+const TAB_ALIASES = { sharing: 'profile', map: 'preferences' };
+
+export function resolveSettingsTab(tabId) {
+    const id = TAB_ALIASES[tabId] || tabId;
+    return TABS.some(tab => tab.id === id) ? id : TABS[0].id;
+}
 
 let injected = false;
 let initialized = false;
 
-function panelMarkup() {
+export function panelMarkup() {
     return `
         <div id="modal-settings" class="modal modal-settings hidden">
             <div class="modal-header">
@@ -77,29 +84,8 @@ function panelMarkup() {
                         </div>
                     </div>
 
-                    <div class="settings-panel-pane" data-settings-pane="map">
-                        <div class="settings-group">
-                            <div id="settings-agency-no-phone" class="settings-coming-soon hidden">
-                                Available once your phone number is linked for text trip logging.
-                            </div>
-                            <div id="settings-agency-row" class="settings-row">
-                                <div class="settings-label-group">
-                                    <span class="settings-main-label">Primary agency</span>
-                                    <div class="settings-agency-value-row">
-                                        <span id="settings-agency-display" class="settings-main-label settings-account-value">Automatic</span>
-                                        <button id="btn-change-agency" class="btn btn-link settings-text-action" title="Change primary agency">Change</button>
-                                    </div>
-                                </div>
-                                <div id="settings-agency-field" class="settings-agency-field hidden">
-                                    <input type="search" id="settings-agency" class="minimal-input settings-agency-input" autocomplete="off" placeholder="Automatic" aria-label="Primary agency">
-                                    <button type="button" id="btn-clear-agency" class="btn btn-sm btn-ghost settings-agency-clear" title="Use automatic detection" aria-label="Use automatic detection">Auto</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
                     <div id="public-profile-settings" class="settings-panel-pane settings-public-profile-group" data-settings-pane="profile">
-                        <div class="settings-group">
+                        <div id="sharing-settings" class="settings-group">
                             <div class="settings-row">
                                 <div class="settings-label-group">
                                     <span class="settings-main-label">First name</span><span class="settings-hint text-xxs text-muted">Shown on your public profile</span>
@@ -111,21 +97,6 @@ function panelMarkup() {
                                     </div>
                                 </div>
                             </div>
-                            <div class="settings-row">
-                                <div class="settings-label-group">
-                                    <span class="settings-main-label">Map stops</span>
-                                    <span class="settings-sub-label">Choose boarding or exiting stops</span>
-                                </div>
-                                <select id="settings-map-stop-mode" class="minimal-select" aria-label="Map stops">
-                                    <option value="boarding">Boarding</option>
-                                    <option value="exiting">Exiting</option>
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div id="sharing-settings" class="settings-panel-pane settings-public-profile-group" data-settings-pane="sharing">
-                        <div class="settings-group">
                             <div id="settings-admin-username" class="settings-row settings-admin-username-row hidden">
                                 <div class="settings-label-group">
                                     <span class="settings-main-label">Custom username</span>
@@ -172,6 +143,35 @@ function panelMarkup() {
                         </div>
                     </div>
 
+                    <div class="settings-panel-pane" data-settings-pane="preferences">
+                        <div class="settings-group">
+                            <!-- Primary agency only affects texted trips, so it shows once a phone is linked. -->
+                            <div id="settings-agency-row" class="settings-row hidden">
+                                <div class="settings-label-group">
+                                    <span class="settings-main-label">Primary agency</span>
+                                    <div class="settings-agency-value-row">
+                                        <span id="settings-agency-display" class="settings-main-label settings-account-value">Automatic</span>
+                                        <button id="btn-change-agency" class="btn btn-link settings-text-action" title="Change primary agency">Change</button>
+                                    </div>
+                                </div>
+                                <div id="settings-agency-field" class="settings-agency-field hidden">
+                                    <input type="search" id="settings-agency" class="minimal-input settings-agency-input" autocomplete="off" placeholder="Automatic" aria-label="Primary agency">
+                                    <button type="button" id="btn-clear-agency" class="btn btn-sm btn-ghost settings-agency-clear" title="Use automatic detection" aria-label="Use automatic detection">Auto</button>
+                                </div>
+                            </div>
+                            <div class="settings-row">
+                                <div class="settings-label-group">
+                                    <span class="settings-main-label">Map stops</span>
+                                    <span class="settings-sub-label">Choose boarding or exiting stops</span>
+                                </div>
+                                <select id="settings-map-stop-mode" class="minimal-select" aria-label="Map stops">
+                                    <option value="boarding">Boarding</option>
+                                    <option value="exiting">Exiting</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="settings-panel-pane" data-settings-pane="import">
                         <div id="presto-import-group" class="settings-group"></div>
                     </div>
@@ -181,7 +181,8 @@ function panelMarkup() {
     `;
 }
 
-function showTab(tabId) {
+function showTab(requested) {
+    const tabId = resolveSettingsTab(requested);
     document.querySelectorAll('.settings-panel-tab').forEach(tab => {
         tab.classList.toggle('active', tab.dataset.settingsTab === tabId);
     });
@@ -231,12 +232,6 @@ async function initPanelData() {
     // gets, not just the raw isPremium flag.
     const planEl = document.getElementById('settings-plan');
     if (planEl) planEl.textContent = isAdmin ? 'Admin' : (Profile.data?.isPremium ? 'Premium' : 'Free');
-
-    // Map only holds the primary-agency setting, which only affects text-in
-    // trip logging — pointless to show at all without a linked phone.
-    if (!Profile.hasPhone()) {
-        document.querySelector('.settings-panel-tab[data-settings-tab="map"]')?.classList.add('hidden');
-    }
 
     // PRESTO import is open to every signed-in (invited) user.
     initPrestoImporter({ user });

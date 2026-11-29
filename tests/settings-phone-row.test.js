@@ -22,7 +22,6 @@ import { hasLinkedPhone, linkedPhoneDisplay } from '../js/profile-fields.js';
 function page() {
     document.body.innerHTML = `
         <span id="settings-phone">Loading...</span>
-        <div id="settings-agency-no-phone" class="hidden"></div>
         <div id="settings-agency-row"></div>`;
 }
 
@@ -41,7 +40,6 @@ describe('Settings phone row', () => {
         expect(document.getElementById('settings-phone').textContent).toBe('(•••) •••-0143');
         expect(Profile.hasPhone()).toBe(true);
         expect(document.getElementById('settings-agency-row').classList.contains('hidden')).toBe(false);
-        expect(document.getElementById('settings-agency-no-phone').classList.contains('hidden')).toBe(true);
         expect(queriedCollections).not.toContain('phoneNumbers');
     });
 

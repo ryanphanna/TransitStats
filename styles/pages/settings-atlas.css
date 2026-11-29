@@ -199,12 +199,6 @@
 .presto-import-status { margin: 0; color: var(--danger, #c0392b); font-size: 0.78rem; line-height: 1.5; }
 .presto-import-status.success { color: var(--success); }
 
-.settings-coming-soon {
-  padding: 12px 0;
-  color: var(--text-secondary);
-  font-size: 0.86rem;
-}
-
 .settings-link-email-editor .settings-label-group {
   display: flex;
   flex-direction: column;
