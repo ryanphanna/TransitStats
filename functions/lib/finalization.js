@@ -415,6 +415,38 @@ async function runPostEndFinalization(tripData, options = {}) {
 }
 
 /**
+ * After a rider accepts a suggested end stop (RYN-840), redo what finalization derived from the
+ * typed one: the end-stop grades (this trip's predictionStats are replaced, not added to, so
+ * accuracy counts each trip once) and the habit model (rebuilt from history, which now holds
+ * the corrected stop). Nothing to redo for a trip finalization skipped (incomplete). Journey
+ * linking reads this trip's start stop, not its end, and the next trip's link reads the
+ * corrected end. The network graph is not rewound: observe() only adds, so the typed stop's
+ * edge stays as one stray observation under a name no stop lookup resolves to.
+ * Errors are logged, never thrown: the stop is already corrected.
+ */
+async function refreshAfterEndStopCorrection(tripData, user) {
+  if (!tripData?.id || tripData.incomplete === true) return;
+  try {
+    const old = await db.collection('predictionStats').where('tripId', '==', tripData.id).get();
+    const mine = old.docs.filter(doc => doc.data().userId === user.userId);
+    if (mine.length > 0) {
+      const batch = db.batch();
+      mine.forEach(doc => batch.delete(doc.ref));
+      await batch.commit();
+    }
+    await gradeAllPredictions(tripData, user, { stopCode: tripData.endStopCode, stopName: tripData.endStopName }, tripData.duration);
+  } catch (err) {
+    logger.error('Re-grading after an end-stop correction failed', { tripId: tripData.id, error: err.message });
+  }
+  try {
+    const allTrips = await getRecentCompletedTrips(user.userId, 200);
+    await HabitEngine.rebuild(db, user.userId, allTrips);
+  } catch (err) {
+    logger.error('Habit rebuild after an end-stop correction failed', { tripId: tripData.id, error: err.message });
+  }
+}
+
+/**
  * Manually trigger background finalization for a specific trip.
  * Bypasses idempotency. Useful for corrections, admin repair, or future scheduled jobs.
  */
@@ -444,6 +476,7 @@ module.exports = {
   triggerPostEndLearning,
   runPostEndFinalization,
   triggerManualFinalization,
+  refreshAfterEndStopCorrection,
   refreshStopMatchAfterCorrection,
   stopMatchInputsChanged,
   timezoneUpdateAfterAgencyChange,

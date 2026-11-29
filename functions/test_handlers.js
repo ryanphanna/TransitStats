@@ -2224,3 +2224,212 @@ test('SETTINGS AGENCY writes with set(merge) so it works when the profile doc do
   assert.equal(writes[0].name, 'profiles');
   assert.equal(calls.sendSmsReply.length, 2);
 });
+
+// RYN-840: stop typo check at START and END, and applying the suggestion.
+const ROUTE_509_STOPS = [
+  { id: 'stop_dan_leckie', stopCode: '13367', stopName: 'Queens Quay W / Dan Leckie Way', aliases: ['Queens Quay West at Dan Leckie Way West Side'], source: 'manual', hubId: null },
+  { id: 'stop_rees', stopCode: '15331', stopName: 'Queens Quay West at Rees St', aliases: [], source: 'gtfs' },
+  { id: 'stop_fleet_bathurst', stopCode: '10210', stopName: 'Fleet St at Bathurst St', aliases: [], source: 'gtfs' },
+  { id: 'stop_union', stopCode: '10935', stopName: 'Union Station', aliases: [], source: 'verified' },
+];
+
+function loadStopTypoHandlers({ activeTrip = null, dbModule = {}, habit = null } = {}) {
+  return loadHandlers({
+    dbModule: {
+      lookupStop: async () => null,
+      getRouteStops: async (agency, route) => (agency === 'TTC' && route === '509' ? ROUTE_509_STOPS : []),
+      getActiveTrip: async () => activeTrip,
+      ...dbModule,
+    },
+    ...(habit ? { habit } : {}),
+  });
+}
+
+test('handleTripLog: a misspelled boarding stop starts the trip as typed and asks "Did you mean"', async () => {
+  const { handlers, calls, restore } = loadStopTypoHandlers();
+  try {
+    await handlers.handleTripLog('+14165550840', { userId: 'u840' }, 'Queens Quay / Dan Leslie', '509', null, 'TTC');
+  } finally { restore(); }
+
+  assert.equal(calls.createTrip.length, 1);
+  assert.equal(calls.createTrip[0].startStopName, 'Queens Quay / Dan Leslie', 'the typed stop is kept until the rider says 1');
+  assert.equal(calls.createTrip[0].stop_matched, false);
+  assert.equal(calls.createTrip[0].stopTypoQuestion, true);
+  const state = calls.setPendingState.find(s => s.type === 'confirm_stop_typo');
+  assert.equal(state.field, 'start');
+  assert.equal(state.tripId, 'trip_1');
+  assert.equal(state.typedStop, 'Queens Quay / Dan Leslie');
+  assert.equal(state.stop.stopCode, '13367');
+  const reply = calls.sendSmsReply[0].message;
+  assert.match(reply, /^Started 509 from Queens Quay \/ Dan Leslie\.\n\nDid you mean Queens Quay W \/ Dan Leckie Way\? Reply 1 to use it\./);
+  assert.doesNotMatch(reply, /END 1/);
+});
+
+test('handleTripLog: no stop question when nothing on the route is close, or the stop matched', async () => {
+  for (const opts of [{ stop: 'Bloor / Yonge', lookup: null }, { stop: 'Union Station', lookup: ROUTE_509_STOPS[3] }]) {
+    const { handlers, calls, restore } = loadStopTypoHandlers({ dbModule: { lookupStop: async () => opts.lookup } });
+    try {
+      await handlers.handleTripLog('+14165550840', { userId: 'u840' }, opts.stop, '509', null, 'TTC');
+    } finally { restore(); }
+    assert.equal(calls.createTrip.length, 1);
+    assert.ok(!calls.setPendingState.some(s => s.type === 'confirm_stop_typo'), opts.stop);
+    assert.doesNotMatch(calls.sendSmsReply[0].message, /Did you mean/);
+    assert.equal(calls.createTrip[0].stopTypoQuestion, undefined);
+  }
+});
+
+function activeTrip509(extra = {}) {
+  return {
+    id: 'trip_509',
+    userId: 'u840',
+    route: '509',
+    direction: null,
+    agency: 'TTC',
+    startStopName: 'Union Station',
+    startStopCode: '10935',
+    startTime: { toDate: () => new Date(Date.now() - 12 * 60000) },
+    stop_matched: true,
+    ...extra,
+  };
+}
+
+test('handleEndTrip: a misspelled end stop ends the trip as typed and asks "Did you mean"', async () => {
+  const { handlers, calls, restore } = loadStopTypoHandlers({ activeTrip: activeTrip509() });
+  try {
+    await handlers.handleEndTrip('+14165550840', { userId: 'u840' }, 'Queens Quay / Dan Leslie');
+  } finally { restore(); }
+
+  const end = calls.docUpdates[0];
+  assert.equal(end.endStopName, 'Queens Quay / Dan Leslie');
+  assert.equal(end.stop_matched, false);
+  const state = calls.setPendingState.find(s => s.type === 'confirm_stop_typo');
+  assert.equal(state.field, 'end');
+  assert.equal(state.tripId, 'trip_509');
+  assert.equal(state.stop.stopName, 'Queens Quay W / Dan Leckie Way');
+  const reply = calls.sendSmsReply[0].message;
+  assert.match(reply, /^Ended 509 at Queens Quay \/ Dan Leslie .*\n\nDid you mean Queens Quay W \/ Dan Leckie Way\? Reply 1 to use it\.\n\nReply NOTES/s);
+});
+
+test('handleEndTrip: no stop question for an unrelated end stop', async () => {
+  const { handlers, calls, restore } = loadStopTypoHandlers({ activeTrip: activeTrip509() });
+  try {
+    await handlers.handleEndTrip('+14165550840', { userId: 'u840' }, 'Bloor / Yonge');
+  } finally { restore(); }
+  assert.ok(!calls.setPendingState.some(s => s.type === 'confirm_stop_typo'));
+  assert.doesNotMatch(calls.sendSmsReply[0].message, /Did you mean/);
+});
+
+test('handleEndTrip: END 1 after a stop typo question at START never picks the unshown end-stop list', async () => {
+  const { handlers, calls, restore } = endTripWithStoredGuesses(
+    [{ stop: 'College Station', confidence: 90, version: '3.6.0' }],
+    { stopTypoQuestion: true },
+  );
+  try {
+    await handlers.handleEndTrip('+14165550015', { userId: 'u13' }, '1');
+  } finally { restore(); }
+  assert.notEqual(calls.docUpdates[0].endStopName, 'College Station');
+});
+
+/** A small Firestore stand-in holding one trip and its predictionStats. */
+function stopTypoDb(trip, stats = []) {
+  const writes = { updates: [], adds: [], deletes: [] };
+  const db = {
+    collection: (name) => ({
+      doc: (id) => ({
+        get: async () => (name === 'trips' && id === trip.id
+          ? { exists: true, id, data: () => ({ ...trip }) }
+          : { exists: false, data: () => ({}) }),
+        update: async (data) => { writes.updates.push({ name, id, data }); },
+        set: async () => {},
+        delete: async () => { writes.deletes.push({ name, id }); },
+      }),
+      add: async (data) => { writes.adds.push({ name, data }); },
+      where: (_field, _op, value) => ({
+        get: async () => ({
+          docs: (name === 'predictionStats' ? stats.filter(s => s.tripId === value) : [])
+            .map(s => ({ data: () => s, ref: { name, id: s.id } })),
+        }),
+      }),
+    }),
+    batch: () => {
+      const ops = [];
+      return {
+        delete: (ref) => ops.push(ref),
+        update: () => {},
+        commit: async () => { ops.forEach(ref => writes.deletes.push({ name: ref.name, id: ref.id })); },
+      };
+    },
+  };
+  return { db, writes };
+}
+
+const DAN_LECKIE = { stopCode: '13367', stopName: 'Queens Quay W / Dan Leckie Way', id: 'stop_dan_leckie', source: 'manual', hubId: null };
+
+test('applyStopSuggestion END: sets the stop, recomputes stop_matched, re-grades and rebuilds habits', async () => {
+  const trip = activeTrip509({
+    endStopName: 'Queens Quay / Dan Leslie', endStopCode: null, endTime: new Date(), duration: 12, stop_matched: false,
+    endStopPrediction: { stop: 'Queens Quay W / Dan Leckie Way', confidence: 80 },
+    backgroundFinalizedAt: new Date(),
+  });
+  const { db, writes } = stopTypoDb(trip, [
+    { id: 'ps_old', tripId: 'trip_509', userId: 'u840', endStopActual: 'Queens Quay / Dan Leslie', endStopHit: false },
+  ]);
+  let rebuilds = 0;
+  const { handlers, calls, restore } = loadStopTypoHandlers({
+    dbModule: {
+      db,
+      lookupStopCheck: async (code, name) => (name === 'Union Station' ? { status: 'found', stop: {} } : { status: 'notFound', stop: null }),
+    },
+    habit: { HabitEngine: { rebuild: async () => { rebuilds++; }, load: async () => null, match: () => null, VERSION: '2.0.0' } },
+  });
+  try {
+    await handlers.applyStopSuggestion('+14165550840', { userId: 'u840' }, {
+      type: 'confirm_stop_typo', tripId: 'trip_509', field: 'end', typedStop: 'Queens Quay / Dan Leslie', stop: DAN_LECKIE,
+    });
+  } finally { restore(); }
+
+  const tripUpdate = writes.updates.find(u => u.name === 'trips');
+  assert.deepEqual(tripUpdate.data, {
+    endStopCode: '13367',
+    endStopName: 'Queens Quay W / Dan Leckie Way',
+    endHubId: null,
+    endStopTypoFrom: 'Queens Quay / Dan Leslie',
+    stop_matched: true,
+  });
+  assert.deepEqual(writes.deletes, [{ name: 'predictionStats', id: 'ps_old' }], 'the grade against the typed stop is replaced');
+  const regrade = writes.adds.find(a => a.name === 'predictionStats');
+  assert.equal(regrade.data.endStopActual, 'Queens Quay W / Dan Leckie Way');
+  assert.equal(rebuilds, 1);
+  assert.equal(calls.sendSmsReply[0].message, 'End stop set to Queens Quay W / Dan Leckie Way.');
+});
+
+test('applyStopSuggestion START: sets the boarding stop and marks it matched', async () => {
+  const trip = activeTrip509({ startStopName: 'Queens Quay / Dan Leslie', startStopCode: null, stop_matched: false, stopTypoQuestion: true });
+  const { db, writes } = stopTypoDb(trip);
+  const { handlers, calls, restore } = loadStopTypoHandlers({ dbModule: { db } });
+  try {
+    await handlers.applyStopSuggestion('+14165550840', { userId: 'u840' }, {
+      type: 'confirm_stop_typo', tripId: 'trip_509', field: 'start', typedStop: 'Queens Quay / Dan Leslie', stop: DAN_LECKIE,
+    });
+  } finally { restore(); }
+
+  const tripUpdate = writes.updates.find(u => u.name === 'trips');
+  assert.equal(tripUpdate.data.startStopCode, '13367');
+  assert.equal(tripUpdate.data.startStopName, 'Queens Quay W / Dan Leckie Way');
+  assert.equal(tripUpdate.data.stop_matched, true);
+  assert.equal(tripUpdate.data.startStopTypoFrom, 'Queens Quay / Dan Leslie');
+  assert.ok(!writes.adds.some(a => a.name === 'predictionStats'), 'nothing to re-grade before the trip ends');
+  assert.match(calls.sendSmsReply[0].message, /^Stop set to Queens Quay W \/ Dan Leckie Way\./);
+});
+
+test('applyStopSuggestion: a trip that is gone or belongs to someone else is never touched', async () => {
+  const { db, writes } = stopTypoDb(activeTrip509({ userId: 'someone_else' }));
+  const { handlers, calls, restore } = loadStopTypoHandlers({ dbModule: { db } });
+  try {
+    await handlers.applyStopSuggestion('+14165550840', { userId: 'u840' }, {
+      type: 'confirm_stop_typo', tripId: 'trip_509', field: 'end', stop: DAN_LECKIE,
+    });
+  } finally { restore(); }
+  assert.equal(writes.updates.length, 0);
+  assert.match(calls.sendSmsReply[0].message, /expired/);
+});

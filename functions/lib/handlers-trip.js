@@ -18,6 +18,8 @@ const {
   getRecentCompletedTrips,
   getStopsLibrary,
   getRoutesAtStop,
+  getRouteStops,
+  lookupStopCheck,
   FieldValue,
   Timestamp,
 } = require('./db');
@@ -49,6 +51,7 @@ const { parseStopInput } = require('./parsing');
 const { PREDICTION_HISTORY_LIMIT } = require('./constants');
 const { buildEndStopContext } = require('./endstop-context');
 const { suggestRouteCorrection } = require('./route-typo');
+const { suggestStopCorrection, countRidesAtStop } = require('./stop-typo');
 const {
   requestEngine,
   replyDefaultAgency,
@@ -101,6 +104,59 @@ async function determineStaleness(db, userId, activeTrip) {
 }
 
 
+
+/**
+ * Stop typo check (RYN-840): the closest stop on the trip's route to a texted stop that matched
+ * nothing, or null. The rider's history is only read when two stops are spelled about equally
+ * close (and only once): the trips already loaded at START, one history read at END.
+ * Never throws: a failed check just means no suggestion.
+ */
+async function findStopSuggestion({ typed, agency, route, userId, history = null, traceId = null }) {
+  if (!typed || !agency || !route || /^\d+$/.test(String(typed).trim())) return null;
+  try {
+    const candidates = await getRouteStops(agency, route);
+    if (!candidates || candidates.length === 0) return null;
+    let historyPromise = null;
+    const historyRides = async (stop) => {
+      if (!historyPromise) {
+        historyPromise = history
+          ? Promise.resolve(history)
+          : getRecentCompletedTrips(userId, PREDICTION_HISTORY_LIMIT).catch(() => []);
+      }
+      return countRidesAtStop(await historyPromise, stop, { route, agency });
+    };
+    const result = await suggestStopCorrection({ typed, candidates, historyRides });
+    if (!result) return null;
+    logger.info('Stop typo suggestion', {
+      typed, suggested: result.stop.stopName, score: result.score, byHistory: result.byHistory, traceId,
+    }, traceId);
+    const s = result.stop;
+    return {
+      stopCode: s.stopCode || null,
+      stopName: s.stopName,
+      id: s.id || null,
+      source: s.source || null,
+      hubId: s.hubId || null,
+    };
+  } catch (err) {
+    console.error('Stop typo check failed', err.message);
+    return null;
+  }
+}
+
+/** The pending question for a stop typo suggestion; "1" applies it (dispatcher-pending.js). */
+function stopTypoState({ tripId, field, typedStop, stop, route, direction, agency }) {
+  return {
+    type: 'confirm_stop_typo',
+    tripId,
+    field,
+    typedStop,
+    stop,
+    route: route || null,
+    direction: direction || null,
+    agency: agency || null,
+  };
+}
 
 /** The trip-started reply. The trip is saved either way, so a failed send is only logged. */
 function replyAfterTripCreated(phoneNumber, body, options) {
@@ -215,6 +271,7 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
   let isAdmin = false;
   let defaultAgency = null;
   let routeSuggestion = null;
+  let startHistory = null;
   // Predictions read the owner's history, so an unconfirmed number skips them.
   if (!unconfirmed) try {
     const [history, stopsLibrary, profile, networkGraph, habits, adminStatus, experimentalIntelligence] = await Promise.all([
@@ -227,6 +284,7 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
       isExperimentalIntelligenceEnabled(user.email),
     ]);
     const engine = requestEngine(stopsLibrary, networkGraph);
+    startHistory = history;
     isAdmin = adminStatus;
     defaultAgency = replyDefaultAgency(profile, history, resolvedAgency);
     const { eligibility, mlEndStopReady, mlReady } = await getMlReadiness(
@@ -296,6 +354,15 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
   }
   if (!routeSuggestion) teachStop();
 
+  // Stop typo check (RYN-840): a typed stop name that matched nothing may be autocorrect. The
+  // trip starts with what was typed either way; one question at a time, so not alongside the
+  // route question. An unconfirmed number gets no history-based help, so no question either.
+  const stopSuggestion = (!unconfirmed && !stopMatched && !routeSuggestion && parsedStop.stopName)
+    ? await findStopSuggestion({
+      typed: parsedStop.stopName, agency: resolvedAgency, route, userId: user.userId, history: startHistory, traceId,
+    })
+    : null;
+
   let tripId;
   try {
     tripId = await createTrip({
@@ -316,6 +383,8 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
       needs_review: !isValidRoute(route) || null,
       // The route-typo question replaced the end-stop list, so END 1/2/3 must not pick from it.
       ...(routeSuggestion ? { routeTypoQuestion: true } : {}),
+      // Likewise for the stop typo question ("Reply 1 to use it").
+      ...(stopSuggestion ? { stopTypoQuestion: true } : {}),
     });
   } catch (err) {
     console.error('createTrip failed', err.message, err.stack);
@@ -348,6 +417,19 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
     );
     typoReply += await getAchievementNote(user.userId);
     await replyAfterTripCreated(phoneNumber, typoReply);
+    return;
+  }
+
+  if (stopSuggestion && tripId) {
+    // The trip is saved with the typed stop; "1" switches it to the suggested one. The end-stop
+    // list is left out (it was guessed from the typed stop, and its END 1 would read like "1").
+    await setPendingState(phoneNumber, stopTypoState({
+      tripId, field: 'start', typedStop: parsedStop.stopName, stop: stopSuggestion, route, direction, agency: resolvedAgency,
+    }));
+    let stopTypoReply = text.tripStarted(routeDisplay, finalStopDisplay, agencySuffix(resolvedAgency, defaultAgency)) +
+      text.stopTypoQuestion(stopSuggestion.stopName) + getPredictionPrompt(null);
+    stopTypoReply += await getAchievementNote(user.userId);
+    await replyAfterTripCreated(phoneNumber, stopTypoReply);
     return;
   }
 
@@ -514,7 +596,7 @@ async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification 
   // A habit trip listed the usual end stop first; getShownEndStopChoices rebuilds that exact list.
   if (/^[123]$/.test((endStopInput || '').trim())) {
     const shown = getShownEndStopChoices(activeTrip.endStopPredictions, activeTrip.habitPrediction);
-    if (endIsAdmin && shown?.length && !activeTrip.routeTypoQuestion) {
+    if (endIsAdmin && shown?.length && !activeTrip.routeTypoQuestion && !activeTrip.stopTypoQuestion) {
       const idx = parseInt(endStopInput.trim(), 10) - 1;
       const predicted = shown[idx];
       if (predicted) endStopInput = predicted.stop;
@@ -592,16 +674,28 @@ async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification 
   // The handler below only computes the minimal data needed for the immediate SMS reply.
   const { journeyNote } = await finalization.computeJourneyLink(activeTrip, prevTrip, startTime);
 
-  const [anomalyNote, nextLegNote] = await Promise.all([
+  const [anomalyNote, nextLegNote, endStopSuggestion] = await Promise.all([
     finalization.detectAnomaly(activeTrip, endStopNameFinal, duration, agency),
     finalization.getNextLegSuggestion(activeTrip, endStopNameFinal, agency, journeyNote),
+    // Stop typo check (RYN-840): the trip has ended with what was typed; "1" switches it.
+    (!endStopData && parsedEndStop.stopName)
+      ? findStopSuggestion({ typed: parsedEndStop.stopName, agency, route: tripRoute, userId: user.userId, traceId })
+      : null,
   ]);
+
+  if (endStopSuggestion) {
+    await setPendingState(phoneNumber, stopTypoState({
+      tripId: activeTrip.id, field: 'end', typedStop: parsedEndStop.stopName, stop: endStopSuggestion,
+      route: tripRoute, direction: tripDirection, agency,
+    }));
+  }
+  const stopTypoNote = endStopSuggestion ? text.stopTypoQuestion(endStopSuggestion.stopName) : '';
 
   await sendSmsReply(
     phoneNumber,
     text.tripEnded(
       routeDisplay, endStopDisplay, agencySuffix(agency, endDefaultAgency), duration,
-      `${journeyNote}${anomalyNote}${nextLegNote}`
+      `${journeyNote}${anomalyNote}${nextLegNote}${stopTypoNote}`
     )
   );
 
@@ -617,6 +711,63 @@ async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification 
       console.error(`${i === 0 ? 'recomputeAndUpdatePrimaryAgency' : 'checkMlTasks'} failed:`, r.reason?.message);
     }
   });
+}
+
+/**
+ * "1" to a stop typo question (RYN-840): put the suggested stop on the trip.
+ *
+ * START: the trip is still running, so this is the same update as picking a stop from the
+ * stop-choice list (code, name, hub, stop_matched true), plus the route taught to the stop and
+ * V4/V5 filled now that the stop is known.
+ * END: the trip has already ended, and the background finalization (onTripFinalized) may have
+ * graded its predictions and rebuilt habits with the typed stop. stop_matched is recomputed with
+ * the same read-only check the correction trigger uses (left to that trigger if the check
+ * errors), and finalization.refreshAfterEndStopCorrection re-grades and rebuilds the habits.
+ */
+async function applyStopSuggestion(phoneNumber, user, state, traceId = null) {
+  const stop = state?.stop;
+  if (!state?.tripId || !stop?.stopName) return;
+  const ref = db.collection('trips').doc(state.tripId);
+  const snap = await ref.get();
+  const trip = snap.exists ? { id: snap.id, ...snap.data() } : null;
+  if (!trip || trip.userId !== user.userId) {
+    await sendSmsReply(phoneNumber, text.CHOICE_EXPIRED);
+    return;
+  }
+
+  if (state.field === 'start') {
+    await ref.update({
+      startStopCode: stop.stopCode || null,
+      startStopName: stop.stopName,
+      startHubId: stop.hubId || null,
+      stop_matched: true,
+      startStopTypoFrom: state.typedStop || null,
+      stopTypoQuestion: FieldValue.delete(),
+    });
+    teachStopRoute(db, FieldValue, stop.id, stop.source, trip.route);
+    if (isPhoneConfirmed(user)) {
+      // Required here, not at the top: handlers-intelligence requires this file.
+      require('./handlers-intelligence').fillPredictions(
+        user, trip.id, stop.stopName, trip.route, trip.direction, trip.agency, traceId
+      ).catch(() => {});
+    }
+    await sendSmsReply(phoneNumber, text.stopSet(stop.stopName));
+    return;
+  }
+
+  const update = {
+    endStopCode: stop.stopCode || null,
+    endStopName: stop.stopName,
+    endHubId: stop.hubId || null,
+    endStopTypoFrom: state.typedStop || null,
+  };
+  const startCheck = await lookupStopCheck(
+    trip.startStopCode, trip.startStopName || trip.startStop, trip.agency, trip.route, trip.direction
+  );
+  if (startCheck.status !== 'error') update.stop_matched = startCheck.status === 'found';
+  await ref.update(update);
+  await finalization.refreshAfterEndStopCorrection({ ...trip, ...update }, user);
+  await sendSmsReply(phoneNumber, text.endStopSet(stop.stopName));
 }
 
 /**
@@ -696,5 +847,6 @@ module.exports = {
   handleTripLog,
   handleConfirmStart,
   handleEndTrip,
+  applyStopSuggestion,
   recomputeAndUpdatePrimaryAgency,
 };

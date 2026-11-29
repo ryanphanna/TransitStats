@@ -43,6 +43,8 @@ const SAMPLES = {
   stopSet: [['King St West']],
   routeTypoPrompt: [['51', 'Spadina Station', '', ['510', '51']]],
   routeSet: [['510']],
+  stopTypoQuestion: [['Queens Quay W / Dan Leckie Way']],
+  endStopSet: [['Queens Quay W / Dan Leckie Way']],
   newTripCancelled: [['501 Queen', 'Union Station']],
   activeSavedNewCancelled: [['501 Queen', 'Union Station']],
   confirmStartReminder: [['504 King']],

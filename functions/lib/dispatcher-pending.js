@@ -191,6 +191,28 @@ function createPendingHandlers({
     return false;
   }
 
+  /**
+   * Stop typo question (RYN-840): "Did you mean X? Reply 1 to use it." The trip already started
+   * or ended with the typed stop; only a bare "1" switches it (handlers.applyStopSuggestion).
+   * Anything else keeps what was typed and is handled normally, like the route question.
+   * DISCARD cancels a trip whose start was questioned; after END there is nothing to cancel.
+   */
+  async function handleConfirmStopTypoState(phoneNumber, body, upperBody, state, traceId = null, user = null) {
+    const trace = traceId || generateTraceId();
+    if (numberedChoice(stripChoicePunctuation(body), [state.stop], { strict: true })) {
+      if (user) {
+        await clearPendingState(phoneNumber);
+        await handlers.applyStopSuggestion(phoneNumber, user, state, trace);
+      }
+      return true;
+    }
+
+    if (upperBody === 'DISCARD' && state.field === 'start') return cancelPending(phoneNumber, state.tripId);
+
+    await clearPendingState(phoneNumber);
+    return false;
+  }
+
   async function handleMmsStopNeededState(phoneNumber, body, upperBody, state, traceId = null, user = null) {
     const trace = traceId || generateTraceId();
     if (upperBody === 'DISCARD') return cancelPending(phoneNumber);
@@ -302,6 +324,7 @@ function createPendingHandlers({
       confirm_agency: () => handleConfirmAgencyState(phoneNumber, body, upperBody, state, trace, user),
       confirm_stop: () => handleConfirmStopState(phoneNumber, body, upperBody, state, trace, user),
       confirm_route: () => handleConfirmRouteState(phoneNumber, body, upperBody, state, trace, user),
+      confirm_stop_typo: () => handleConfirmStopTypoState(phoneNumber, body, upperBody, state, trace, user),
       mms_stop_needed: () => handleMmsStopNeededState(phoneNumber, body, upperBody, state, trace, user),
       confirm_mms_route: () => handleConfirmMmsRouteState(phoneNumber, body, upperBody, state, trace, user),
       confirm_start: () => handleConfirmStartState(phoneNumber, upperBody, state, trace, user),

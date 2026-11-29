@@ -269,6 +269,61 @@ async function getRoutesAtStop(stopCode, agency) {
   }
 }
 
+/**
+ * Stops served by a route (RYN-840): library stops of the agency whose `routes` list it (from the
+ * shared stops cache, no extra read), stops whose stopRoutes doc lists it (one small query), and
+ * the route's topology stations. Shaped like lookupStop results ({ id, stopCode, stopName,
+ * aliases, hubId, source }). A branch ("510A") also counts stops listed under its base route.
+ * Returns [] on any error, so a failed read only means no suggestion.
+ */
+async function getRouteStops(agency, route) {
+  if (!agency || !route) return [];
+  try {
+    const routeKey = _normalizeRouteKey(route);
+    const baseKey = routeKey.replace(/^(\d+)[a-z]+$/, '$1');
+    const servesRoute = routes => (routes || []).some(r => {
+      const key = _normalizeRouteKey(r);
+      return key === routeKey || key === baseKey;
+    });
+    const labels = new Set(agencyLabelVariants(agency));
+    const inAgency = data => (data.agencies || []).some(label => labels.has(label)) || labels.has(data.agency);
+    const toStop = (id, data) => ({
+      id, ...data, stopCode: data.code || null, stopName: data.name, aliases: data.aliases || [],
+    });
+
+    const { records } = await _loadStopsCache();
+    const found = new Map();
+    for (const { id, data } of records) {
+      if (data?.name && inAgency(data) && servesRoute(data.routes)) found.set(id, toStop(id, data));
+    }
+
+    const routeValues = [...new Set([route.toString(), route.toString().toUpperCase(), baseKey])];
+    const snap = await db.collection('stopRoutes').where('routes', 'array-contains-any', routeValues).get();
+    const prefixes = [...labels].map(label => `${label}_`.replace(/[^a-zA-Z0-9_-]/g, '_'));
+    const codes = new Set();
+    snap.docs.forEach(doc => {
+      if (prefixes.some(prefix => doc.id.startsWith(prefix))) codes.add(String(doc.data().stopCode || doc.id.slice(doc.id.indexOf('_') + 1)));
+    });
+    if (codes.size > 0) {
+      for (const { id, data } of records) {
+        if (!found.has(id) && data?.name && data.code && codes.has(String(data.code)) && inAgency(data)) {
+          found.set(id, toStop(id, data));
+        }
+      }
+    }
+
+    const line = _topologyLine(route, agency);
+    const named = new Set([...found.values()].map(s => stopNameKey(s.stopName)));
+    for (const canon of line?.stops || []) {
+      if (!named.has(stopNameKey(canon))) found.set(`topology:${canon}`, _topologyStop(canon, agency, route, line));
+    }
+    return [...found.values()];
+  } catch (err) {
+    console.error('getRouteStops failed:', err.message);
+    return [];
+  }
+}
+
 // The whole stops collection (~1,100 docs) is read at most about once an hour per instance and
 // shared by every caller (#345): reading it on every trip start and end pushed the texting
 // function past its memory limit. Concurrent callers share one in-flight read. The cache holds
@@ -529,6 +584,7 @@ module.exports = {
   lookupStopCheck,
   findMatchingStops,
   getRoutesAtStop,
+  getRouteStops,
   getStopsLibrary,
   invalidateStopsLibrary,
   resetStopsLibraryForTests,

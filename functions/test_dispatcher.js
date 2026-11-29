@@ -539,6 +539,87 @@ test('dispatcher: confirm_route DISCARD cancels the started trip', async () => {
   assert.equal(calls.sendSmsReply[0].message, 'Trip cancelled.');
 });
 
+// RYN-840: "Did you mean <stop>? Reply 1 to use it."
+function stopTypoState(overrides = {}) {
+  return {
+    type: 'confirm_stop_typo',
+    tripId: 'trip_stop_typo',
+    field: 'end',
+    typedStop: 'Queens Quay / Dan Leslie',
+    stop: { stopCode: '13367', stopName: 'Queens Quay W / Dan Leckie Way', id: 'stop_dan_leckie', source: 'manual', hubId: null },
+    route: '509',
+    direction: null,
+    agency: 'TTC',
+    ...overrides,
+  };
+}
+
+function stopTypoHarness(state) {
+  const applied = [];
+  const harness = buildHarness({
+    user: { userId: 'u_stop_typo' },
+    pendingState: state,
+    parseEndTripResult: { isEnd: true, stop: 'Union Station', notes: null },
+    handlers: { applyStopSuggestion: async (phone, user, s) => { applied.push({ phone, user, state: s }); } },
+  });
+  return { ...harness, applied };
+}
+
+test('dispatcher: confirm_stop_typo "1" applies the suggested stop, for START and END', async () => {
+  for (const field of ['start', 'end']) {
+    const { dispatch, calls, applied } = stopTypoHarness(stopTypoState({ field }));
+    await dispatch('+14165550840', ' 1. ', `SM_STOP_TYPO_1_${field}`);
+    assert.equal(calls.clearPendingState, 1);
+    assert.equal(applied.length, 1, field);
+    assert.equal(applied[0].state.field, field);
+    assert.equal(applied[0].state.stop.stopCode, '13367');
+    assert.equal(calls.handleTripLog, 0, 'no trip is started');
+    assert.equal(calls.handleEndTrip, 0);
+  }
+});
+
+test('dispatcher: ignoring confirm_stop_typo keeps the typed stop and handles the text normally', async () => {
+  const { dispatch, calls, applied } = stopTypoHarness(stopTypoState({ field: 'start' }));
+  await dispatch('+14165550840', 'END Union Station', 'SM_STOP_TYPO_END');
+  assert.equal(applied.length, 0);
+  assert.equal(calls.clearPendingState, 1, 'the question is dropped');
+  assert.equal(calls.handleEndTrip, 1, 'END reaches handleEndTrip');
+  assert.equal(calls.dbUpdates.filter(u => u.collection === 'trips').length, 0);
+});
+
+test('dispatcher: confirm_stop_typo only takes a bare 1', async () => {
+  for (const body of ['2', '1 King']) {
+    const { dispatch, applied } = stopTypoHarness(stopTypoState());
+    await dispatch('+14165550840', body, `SM_STOP_TYPO_${body}`);
+    assert.equal(applied.length, 0, body);
+  }
+});
+
+test('dispatcher: DISCARD on a START stop question cancels the trip; after END it does not delete it', async () => {
+  const start = stopTypoHarness(stopTypoState({ field: 'start' }));
+  await start.dispatch('+14165550840', 'DISCARD', 'SM_STOP_TYPO_DISCARD_START');
+  assert.deepEqual(start.calls.dbDeletes, [{ collection: 'trips', id: 'trip_stop_typo' }]);
+
+  const end = stopTypoHarness(stopTypoState({ field: 'end' }));
+  await end.dispatch('+14165550840', 'DISCARD', 'SM_STOP_TYPO_DISCARD_END');
+  assert.deepEqual(end.calls.dbDeletes, []);
+  assert.equal(end.calls.handleDiscard, 1, 'DISCARD is handled as usual');
+});
+
+test('dispatcher: "1" to the other numbered prompts never applies a stop suggestion', async () => {
+  const others = [
+    { type: 'confirm_agency', agencyOptions: ['GO', 'TTC'], stopInput: 'Union', route: '509', direction: null, options: {} },
+    { type: 'confirm_stop', tripId: 'trip_x', stopCandidates: [{ stopCode: '161', stopName: 'Bathurst / King' }, { stopCode: '162', stopName: 'Bathurst / King' }], route: '511', agency: 'TTC' },
+    { type: 'confirm_route', tripId: 'trip_x', routeOptions: ['510', '51'], textedRoute: '51', agency: 'TTC' },
+    { type: 'confirm_mms_route', routeCandidates: [{ route: '509', agency: 'TTC' }, { route: '510', agency: 'TTC' }], stopInput: 'Union' },
+  ];
+  for (const state of others) {
+    const { dispatch, applied } = stopTypoHarness(state);
+    await dispatch('+14165550840', '1', `SM_OTHER_${state.type}`);
+    assert.equal(applied.length, 0, state.type);
+  }
+});
+
 test('dispatcher: confirm_stop "1" clears state and updates trip', async () => {
   const stopCandidates = [
     { stopCode: '161', stopName: 'Bathurst / King', routes: ['511'], direction: null },

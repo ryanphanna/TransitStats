@@ -33,6 +33,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Texting
 
+- **A misspelled stop gets a suggestion.** If a stop you text when starting or ending a trip doesn't match, you're asked whether you meant the closest stop on your route (often it's phone autocorrect); reply 1 to use it. When two stops are spelled about as close, the one you ride more on that route is suggested.
 - **Texting a note after a trip always attaches it.** Notes were refused when the last trip's stops hadn't been matched to a known stop.
 - **"Nord", "Sud", "Est" and "Ouest" are read as directions.** "Sud" used to be saved as a transit agency, which left the trip's stops unmatched and passed the made-up agency on to the next trips.
 - **FORGOT and "start over" no longer count as a finished trip.** The unfinished trip was being graded as a wrong prediction and checked for transfers, which skewed accuracy.

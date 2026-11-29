@@ -18,6 +18,7 @@ const {
   handleTripLog,
   handleConfirmStart,
   handleEndTrip,
+  applyStopSuggestion,
 } = require('./handlers-trip');
 
 const finalization = require('./finalization');
@@ -46,6 +47,7 @@ module.exports = {
   handleTripLog,
   handleConfirmStart,
   handleEndTrip,
+  applyStopSuggestion,
   handleQuery,
   handleStatsCommand,
   handleJourneyLink,

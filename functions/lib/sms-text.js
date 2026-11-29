@@ -276,6 +276,15 @@ function routeSet(routeDisplay) {
   return `Route set to ${routeDisplay}.\n\nEND [stop] to finish. FORGOT if you forgot to end.`;
 }
 
+/** Added to a start or end reply when the typed stop matched nothing but one on the route is close. */
+function stopTypoQuestion(stopName) {
+  return `\n\nDid you mean ${stopName}? Reply 1 to use it.`;
+}
+
+function endStopSet(stopName) {
+  return `End stop set to ${stopName}.`;
+}
+
 // --- Pending prompts (dispatcher.js) ---
 
 const TRIP_CANCELLED = 'Trip cancelled.';
@@ -493,6 +502,8 @@ module.exports = {
   stopSet,
   routeTypoPrompt,
   routeSet,
+  stopTypoQuestion,
+  endStopSet,
   // Pending prompts
   TRIP_CANCELLED,
   CHOICE_EXPIRED,
