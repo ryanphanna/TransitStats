@@ -1,13 +1,15 @@
+// Agencies the rider has trips with come first (most trips first); the rest follow A-Z.
 function normalizeOptions(options = []) {
     const seen = new Set();
     return options
         .map(option => {
             if (typeof option === 'string') {
-                return { value: option.trim(), label: option.trim() };
+                return { value: option.trim(), label: option.trim(), count: 0 };
             }
             return {
                 value: String(option?.value || '').trim(),
                 label: String(option?.label || option?.value || '').trim(),
+                count: Number(option?.count) > 0 ? Number(option.count) : 0,
             };
         })
         .filter(option => option.value && option.label)
@@ -17,7 +19,7 @@ function normalizeOptions(options = []) {
             seen.add(key);
             return true;
         })
-        .sort((a, b) => a.label.localeCompare(b.label));
+        .sort((a, b) => (b.count - a.count) || a.label.localeCompare(b.label));
 }
 
 function matches(option, query) {

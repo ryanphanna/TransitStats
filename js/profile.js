@@ -1,7 +1,7 @@
 import { db, auth, serverTimestamp } from './firebase.js';
 import { UI } from './ui-utils.js';
 import { Identity } from './identity.js';
-import { tripAgency } from './shared/trip-stats.js';
+import { tripAgency, tripsByAgency } from './shared/trip-stats.js';
 import { canonicalAgency } from './shared/agency-aliases.js';
 import { setupProfileListeners } from './profile-settings-ui.js';
 import { initializeIdentityPicker, updateUsernameDisplay } from './profile-identity.js';
@@ -118,13 +118,18 @@ export const Profile = {
      */
     setAgenciesFromTrips(trips = []) {
         const optionsByValue = new Map(BUILT_IN_AGENCY_OPTIONS.map(option => [option.value, option]));
+        const tripCounts = new Map(tripsByAgency(trips).counts);
         trips.forEach(trip => {
             // Canonical names, so spelling variants of one agency list once.
             const value = tripAgency(trip);
             if (!value || optionsByValue.has(value)) return;
             optionsByValue.set(value, { value, label: displayAgencyName(value) });
         });
-        this.agencyOptions = [...optionsByValue.values()];
+        // Trip counts let the picker list the rider's own agencies first.
+        this.agencyOptions = [...optionsByValue.values()].map(option => ({
+            ...option,
+            count: tripCounts.get(option.value) || 0,
+        }));
         this.agencies = this.agencyOptions.map(option => option.label);
         this.syncAgencyOptions();
     },
@@ -135,7 +140,7 @@ export const Profile = {
 
         const optionsByValue = new Map(this.agencyOptions.map(option => [option.value, option]));
         const defaultValue = getConfiguredAgency(this.data || {});
-        const options = [...optionsByValue.values()].sort((a, b) => a.label.localeCompare(b.label));
+        const options = [...optionsByValue.values()];
         const automatic = this.data?.defaultAgencyMode === 'automatic' || !defaultValue;
         const agencyDisplay = document.getElementById('settings-agency-display');
         // The options hold canonical names; a default saved under another
