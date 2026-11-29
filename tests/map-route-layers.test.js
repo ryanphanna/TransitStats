@@ -112,7 +112,7 @@ describe('MapRouteViews', () => {
             setView: vi.fn(),
         };
         MapEngine.layers.markers = markers;
-        Object.assign(MapRouteViews, { view: 'stops', _control: null, _buttons: [], _tripLines: null, _tripLinesRequest: null, _ridden: null, _riddenRequest: null, _networkDrawn: null, _corridors: null });
+        Object.assign(MapRouteViews, { view: 'stops', _control: null, _buttons: [], _tripLines: null, _tripLinesRequest: null, _ridden: null, _riddenRequest: null, _networkDrawn: null, _corridorCaches: { trips: null, ridden: null }, _clean: { trips: false, ridden: false } });
     });
 
     it('opens on the stop map, unchanged, without fetching routes', () => {
@@ -148,7 +148,7 @@ describe('MapRouteViews', () => {
         expect(document.querySelector('.map-view-legend')).toBeNull();
     });
 
-    it('fits Routes ridden to its lines once per switch, clear of the hero card, and holds the stop map fit meanwhile', async () => {
+    it('fits Routes ridden to its lines once when the page opens on it, clear of the hero card, and holds the stop map fit meanwhile', async () => {
         const network = [{ type: 'Feature', __agency: 'TTC', properties: { routeShortName: '510' }, geometry: { type: 'LineString', coordinates: [[-79.4, 43.6], [-79.3, 43.7]] } }];
         atlasRoutes.loadAgencyRouteList.mockResolvedValue([{ routeShortName: '510' }]);
         atlasRoutes.loadAgencyRouteShapes.mockResolvedValue(network);
@@ -170,11 +170,43 @@ describe('MapRouteViews', () => {
         expect(MapEngine.map.fitBounds).toHaveBeenCalledTimes(1);
         expect(L.geoJSON.mock.calls.length).toBe(drawn);
 
-        // Leaving and coming back fits again.
+        // Switching views never moves the map: no new fit, no view restore.
         document.querySelector('[data-map-view="stops"]').click();
         expect(MapEngine.autoFitSuspended).toBe(false);
         document.querySelector('[data-map-view="ridden"]').click();
-        expect(MapEngine.map.fitBounds).toHaveBeenCalledTimes(2);
+        expect(MapEngine.map.fitBounds).toHaveBeenCalledTimes(1);
+        expect(MapEngine.map.setView).not.toHaveBeenCalled();
+    });
+
+    it('switching back and forth reuses each view\'s drawn lines instead of rebuilding them', async () => {
+        const network = [{ type: 'Feature', __agency: 'TTC', properties: { routeShortName: '510' }, geometry: { type: 'LineString', coordinates: [[-79.4, 43.6], [-79.3, 43.7]] } }];
+        atlasRoutes.loadAgencyRouteList.mockResolvedValue([{ routeShortName: '510' }]);
+        atlasRoutes.loadAgencyRouteShapes.mockResolvedValue(network);
+        atlasRoutes.loadAtlasRoutes.mockResolvedValue(network);
+        L.geoJSON = vi.fn(() => ({ addTo() { return this; }, getBounds: () => ({ isValid: () => true }) }));
+        const endpoints = vi.fn(() => []);
+        MapEngine.getTripEndpointLocations = endpoints;
+        MapEngine.map.fitBounds = vi.fn();
+        MapEngine._isFirstLoad = false;
+        MapEngine._deferInitialView = false;
+        const tripsNow = trips;
+
+        MapRouteViews.init({ getTrips: () => tripsNow, initialView: 'ridden' });
+        await vi.waitFor(() => expect(document.querySelector('.map-view-caption').classList.contains('hidden')).toBe(false));
+        document.querySelector('[data-map-view="trips"]').click();
+        await vi.waitFor(() => expect(atlasRoutes.loadAtlasRoutes).toHaveBeenCalled());
+        await vi.waitFor(() => expect(document.querySelector('.map-view-count strong').textContent).toBe('0'));
+
+        const work = () => [endpoints.mock.calls.length, L.geoJSON.mock.calls.length, atlasRoutes.loadAtlasRoutes.mock.calls.length, atlasRoutes.loadAgencyRouteShapes.mock.calls.length];
+        const before = work();
+        const fits = MapEngine.map.fitBounds.mock.calls.length;
+        for (const view of ['ridden', 'trips', 'stops', 'trips', 'ridden', 'stops', 'ridden']) {
+            document.querySelector(`[data-map-view="${view}"]`).click();
+        }
+        expect(work()).toEqual(before);
+        expect(MapEngine.map.setView).not.toHaveBeenCalled();
+        expect(MapEngine.map.fitBounds).toHaveBeenCalledTimes(fits);
+        expect(document.querySelector('.map-view-count').textContent).toMatch(/\/ 1 TTC route/);
     });
 });
 

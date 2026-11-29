@@ -120,7 +120,13 @@ export const MapRouteViews = {
     _count: null,
     _status: null,
     _caption: null,
-    _corridorLayer: null,
+    // Each route view keeps its own drawn lines; switching only adds/removes them.
+    _corridorLayers: { trips: null, ridden: null },
+    _corridorCaches: { trips: null, ridden: null },
+    _clean: { trips: false, ridden: false }, // drawn and unchanged since
+    _cleanTrips: { trips: null, ridden: null }, // the trips array each was drawn from
+    _captions: { trips: {}, ridden: {} },
+    _networkBounds: null,
     _networkLayer: null,
     _tripLines: null, // { signature, features } once loaded
     _tripLinesRequest: null, // { signature, promise }
@@ -131,19 +137,22 @@ export const MapRouteViews = {
     // The route view still owed its one fit since it was opened:
     // { view, done: null | 'corridors' | 'network', center, zoom }.
     _fit: null,
-    _stopsViewport: null,
 
     /** Adds the Views switch to the dashboard map and opens `initialView`. */
     init({ getTrips, initialView = 'stops' } = {}) {
         if (!MapEngine.map || this._control) return;
         this._getTrips = typeof getTrips === 'function' ? getTrips : () => MapEngine.trips || [];
         this._networkLayer = L.layerGroup();
-        this._corridorLayer = L.layerGroup();
+        this._corridorLayers = { trips: L.layerGroup(), ridden: L.layerGroup() };
+        this._corridorCaches = { trips: null, ridden: null };
+        this._clean = { trips: false, ridden: false };
+        this._cleanTrips = { trips: null, ridden: null };
+        this._captions = { trips: {}, ridden: {} };
         // One canvas for every route line: hundreds of shapes as SVG paths
         // made panning and zooming lag.
         this._renderer = typeof L.canvas === 'function' ? L.canvas({ padding: 0.5 }) : undefined;
         this._addControl();
-        this.setView(initialView, { updateUrl: false });
+        this.setView(initialView, { updateUrl: false, fit: true });
     },
 
     _addControl() {
@@ -178,11 +187,10 @@ export const MapRouteViews = {
         this._control = control;
     },
 
-    setView(view, { updateUrl = true } = {}) {
+    setView(view, { updateUrl = true, fit = false } = {}) {
         const next = MAP_VIEWS.some(option => option.id === view) ? view : 'stops';
         const map = MapEngine.map;
         if (!map) return;
-        const previous = this.view;
         this.view = next;
 
         this._buttons.forEach(button => {
@@ -199,45 +207,47 @@ export const MapRouteViews = {
             history.replaceState(history.state, '', location.pathname + (query ? `?${query}` : '') + location.hash);
         }
 
-        // Corridors belong to one view; the grey network stays built (drawn once
-        // per agency) and is only taken off the map outside Routes ridden.
-        if (next !== previous) this._clearCorridors();
+        // Each view's lines are built once and kept; a switch only takes layers
+        // on and off the map and never moves it. The one fit is when the page
+        // opens straight into a route view.
+        this._fit = fit && next !== 'stops' ? { view: next, done: null } : null;
+        if (!fit) MapEngine._isFirstLoad = false;
         if (next !== 'ridden') this._networkLayer.remove();
         MapEngine.autoFitSuspended = next !== 'stops';
 
         if (next === 'stops') {
-            this._fit = null;
-            this._corridorLayer.remove();
+            this._corridorLayers.trips.remove();
+            this._corridorLayers.ridden.remove();
             MapEngine.layers.markers?.addTo(map);
             this._setCaption({});
-            if (MapEngine._isFirstLoad && !MapEngine._deferInitialView) {
-                // Opened straight into a route view: the stop map never fitted, so fit it now.
-                MapEngine.renderMarkers();
-            } else if (previous !== 'stops' && this._stopsViewport) {
-                // Return to where the stop map was before a route view moved it.
-                map.setView(this._stopsViewport.center, this._stopsViewport.zoom, { animate: false });
-            }
             return;
         }
 
         // Opening a view again retries a load that failed before.
         if (next === 'trips') this._tripLinesFailed = null;
         if (next === 'ridden') this._riddenFailed = null;
-        if (previous === 'stops') {
-            this._stopsViewport = { center: map.getCenter(), zoom: map.getZoom() };
-        }
-        // Each switch into a route view fits the map once, when its lines are drawn.
-        if (next !== previous || !this._fit) this._fit = { view: next, done: null };
         // Route views replace the stop map; markers would bury the route colour.
         MapEngine.layers.markers?.remove();
+        const other = next === 'trips' ? 'ridden' : 'trips';
+        this._corridorLayers[other].remove();
         if (next === 'ridden') this._networkLayer.addTo(map);
-        this._corridorLayer.addTo(map);
-        this.refresh();
+        this._corridorLayers[next].addTo(map);
+
+        // Nothing changed since this view was drawn: show it as it was, no rebuild.
+        const stillGood = this._clean[next]
+            && this._cleanTrips[next] === this._getTrips()
+            && (next !== 'ridden' || this._networkDrawn?.grey === networkGrey());
+        if (stillGood) {
+            this._setCaption(this._captions[next]);
+            return;
+        }
+        this._renderOpenView();
     },
 
-    _clearCorridors() {
-        this._corridorLayer.clearLayers();
-        this._corridors = null;
+    _clearCorridors(view) {
+        this._corridorLayers[view].clearLayers();
+        this._corridorCaches[view] = null;
+        this._clean[view] = false;
     },
 
     _clearNetwork() {
@@ -250,11 +260,19 @@ export const MapRouteViews = {
      * stops change). Lines whose inputs haven't changed are left as drawn.
      */
     refresh() {
+        // The data may have changed: the view not on screen redraws when next opened.
+        this._clean = { trips: false, ridden: false };
+        this._renderOpenView();
+    },
+
+    _renderOpenView() {
         if (this.view === 'trips') this._renderTripLines();
         else if (this.view === 'ridden') this._renderRidden();
     },
 
-    _setCaption({ count = null, status = '' } = {}) {
+    _setCaption(caption = {}) {
+        const { count = null, status = '' } = caption;
+        if (this._captions[this.view]) this._captions[this.view] = caption;
         if (!this._caption) return;
         this._count.replaceChildren();
         if (count) {
@@ -274,7 +292,7 @@ export const MapRouteViews = {
         const trips = this._getTrips() || [];
         const signature = tripRouteSignature(trips);
         if (!signature) {
-            this._clearCorridors();
+            this._clearCorridors('trips');
             this._setCaption(describeMapView({ view: 'trips', state: 'empty' }));
             return;
         }
@@ -288,10 +306,12 @@ export const MapRouteViews = {
             if (!this._tripLines) return;
         }
 
-        const clipped = this._drawCorridors(trips, this._tripLines.features);
+        const clipped = this._drawCorridors('trips', trips, this._tripLines.features);
         const values = [...clipped.values()];
         const complete = values.filter(corridor => !corridor.estimated).reduce((total, corridor) => total + corridor.count, 0);
         this._setCaption(describeMapView({ view: 'trips', state: 'ready', counts: { complete } }));
+        this._clean.trips = true;
+        this._cleanTrips.trips = trips;
         this._fitView('trips', clipped);
     },
 
@@ -320,13 +340,13 @@ export const MapRouteViews = {
         const agency = pickRiddenAgency(trips);
         if (!agency) {
             this._clearNetwork();
-            this._clearCorridors();
+            this._clearCorridors('ridden');
             this._setCaption(describeMapView({ view: 'ridden', state: 'empty' }));
             return;
         }
         if (this._ridden?.agency !== agency) {
             this._clearNetwork();
-            this._clearCorridors();
+            this._clearCorridors('ridden');
             if (this._riddenFailed === agency) {
                 this._setCaption(describeMapView({ view: 'ridden', state: 'error', agency }));
                 return;
@@ -357,13 +377,15 @@ export const MapRouteViews = {
         const agencyTrips = trips
             .filter(trip => tripAgency(trip) === agency)
             .map(trip => ({ ...trip, agency }));
-        const clipped = this._drawCorridors(agencyTrips, ridden.features, { emphasis: true });
+        const clipped = this._drawCorridors('ridden', agencyTrips, ridden.features, { emphasis: true });
         this._setCaption(describeMapView({
             view: 'ridden',
             state: 'ready',
             agency,
             counts: countRiddenRoutes(ridden.routes, trips, agency),
         }));
+        this._clean.ridden = true;
+        this._cleanTrips.ridden = trips;
 
         this._fitView('ridden', clipped, ridden.features);
     },
@@ -393,19 +415,19 @@ export const MapRouteViews = {
      * this often; when the trips' endpoints and the shapes are unchanged the
      * drawn lines are kept as they are instead of being clipped and redrawn.
      */
-    _drawCorridors(trips, features, { emphasis = false } = {}) {
+    _drawCorridors(view, trips, features, { emphasis = false } = {}) {
         const endpoints = MapEngine.getTripEndpointLocations(trips);
         const signature = endpoints.map(({ trip, boarding, exiting }) => [
             trip.id || '', trip.agency || '', trip.route || '', trip.startStopCode || '', trip.endStopCode || '',
             boarding?.location?.lat, boarding?.location?.lng, exiting?.location?.lat, exiting?.location?.lng,
             exiting?.estimated === true ? exiting.label || '~' : '',
         ].join('|')).join('\n');
-        const cached = this._corridors;
+        const cached = this._corridorCaches[view];
         if (cached && cached.features === features && cached.emphasis === emphasis && cached.signature === signature) {
             return cached.clipped;
         }
 
-        this._corridorLayer.clearLayers();
+        this._corridorLayers[view].clearLayers();
         // Shapes per agency + route, looked up once instead of scanning every shape per trip.
         const indexes = new Map(features.map((feature, index) => [feature, index]));
         const candidatesFor = new Map();
@@ -458,9 +480,9 @@ export const MapRouteViews = {
                 lineJoin: 'round',
             });
             layer.bindPopup(buildCorridorPopup(corridor));
-            layer.addTo(this._corridorLayer);
+            layer.addTo(this._corridorLayers[view]);
         });
-        this._corridors = { features, emphasis, signature, clipped };
+        this._corridorCaches[view] = { features, emphasis, signature, clipped };
         return clipped;
     },
 
@@ -485,7 +507,10 @@ export const MapRouteViews = {
         if (this._fitToCorridors(clipped, options)) {
             fit.done = 'corridors';
         } else if (!fit.done && networkFeatures?.length) {
-            const bounds = L.geoJSON({ type: 'FeatureCollection', features: networkFeatures }).getBounds();
+            if (this._networkBounds?.features !== networkFeatures) {
+                this._networkBounds = { features: networkFeatures, bounds: L.geoJSON({ type: 'FeatureCollection', features: networkFeatures }).getBounds() };
+            }
+            const { bounds } = this._networkBounds;
             if (!bounds.isValid()) return;
             map.fitBounds(bounds, { padding: [60, 60], animate: false, ...options });
             fit.done = 'network';
