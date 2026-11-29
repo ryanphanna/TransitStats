@@ -94,12 +94,3 @@ export function getMapStopMode(profile = {}, fallback = 'boarding') {
         ? 'exiting'
         : (fallback === 'exiting' ? 'exiting' : 'boarding');
 }
-
-// Marks the matching Boarding/Exiting button active in the Map stops toggle.
-export function setMapStopToggle(group, mode) {
-    group?.querySelectorAll('[data-map-stop-mode]').forEach(button => {
-        const on = button.dataset.mapStopMode === mode;
-        button.classList.toggle('active', on);
-        button.setAttribute('aria-pressed', String(on));
-    });
-}

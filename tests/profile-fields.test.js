@@ -4,9 +4,9 @@ import {
     formatPhoneNumber,
     getConfiguredAgency,
     getMapStopMode,
-    setMapStopToggle,
     isEmojiUsername,
 } from '../js/profile-fields.js';
+import { setMapStopToggle } from '../js/settings/preferences.js';
 
 describe('profile field helpers', () => {
     it('formats North American phone numbers for account settings', () => {

@@ -2,7 +2,7 @@
 // Confirm) that reuses the PRESTO importer's stepper look.
 import { Auth } from '../auth.js';
 import { UI } from '../ui-utils.js';
-import { downloadMyData } from './data-export.js';
+import { downloadMyData } from '../shared/data-export.js';
 
 const STEP_LABELS = ['What’s deleted', 'Confirm'];
 const DELETED_ITEMS = ['Your trips', 'Imported rides', 'Your profile', 'Phone link', 'Public page'];

@@ -1,5 +1,5 @@
 import { Auth } from '../auth.js';
-import { openSettingsPanel } from './settings-panel.js';
+import { openSettingsPanel } from '../settings/panel.js';
 import { refreshIcons } from './icons.js';
 
 /**

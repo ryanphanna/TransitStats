@@ -1,61 +1,16 @@
+// Settings → Account: email (and linking one), password reset, phone link,
+// data download and account deletion.
 import { auth, db } from '../firebase.js';
 import { Auth } from '../auth.js';
-import { Profile } from '../profile.js';
 import { UI } from '../ui-utils.js';
-import { ModalManager } from './modal-engine.js';
-import { refreshIcons } from './icons.js';
-import { initPrestoImporter } from '../presto-importer.js';
-import { downloadMyData } from './data-export.js';
-import { armTwoTap, initDeleteAccountFlow } from './delete-account-flow.js';
-import { createTurnstileClient } from './turnstile.js';
 import { normalizePhone } from '../phone-fields.js';
+import { linkedPhoneDisplay } from '../profile-fields.js';
+import { downloadMyData } from '../shared/data-export.js';
+import { createTurnstileClient } from '../shared/turnstile.js';
+import { armTwoTap, initDeleteAccountFlow } from './delete-account-flow.js';
 
-export { armTwoTap };
-
-const TABS = [
-    { id: 'account', label: 'Account' },
-    { id: 'profile', label: 'Profile' },
-    { id: 'preferences', label: 'Preferences' },
-    { id: 'plan', label: 'Plan', adminOnly: true },
-    { id: 'import', label: 'Import' },
-];
-
-// The Plan tab is admin-only; set once the account is known.
-let viewerIsAdmin = false;
-
-// Old tab names (links, other pages) open the tab their settings moved to.
-const TAB_ALIASES = { sharing: 'profile', map: 'preferences' };
-
-export function setViewerIsAdmin(isAdmin) {
-    viewerIsAdmin = !!isAdmin;
-    document.querySelectorAll('.settings-panel-tab').forEach(tab => {
-        const config = TABS.find(t => t.id === tab.dataset.settingsTab);
-        if (config?.adminOnly) tab.classList.toggle('hidden', !viewerIsAdmin);
-    });
-}
-
-export function resolveSettingsTab(tabId) {
-    const id = TAB_ALIASES[tabId] || tabId;
-    return TABS.some(tab => tab.id === id && (!tab.adminOnly || viewerIsAdmin)) ? id : TABS[0].id;
-}
-
-let injected = false;
-let initialized = false;
-
-export function panelMarkup() {
+export function accountPaneMarkup() {
     return `
-        <div id="modal-settings" class="modal modal-settings hidden">
-            <div class="modal-header">
-                <h2>Settings</h2>
-                <button class="btn-close" data-close-modal><i data-lucide="x"></i></button>
-            </div>
-            <div class="settings-panel-body">
-                <nav class="settings-panel-nav">
-                    ${TABS.map((tab, index) => `
-                        <button type="button" class="settings-panel-tab ${index === 0 ? 'active' : ''} ${tab.adminOnly ? 'hidden' : ''}" data-settings-tab="${tab.id}">${tab.label}</button>
-                    `).join('')}
-                </nav>
-                <div class="settings-panel-content">
                     <div class="settings-panel-pane active" data-settings-pane="account">
                         <div id="delete-account-flow" class="hidden"></div>
                         <div id="account-settings-group" class="settings-group">
@@ -130,162 +85,34 @@ export function panelMarkup() {
                                 </div>
                             </div>
                         </div>
-                    </div>
-
-                    <div id="public-profile-settings" class="settings-panel-pane settings-public-profile-group" data-settings-pane="profile">
-                        <div id="sharing-settings" class="settings-group">
-                            <div class="settings-row">
-                                <div class="settings-label-group">
-                                    <span class="settings-main-label">First name</span><span class="settings-hint text-xxs text-muted">Shown on your public profile</span>
-                                    <div class="settings-name-value-row">
-                                        <span id="settings-name-display" class="settings-main-label settings-account-value">Not set</span>
-                                        <input type="text" id="settings-name" class="minimal-input hidden" placeholder="First name" maxlength="30" autocomplete="given-name">
-                                        <button id="btn-change-name" class="btn btn-link settings-text-action" title="Change first name">Change</button>
-                                        <button id="btn-save-name" class="btn btn-link settings-text-action hidden" title="Save first name">Save</button>
-                                    </div>
-                                </div>
-                            </div>
-                            <div id="settings-sharing-content">
-                                <div id="emoji-popover" class="emoji-popover hidden">
-                                    <div class="emoji-grid"></div>
-                                </div>
-                                <div class="settings-section-heading">Public page</div>
-                                <div class="settings-row">
-                                    <div class="settings-label-group">
-                                        <span class="settings-main-label">Show my page</span>
-                                        <span class="settings-sub-label">Allow others to view your shared stats page</span>
-                                    </div>
-                                    <input type="checkbox" id="settings-public-profile" aria-label="Show my page: allow others to view your shared stats page">
-                                </div>
-                                <div class="settings-row settings-identity-row">
-                                    <span class="settings-main-label">Emoji link</span>
-                                    <div id="emoji-identity-picker" class="emoji-picker-container">
-                                        <div class="emoji-slots">
-                                            <div class="emoji-slot" data-index="0">❓</div>
-                                            <div class="emoji-slot" data-index="1">❓</div>
-                                            <div class="emoji-slot" data-index="2">❓</div>
-                                        </div>
-                                        <button id="btn-save-identity" class="btn btn-sm btn-primary">Save identity</button>
-                                    </div>
-                                    <span id="settings-identity-help" class="settings-sub-label">Choose carefully — this identity can’t be changed later.</span>
-                                    <div id="settings-username-display" class="settings-main-label settings-account-value text-xxs text-muted"></div>
-                                    <div id="settings-public-link" class="settings-profile-link-slot hidden"></div>
-                                </div>
-                                <div id="settings-admin-username" class="settings-row settings-admin-username-row hidden">
-                                    <div class="settings-label-group">
-                                        <span class="settings-main-label">Custom link</span>
-                                        <div class="settings-custom-username-value-row">
-                                            <span id="settings-custom-username-display" class="settings-main-label settings-account-value">Not set</span>
-                                            <button id="btn-change-custom-username" class="btn btn-link settings-text-action">Change</button>
-                                        </div>
-                                        <div id="settings-custom-link" class="settings-profile-link-slot hidden"></div>
-                                    </div>
-                                    <div id="settings-custom-username-editor" class="settings-custom-username-editor hidden">
-                                        <input id="settings-custom-username" class="minimal-input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. r" aria-label="Custom link">
-                                        <button id="btn-save-custom-username" class="btn btn-link settings-text-action">Save</button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="settings-panel-pane" data-settings-pane="preferences">
-                        <div class="settings-group">
-                            <div class="settings-row settings-row-stacked">
-                                <div class="settings-label-group">
-                                    <span class="settings-main-label">Map stops</span>
-                                    <span class="settings-sub-label">Choose boarding or exiting stops</span>
-                                </div>
-                                <div id="settings-map-stop-mode" class="settings-tile-group" role="group" aria-label="Map stops">
-                                    <button type="button" class="settings-tile active" data-map-stop-mode="boarding" aria-pressed="true">Boarding</button>
-                                    <button type="button" class="settings-tile" data-map-stop-mode="exiting" aria-pressed="false">Exiting</button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="settings-panel-pane" data-settings-pane="plan">
-                        <div class="settings-group">
-                            <div class="settings-row">
-                                <div class="settings-label-group">
-                                    <span class="settings-main-label">Plan</span>
-                                    <span id="settings-plan" class="settings-main-label settings-account-value text-xs">—</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="settings-panel-pane" data-settings-pane="import">
-                        <div id="presto-import-group" class="settings-group"></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    `;
+                    </div>`;
 }
 
-function showTab(requested) {
-    const tabId = resolveSettingsTab(requested);
-    document.querySelectorAll('.settings-panel-tab').forEach(tab => {
-        tab.classList.toggle('active', tab.dataset.settingsTab === tabId);
-    });
-    document.querySelectorAll('.settings-panel-pane').forEach(pane => {
-        pane.classList.toggle('active', pane.dataset.settingsPane === tabId);
-    });
+// Fills the Email and Phone rows from the loaded profile.
+export function syncAccountRows(profile, email) {
+    const emailEl = document.getElementById('settings-email');
+    const phoneEl = document.getElementById('settings-phone');
+
+    if (emailEl) emailEl.textContent = email || auth.currentUser?.email || '—';
+    if (phoneEl) phoneEl.textContent = linkedPhoneDisplay(profile.phone, profile.data);
 }
 
-function injectPanel() {
-    if (injected) return;
-    injected = true;
-    document.body.insertAdjacentHTML('beforeend', panelMarkup());
-    refreshIcons();
-
-    document.querySelectorAll('.settings-panel-tab').forEach(tab => {
-        tab.addEventListener('click', () => showTab(tab.dataset.settingsTab));
-    });
+export function setupAccountSettings({ user, isAdmin, profile }) {
+    setupEmailLink(user);
+    setupPasswordReset(user);
+    setupPhoneLink(user, profile);
+    setupDownloadData(user);
+    setupDeleteAccount({ isAdmin, user });
 }
 
-// Pages other than dashboard/routes don't call requireAuth() (the
-// public profile page only checks Firebase auth state directly), so window.currentUser
-// and window.isAdmin aren't guaranteed to be set. Reuse them when present;
-// otherwise resolve isAdmin the same way requireAuth() does.
-async function resolveAuthContext() {
-    if (window.currentUser) {
-        return { user: window.currentUser, isAdmin: !!window.isAdmin };
-    }
-    const user = auth.currentUser;
-    if (!user) return null;
-    const verification = await Auth.checkWhitelist(user.email || null, user.uid);
-    return { user, isAdmin: !!verification.isAdmin };
-}
-
-async function initPanelData() {
-    if (initialized) return;
-    const context = await resolveAuthContext();
-    if (!context) return;
-    initialized = true;
-
-    const { user, isAdmin } = context;
-    setViewerIsAdmin(isAdmin);
-    await Profile.load(user);
-    await Profile.init();
-
-    // Admins already get every premium perk (see hasPremiumAccess on the
-    // backend), so the plan shown here reflects what the account actually
-    // gets, not just the raw isPremium flag.
-    const planEl = document.getElementById('settings-plan');
-    if (planEl) planEl.textContent = isAdmin ? 'Admin' : (Profile.data?.isPremium ? 'Premium' : 'Free');
-
-    // PRESTO import is open to every signed-in (invited) user.
-    initPrestoImporter({ user });
-
-    // Phone-only accounts have no email in Firebase at all, so the password
-    // row (which only makes sense once there's an email/password to reset)
-    // stays hidden until one is linked. Linking uses the same Firebase
-    // 'password' provider as email-link sign-in, so the account is then
-    // reachable — as the same account — from either the homepage phone flow
-    // or an email sign-in (e.g. on /import) instead of creating a second,
-    // disconnected one.
+// Phone-only accounts have no email in Firebase at all, so the password
+// row (which only makes sense once there's an email/password to reset)
+// stays hidden until one is linked. Linking uses the same Firebase
+// 'password' provider as email-link sign-in, so the account is then
+// reachable — as the same account — from either the homepage phone flow
+// or an email sign-in (e.g. on /import) instead of creating a second,
+// disconnected one.
+function setupEmailLink(user) {
     const emailEl = document.getElementById('settings-email');
     const passwordRow = document.querySelector('.settings-password-row');
     const linkButton = document.getElementById('btn-link-email');
@@ -334,7 +161,9 @@ async function initPanelData() {
             saveLinkButton.textContent = 'Link account';
         }
     });
+}
 
+function setupPasswordReset(user) {
     document.getElementById('btn-reset-password')?.addEventListener('click', async () => {
         const button = document.getElementById('btn-reset-password');
         if (!user.email || button?.disabled) return;
@@ -350,12 +179,6 @@ async function initPanelData() {
             button.textContent = 'Reset password';
         }
     });
-
-    setupPhoneLink(user);
-    setupDownloadData(user);
-    setupDeleteAccount({ isAdmin, user });
-
-    refreshIcons();
 }
 
 function setupDeleteAccount({ isAdmin, user }) {
@@ -390,7 +213,7 @@ export function phoneRowAction({ authPhone, profile, email }) {
     return email ? 'link' : null;
 }
 
-function setupPhoneLink(user) {
+function setupPhoneLink(user, profile) {
     const linkButton = document.getElementById('btn-link-phone');
     const unlinkButton = document.getElementById('btn-unlink-phone');
     const editor = document.getElementById('link-phone-editor');
@@ -404,7 +227,7 @@ function setupPhoneLink(user) {
     let pendingPhone = null;
 
     const syncButtons = () => {
-        const action = phoneRowAction({ authPhone: Profile.phone, profile: Profile.data, email: user.email });
+        const action = phoneRowAction({ authPhone: profile.phone, profile: profile.data, email: user.email });
         const editing = !editor.classList.contains('hidden');
         linkButton.classList.toggle('hidden', action !== 'link' || editing);
         unlinkButton.classList.toggle('hidden', action !== 'unlink');
@@ -466,8 +289,8 @@ function setupPhoneLink(user) {
         verifyButton.textContent = 'Linking…';
         try {
             const result = await Auth.accountAction('link_phone_verify', { phoneNumber: pendingPhone, code });
-            Profile.data = { ...(Profile.data || {}), linkedPhoneMasked: result.linkedPhoneMasked || 'Linked' };
-            await Profile.syncUI(user.email);
+            profile.data = { ...(profile.data || {}), linkedPhoneMasked: result.linkedPhoneMasked || 'Linked' };
+            await profile.syncUI(user.email);
             resetEditor();
             UI.showNotification('Phone linked. Text a route and stop to log a trip.', 'success');
         } catch (error) {
@@ -485,8 +308,8 @@ function setupPhoneLink(user) {
             unlinkButton.textContent = 'Unlinking…';
             try {
                 await Auth.accountAction('unlink_phone');
-                if (Profile.data) delete Profile.data.linkedPhoneMasked;
-                await Profile.syncUI(user.email);
+                if (profile.data) delete profile.data.linkedPhoneMasked;
+                await profile.syncUI(user.email);
                 UI.showNotification('Phone unlinked.', 'success');
             } catch (error) {
                 UI.showNotification(error.message);
@@ -517,12 +340,4 @@ function setupDownloadData(user) {
             button.textContent = 'Download';
         }
     });
-}
-
-export async function openSettingsPanel({ tab } = {}) {
-    injectPanel();
-    ModalManager.init();
-    await initPanelData();
-    if (tab) showTab(tab);
-    ModalManager.open('modal-settings');
 }

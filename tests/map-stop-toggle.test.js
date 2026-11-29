@@ -8,8 +8,8 @@ vi.mock('../js/firebase.js', () => ({
 vi.mock('../js/presto-importer.js', () => ({ initPrestoImporter: vi.fn() }));
 vi.mock('../js/shared/icons.js', () => ({ refreshIcons: vi.fn() }));
 
-import { panelMarkup } from '../js/shared/settings-panel.js';
-import { setupProfileListeners } from '../js/profile-settings-ui.js';
+import { panelMarkup } from '../js/settings/panel.js';
+import { setupPreferences } from '../js/settings/preferences.js';
 
 describe('Map stops tiles', () => {
     it('saves the clicked mode and marks it pressed', () => {
@@ -17,7 +17,7 @@ describe('Map stops tiles', () => {
         const profile = { updateSetting: vi.fn() };
         const events = [];
         window.addEventListener('ts:map-stop-mode', e => events.push(e.detail));
-        setupProfileListeners(profile);
+        setupPreferences(profile);
 
         const [boarding, exiting] = document.querySelectorAll('#settings-map-stop-mode button');
         expect([boarding.textContent, exiting.textContent]).toEqual(['Boarding', 'Exiting']);

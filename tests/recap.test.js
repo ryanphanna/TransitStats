@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../js/firebase.js', () => ({ auth: {}, authPersistenceReady: Promise.resolve(), authPersistenceStatus: 'ok', firestorePersistenceStatus: 'ok', db: {} }));
 vi.mock('../js/auth.js', () => ({ Auth: { signOut: vi.fn() } }));
-vi.mock('../js/shared/settings-panel.js', () => ({ openSettingsPanel: vi.fn() }));
+vi.mock('../js/settings/panel.js', () => ({ openSettingsPanel: vi.fn() }));
 vi.mock('../js/shared/icons.js', () => ({ refreshIcons: vi.fn() }));
 
 import { initHeader } from '../js/shared/header.js';

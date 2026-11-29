@@ -8,7 +8,7 @@ vi.mock('../js/firebase.js', () => ({
 vi.mock('../js/presto-importer.js', () => ({ initPrestoImporter: vi.fn() }));
 vi.mock('../js/shared/icons.js', () => ({ refreshIcons: vi.fn() }));
 
-import { panelMarkup, resolveSettingsTab, setViewerIsAdmin } from '../js/shared/settings-panel.js';
+import { panelMarkup, resolveSettingsTab, setViewerIsAdmin } from '../js/settings/panel.js';
 
 function paneOf(id) {
     return document.getElementById(id)?.closest('[data-settings-pane]')?.dataset.settingsPane;

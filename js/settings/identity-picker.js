@@ -1,8 +1,8 @@
-import { db, auth, serverTimestamp } from './firebase.js';
-import { UI } from './ui-utils.js';
-import { Identity } from './identity.js';
-import { UsernameGenerator } from './username-generator.js';
-import { getEmojiUsername } from './profile-fields.js';
+import { db, auth, serverTimestamp } from '../firebase.js';
+import { UI } from '../ui-utils.js';
+import { Identity } from '../identity.js';
+import { UsernameGenerator } from '../username-generator.js';
+import { getEmojiUsername } from '../profile-fields.js';
 
 export const IDENTITY_TAKEN_MESSAGE = "That one's taken. Try another combination.";
 const IDENTITY_HELP_DEFAULT = 'Choose carefully — this identity can’t be changed later.';
@@ -21,6 +21,33 @@ function setIdentityNote(message) {
 export function updateUsernameDisplay(profile) {
     const display = document.getElementById('settings-username-display');
     if (display) display.textContent = `@${Identity.toSlug(profile.currentTriplet)}`;
+}
+
+// Locks the picker once a name is reserved and shows the current triplet.
+export function syncIdentityPicker(profile, { username, emojiUsername }) {
+    const identityRow = document.querySelector('.settings-identity-row');
+    if (username) {
+        identityRow?.classList.add('is-reserved');
+        if (emojiUsername) profile.currentTriplet = emojiUsername.split(/[-_]/);
+        const saveBtn = document.getElementById('btn-save-identity');
+        if (saveBtn) saveBtn.style.display = 'none';
+        const help = document.getElementById('settings-identity-help');
+        if (help) {
+            help.textContent = '';
+            help.classList.add('hidden');
+        }
+    } else {
+        identityRow?.classList.remove('is-reserved');
+        document.getElementById('settings-identity-help')?.classList.remove('hidden');
+    }
+
+    document.querySelectorAll('.emoji-slot').forEach((slot, i) => {
+        const key = profile.currentTriplet[i];
+        slot.textContent = Identity.LIBRARY[key] || '❓';
+        if (username) slot.style.cursor = 'default';
+    });
+
+    updateUsernameDisplay(profile);
 }
 
 export function initializeIdentityPicker(profile) {

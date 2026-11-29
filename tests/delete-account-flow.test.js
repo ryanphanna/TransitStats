@@ -11,7 +11,7 @@ vi.mock('../js/auth.js', () => ({ Auth: { deleteAccount, signOut } }));
 vi.mock('../js/ui-utils.js', () => ({ UI: { showNotification } }));
 vi.mock('../js/shared/data-export.js', () => ({ downloadMyData }));
 
-import { initDeleteAccountFlow } from '../js/shared/delete-account-flow.js';
+import { initDeleteAccountFlow } from '../js/settings/delete-account-flow.js';
 
 const q = selector => document.querySelector(selector);
 const visibleStep = () => [...document.querySelectorAll('[data-delete-screen]')]

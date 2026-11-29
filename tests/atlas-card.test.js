@@ -16,8 +16,7 @@ const dashboardHtml = fs.readFileSync(path.join(root, 'dashboard.html'), 'utf8')
 const publicHtml = fs.readFileSync(path.join(root, 'public.html'), 'utf8');
 const mainCss = fs.readFileSync(path.join(root, 'styles/main.css'), 'utf8');
 const publicJs = fs.readFileSync(path.join(root, 'js/public.js'), 'utf8');
-const profileJs = fs.readFileSync(path.join(root, 'js/profile.js'), 'utf8');
-const settingsPanelJs = fs.readFileSync(path.join(root, 'js/shared/settings-panel.js'), 'utf8');
+const profileTabJs = fs.readFileSync(path.join(root, 'js/settings/profile-tab.js'), 'utf8');
 const dashboardAtlasCss = fs.readFileSync(path.join(root, 'styles/pages/dashboard-atlas.css'), 'utf8');
 
 describe('shared Atlas card', () => {
@@ -77,12 +76,12 @@ describe('shared Atlas card', () => {
     });
 
     it('shows the custom and emoji profile links inside their own rows', () => {
-        expect(settingsPanelJs).not.toContain('Profile URLs');
-        expect(settingsPanelJs).toContain('id="settings-custom-link"');
-        expect(settingsPanelJs).toContain('id="settings-public-link"');
-        expect(settingsPanelJs).not.toContain('Admins only');
-        expect(profileJs).toContain('renderProfileLink(customLinkEl, customUsername);');
-        expect(profileJs).toContain('renderProfileLink(publicLinkEl, emojiUsername);');
+        expect(profileTabJs).not.toContain('Profile URLs');
+        expect(profileTabJs).toContain('id="settings-custom-link"');
+        expect(profileTabJs).toContain('id="settings-public-link"');
+        expect(profileTabJs).not.toContain('Admins only');
+        expect(profileTabJs).toContain('renderProfileLink(customLinkEl, customUsername);');
+        expect(profileTabJs).toContain('renderProfileLink(publicLinkEl, emojiUsername);');
     });
 
     it('keeps the public card visible with neutral placeholders while profile data loads', () => {

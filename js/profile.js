@@ -1,23 +1,14 @@
 import { db, auth, serverTimestamp } from './firebase.js';
 import { UI } from './ui-utils.js';
 import { Identity } from './identity.js';
-import { setupProfileListeners } from './profile-settings-ui.js';
-import { initializeIdentityPicker, updateUsernameDisplay } from './profile-identity.js';
-import {
-    displayAgencyName,
-    getEmojiUsername,
-    getMapStopMode,
-    hasLinkedPhone,
-    isEmojiUsername,
-    linkedPhoneDisplay,
-    setMapStopToggle,
-} from './profile-fields.js';
+import { hasLinkedPhone } from './profile-fields.js';
+import { syncSettingsUI } from './settings/sync.js';
 
 export { displayAgencyName, formatPhoneNumber } from './profile-fields.js';
 
 /**
- * TransitStats - Preference Management
- * Handles user profile settings, beta features, and agency preferences.
+ * The signed-in user's profile: loading, creating and saving it. The settings
+ * panel's controls live in js/settings/.
  */
 export const Profile = {
     data: null,
@@ -29,11 +20,6 @@ export const Profile = {
         const displayName = this.data?.displayName || user?.displayName || '';
         const emailPrefix = user?.email?.split('@')[0] || '';
         return displayName && displayName !== emailPrefix ? displayName : '';
-    },
-
-    async init() {
-        setupProfileListeners(this);
-        initializeIdentityPicker(this);
     },
 
     /** True when a phone is linked, by phone sign-in or by text. */
@@ -120,7 +106,8 @@ export const Profile = {
     },
 
     /**
-     * Update UI elements with current profile state.
+     * Update the settings controls with current profile state (see
+     * js/settings/sync.js).
      */
     async syncUI(email) {
         // If we don't have data, try to load it from the current auth state
@@ -128,128 +115,7 @@ export const Profile = {
             await this.load(auth.currentUser);
         }
 
-        const emailEl = document.getElementById('settings-email');
-        const phoneEl = document.getElementById('settings-phone');
-        const publicProfileEl = document.getElementById('settings-public-profile');
-        const publicLinkEl = document.getElementById('settings-public-link');
-        const mapStopModeEl = document.getElementById('settings-map-stop-mode');
-
-        if (emailEl) emailEl.textContent = email || auth.currentUser?.email || '—';
-        if (phoneEl) phoneEl.textContent = linkedPhoneDisplay(this.phone, this.data);
-
-        const nameEl = document.getElementById('settings-name');
-        if (nameEl) nameEl.value = this.getDisplayName();
-        const nameDisplayEl = document.getElementById('settings-name-display');
-        if (nameDisplayEl && nameEl?.classList.contains('hidden')) {
-            nameDisplayEl.textContent = this.getDisplayName() || 'Not set';
-        }
-
-
-        if (publicProfileEl) {
-            publicProfileEl.checked = !!this.data?.isPublic;
-        }
-
-        window.TransitTheme?.apply();
-
-        if (mapStopModeEl) {
-            const mode = getMapStopMode(this.data || {}, localStorage.getItem('transitstats-map-stop-mode'));
-            setMapStopToggle(mapStopModeEl, mode);
-            localStorage.setItem('transitstats-map-stop-mode', mode);
-            window.dispatchEvent(new CustomEvent('ts:map-stop-mode', { detail: mode }));
-        }
-
-        const username = this.data?.username;
-        const emojiUsername = getEmojiUsername(this.data || {});
-        const customUsername = username && !isEmojiUsername(username) ? username : '';
-        const adminUsernameEl = document.getElementById('settings-admin-username');
-        const customUsernameDisplayEl = document.getElementById('settings-custom-username-display');
-        const customUsernameInputEl = document.getElementById('settings-custom-username');
-        const customUsernameEditorEl = document.getElementById('settings-custom-username-editor');
-        const changeCustomUsernameButtonEl = document.getElementById('btn-change-custom-username');
-        if (adminUsernameEl) adminUsernameEl.classList.toggle('hidden', !window.isAdmin);
-        if (window.isAdmin) {
-            if (customUsernameDisplayEl) customUsernameDisplayEl.textContent = customUsername ? `@${customUsername}` : 'Not set';
-            if (customUsernameInputEl) customUsernameInputEl.value = customUsername;
-            customUsernameDisplayEl?.classList.remove('hidden');
-            customUsernameEditorEl?.classList.add('hidden');
-            changeCustomUsernameButtonEl?.classList.remove('hidden');
-        }
-
-        // --- Identity UI ---
-        const identityRow = document.querySelector('.settings-identity-row');
-        if (username) {
-            identityRow?.classList.add('is-reserved');
-            if (emojiUsername) this.currentTriplet = emojiUsername.split(/[-_]/);
-            const saveBtn = document.getElementById('btn-save-identity');
-            if (saveBtn) saveBtn.style.display = 'none';
-            const help = document.getElementById('settings-identity-help');
-            if (help) {
-                help.textContent = '';
-                help.classList.add('hidden');
-            }
-        } else {
-            identityRow?.classList.remove('is-reserved');
-            document.getElementById('settings-identity-help')?.classList.remove('hidden');
-        }
-        
-        document.querySelectorAll('.emoji-slot').forEach((slot, i) => {
-            const key = this.currentTriplet[i];
-            slot.textContent = Identity.LIBRARY[key] || '❓';
-            if (username) slot.style.cursor = 'default';
-        });
-
-        updateUsernameDisplay(this);
-
-        const customLinkEl = document.getElementById('settings-custom-link');
-        const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
-        const baseUrl = isLocal ? 'https://transitstats.fyi' : window.location.origin;
-        const renderProfileLink = (container, value) => {
-            if (!container) return;
-            container.innerHTML = '';
-            container.classList.toggle('hidden', !value);
-            if (!value) return;
-            const url = `${baseUrl}/user/${encodeURIComponent(value)}`;
-
-            const linkBox = document.createElement('div');
-            linkBox.className = 'public-link-box';
-
-            const link = document.createElement('a');
-            link.className = 'public-url settings-profile-url';
-            link.href = url;
-            link.target = '_blank';
-            link.rel = 'noopener';
-            link.textContent = url;
-
-            const shareButton = document.createElement('button');
-            shareButton.className = 'btn btn-link settings-text-action';
-            shareButton.textContent = navigator.share ? 'Share' : 'Copy';
-            linkBox.append(link, shareButton);
-            container.append(linkBox);
-
-            shareButton.addEventListener('click', async () => {
-                if (navigator.share) {
-                    try {
-                        await navigator.share({
-                            title: `${this.getDisplayName() || 'My'} TransitStats`,
-                            url,
-                        });
-                        return;
-                    } catch (error) {
-                        if (error?.name === 'AbortError') return;
-                    }
-                }
-
-                try {
-                    if (!navigator.clipboard?.writeText) return;
-                    await navigator.clipboard.writeText(url);
-                    UI.showNotification('Link copied.', 'success');
-                } catch {
-                    // Sharing is optional; avoid surfacing a generic failure toast.
-                }
-            });
-        };
-        renderProfileLink(customLinkEl, customUsername);
-        renderProfileLink(publicLinkEl, emojiUsername);
+        syncSettingsUI(this, email);
     },
 
     /**

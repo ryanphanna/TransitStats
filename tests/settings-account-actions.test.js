@@ -8,7 +8,9 @@ vi.mock('../js/firebase.js', () => ({
 vi.mock('../js/presto-importer.js', () => ({ initPrestoImporter: vi.fn() }));
 vi.mock('../js/shared/icons.js', () => ({ refreshIcons: vi.fn() }));
 
-import { armTwoTap, panelMarkup, phoneRowAction } from '../js/shared/settings-panel.js';
+import { panelMarkup } from '../js/settings/panel.js';
+import { phoneRowAction } from '../js/settings/account.js';
+import { armTwoTap } from '../js/settings/delete-account-flow.js';
 
 function paneOf(id) {
     return document.getElementById(id)?.closest('[data-settings-pane]')?.dataset.settingsPane;

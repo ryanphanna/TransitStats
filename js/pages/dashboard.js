@@ -13,7 +13,7 @@ import { MapEngine } from '../map-engine.js';
 import { TripController } from '../trips/TripController.js';
 import { loadAtlasStops } from '../atlas-stops.js';
 import { renderAtlasCard } from '../shared/atlas-card.js';
-import { openSettingsPanel } from '../shared/settings-panel.js';
+import { openSettingsPanel } from '../settings/panel.js';
 import { MapRouteViews, parseMapView } from '../map-route-layers.js';
 
 window.Trips = Trips;

@@ -13,7 +13,7 @@ vi.mock('../js/firebase.js', () => ({
     },
 }));
 
-import { IDENTITY_TAKEN_MESSAGE, initializeIdentityPicker, reserveUsername } from '../js/profile-identity.js';
+import { IDENTITY_TAKEN_MESSAGE, initializeIdentityPicker, reserveUsername } from '../js/settings/identity-picker.js';
 
 function page() {
     document.body.innerHTML = `
