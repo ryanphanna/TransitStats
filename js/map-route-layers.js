@@ -64,6 +64,42 @@ function formatCount(value) {
     return COUNT_FORMAT.format(Number(value) || 0);
 }
 
+function lineCoordinates(geometry) {
+    if (geometry?.type === 'LineString') return geometry.coordinates || [];
+    if (geometry?.type === 'MultiLineString') return (geometry.coordinates || []).flat();
+    return [];
+}
+
+/**
+ * The grey network only needs each street once. Atlas sends a shape per
+ * direction and service pattern (759 for the TTC); a shape whose every point
+ * lies within ~50 m of a longer shape of the same route adds nothing visible,
+ * so it is dropped. Exact and reversed duplicates go the same way.
+ */
+export function collapseCoveredShapes(features = []) {
+    const byRoute = new Map();
+    features.forEach(feature => {
+        const key = `${feature.__agency || ''}|${feature.properties?.routeShortName || feature.properties?.routeId || ''}`;
+        if (!byRoute.has(key)) byRoute.set(key, []);
+        byRoute.get(key).push(feature);
+    });
+    const cell = ([lng, lat]) => `${Math.round(lng * 2000)},${Math.round(lat * 2000)}`;
+    const kept = [];
+    byRoute.forEach(shapes => {
+        const covered = new Set();
+        shapes
+            .map(feature => ({ feature, coordinates: lineCoordinates(feature.geometry) }))
+            .sort((a, b) => b.coordinates.length - a.coordinates.length)
+            .forEach(({ feature, coordinates }) => {
+                const cells = coordinates.map(cell);
+                if (cells.length > 0 && cells.every(key => covered.has(key))) return;
+                cells.forEach(key => covered.add(key));
+                kept.push(feature);
+            });
+    });
+    return kept;
+}
+
 // The divider colour, as long as it is solid (a see-through colour would
 // stack darker where shapes overlap); dark mode's divider is see-through.
 function networkGrey() {
@@ -107,6 +143,9 @@ export const MapRouteViews = {
         this._getTrips = typeof getTrips === 'function' ? getTrips : () => MapEngine.trips || [];
         this._networkLayer = L.layerGroup();
         this._corridorLayer = L.layerGroup();
+        // One canvas for every route line: hundreds of shapes as SVG paths
+        // made panning and zooming lag.
+        this._renderer = typeof L.canvas === 'function' ? L.canvas({ padding: 0.5 }) : undefined;
         this._addControl();
         this.setView(initialView, { updateUrl: false });
     },
@@ -165,13 +204,14 @@ export const MapRouteViews = {
             history.replaceState(history.state, '', location.pathname + (query ? `?${query}` : '') + location.hash);
         }
 
-        this._corridorLayer.clearLayers();
-        this._networkLayer.clearLayers();
+        // Corridors belong to one view; the grey network stays built (drawn once
+        // per agency) and is only taken off the map outside Routes ridden.
+        if (next !== previous) this._clearCorridors();
+        if (next !== 'ridden') this._networkLayer.remove();
         MapEngine.autoFitSuspended = next !== 'stops';
 
         if (next === 'stops') {
             this._fit = null;
-            this._networkLayer.remove();
             this._corridorLayer.remove();
             MapEngine.layers.markers?.addTo(map);
             this._setCaption({});
@@ -195,12 +235,25 @@ export const MapRouteViews = {
         if (next !== previous || !this._fit) this._fit = { view: next, done: null };
         // Route views replace the stop map; markers would bury the route colour.
         MapEngine.layers.markers?.remove();
-        this._networkLayer.addTo(map);
+        if (next === 'ridden') this._networkLayer.addTo(map);
         this._corridorLayer.addTo(map);
         this.refresh();
     },
 
-    /** Redraws the open route view with the latest trips (call after trips or stops change). */
+    _clearCorridors() {
+        this._corridorLayer.clearLayers();
+        this._corridors = null;
+    },
+
+    _clearNetwork() {
+        this._networkLayer.clearLayers();
+        this._networkDrawn = null;
+    },
+
+    /**
+     * Redraws the open route view with the latest trips (call after trips or
+     * stops change). Lines whose inputs haven't changed are left as drawn.
+     */
     refresh() {
         if (this.view === 'trips') this._renderTripLines();
         else if (this.view === 'ridden') this._renderRidden();
@@ -261,7 +314,7 @@ export const MapRouteViews = {
         const trips = this._getTrips() || [];
         const signature = tripRouteSignature(trips);
         if (!signature) {
-            this._corridorLayer.clearLayers();
+            this._clearCorridors();
             this._setCaption(describeMapView({ view: 'trips', state: 'empty' }));
             return;
         }
@@ -306,14 +359,14 @@ export const MapRouteViews = {
         const trips = this._getTrips() || [];
         const agency = pickRiddenAgency(trips);
         if (!agency) {
-            this._networkLayer.clearLayers();
-            this._corridorLayer.clearLayers();
+            this._clearNetwork();
+            this._clearCorridors();
             this._setCaption(describeMapView({ view: 'ridden', state: 'empty' }));
             return;
         }
         if (this._ridden?.agency !== agency) {
-            this._networkLayer.clearLayers();
-            this._corridorLayer.clearLayers();
+            this._clearNetwork();
+            this._clearCorridors();
             if (this._riddenFailed === agency) {
                 this._setCaption(describeMapView({ view: 'ridden', state: 'error', agency }));
                 return;
@@ -324,14 +377,21 @@ export const MapRouteViews = {
         }
 
         const ridden = this._ridden;
-        this._networkLayer.clearLayers();
-        L.geoJSON({ type: 'FeatureCollection', features: ridden.features }, {
-            interactive: false,
-            // Atlas has several shapes per route (directions, days), so the grey is
-            // drawn fully opaque; see-through lines would stack darker where they overlap.
-            // Same thin width as the ridden stretches: only colour tells them apart.
-            style: { color: networkGrey(), weight: 1.5, opacity: 1 },
-        }).addTo(this._networkLayer);
+        // The grey network is drawn once per loaded agency (and theme), not on every refresh.
+        const grey = networkGrey();
+        if (this._networkDrawn?.ridden !== ridden || this._networkDrawn?.grey !== grey) {
+            this._networkLayer.clearLayers();
+            L.geoJSON({ type: 'FeatureCollection', features: collapseCoveredShapes(ridden.features) }, {
+                renderer: this._renderer,
+                interactive: false,
+                smoothFactor: 1.5,
+                // Atlas has several shapes per route (directions, days), so the grey is
+                // drawn fully opaque; see-through lines would stack darker where they overlap.
+                // Same thin width as the ridden stretches: only colour tells them apart.
+                style: { color: grey, weight: 1.5, opacity: 1 },
+            }).addTo(this._networkLayer);
+            this._networkDrawn = { ridden, grey };
+        }
 
         // Trips are compared by canonical agency so "ttc" and "TTC" both draw.
         const agencyTrips = trips
@@ -368,9 +428,35 @@ export const MapRouteViews = {
         this._riddenRequest = { agency, promise };
     },
 
+    /**
+     * Draws trips along their route shapes. Trip syncs and stop loads call
+     * this often; when the trips' endpoints and the shapes are unchanged the
+     * drawn lines are kept as they are instead of being clipped and redrawn.
+     */
     _drawCorridors(trips, features, { emphasis = false } = {}) {
         const endpoints = MapEngine.getTripEndpointLocations(trips);
+        const signature = endpoints.map(({ trip, boarding, exiting }) => [
+            trip.id || '', trip.agency || '', trip.route || '', trip.startStopCode || '', trip.endStopCode || '',
+            boarding?.location?.lat, boarding?.location?.lng, exiting?.location?.lat, exiting?.location?.lng,
+            exiting?.estimated === true ? exiting.label || '~' : '',
+        ].join('|')).join('\n');
+        const cached = this._corridors;
+        if (cached && cached.features === features && cached.emphasis === emphasis && cached.signature === signature) {
+            return cached.clipped;
+        }
+
         this._corridorLayer.clearLayers();
+        // Shapes per agency + route, looked up once instead of scanning every shape per trip.
+        const indexes = new Map(features.map((feature, index) => [feature, index]));
+        const candidatesFor = new Map();
+        const candidates = trip => {
+            const key = `${trip.agency}|${trip.route}`;
+            if (!candidatesFor.has(key)) {
+                candidatesFor.set(key, features.filter(feature => feature.__agency === trip.agency
+                    && routeMatches(feature.properties?.routeShortName || feature.properties?.routeId, trip.route)));
+            }
+            return candidatesFor.get(key);
+        };
         const clipped = new Map();
         endpoints.forEach(({ trip, boarding, exiting }) => {
             const start = boarding?.location;
@@ -379,40 +465,42 @@ export const MapRouteViews = {
             // Only admins ever get a guessed exit; it is drawn dashed and kept
             // out of the trip count so it never reads as a real ride.
             const estimated = exiting.estimated === true;
-            features
-                .filter(feature => feature.__agency === trip.agency)
-                .filter(feature => routeMatches(feature.properties?.routeShortName || feature.properties?.routeId, trip.route))
-                .map(feature => ({ feature, line: clipTripToRoute(feature, trip, start, end) }))
-                .filter(candidate => candidate.line)
-                .slice(0, 1)
-                .forEach(({ feature, line }) => {
-                    const key = [estimated ? 'estimated' : 'recorded', features.indexOf(feature), trip.startStopCode || '', trip.endStopCode || '', estimated ? exiting.label || '' : ''].join(':');
-                    const existing = clipped.get(key);
-                    if (existing) existing.count += 1;
-                    else clipped.set(key, {
-                        line,
-                        count: 1,
-                        start,
-                        end,
-                        estimated,
-                        agency: feature.__agency || trip.agency,
-                        route: feature.properties?.routeShortName || getTripRouteLabel(trip),
-                        startLabel: getTripStopLabel(trip, 'boarding', boarding),
-                        endLabel: getTripStopLabel(trip, 'exiting', exiting),
-                    });
-                });
+            let match = null;
+            for (const feature of candidates(trip)) {
+                const line = clipTripToRoute(feature, trip, start, end);
+                if (line) { match = { feature, line }; break; }
+            }
+            if (!match) return;
+            const { feature, line } = match;
+            const key = [estimated ? 'estimated' : 'recorded', indexes.get(feature), trip.startStopCode || '', trip.endStopCode || '', estimated ? exiting.label || '' : ''].join(':');
+            const existing = clipped.get(key);
+            if (existing) existing.count += 1;
+            else clipped.set(key, {
+                line,
+                count: 1,
+                start,
+                end,
+                estimated,
+                agency: feature.__agency || trip.agency,
+                route: feature.properties?.routeShortName || getTripRouteLabel(trip),
+                startLabel: getTripStopLabel(trip, 'boarding', boarding),
+                endLabel: getTripStopLabel(trip, 'exiting', exiting),
+            });
         });
         const maxCount = Math.max(1, ...[...clipped.values()].filter(item => !item.estimated).map(item => item.count));
         clipped.forEach(corridor => {
             const layer = L.polyline(corridor.line, {
                 ...getCorridorStyle(corridor.count, maxCount, { estimated: corridor.estimated, emphasis }),
+                renderer: this._renderer,
                 interactive: true,
+                smoothFactor: 1.5,
                 lineCap: 'round',
                 lineJoin: 'round',
             });
             layer.bindPopup(buildCorridorPopup(corridor));
             layer.addTo(this._corridorLayer);
         });
+        this._corridors = { features, emphasis, signature, clipped };
         return clipped;
     },
 

@@ -12,7 +12,7 @@ vi.mock('../js/atlas-routes.js', () => ({
 
 const atlasRoutes = await import('../js/atlas-routes.js');
 const { MapEngine } = await import('../js/map-engine.js');
-const { MapRouteViews, describeMapView, parseMapView } = await import('../js/map-route-layers.js');
+const { MapRouteViews, collapseCoveredShapes, describeMapView, parseMapView } = await import('../js/map-route-layers.js');
 
 // Just enough Leaflet for the control and layer bookkeeping.
 function fakeLayer() {
@@ -80,6 +80,19 @@ describe('describeMapView', () => {
     });
 });
 
+describe('collapseCoveredShapes', () => {
+    const shape = (route, coordinates) => ({ __agency: 'TTC', properties: { routeShortName: route }, geometry: { type: 'LineString', coordinates } });
+
+    it('drops duplicate, reversed and contained shapes of the same route, keeps other routes and branches', () => {
+        const main = shape('510', [[-79.40, 43.64], [-79.39, 43.645], [-79.38, 43.65]]);
+        const reversed = shape('510', [[-79.38, 43.65], [-79.39, 43.645], [-79.40, 43.64]]);
+        const shortTurn = shape('510', [[-79.40, 43.64], [-79.39, 43.645]]);
+        const branch = shape('510', [[-79.40, 43.64], [-79.41, 43.63]]);
+        const otherRoute = shape('504', [[-79.40, 43.64], [-79.39, 43.645]]);
+        expect(collapseCoveredShapes([shortTurn, main, reversed, branch, otherRoute])).toEqual([main, branch, otherRoute]);
+    });
+});
+
 describe('MapRouteViews', () => {
     let markers;
     const trips = [{ agency: 'TTC', route: '510', startStopName: 'A', endStopName: 'B', startTime: new Date('2026-01-01T12:00:00Z'), endTime: new Date('2026-01-01T12:30:00Z') }];
@@ -98,7 +111,7 @@ describe('MapRouteViews', () => {
             setView: vi.fn(),
         };
         MapEngine.layers.markers = markers;
-        Object.assign(MapRouteViews, { view: 'stops', _control: null, _buttons: [], _tripLines: null, _tripLinesRequest: null, _ridden: null, _riddenRequest: null });
+        Object.assign(MapRouteViews, { view: 'stops', _control: null, _buttons: [], _tripLines: null, _tripLinesRequest: null, _ridden: null, _riddenRequest: null, _networkDrawn: null, _corridors: null });
     });
 
     it('opens on the stop map, unchanged, without fetching routes', () => {
@@ -150,9 +163,11 @@ describe('MapRouteViews', () => {
         await vi.waitFor(() => expect(MapEngine.map.fitBounds).toHaveBeenCalledTimes(1));
         expect(MapEngine.map.fitBounds).toHaveBeenCalledWith(networkBounds, expect.objectContaining({ maxZoom: 12, padding: [60, 60] }));
 
-        // A trips refresh redraws but keeps the rider's view.
+        // A trips refresh keeps the rider's view and doesn't rebuild the grey network.
+        const drawn = L.geoJSON.mock.calls.length;
         MapRouteViews.refresh();
         expect(MapEngine.map.fitBounds).toHaveBeenCalledTimes(1);
+        expect(L.geoJSON.mock.calls.length).toBe(drawn);
 
         // Leaving and coming back fits again.
         document.querySelector('[data-map-view="stops"]').click();

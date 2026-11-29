@@ -266,8 +266,28 @@ export function addMapPointMarkers({
         if (map.__transitStatsMarkerZoomHandler) {
             map.off('zoomend', map.__transitStatsMarkerZoomHandler);
         }
-        map.__transitStatsMarkerZoomHandler = renderMarkers;
-        map.on('zoomend', renderMarkers);
+        if (map.__transitStatsMarkerShowHandler) {
+            markers.off?.('add', map.__transitStatsMarkerShowHandler);
+        }
+        // While the markers are off the map (a route view is open), don't
+        // re-cluster them on every zoom; catch up once they are shown again.
+        let staleZoom = false;
+        const onZoom = () => {
+            if (typeof map.hasLayer === 'function' && !map.hasLayer(markers)) {
+                staleZoom = true;
+                return;
+            }
+            renderMarkers();
+        };
+        const onShow = () => {
+            if (!staleZoom) return;
+            staleZoom = false;
+            renderMarkers();
+        };
+        map.__transitStatsMarkerZoomHandler = onZoom;
+        map.__transitStatsMarkerShowHandler = onShow;
+        map.on('zoomend', onZoom);
+        markers.on?.('add', onShow);
     }
 
     return renderMarkers();

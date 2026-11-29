@@ -12,6 +12,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 - **Recap is admin-only for now.** The Recap button and page are hidden from other riders.
 - **The header buttons (Recap, Profile, Settings, Log out) are slimmer** and sit closer together, so they take less room above the map.
+- **The Routes ridden and Trip lines views no longer lag when you move the map.**
 - **Trip lines and Routes ridden zoom to your lines** when you open them, clear of the side card, instead of leaving the map zoomed out so far your routes were a speck.
 - **Style updates show up right after a release** instead of up to an hour later, so new parts of the page no longer appear unstyled.
 - **The trip map is now part of your dashboard map.** A Views switch on the map picks Stops (the usual map), Trip lines (your trips drawn along their routes, darker for ones you repeat) or Routes ridden (every route of your main agency in grey, the parts you've ridden in green, with how many you've ridden). Each view says what its lines mean, and old trip map links open the dashboard.
