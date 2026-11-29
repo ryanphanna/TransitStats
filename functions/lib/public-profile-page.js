@@ -93,7 +93,8 @@ async function handlePublicProfilePage(req, res) {
 
   res.set('Content-Type', 'text/html; charset=utf-8');
   res.set('Cache-Control', 'public, max-age=60, s-maxage=60');
-  res.status(200).send(getTemplate().replace('</head>', `${metadata}${embedded}\n</head>`));
+  // A function replacer: profile text such as "$'" or "$&" must not act as a replacement pattern.
+  res.status(200).send(getTemplate().replace('</head>', () => `${metadata}${embedded}\n</head>`));
 }
 
 exports.publicProfilePage = onRequest({ concurrency: 40, maxInstances: 4 }, handlePublicProfilePage);

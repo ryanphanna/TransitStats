@@ -69,3 +69,19 @@ test('not-found and private profiles get the bare page with no data', async () =
     assert.equal(res.headers['Cache-Control'], 'no-store');
   }
 });
+
+test('replacement patterns in profile text are inserted literally, never splicing the template', async () => {
+  const displayName = "Pat $' and $& and $` and $$";
+  const data = { displayName, canonicalUsername: 'r', totalTrips: 1, routes: 1, agencies: 1, points: [] };
+  const page = loadPage({ statusCode: 200, body: data });
+  const res = mockRes();
+  await page.handlePublicProfilePage({ path: '/user/r', query: {} }, res);
+  // HTML-escaped in the preview tags, verbatim in the embedded JSON.
+  assert.ok(res.body.includes('Pat $&#39; and $&amp; and $` and $$'));
+  assert.equal(JSON.parse(embedded(res.body)).displayName, displayName);
+  // The template appears exactly once: no duplicated head, body or closing tags.
+  assert.equal(res.body.split('<title>x</title>').length, 2);
+  assert.equal(res.body.split('</head>').length, 2);
+  assert.equal(res.body.split('<body></body></html>').length, 2);
+  assert.ok(res.body.endsWith('</head><body></body></html>'));
+});
