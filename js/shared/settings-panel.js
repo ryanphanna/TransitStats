@@ -115,7 +115,7 @@ export function panelMarkup() {
                                 <div class="settings-label-group">
                                     <span class="settings-main-label">Your data</span>
                                     <div class="settings-name-value-row">
-                                        <span class="settings-sub-label">Your trips, profile and imported PRESTO rides, as a .zip (JSON and a trips spreadsheet)</span>
+                                        <span class="settings-sub-label">All your trips and settings, as a .zip</span>
                                         <button id="btn-download-data" class="btn btn-link settings-text-action" type="button">Download</button>
                                     </div>
                                 </div>
@@ -191,23 +191,6 @@ export function panelMarkup() {
 
                     <div class="settings-panel-pane" data-settings-pane="preferences">
                         <div class="settings-group">
-                            <!-- Primary agency only affects texted trips, so it shows once a phone is linked. -->
-                            <div id="settings-agency-row" class="settings-row hidden">
-                                <div class="settings-label-group">
-                                    <span class="settings-main-label">Primary agency</span>
-                                    <div class="settings-agency-value-row">
-                                        <span id="settings-agency-display" class="settings-main-label settings-account-value">Automatic</span>
-                                        <button id="btn-change-agency" class="btn btn-link settings-text-action" title="Change primary agency">Change</button>
-                                    </div>
-                                </div>
-                                <div id="settings-agency-field" class="settings-agency-field hidden">
-                                    <div class="settings-agency-search">
-                                        <i data-lucide="search" class="settings-agency-search-icon" aria-hidden="true"></i>
-                                        <input type="search" id="settings-agency" class="minimal-input settings-agency-input" autocomplete="off" placeholder="Search agencies" aria-label="Primary agency">
-                                    </div>
-                                    <button type="button" id="btn-clear-agency" class="btn btn-link settings-text-action" title="Use automatic detection">Use automatic</button>
-                                </div>
-                            </div>
                             <div class="settings-row settings-row-stacked">
                                 <div class="settings-label-group">
                                     <span class="settings-main-label">Map stops</span>
@@ -285,7 +268,6 @@ async function initPanelData() {
     const { user, isAdmin } = context;
     setViewerIsAdmin(isAdmin);
     await Profile.load(user);
-    await Profile.loadAgencies(user);
     await Profile.init();
 
     // Admins already get every premium perk (see hasPremiumAccess on the

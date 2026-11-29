@@ -3,9 +3,9 @@ function normalizeUsername(username) {
 }
 
 function getConfiguredAgency(profile = {}) {
-  const value = profile.defaultAgencyMode === 'automatic'
-    ? profile.primaryAgency
-    : profile.defaultAgency;
+  // The automatically worked-out agency always wins; a saved manual choice
+  // only fills in until the first trip finishes and the automatic one exists.
+  const value = profile.primaryAgency || profile.defaultAgency;
   return String(value || '').trim() || null;
 }
 

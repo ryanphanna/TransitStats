@@ -85,9 +85,7 @@ export function hasLinkedPhone(authPhone, profile = {}) {
 }
 
 export function getConfiguredAgency(profile = {}) {
-    const value = profile.defaultAgencyMode === 'automatic'
-        ? profile.primaryAgency
-        : profile.defaultAgency;
+    const value = profile.primaryAgency || profile.defaultAgency;
     return String(value || '').trim() || null;
 }
 

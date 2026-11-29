@@ -112,7 +112,6 @@ async function init() {
     Promise.all([Trips._readyPromise, tripsInitPromise]).then(() => {
         Stats.init();
         loadDashboardAtlasStops();
-        Profile.setAgenciesFromTrips(TripController.allTrips || []);
         refreshIcons();
     });
 

@@ -14,8 +14,9 @@ describe('profile field helpers', () => {
         expect(formatPhoneNumber('')).toBe('Not linked');
     });
 
-    it('uses automatic primary agency only when the profile is automatic', () => {
+    it('lets the automatic primary agency win over an old saved choice', () => {
         expect(getConfiguredAgency({ defaultAgencyMode: 'automatic', primaryAgency: 'TTC' })).toBe('TTC');
+        expect(getConfiguredAgency({ defaultAgencyMode: 'manual', defaultAgency: 'GO', primaryAgency: 'TTC' })).toBe('TTC');
         expect(getConfiguredAgency({ defaultAgencyMode: 'manual', defaultAgency: 'GO' })).toBe('GO');
         expect(getConfiguredAgency({ defaultAgencyMode: 'automatic' })).toBeNull();
     });

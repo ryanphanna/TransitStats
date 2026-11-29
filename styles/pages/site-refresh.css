@@ -46,10 +46,6 @@
   font-size: 0.84rem;
 }
 
-.settings-agency-field {
-  width: min(230px, 52%);
-}
-
 #view-users .container {
   max-width: 920px !important;
 }

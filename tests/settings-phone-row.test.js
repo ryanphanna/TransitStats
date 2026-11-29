@@ -21,8 +21,7 @@ import { hasLinkedPhone, linkedPhoneDisplay } from '../js/profile-fields.js';
 
 function page() {
     document.body.innerHTML = `
-        <span id="settings-phone">Loading...</span>
-        <div id="settings-agency-row"></div>`;
+        <span id="settings-phone">Loading...</span>`;
 }
 
 describe('Settings phone row', () => {
@@ -39,17 +38,15 @@ describe('Settings phone row', () => {
 
         expect(document.getElementById('settings-phone').textContent).toBe('(•••) •••-0143');
         expect(Profile.hasPhone()).toBe(true);
-        expect(document.getElementById('settings-agency-row').classList.contains('hidden')).toBe(false);
         expect(queriedCollections).not.toContain('phoneNumbers');
     });
 
-    it('says Not linked and hides the primary agency when no phone is linked', async () => {
+    it('says Not linked when no phone is linked', async () => {
         profileData = { username: 'bus-taco-panda' };
         await Profile.load({ uid: 'u1', email: 'rider@example.com', phoneNumber: null });
 
         expect(document.getElementById('settings-phone').textContent).toBe('Not linked');
         expect(Profile.hasPhone()).toBe(false);
-        expect(document.getElementById('settings-agency-row').classList.contains('hidden')).toBe(true);
     });
 
     it('prefers the sign-in phone, shown in full', () => {

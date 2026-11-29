@@ -31,7 +31,7 @@ describe('settings panel tabs', () => {
         for (const id of ['settings-name', 'settings-admin-username', 'settings-public-profile', 'emoji-identity-picker', 'emoji-popover', 'settings-public-link', 'settings-custom-link']) {
             expect(paneOf(id)).toBe('profile');
         }
-        for (const id of ['settings-agency-row', 'settings-agency', 'settings-map-stop-mode']) {
+        for (const id of ['settings-map-stop-mode']) {
             expect(paneOf(id)).toBe('preferences');
         }
         expect(paneOf('settings-plan')).toBe('plan');
@@ -48,8 +48,9 @@ describe('settings panel tabs', () => {
         expect(resolveSettingsTab('plan')).toBe('account');
     });
 
-    it('starts with primary agency hidden until a linked phone shows it', () => {
-        expect(document.getElementById('settings-agency-row').classList.contains('hidden')).toBe(true);
+    it('has no Primary agency setting', () => {
+        expect(document.getElementById('settings-agency-row')).toBeNull();
+        expect(document.getElementById('settings-agency')).toBeNull();
     });
 
     it('opens old tab names on the tab their settings moved to', () => {

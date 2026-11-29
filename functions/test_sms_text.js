@@ -27,8 +27,6 @@ const SAMPLES = {
   signInEmail: [['https://transitstats.fyi/sign-in?code=abc']],
   phoneCodeEmail: [['123456']],
   settingsSummary: [['TTC'], ['Automatic']],
-  unknownAgency: [['Metrolinx Bus']],
-  agencySet: [['GO Transit']],
   viaAgency: [['GO Transit']],
   tripStarted: [['504 King', 'Spadina Ave', ''], ['504 King', 'Spadina Ave', ' via GO Transit']],
   startedAfterIncomplete: [['501 Queen', '504 King', 'Spadina Ave', ' via GO Transit']],

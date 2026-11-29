@@ -829,12 +829,11 @@ async function recomputeAndUpdatePrimaryAgency(userId, dbClient = null) {
     const profileRef = dbToUse.collection('profiles').doc(userId);
     const profileSnap = await profileRef.get();
     const profile = profileSnap.exists ? profileSnap.data() : {};
-    if (profile.defaultAgencyMode === 'automatic') {
-      const current = profile.primaryAgency || null;
-      if (current !== bestAgency) {
-        await profileRef.set({ primaryAgency: bestAgency, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-        console.log(`[primary-agency] Updated user ${userId} primaryAgency: ${current || 'none'} → ${bestAgency}`);
-      }
+    // Always update, whatever mode an old profile says: a stale saved choice must not stick.
+    const current = profile.primaryAgency || null;
+    if (current !== bestAgency || profile.defaultAgencyMode !== 'automatic') {
+      await profileRef.set({ primaryAgency: bestAgency, defaultAgencyMode: 'automatic', updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+      console.log(`[primary-agency] Updated user ${userId} primaryAgency: ${current || 'none'} → ${bestAgency}`);
     }
   } catch (err) {
     console.error('[primary-agency] Failed to recompute for user', userId, err);

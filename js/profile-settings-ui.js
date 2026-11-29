@@ -1,16 +1,11 @@
 import { checkFirstName, NAME_MAX_LENGTH } from './shared/name-filter.js';
 import { UI } from './ui-utils.js';
 import { Identity } from './identity.js';
-import { createAgencyAutocomplete } from './agency-autocomplete.js';
 import { reserveCustomUsername, reserveUsername } from './profile-identity.js';
 import { db, auth } from './firebase.js';
 import { setMapStopToggle } from './profile-fields.js';
 
 export function setupProfileListeners(profile) {
-    const agencySelect = document.getElementById('settings-agency');
-    const agencyField = document.getElementById('settings-agency-field');
-    const agencyDisplay = document.getElementById('settings-agency-display');
-    const changeAgencyButton = document.getElementById('btn-change-agency');
     const customUsernameDisplay = document.getElementById('settings-custom-username-display');
     const customUsernameInput = document.getElementById('settings-custom-username');
     const changeCustomUsernameButton = document.getElementById('btn-change-custom-username');
@@ -18,34 +13,6 @@ export function setupProfileListeners(profile) {
     const customUsernameEditor = document.getElementById('settings-custom-username-editor');
     const publicProfile = document.getElementById('settings-public-profile');
     const mapStopToggle = document.getElementById('settings-map-stop-mode');
-
-    if (agencySelect) {
-        profile.agencyAutocomplete = createAgencyAutocomplete({
-            input: agencySelect,
-            options: profile.agencyOptions,
-            allowCustom: false,
-            onCommit: value => profile.updateAgencyPreference(value).then(() => {
-                agencyField?.classList.add('hidden');
-                agencyDisplay?.classList.remove('hidden');
-                changeAgencyButton?.classList.remove('hidden');
-                profile.syncAgencyOptions();
-            }),
-            onInvalid: () => UI.showNotification('Choose an agency from the suggestions.'),
-        });
-        document.getElementById('btn-clear-agency')?.addEventListener('click', () => {
-            profile.agencyAutocomplete?.clear();
-            agencyField?.classList.add('hidden');
-            agencyDisplay?.classList.remove('hidden');
-            changeAgencyButton?.classList.remove('hidden');
-        });
-    }
-
-    changeAgencyButton?.addEventListener('click', () => {
-        agencyField?.classList.remove('hidden');
-        agencyDisplay?.classList.add('hidden');
-        changeAgencyButton.classList.add('hidden');
-        agencySelect?.focus();
-    });
 
     changeCustomUsernameButton?.addEventListener('click', () => {
         customUsernameDisplay?.classList.add('hidden');

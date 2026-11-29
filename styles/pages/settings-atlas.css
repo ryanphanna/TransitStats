@@ -139,56 +139,9 @@
   min-width: min(260px, 100%);
 }
 
-.settings-agency-value-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 28px;
-}
-
-.settings-agency-field {
-  width: auto;
-  flex: 0 0 min(320px, 52%);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
 .settings-row > .settings-label-group {
   min-width: 0;
   flex: 1 1 auto;
-}
-
-.settings-agency-input {
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.settings-agency-search {
-  position: relative;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-
-.settings-agency-search-icon {
-  position: absolute;
-  left: 10px;
-  top: 50%;
-  width: 0.9rem;
-  height: 0.9rem;
-  transform: translateY(-50%);
-  color: var(--text-secondary);
-  pointer-events: none;
-}
-
-.settings-agency-search .settings-agency-input {
-  width: 100% !important;
-  padding-left: 30px !important;
-}
-
-.settings-agency-field #btn-clear-agency {
-  flex: 0 0 auto;
-  white-space: nowrap;
 }
 
 .settings-identity-row {
@@ -467,14 +420,8 @@
     flex: 1 1 180px;
   }
 
-  .settings-row > .minimal-select,
-  .settings-row > .settings-agency-field {
+  .settings-row > .minimal-select {
     flex: 0 1 min(220px, 100%);
-  }
-
-  .settings-agency-field {
-    width: 100%;
-    max-width: none;
   }
 
   .settings-identity-row {

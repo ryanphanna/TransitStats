@@ -24,7 +24,6 @@ const {
   getStopDisplay,
   getRouteDisplay,
   generateVerificationCode,
-  normalizeAgency,
   hasPremiumAccess,
 } = require('./utils');
 const { getConfiguredPrimaryAgency } = require('./primary-agency');
@@ -32,7 +31,6 @@ const { isPhoneConfirmed } = require('./phone-confirmation');
 const text = require('./sms-text');
 const { writeLinkedPhoneMasked } = require('./linked-phone');
 const { incompleteTripUpdate } = require('./trip-updates');
-const { KNOWN_AGENCIES } = require('./constants');
 const {
   lookupAgencyTimezone,
 } = require('./claude');
@@ -358,48 +356,13 @@ async function handleVerificationCode(phoneNumber, code, traceId = null) {
 }
 
 /**
- * Handle SETTINGS command — view or change user settings via SMS.
- * SETTINGS → show current settings
- * SETTINGS AGENCY [name] → set a primary agency
- * SETTINGS AGENCY AUTO → detect the agency automatically
+ * Handle SETTINGS command — shows current settings. The primary agency is
+ * worked out automatically from recent trips and can't be set by text.
  */
 async function handleSettings(phoneNumber, user, rawArgs, traceId = null) {
   const profile = await getUserProfile(user.userId);
-  const currentAgency = profile?.defaultAgencyMode === 'automatic'
-    ? 'Automatic'
-    : (getConfiguredPrimaryAgency(profile || {}) || 'Automatic');
-
-  if (!rawArgs) {
-    await sendSmsReply(phoneNumber, text.settingsSummary(currentAgency));
-    return;
-  }
-
-  const agencyMatch = rawArgs.match(/^AGENCY\s+(\S.*)$/i);
-  if (agencyMatch) {
-    if (/^(AUTO|AUTOMATIC)$/i.test(agencyMatch[1].trim())) {
-      await db.collection('profiles').doc(user.userId).set({
-        defaultAgency: null,
-        defaultAgencyMode: 'automatic',
-        primaryAgency: null,
-      }, { merge: true });
-      await sendSmsReply(phoneNumber, text.AGENCY_SET_AUTOMATIC);
-      return;
-    }
-    const normalized = normalizeAgency(agencyMatch[1].trim());
-    const isKnown = KNOWN_AGENCIES.includes(normalized);
-    if (!isKnown) {
-      await sendSmsReply(phoneNumber, text.unknownAgency(agencyMatch[1].trim()));
-      return;
-    }
-    await db.collection('profiles').doc(user.userId).set({
-      defaultAgency: normalized,
-      defaultAgencyMode: 'manual',
-    }, { merge: true });
-    await sendSmsReply(phoneNumber, text.agencySet(normalized));
-    return;
-  }
-
-  await sendSmsReply(phoneNumber, text.SETTINGS_USAGE);
+  const currentAgency = getConfiguredPrimaryAgency(profile || {}) || 'Automatic';
+  await sendSmsReply(phoneNumber, text.settingsSummary(currentAgency));
 }
 
 module.exports = {

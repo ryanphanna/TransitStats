@@ -1,14 +1,10 @@
 import { db, auth, serverTimestamp } from './firebase.js';
 import { UI } from './ui-utils.js';
 import { Identity } from './identity.js';
-import { tripAgency, tripsByAgency } from './shared/trip-stats.js';
-import { canonicalAgency } from './shared/agency-aliases.js';
 import { setupProfileListeners } from './profile-settings-ui.js';
 import { initializeIdentityPicker, updateUsernameDisplay } from './profile-identity.js';
 import {
-    BUILT_IN_AGENCY_OPTIONS,
     displayAgencyName,
-    getConfiguredAgency,
     getEmojiUsername,
     getMapStopMode,
     hasLinkedPhone,
@@ -26,9 +22,6 @@ export { displayAgencyName, formatPhoneNumber } from './profile-fields.js';
 export const Profile = {
     data: null,
     phone: null,
-    agencies: [],
-    agencyOptions: [],
-    agencyAutocomplete: null,
     currentTriplet: ['subway', 'subway', 'subway'],
     activeSlot: null,
 
@@ -41,7 +34,6 @@ export const Profile = {
     async init() {
         setupProfileListeners(this);
         initializeIdentityPicker(this);
-        this.syncAgencyOptions();
     },
 
     /** True when a phone is linked, by phone sign-in or by text. */
@@ -98,74 +90,6 @@ export const Profile = {
         }
     },
 
-    async loadAgencies(user = auth.currentUser) {
-        if (!user) return;
-
-        try {
-            const tripsSnap = await db.collection('trips').where('userId', '==', user.uid).get();
-            this.setAgenciesFromTrips(tripsSnap.docs.map(doc => doc.data()));
-        } catch (error) {
-            console.warn('Could not load agencies from trips:', error);
-            this.agencies = [];
-            this.agencyOptions = [];
-            this.syncAgencyOptions();
-        }
-    },
-
-    /**
-     * Derive agency options from already-loaded trip data, avoiding a
-     * redundant full-collection Firestore read (the dashboard's live trips
-     * listener already has this data).
-     */
-    setAgenciesFromTrips(trips = []) {
-        const optionsByValue = new Map(BUILT_IN_AGENCY_OPTIONS.map(option => [option.value, option]));
-        const tripCounts = new Map(tripsByAgency(trips).counts);
-        trips.forEach(trip => {
-            // Canonical names, so spelling variants of one agency list once.
-            const value = tripAgency(trip);
-            if (!value || optionsByValue.has(value)) return;
-            optionsByValue.set(value, { value, label: displayAgencyName(value) });
-        });
-        // Trip counts let the picker list the rider's own agencies first.
-        this.agencyOptions = [...optionsByValue.values()].map(option => ({
-            ...option,
-            count: tripCounts.get(option.value) || 0,
-        }));
-        this.agencies = this.agencyOptions.map(option => option.label);
-        this.syncAgencyOptions();
-    },
-
-    syncAgencyOptions() {
-        const agencyEl = document.getElementById('settings-agency');
-        if (!agencyEl) return;
-
-        const optionsByValue = new Map(this.agencyOptions.map(option => [option.value, option]));
-        const defaultValue = getConfiguredAgency(this.data || {});
-        const options = [...optionsByValue.values()];
-        const automatic = this.data?.defaultAgencyMode === 'automatic' || !defaultValue;
-        const agencyDisplay = document.getElementById('settings-agency-display');
-        // The options hold canonical names; a default saved under another
-        // spelling of the same agency still selects its option.
-        const canonicalDefault = defaultValue ? canonicalAgency(defaultValue).toLowerCase() : null;
-        const selectedAgency = canonicalDefault
-            ? options.find(option => option.value.toLowerCase() === canonicalDefault)
-            : null;
-        const effectiveAutomatic = automatic || !selectedAgency;
-
-        agencyEl.disabled = false;
-        agencyEl.placeholder = 'Search agencies';
-        document.getElementById('btn-clear-agency')?.classList.toggle('hidden', effectiveAutomatic);
-        if (agencyDisplay && document.getElementById('settings-agency-field')?.classList.contains('hidden')) {
-            agencyDisplay.textContent = effectiveAutomatic ? 'Automatic' : selectedAgency.label;
-        }
-        if (this.agencyAutocomplete) {
-            this.agencyAutocomplete.setOptions(options);
-            this.agencyAutocomplete.setValue(effectiveAutomatic ? '' : selectedAgency.value);
-        } else if (!effectiveAutomatic) {
-            agencyEl.value = selectedAgency.label;
-        }
-    },
-
     /**
      * Ensure a profile document exists for the user.
      */
@@ -213,10 +137,6 @@ export const Profile = {
         if (emailEl) emailEl.textContent = email || auth.currentUser?.email || '—';
         if (phoneEl) phoneEl.textContent = linkedPhoneDisplay(this.phone, this.data);
 
-        // Primary agency only affects text-in trip logging, so it's only
-        // shown once a phone number is actually linked.
-        document.getElementById('settings-agency-row')?.classList.toggle('hidden', !this.hasPhone());
-
         const nameEl = document.getElementById('settings-name');
         if (nameEl) nameEl.value = this.getDisplayName();
         const nameDisplayEl = document.getElementById('settings-name-display');
@@ -224,7 +144,6 @@ export const Profile = {
             nameDisplayEl.textContent = this.getDisplayName() || 'Not set';
         }
 
-        this.syncAgencyOptions();
 
         if (publicProfileEl) {
             publicProfileEl.checked = !!this.data?.isPublic;
@@ -338,14 +257,6 @@ export const Profile = {
      */
     async updateSetting(key, value) {
         return this.updateSettings({ [key]: value });
-    },
-
-    async updateAgencyPreference(value) {
-        return this.updateSettings({
-            defaultAgency: value || null,
-            defaultAgencyMode: value ? 'manual' : 'automatic',
-            ...(value ? {} : { primaryAgency: null }),
-        });
     },
 
     async updateSettings(changes) {

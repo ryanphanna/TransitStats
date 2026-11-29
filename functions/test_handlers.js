@@ -2197,32 +2197,15 @@ test('handleEndTrip: follow-up work (primary agency recompute) finishes before t
   assert.equal(recomputeFinished, true, 'recompute must be awaited, not left running');
 });
 
-test('SETTINGS AGENCY writes with set(merge) so it works when the profile doc does not exist yet', async () => {
-  const writes = [];
+test('SETTINGS shows the automatic primary agency and does not write the profile', async () => {
   const { handlers, calls, restore } = loadHandlers({
-    constants: { KNOWN_AGENCIES: ['TTC'] },
-    dbModule: {
-      getUserProfile: async () => null,
-      db: {
-        collection: (name) => ({
-          doc: (id) => ({
-            update: async () => { throw new Error('NOT_FOUND: no document to update'); },
-            set: async (data, options) => { writes.push({ name, id, data, options }); },
-          }),
-        }),
-      },
-    },
+    dbModule: { getUserProfile: async () => ({ defaultAgency: 'GO Transit', primaryAgency: 'TTC' }) },
   });
   try {
-    await handlers.handleSettings('+14165550001', { userId: 'u_new' }, 'AGENCY TTC');
-    await handlers.handleSettings('+14165550001', { userId: 'u_new' }, 'AGENCY AUTO');
+    await handlers.handleSettings('+14165550001', { userId: 'u1' }, 'AGENCY GO');
   } finally { restore(); }
-  assert.equal(writes.length, 2);
-  assert.deepEqual(writes[0].options, { merge: true });
-  assert.equal(writes[0].data.defaultAgencyMode, 'manual');
-  assert.equal(writes[1].data.defaultAgencyMode, 'automatic');
-  assert.equal(writes[0].name, 'profiles');
-  assert.equal(calls.sendSmsReply.length, 2);
+  assert.equal(calls.sendSmsReply.length, 1);
+  assert.match(JSON.stringify(calls.sendSmsReply[0]), /TTC/);
 });
 
 // RYN-840: stop typo check at START and END, and applying the suggestion.

@@ -16,7 +16,7 @@ const HELP_COMMANDS = [
   'FORGOT - forgot to end a trip',
   'DISCARD - didn\'t board, delete the trip',
   'UNLINK - separate a linked journey',
-  'SETTINGS - view/change settings',
+  'SETTINGS - view your settings',
 ];
 const HELP_ASK_COMMAND = 'ASK [question] - AI stats';
 
@@ -154,19 +154,8 @@ function phoneCodeEmail(code) {
 
 // --- SETTINGS ---
 
-const AGENCY_SET_AUTOMATIC = 'Primary agency set to automatic detection.';
-const SETTINGS_USAGE = 'Usage: SETTINGS AGENCY [name|AUTO]\nExample: SETTINGS AGENCY GO Transit';
-
 function settingsSummary(currentAgency) {
-  return `Settings:\nPrimary agency: ${currentAgency}\n\nTo change: SETTINGS AGENCY [name]\nUse SETTINGS AGENCY AUTO to detect it automatically.\nExample: SETTINGS AGENCY GO Transit`;
-}
-
-function unknownAgency(name) {
-  return `Unknown agency "${name}". Try: TTC, GO Transit, MiWay, YRT, OC Transpo, etc.`;
-}
-
-function agencySet(agency) {
-  return `Primary agency set to ${agency}.`;
+  return `Settings:\nPrimary agency: ${currentAgency} (worked out from the trips you log)`;
 }
 
 // --- Starting a trip ---
@@ -478,11 +467,7 @@ module.exports = {
   signInEmail,
   phoneCodeEmail,
   // SETTINGS
-  AGENCY_SET_AUTOMATIC,
-  SETTINGS_USAGE,
   settingsSummary,
-  unknownAgency,
-  agencySet,
   // Starting a trip
   BOARDING_STOP_UNKNOWN,
   AGENCY_UNKNOWN,
