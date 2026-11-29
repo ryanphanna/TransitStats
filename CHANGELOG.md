@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
+- **Settings is plainer**: each tab's rows sit straight in the panel with thin lines between them, instead of in a second box inside the window.
 - **Importing starts by choosing where your rides come from**, and the PRESTO steps fit on one screen. What you've already imported now shows as a small note on the PRESTO card.
 - **Your profile name is now asked for as your first name**, and names with swear words are turned away.
 - **Recap is admin-only for now.** The Recap button and page are hidden from other riders.

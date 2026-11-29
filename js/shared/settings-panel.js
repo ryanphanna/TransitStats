@@ -32,7 +32,7 @@ function panelMarkup() {
                 </nav>
                 <div class="settings-panel-content">
                     <div class="settings-panel-pane active" data-settings-pane="account">
-                        <div class="settings-card premium-card">
+                        <div class="settings-group">
                             <div class="settings-row">
                                 <div class="settings-label-group">
                                     <span class="settings-main-label">Email</span>
@@ -78,7 +78,7 @@ function panelMarkup() {
                     </div>
 
                     <div class="settings-panel-pane" data-settings-pane="map">
-                        <div class="settings-card premium-card">
+                        <div class="settings-group">
                             <div id="settings-agency-no-phone" class="settings-coming-soon hidden">
                                 Available once your phone number is linked for text trip logging.
                             </div>
@@ -99,7 +99,7 @@ function panelMarkup() {
                     </div>
 
                     <div id="public-profile-settings" class="settings-panel-pane settings-public-profile-group" data-settings-pane="profile">
-                        <div class="settings-card premium-card">
+                        <div class="settings-group">
                             <div class="settings-row">
                                 <div class="settings-label-group">
                                     <span class="settings-main-label">First name</span><span class="settings-hint text-xxs text-muted">Shown on your public profile</span>
@@ -125,7 +125,7 @@ function panelMarkup() {
                     </div>
 
                     <div id="sharing-settings" class="settings-panel-pane settings-public-profile-group" data-settings-pane="sharing">
-                        <div class="settings-card premium-card">
+                        <div class="settings-group">
                             <div id="settings-admin-username" class="settings-row settings-admin-username-row hidden">
                                 <div class="settings-label-group">
                                     <span class="settings-main-label">Custom username</span>
@@ -140,6 +140,9 @@ function panelMarkup() {
                                 </div>
                             </div>
                             <div id="settings-sharing-content">
+                                <div id="emoji-popover" class="emoji-popover hidden">
+                                    <div class="emoji-grid"></div>
+                                </div>
                                 <div class="settings-row">
                                     <div class="settings-label-group">
                                         <span class="settings-sub-label">Allow others to view your shared stats page</span>
@@ -165,15 +168,12 @@ function panelMarkup() {
                                         <div id="settings-public-link" class="settings-profile-links settings-main-label text-xs">Pick your identity to enable sharing.</div>
                                     </div>
                                 </div>
-                                <div id="emoji-popover" class="emoji-popover hidden">
-                                    <div class="emoji-grid"></div>
-                                </div>
                             </div>
                         </div>
                     </div>
 
                     <div class="settings-panel-pane" data-settings-pane="import">
-                        <div id="presto-import-group" class="settings-card premium-card"></div>
+                        <div id="presto-import-group" class="settings-group"></div>
                     </div>
                 </div>
             </div>

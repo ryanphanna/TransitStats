@@ -1,33 +1,20 @@
 /* --- Settings companion surface --- */
 
-.settings-card {
-  overflow: hidden;
-  border-radius: 22px;
-  background: var(--bg-card);
-  box-shadow: var(--shadow);
-}
-
+/* Rows sit directly in the settings panel (no inner card), split by thin
+   dividers. Row height leaves room for a regular-size control plus padding. */
 .settings-row {
-  min-height: 68px;
-  padding: 16px 20px;
-  gap: 18px;
-  transition: background 160ms ease;
+  min-height: calc(var(--control-height) + 24px);
+  padding: 12px 0;
+  gap: 14px;
+  border-bottom: 1px solid var(--border);
 }
 
-.settings-card > .settings-row:not(:last-child) {
+.settings-row:last-child {
   border-bottom: 0;
-}
-
-.settings-card > .settings-row + .settings-row {
-  padding-top: 20px;
 }
 
 .settings-row:first-child {
   align-items: center;
-}
-
-.settings-row:hover {
-  background: var(--bg-card-hover);
 }
 
 .settings-main-label {
@@ -136,10 +123,9 @@
   align-items: center;
 }
 
-.settings-public-profile-group .settings-row {
-  min-height: 0;
-  padding: 12px 16px;
-}
+/* In the settings panel the importer sits straight in the pane, so it
+   takes the pane's padding instead of adding its own. */
+.settings-panel-pane .presto-flow { padding: 0; }
 
 /* PRESTO import: one screen per phase (source, get file, review, saving, done). */
 .presto-flow { padding: 20px; display: flex; flex-direction: column; gap: 14px; container-type: inline-size; }
@@ -214,7 +200,7 @@
 .presto-import-status.success { color: var(--success); }
 
 .settings-coming-soon {
-  padding: 24px 20px;
+  padding: 12px 0;
   color: var(--text-secondary);
   font-size: 0.86rem;
 }
@@ -397,12 +383,6 @@
 
 @media (min-width: 641px) {
 
-  .settings-row {
-    min-height: 56px;
-    padding: 10px 16px;
-    gap: 14px;
-  }
-
   .settings-sub-label {
     font-size: 0.7rem;
   }
@@ -413,7 +393,6 @@
   .settings-row {
     align-items: flex-start;
     flex-wrap: wrap;
-    padding: 15px 16px;
   }
 
   .settings-row > .settings-label-group {

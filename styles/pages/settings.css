@@ -1,21 +1,9 @@
 /* --- Settings Specific --- */
 
-.settings-card {
-    background: var(--bg-muted);
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 4px;
-}
-
 .settings-row {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 9px 10px;
-}
-
-.settings-row:not(:last-child) {
-    border-bottom: 1px solid var(--border);
 }
 
 .settings-label-group {
@@ -50,17 +38,6 @@
 @media (max-width: 640px) {
     .settings-identity-row { flex-direction: column; align-items: flex-start; }
     .settings-identity-row > .settings-sub-label { flex-basis: auto; }
-}
-
-.premium-card {
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow-sm);
-    transition: transform 0.2s ease, border-color 0.2s ease;
-}
-
-.premium-card:hover {
-    border-color: var(--accent-light);
 }
 
 .minimal-select {

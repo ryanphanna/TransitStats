@@ -11,8 +11,7 @@
   max-width: var(--content-width);
 }
 
-.card,
-.settings-card {
+.card {
   border-color: var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
@@ -20,20 +19,6 @@
 
 .dashboard-view {
   background: var(--bg-app);
-}
-
-.settings-card {
-  padding: 0;
-  overflow: hidden;
-}
-
-.settings-row {
-  min-height: 64px;
-  padding: 15px 17px;
-}
-
-.settings-row:first-child {
-  align-items: flex-end;
 }
 
 .settings-label-group {
