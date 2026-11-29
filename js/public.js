@@ -112,6 +112,18 @@ function writeCachedPublicProfile(username, data) {
     }
 }
 
+function readEmbeddedPublicProfile() {
+    const element = document.getElementById('public-profile-data');
+    if (!element) return null;
+    try {
+        const data = JSON.parse(element.textContent || 'null');
+        return data && typeof data === 'object' && Array.isArray(data.points) ? data : null;
+    } catch (error) {
+        console.warn('Embedded public profile unreadable:', error);
+        return null;
+    }
+}
+
 function clearCachedPublicProfile(username) {
     try {
         localStorage.removeItem(getPublicProfileCacheKey(username));
@@ -140,6 +152,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     const normalizedUsername = username.trim().toLowerCase();
+    // /user/<name> pages arrive with the profile already in them (the
+    // publicProfilePage function adds it), so no second request is needed.
+    const embeddedData = pathMatch ? readEmbeddedPublicProfile() : null;
+    if (embeddedData) {
+        writeCachedPublicProfile(normalizedUsername, embeddedData);
+        renderPublicProfile(embeddedData);
+        return;
+    }
     const cachedData = readCachedPublicProfile(normalizedUsername);
     if (cachedData) renderPublicProfile(cachedData);
 

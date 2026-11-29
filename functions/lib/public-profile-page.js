@@ -23,6 +23,17 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+// JSON that is safe inside a <script> element: no "</script>" or "<!--" can
+// form, and the line separators old parsers treat as newlines are escaped.
+function jsonForScript(value) {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
 async function handlePublicProfilePage(req, res) {
   const username = String(req.path || '').match(/^\/user\/([^/]+)/i)?.[1]
     || String(req.query.user || '').trim();
@@ -75,10 +86,16 @@ async function handlePublicProfilePage(req, res) {
     <meta name="twitter:image" content="${escapeHtml(imageUrl)}">
     <meta name="twitter:image:alt" content="${escapeHtml(imageAlt)}">`;
 
+  // The same answer the page would fetch from publicProfile, so it renders
+  // without a second request (and a second function start).
+  const embedded = `
+    <script id="public-profile-data" type="application/json">${jsonForScript(data)}</script>`;
+
   res.set('Content-Type', 'text/html; charset=utf-8');
   res.set('Cache-Control', 'public, max-age=60, s-maxage=60');
-  res.status(200).send(getTemplate().replace('</head>', `${metadata}\n</head>`));
+  res.status(200).send(getTemplate().replace('</head>', `${metadata}${embedded}\n</head>`));
 }
 
 exports.publicProfilePage = onRequest({ concurrency: 40, maxInstances: 4 }, handlePublicProfilePage);
 exports.handlePublicProfilePage = handlePublicProfilePage;
+exports.jsonForScript = jsonForScript;
