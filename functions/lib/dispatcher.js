@@ -28,6 +28,7 @@ const {
   setPendingState,
   getLastTripAgency,
   storeVerificationCode,
+  lookupStopCheck,
   db,
   FieldValue,
 } = require('./db');
@@ -43,6 +44,7 @@ const { getAuth } = require('firebase-admin/auth');
 const { isPhoneConfirmed } = require('./phone-confirmation');
 const text = require('./sms-text');
 const { createPendingHandlers } = require('./dispatcher-pending');
+const { correctTrip, stopLinkFor } = require('./trip-correction');
 
 let inviteHandlers = null;
 function getInviteHandlers() {
@@ -56,9 +58,14 @@ function getInviteHandlers() {
 }
 
 // Replies to an open question (agency / stop / route choice, photo follow-ups, etc.).
+// Trip corrections from a reply go through correctTrip (trip-correction.js), which never
+// rewrites what the rider typed.
+const correctionDeps = () => ({ check: lookupStopCheck, FieldValue });
 const { handlePendingState } = createPendingHandlers({
   handlers, db, FieldValue, sendSmsReply, clearPendingState, setPendingState,
   getRouteDisplay, getStopDisplay, logger, generateTraceId: generateTraceIdLocal,
+  correctTrip: (tripId, opts) => correctTrip(db, tripId, opts, correctionDeps()),
+  stopLinkFor: (stop, { agency, route, direction }) => stopLinkFor(stop, { agency, route, direction }, lookupStopCheck),
 });
 
 // The opt-out / opt-in keywords configured in the Twilio console (Advanced

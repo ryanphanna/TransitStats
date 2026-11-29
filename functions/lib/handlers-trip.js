@@ -52,6 +52,7 @@ const { PREDICTION_HISTORY_LIMIT } = require('./constants');
 const { buildEndStopContext } = require('./endstop-context');
 const { suggestRouteCorrection } = require('./route-typo');
 const { suggestStopCorrection, countRidesAtStop } = require('./stop-typo');
+const { correctTrip, stopLinkFor } = require('./trip-correction');
 const {
   requestEngine,
   replyDefaultAgency,
@@ -714,38 +715,45 @@ async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification 
 }
 
 /**
- * "1" to a stop typo question (RYN-840): put the suggested stop on the trip.
+ * "1" to a stop typo question (RYN-840): link the suggested stop to the trip through correctTrip
+ * (trip-correction.js). What the rider typed stays on the trip; the suggestion is linked by its
+ * stop code and hub, and stop_matched is recomputed with the read-only stop check.
  *
- * START: the trip is still running, so this is the same update as picking a stop from the
- * stop-choice list (code, name, hub, stop_matched true), plus the route taught to the stop and
- * V4/V5 filled now that the stop is known.
+ * START: the trip is still running; the route is taught to the stop and V4/V5 filled now that
+ * the stop is known.
  * END: the trip has already ended, and the background finalization (onTripFinalized) may have
- * graded its predictions and rebuilt habits with the typed stop. stop_matched is recomputed with
- * the same read-only check the correction trigger uses (left to that trigger if the check
- * errors), and finalization.refreshAfterEndStopCorrection re-grades and rebuilds the habits.
+ * graded its predictions and rebuilt habits with the typed stop, so
+ * finalization.refreshAfterEndStopCorrection re-grades against the suggested stop and rebuilds
+ * the habits.
  */
 async function applyStopSuggestion(phoneNumber, user, state, traceId = null) {
   const stop = state?.stop;
   if (!state?.tripId || !stop?.stopName) return;
-  const ref = db.collection('trips').doc(state.tripId);
-  const snap = await ref.get();
-  const trip = snap.exists ? { id: snap.id, ...snap.data() } : null;
-  if (!trip || trip.userId !== user.userId) {
+  const side = state.field === 'start' ? 'start' : 'end';
+  const deps = { check: lookupStopCheck, FieldValue };
+  const link = await stopLinkFor(stop, { agency: state.agency, route: state.route, direction: state.direction }, lookupStopCheck);
+  const result = link
+    ? await correctTrip(db, state.tripId, {
+      [side]: link,
+      typo: true,
+      clearFlags: side === 'start' ? ['stopTypoQuestion'] : [],
+      userId: user.userId,
+      reason: `Rider replied 1 to "Did you mean ${stop.stopName}?"`,
+      source: 'sms_stop_typo',
+    }, deps)
+    : { status: 'rejected', reason: 'no stop code for the suggestion' };
+  if (result.status === 'not_found' || result.status === 'wrong_user') {
     await sendSmsReply(phoneNumber, text.CHOICE_EXPIRED);
     return;
   }
+  if (result.status === 'rejected') {
+    logger.warn('Stop suggestion not linked', { tripId: state.tripId, reason: result.reason, traceId }, traceId);
+  }
+  const trip = result.before ? { id: state.tripId, ...result.before, ...result.changes } : null;
 
-  if (state.field === 'start') {
-    await ref.update({
-      startStopCode: stop.stopCode || null,
-      startStopName: stop.stopName,
-      startHubId: stop.hubId || null,
-      stop_matched: true,
-      startStopTypoFrom: state.typedStop || null,
-      stopTypoQuestion: FieldValue.delete(),
-    });
-    teachStopRoute(db, FieldValue, stop.id, stop.source, trip.route);
-    if (isPhoneConfirmed(user)) {
+  if (side === 'start') {
+    teachStopRoute(db, FieldValue, stop.id, stop.source, trip?.route ?? state.route);
+    if (trip && isPhoneConfirmed(user)) {
       // Required here, not at the top: handlers-intelligence requires this file.
       require('./handlers-intelligence').fillPredictions(
         user, trip.id, stop.stopName, trip.route, trip.direction, trip.agency, traceId
@@ -755,18 +763,10 @@ async function applyStopSuggestion(phoneNumber, user, state, traceId = null) {
     return;
   }
 
-  const update = {
-    endStopCode: stop.stopCode || null,
-    endStopName: stop.stopName,
-    endHubId: stop.hubId || null,
-    endStopTypoFrom: state.typedStop || null,
-  };
-  const startCheck = await lookupStopCheck(
-    trip.startStopCode, trip.startStopName || trip.startStop, trip.agency, trip.route, trip.direction
-  );
-  if (startCheck.status !== 'error') update.stop_matched = startCheck.status === 'found';
-  await ref.update(update);
-  await finalization.refreshAfterEndStopCorrection({ ...trip, ...update }, user);
+  // Grades and habits compare against the stop the rider meant, not the typed text.
+  if (trip && result.status === 'updated') {
+    await finalization.refreshAfterEndStopCorrection({ ...trip, endStopName: stop.stopName }, user);
+  }
   await sendSmsReply(phoneNumber, text.endStopSet(stop.stopName));
 }
 

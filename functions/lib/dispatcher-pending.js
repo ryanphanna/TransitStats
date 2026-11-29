@@ -49,6 +49,8 @@ function createPendingHandlers({
   getStopDisplay,
   logger,
   generateTraceId,
+  correctTrip,
+  stopLinkFor,
 }) {
   /** DISCARD: drop the question (and the trip it was about, when there is one). */
   async function cancelPending(phoneNumber, tripId = null) {
@@ -109,13 +111,16 @@ function createPendingHandlers({
       if (user) {
         await clearPendingState(phoneNumber);
         if (state.tripId) {
-          // Trip already started — update the stop fields now that we know which stop
-          await db.collection('trips').doc(state.tripId).update({
-            startStopCode: chosen.stopCode,
-            startStopName: chosen.stopName,
-            startStop: chosen.stopName,
-            stop_matched: true,
-          });
+          // Trip already started: link the chosen stop by its code (what the rider typed stays)
+          const link = await stopLinkFor(chosen, state);
+          if (link) {
+            await correctTrip(state.tripId, {
+              start: link,
+              userId: user.userId,
+              reason: `Rider picked ${chosen.stopName} from the stop list`,
+              source: 'sms_stop_choice',
+            });
+          }
           // Run V4/V5 predictions now that the stop is known — fire-and-forget
           if (isPhoneConfirmed(user)) {
             handlers.fillPredictions(
@@ -171,9 +176,12 @@ function createPendingHandlers({
       if (user) {
         await clearPendingState(phoneNumber);
         if (chosen !== state.textedRoute && state.tripId) {
-          await db.collection('trips').doc(state.tripId).update({
+          await correctTrip(state.tripId, {
             route: chosen,
-            routeTypoFrom: state.textedRoute,
+            typo: true,
+            userId: user.userId,
+            reason: `Rider picked route ${chosen} for the texted ${state.textedRoute}`,
+            source: 'sms_route_typo',
           });
         }
         teachStopRoute(db, FieldValue, state.stopId, state.stopSource, chosen);

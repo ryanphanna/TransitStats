@@ -28,6 +28,7 @@ Do not conflate these signals.
 - Use `startStopCode` / `endStopCode` to map back to canonical stop records in `stops`.
 - Do not overwrite trip stop text during normal verification.
 - A user-approved typo correction is the exception: preserve the original value in correction metadata, record the corrected wording, and apply the required reprocessing exclusions.
+- Correct an existing trip's stops or route only through `correctTrip` (`functions/lib/trip-correction.js`), or by hand with `node functions/scripts/correct-trip.js <tripId> --end-code ... --reason "..." [--dry-run]`: they never change the typed names, link stops by code and hub, recompute `stop_matched`, and add the correction metadata and exclusions.
 
 ## Stop Verification Order
 

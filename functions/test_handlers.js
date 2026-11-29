@@ -2334,6 +2334,7 @@ function stopTypoDb(trip, stats = []) {
         }),
       }),
     }),
+    runTransaction: async (fn) => fn({ get: (ref) => ref.get(), update: (ref, data) => ref.update(data) }),
     batch: () => {
       const ops = [];
       return {
@@ -2361,7 +2362,7 @@ test('applyStopSuggestion END: sets the stop, recomputes stop_matched, re-grades
   const { handlers, calls, restore } = loadStopTypoHandlers({
     dbModule: {
       db,
-      lookupStopCheck: async (code, name) => (name === 'Union Station' ? { status: 'found', stop: {} } : { status: 'notFound', stop: null }),
+      lookupStopCheck: async (code, name) => (name === 'Union Station' || code === '13367' ? { status: 'found', stop: {} } : { status: 'notFound', stop: null }),
     },
     habit: { HabitEngine: { rebuild: async () => { rebuilds++; }, load: async () => null, match: () => null, VERSION: '2.0.0' } },
   });
@@ -2374,11 +2375,9 @@ test('applyStopSuggestion END: sets the stop, recomputes stop_matched, re-grades
   const tripUpdate = writes.updates.find(u => u.name === 'trips');
   assert.deepEqual(tripUpdate.data, {
     endStopCode: '13367',
-    endStopName: 'Queens Quay W / Dan Leckie Way',
-    endHubId: null,
     endStopTypoFrom: 'Queens Quay / Dan Leslie',
     stop_matched: true,
-  });
+  }, 'linked by code; the typed end stop stays');
   assert.deepEqual(writes.deletes, [{ name: 'predictionStats', id: 'ps_old' }], 'the grade against the typed stop is replaced');
   const regrade = writes.adds.find(a => a.name === 'predictionStats');
   assert.equal(regrade.data.endStopActual, 'Queens Quay W / Dan Leckie Way');
@@ -2389,7 +2388,8 @@ test('applyStopSuggestion END: sets the stop, recomputes stop_matched, re-grades
 test('applyStopSuggestion START: sets the boarding stop and marks it matched', async () => {
   const trip = activeTrip509({ startStopName: 'Queens Quay / Dan Leslie', startStopCode: null, stop_matched: false, stopTypoQuestion: true });
   const { db, writes } = stopTypoDb(trip);
-  const { handlers, calls, restore } = loadStopTypoHandlers({ dbModule: { db } });
+  const lookupStopCheck = async (code) => (code === '13367' ? { status: 'found', stop: DAN_LECKIE } : { status: 'notFound', stop: null });
+  const { handlers, calls, restore } = loadStopTypoHandlers({ dbModule: { db, lookupStopCheck } });
   try {
     await handlers.applyStopSuggestion('+14165550840', { userId: 'u840' }, {
       type: 'confirm_stop_typo', tripId: 'trip_509', field: 'start', typedStop: 'Queens Quay / Dan Leslie', stop: DAN_LECKIE,
@@ -2398,7 +2398,8 @@ test('applyStopSuggestion START: sets the boarding stop and marks it matched', a
 
   const tripUpdate = writes.updates.find(u => u.name === 'trips');
   assert.equal(tripUpdate.data.startStopCode, '13367');
-  assert.equal(tripUpdate.data.startStopName, 'Queens Quay W / Dan Leckie Way');
+  assert.ok(!('startStopName' in tripUpdate.data), 'the typed boarding stop stays');
+  assert.deepEqual(tripUpdate.data.stopTypoQuestion, { _op: 'delete' });
   assert.equal(tripUpdate.data.stop_matched, true);
   assert.equal(tripUpdate.data.startStopTypoFrom, 'Queens Quay / Dan Leslie');
   assert.ok(!writes.adds.some(a => a.name === 'predictionStats'), 'nothing to re-grade before the trip ends');

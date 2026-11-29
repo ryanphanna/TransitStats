@@ -25,6 +25,7 @@ const { timezoneForAgency } = require('./constants');
 const { tripStartHour } = require('./trip-hour');
 const logger = require('./logger');
 const text = require('./sms-text');
+const { recomputeStopMatch, stopMatchInputsChanged } = require('./trip-correction');
 
 async function gradeAllPredictions(activeTrip, user, endStopData, duration) {
   const actualEndStop = endStopData ? endStopData.stopName : (activeTrip.endStopName || '');
@@ -248,45 +249,17 @@ async function autoConfirmStopMatch(tripData, endStopData) {
   return true;
 }
 
-// Fields whose change can alter whether a trip's stops resolve to known stops. Route-only and
-// direction-only edits are skipped on purpose (they do not change which stops were named).
-const STOP_MATCH_INPUT_FIELDS = [
-  'startStopCode', 'startStopName', 'startStop',
-  'endStopCode', 'endStopName', 'endStop',
-  'agency',
-];
-
-function stopMatchInputsChanged(before, after) {
-  return STOP_MATCH_INPUT_FIELDS.some(field => (before?.[field] ?? null) !== (after?.[field] ?? null));
-}
-
 /**
  * Re-checks whether an ended trip's boarding and exit stops resolve to known stops after a
  * correction changed the stop or agency fields. Unlike the one-way auto-confirm at END, this can
  * also flip a trip back to unmatched when the corrected values no longer resolve. It never writes
  * a result it could not establish: if either lookup errors, the trip is left untouched. Uses the
- * read-only lookup (no writes, no whole-collection scan).
+ * read-only lookup (no writes, no whole-collection scan). The logic lives in trip-correction.js,
+ * which correctTrip shares.
  * @returns {Promise<{changed: boolean, matched: boolean}>}
  */
 async function refreshStopMatchAfterCorrection(before, after, check = lookupStopCheck) {
-  const unchanged = { changed: false, matched: after?.stop_matched === true };
-  if (!before || !after || after.endTime == null) return unchanged;
-  // This very write already changed stop_matched (e.g. the auto-confirm): nothing to redo.
-  if (before.stop_matched !== after.stop_matched) return unchanged;
-  if (!stopMatchInputsChanged(before, after)) return unchanged;
-
-  const hasEnd = after.endStopCode || after.endStopName || after.endStop;
-  const hasStart = after.startStopCode || after.startStopName || after.startStop;
-  let matched = false;
-  if (hasStart && hasEnd) {
-    const [start, end] = await Promise.all([
-      check(after.startStopCode, after.startStopName || after.startStop, after.agency, after.route, after.direction),
-      check(after.endStopCode, after.endStopName || after.endStop, after.agency, after.route, after.direction),
-    ]);
-    if (start.status === 'error' || end.status === 'error') return unchanged;
-    matched = start.status === 'found' && end.status === 'found';
-  }
-  return { changed: matched !== (after.stop_matched === true), matched };
+  return recomputeStopMatch(before, after, check);
 }
 
 /**

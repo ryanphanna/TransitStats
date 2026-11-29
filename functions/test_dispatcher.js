@@ -18,6 +18,8 @@ function buildHarness({
   pendingByPhone = null,
   singleLineTrip = null,
   handlers: handlerOverrides = {},
+  tripDocs = {},
+  stopCheck = async (code) => (code ? { status: 'found', stop: { stopCode: code, hubId: null } } : { status: 'notFound', stop: null }),
 } = {}) {
   const calls = {
     checkIdempotency: 0,
@@ -94,10 +96,18 @@ function buildHarness({
     shouldRespondToUnknown: async () => shouldRespondToUnknown,
     clearPendingState: async () => { calls.clearPendingState++; },
     setPendingState: async (_phoneNumber, state) => { calls.setPendingState.push(state); },
+    lookupStopCheck: stopCheck,
     db: {
+      runTransaction: async (fn) => fn({
+        get: (ref) => ref.get(),
+        update: (ref, data) => ref.update(data),
+      }),
       collection: (name) => ({
         add: async () => {},
         doc: (id) => ({
+          get: async () => (name === 'trips' && tripDocs[id]
+            ? { exists: true, id, data: () => ({ ...tripDocs[id] }) }
+            : { exists: false, data: () => ({}) }),
           update: async (data) => { calls.dbUpdates.push({ collection: name, id, data }); },
           delete: async () => {
             calls.dbDeletes.push({ collection: name, id });
@@ -486,7 +496,11 @@ function routeTypoState(overrides = {}) {
 }
 
 test('dispatcher: confirm_route "1" sets the suggested route on the started trip', async () => {
-  const { dispatch, calls } = buildHarness({ user: { userId: 'u_typo' }, pendingState: routeTypoState() });
+  const { dispatch, calls } = buildHarness({
+    user: { userId: 'u_typo' },
+    pendingState: routeTypoState(),
+    tripDocs: { trip_typo: { userId: 'u_typo', route: '51', agency: 'TTC', startStopName: 'Spadina', endTime: null } },
+  });
 
   await dispatch('+14165550123', '1', 'SM_ROUTE_TYPO_1');
 
@@ -636,11 +650,14 @@ test('dispatcher: confirm_stop "1" clears state and updates trip', async () => {
       options: {},
       stopCandidates,
     },
+    tripDocs: { trip_abc: { userId: 'u_stop_choice', route: '511', agency: 'TTC', startStopName: 'bathurst king', startStopCode: null, stop_matched: false, endTime: null } },
   });
 
   await dispatch('+14165550099', '1', 'SM_STOP_CHOICE');
 
   assert.equal(calls.clearPendingState, 1, 'should clear pending state');
+  const tripUpdate = calls.dbUpdates.find(u => u.collection === 'trips');
+  assert.deepEqual(tripUpdate.data, { startStopCode: '161', stop_matched: true }, 'linked by code; what the rider typed stays');
   assert.equal(calls.sendSmsReply.length, 1, 'should send stop confirmation');
   assert.match(calls.sendSmsReply[0].message, /Stop set to Bathurst \/ King/);
 });

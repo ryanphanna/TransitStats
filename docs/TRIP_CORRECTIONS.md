@@ -71,6 +71,8 @@ When correcting a trip, prefer recording **what the user actually meant to enter
 - It creates better training signal about common failure modes.
 
 ### Practical Pattern
+> **Superseded for stop names (2026-11-29):** typed `startStopName` / `endStopName` are never overwritten. Link the canonical stop by code through `correctTrip` (`functions/lib/trip-correction.js`) or `functions/scripts/correct-trip.js`; see REVIEW.md, "Rider Text vs Canonical Stops". The metadata and exclusion fields below still apply.
+
 For a high-impact stop name correction (e.g. fixing a typo like "collegea"), follow this explicit checklist:
 
 1. **Raw user input**  
