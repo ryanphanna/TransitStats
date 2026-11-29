@@ -62,15 +62,17 @@ html[data-theme="dark"] .header {
 .header-actions {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 6px;
 }
 
+/* Compact pills; the ::before strip keeps the tap target 32px tall. */
 .header-action-link {
+    position: relative;
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    min-height: 34px;
-    padding: 0 11px;
+    min-height: 26px;
+    padding: 0 10px;
     border: 1px solid var(--border);
     border-radius: 999px;
     background: var(--bg-card);
@@ -78,6 +80,12 @@ html[data-theme="dark"] .header {
     font-size: 0.7rem;
     font-weight: 800;
     text-decoration: none;
+}
+
+.header-action-link::before {
+    content: '';
+    position: absolute;
+    inset: -3px 0;
 }
 
 .header-action-link.active {
