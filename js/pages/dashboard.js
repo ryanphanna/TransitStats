@@ -14,6 +14,7 @@ import { TripController } from '../trips/TripController.js';
 import { loadAtlasStops } from '../atlas-stops.js';
 import { renderAtlasCard } from '../shared/atlas-card.js';
 import { openSettingsPanel } from '../shared/settings-panel.js';
+import { MapRouteViews, parseMapView } from '../map-route-layers.js';
 
 window.Trips = Trips;
 window.Utils = Utils;
@@ -72,6 +73,8 @@ async function loadDashboardAtlasStops() {
             atlasStops,
             firestoreStops: PredictionEngine.stopsLibrary || [],
         });
+        // Better stop locations mean more trips can be drawn along routes.
+        MapRouteViews.refresh();
     } catch (error) {
         console.warn('Dashboard: Atlas stop data unavailable', error);
     }
@@ -88,6 +91,12 @@ async function init() {
     const { user, isAdmin } = await requireAuth();
     // Exit guesses for trips with no exit recorded are admin-only.
     MapEngine.setShowEstimatedExits(isAdmin === true);
+    // Stops / Trip lines / Routes ridden; ?view=trips|ridden opens a route view.
+    MapRouteViews.init({
+        getTrips: () => TripController.allTrips || [],
+        initialView: parseMapView(location.search),
+    });
+    window.addEventListener('ts:trips-synced', () => MapRouteViews.refresh());
     ModalManager.init();
 
     await Profile.load(user);

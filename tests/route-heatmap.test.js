@@ -48,6 +48,13 @@ it('makes busier corridors stronger', () => {
     expect(busy.color).not.toBe(quiet.color);
 });
 
+it('draws ridden stretches thin, in bold green, so colour alone marks them over the grey network', () => {
+    const once = getCorridorStyle(1, 10, { emphasis: true });
+    expect(once.weight).toBe(1.5);
+    expect(once.opacity).toBe(1);
+    expect(getCorridorStyle(0, 10, { emphasis: true }).color).toBe('#0b9f6e');
+});
+
 it('builds a useful and escaped corridor popup', () => {
     const popup = buildCorridorPopup({
         agency: '<TTC>',
@@ -144,7 +151,7 @@ describe('ridden routes', () => {
     });
 
     it('writes the headline in plain words', () => {
-        expect(formatRiddenHeadline({ ridden: 41, total: 160, agency: 'TTC' })).toBe('41 of 160 TTC routes ridden');
-        expect(formatRiddenHeadline({ ridden: 1, total: 1, agency: 'GO Transit' })).toBe('1 of 1 GO Transit route ridden');
+        expect(formatRiddenHeadline({ ridden: 41, total: 160, agency: 'TTC' })).toBe('You’ve ridden 41 of 160 TTC routes');
+        expect(formatRiddenHeadline({ ridden: 1, total: 1, agency: 'GO Transit' })).toBe('You’ve ridden 1 of 1 GO Transit route');
     });
 });

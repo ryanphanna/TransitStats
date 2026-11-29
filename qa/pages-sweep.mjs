@@ -6,7 +6,7 @@ import { launch, signIn, BASE } from './lib.mjs';
 const OUT = process.env.QA_OUT || '/private/tmp/claude-501/qa-shots';
 fs.mkdirSync(OUT, { recursive: true });
 const plan = [
-    ['pilot', ['/dashboard', '/import', '/recap', '/route-heatmap', '/']],
+    ['pilot', ['/dashboard', '/import', '/recap', '/']],
     ['plain', ['/dashboard', '/import', '/recap']],
     ['empty', ['/dashboard', '/import', '/recap']],
     ['admin', ['/dashboard', '/import']],

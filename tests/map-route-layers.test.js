@@ -1,0 +1,147 @@
+// @vitest-environment jsdom
+
+import fs from 'node:fs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('../js/firebase.js', () => ({ auth: { currentUser: null }, db: {} }));
+vi.mock('../js/atlas-routes.js', () => ({
+    loadAtlasRoutes: vi.fn(() => new Promise(() => {})),
+    loadAgencyRouteList: vi.fn(() => new Promise(() => {})),
+    loadAgencyRouteShapes: vi.fn(() => Promise.resolve([])),
+}));
+
+const atlasRoutes = await import('../js/atlas-routes.js');
+const { MapEngine } = await import('../js/map-engine.js');
+const { MapRouteViews, describeMapView, parseMapView } = await import('../js/map-route-layers.js');
+
+// Just enough Leaflet for the control and layer bookkeeping.
+function fakeLayer() {
+    return {
+        onMap: false,
+        addTo() { this.onMap = true; return this; },
+        remove() { this.onMap = false; return this; },
+        clearLayers() {},
+    };
+}
+function installFakeLeaflet() {
+    globalThis.L = {
+        layerGroup: fakeLayer,
+        control: () => ({
+            addTo(map) { map._controls.appendChild(this.onAdd(map)); return this; },
+        }),
+        DomUtil: {
+            create(tag, className, parent) {
+                const el = document.createElement(tag);
+                el.className = className;
+                parent?.appendChild(el);
+                return el;
+            },
+        },
+        DomEvent: {
+            on: (el, type, fn) => el.addEventListener(type, fn),
+            stop: () => {},
+            disableClickPropagation: () => {},
+            disableScrollPropagation: () => {},
+        },
+    };
+}
+
+describe('parseMapView', () => {
+    it('reads ?view=trips and ?view=ridden, anything else is the stop map', () => {
+        expect(parseMapView('?view=trips')).toBe('trips');
+        expect(parseMapView('?view=ridden&ts_internal=1')).toBe('ridden');
+        expect(parseMapView('?view=heatmap')).toBe('stops');
+        expect(parseMapView('')).toBe('stops');
+    });
+});
+
+describe('describeMapView', () => {
+    it('says what Routes ridden shows, with the count once drawn', () => {
+        const ready = describeMapView({ view: 'ridden', state: 'ready', agency: 'TTC', counts: { ridden: 41, total: 160 } });
+        expect(ready.legend).toBe('Grey: every TTC route. Colour: the parts you’ve ridden.');
+        expect(ready.status).toBe('You’ve ridden 41 of 160 TTC routes');
+    });
+
+    it('shows loading and failure instead of failing silently', () => {
+        expect(describeMapView({ view: 'ridden', state: 'loading', agency: 'TTC' }).status).toBe('Loading TTC routes…');
+        expect(describeMapView({ view: 'ridden', state: 'error', agency: 'TTC' }).status).toMatch(/couldn’t load/);
+        expect(describeMapView({ view: 'trips', state: 'loading' }).status).toBe('Loading route lines…');
+        expect(describeMapView({ view: 'trips', state: 'error' }).status).toMatch(/couldn’t load/);
+        expect(describeMapView({ view: 'ridden', state: 'empty' }).status).toBe('No trips yet, so no routes ridden.');
+    });
+
+    it('explains Trip lines and counts estimated exits separately', () => {
+        const caption = describeMapView({ view: 'trips', state: 'ready', counts: { complete: 12, estimated: 2 } });
+        expect(caption.legend).toMatch(/routes you’ve travelled/);
+        expect(caption.status).toBe('12 trips shown, plus 2 with an estimated exit (dashed)');
+        expect(describeMapView({ view: 'trips', state: 'ready', counts: { complete: 1 } }).status).toBe('1 trip shown');
+    });
+
+    it('has no caption for the stop map', () => {
+        expect(describeMapView({ view: 'stops' })).toEqual({ legend: '', status: '' });
+    });
+});
+
+describe('MapRouteViews', () => {
+    let markers;
+    const trips = [{ agency: 'TTC', route: '510', startStopName: 'A', endStopName: 'B', startTime: new Date('2026-01-01T12:00:00Z'), endTime: new Date('2026-01-01T12:30:00Z') }];
+
+    beforeEach(() => {
+        installFakeLeaflet();
+        vi.clearAllMocks();
+        history.replaceState(null, '', '/dashboard');
+        const controls = document.createElement('div');
+        document.body.replaceChildren(controls);
+        markers = fakeLayer().addTo();
+        MapEngine.map = {
+            _controls: controls,
+            getCenter: () => ({ lat: 43.65, lng: -79.38 }),
+            getZoom: () => 13,
+            setView: vi.fn(),
+        };
+        MapEngine.layers.markers = markers;
+        Object.assign(MapRouteViews, { view: 'stops', _control: null, _buttons: [], _tripLines: null, _tripLinesRequest: null, _ridden: null, _riddenRequest: null });
+    });
+
+    it('opens on the stop map, unchanged, without fetching routes', () => {
+        MapRouteViews.init({ getTrips: () => trips });
+        expect(markers.onMap).toBe(true);
+        expect(document.querySelector('.map-view-caption').classList.contains('hidden')).toBe(true);
+        expect([...document.querySelectorAll('.map-view-option')].map(b => b.textContent)).toEqual(['Stops', 'Trip lines', 'Routes ridden']);
+        expect(atlasRoutes.loadAtlasRoutes).not.toHaveBeenCalled();
+        expect(atlasRoutes.loadAgencyRouteList).not.toHaveBeenCalled();
+    });
+
+    it('Routes ridden hides stops, fetches routes and says it is loading; Stops brings them back', () => {
+        MapRouteViews.init({ getTrips: () => trips });
+        document.querySelector('[data-map-view="ridden"]').click();
+        expect(markers.onMap).toBe(false);
+        expect(atlasRoutes.loadAgencyRouteList).toHaveBeenCalledWith('TTC');
+        expect(document.querySelector('.map-view-status').textContent).toBe('Loading TTC routes…');
+        expect(document.querySelector('.map-view-legend').textContent).toMatch(/Grey: every TTC route/);
+        expect(location.search).toBe('?view=ridden');
+
+        document.querySelector('[data-map-view="stops"]').click();
+        expect(markers.onMap).toBe(true);
+        expect(location.search).toBe('');
+        expect(document.querySelector('.map-view-caption').classList.contains('hidden')).toBe(true);
+    });
+
+    it('opens the view the URL asks for', () => {
+        MapRouteViews.init({ getTrips: () => trips, initialView: 'trips' });
+        expect(markers.onMap).toBe(false);
+        expect(atlasRoutes.loadAtlasRoutes).toHaveBeenCalledTimes(1);
+        expect(document.querySelector('[data-map-view="trips"]').getAttribute('aria-pressed')).toBe('true');
+        expect(document.querySelector('.map-view-status').textContent).toBe('Loading route lines…');
+    });
+});
+
+describe('old trip map page', () => {
+    it('redirects to the dashboard', () => {
+        const hosting = JSON.parse(fs.readFileSync('firebase.json', 'utf8')).hosting;
+        const redirects = (Array.isArray(hosting) ? hosting : [hosting]).flatMap(site => site.redirects || []);
+        for (const source of ['/route-heatmap', '/route-heatmap.html']) {
+            expect(redirects).toContainEqual(expect.objectContaining({ source, destination: '/dashboard' }));
+        }
+    });
+});

@@ -32,20 +32,24 @@ export function aggregateTripCorridors(endpointTrips = []) {
     return [...corridors.values()].sort((a, b) => b.count - a.count || a.key.localeCompare(b.key));
 }
 
-export function getCorridorStyle(count, maxCount = count, { estimated = false } = {}) {
+export function getCorridorStyle(count, maxCount = count, { estimated = false, emphasis = false } = {}) {
     if (estimated) {
         // Guessed exit (admin-only): dashed, faint, never shaded by usage.
-        return { color: '#066b4b', weight: 3, opacity: 0.55, dashArray: '6 8' };
+        return { color: '#066b4b', weight: emphasis ? 1.5 : 2, opacity: 0.55, dashArray: '4 6' };
     }
     const ratio = Math.log1p(Math.max(0, count)) / Math.log1p(Math.max(1, maxCount));
-    const low = [166, 224, 202];
+    // Over the grey network (Routes ridden) only colour marks a ridden stretch,
+    // so even a once-ridden one starts at the bold accent green.
+    const low = emphasis ? [11, 159, 110] : [166, 224, 202];
     const high = [6, 107, 75];
     const color = `#${low.map((value, index) => Math.round(value + ((high[index] - value) * ratio))
         .toString(16).padStart(2, '0')).join('')}`;
     return {
         color,
-        weight: 4,
-        opacity: 0.72,
+        // Thin lines: colour, not width, shows how often a stretch is ridden.
+        // Routes ridden matches the grey network's width exactly.
+        weight: emphasis ? 1.5 : 2.5,
+        opacity: emphasis ? 1 : 0.85,
     };
 }
 
@@ -121,7 +125,7 @@ export function countRiddenRoutes(routes = [], trips = [], agency = null) {
 
 export function formatRiddenHeadline({ ridden = 0, total = 0, agency = '' } = {}) {
     const noun = total === 1 ? 'route' : 'routes';
-    return `${ridden} of ${total} ${agency ? `${agency} ` : ''}${noun} ridden`;
+    return `You’ve ridden ${ridden} of ${total} ${agency ? `${agency} ` : ''}${noun}`;
 }
 
 function projectPoint(point, coordinates) {

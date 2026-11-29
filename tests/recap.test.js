@@ -67,7 +67,7 @@ describe('header Recap link', () => {
     });
 
     it('is turned on by the signed-in pages', () => {
-        for (const file of ['js/pages/dashboard.js', 'js/pages/route-heatmap.js', 'js/pages/recap.js', 'js/public.js']) {
+        for (const file of ['js/pages/dashboard.js', 'js/pages/recap.js', 'js/public.js']) {
             expect(read(file)).toMatch(/showRecap: true/);
         }
     });

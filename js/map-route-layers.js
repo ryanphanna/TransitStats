@@ -1,0 +1,378 @@
+// Dashboard map views. "Stops" is the normal dashboard map; "Trip lines"
+// draws trips along Atlas route shapes (repeated trips darker) and "Routes
+// ridden" shows every route of the rider's main agency in grey with the
+// ridden stretches in colour. Only one view is shown at a time, and route
+// data is fetched only when a route view is opened.
+import { MapEngine } from './map-engine.js';
+import { loadAgencyRouteList, loadAgencyRouteShapes, loadAtlasRoutes } from './atlas-routes.js';
+import { fitMapToDensePoints } from './map-presentation.js';
+import { getTripRouteLabel, getTripStopLabel } from './trip-display.js';
+import {
+    buildCorridorPopup,
+    clipTripToRoute,
+    countRiddenRoutes,
+    formatRiddenHeadline,
+    getCorridorStyle,
+    getDensestCorridorViewport,
+    pickRiddenAgency,
+    routeMatches,
+} from './route-heatmap.js';
+import { tripAgency } from './shared/trip-stats.js';
+
+export const MAP_VIEWS = Object.freeze([
+    { id: 'stops', label: 'Stops' },
+    { id: 'trips', label: 'Trip lines' },
+    { id: 'ridden', label: 'Routes ridden' },
+]);
+
+/** The view a URL asks for (`?view=trips|ridden`); anything else is the stop map. */
+export function parseMapView(search = '') {
+    const view = new URLSearchParams(search).get('view');
+    return view === 'trips' || view === 'ridden' ? view : 'stops';
+}
+
+/**
+ * Caption text for a route view: `legend` says what the lines mean, `status`
+ * says how far loading got (or the count once drawn). Stops has no caption.
+ */
+export function describeMapView({ view, state = 'loading', agency = '', counts = null } = {}) {
+    if (view === 'trips') {
+        const legend = 'Lines along the routes you’ve travelled; darker green = more trips.';
+        if (state === 'loading') return { legend, status: 'Loading route lines…' };
+        if (state === 'error') return { legend, status: 'Route lines couldn’t load right now. Pick the view again to retry.' };
+        if (state === 'empty') return { legend, status: 'No trips with a known route to draw yet.' };
+        const { complete = 0, estimated = 0 } = counts || {};
+        const trips = `${complete} ${complete === 1 ? 'trip' : 'trips'} shown`;
+        return { legend, status: estimated > 0 ? `${trips}, plus ${estimated} with an estimated exit (dashed)` : trips };
+    }
+    if (view === 'ridden') {
+        if (state === 'empty' || !agency) return { legend: '', status: 'No trips yet, so no routes ridden.' };
+        const legend = `Grey: every ${agency} route. Colour: the parts you’ve ridden.`;
+        if (state === 'loading') return { legend, status: `Loading ${agency} routes…` };
+        if (state === 'error') return { legend, status: `${agency} routes couldn’t load right now. Pick the view again to retry.` };
+        return { legend, status: formatRiddenHeadline({ ...(counts || {}), agency }) };
+    }
+    return { legend: '', status: '' };
+}
+
+// The divider colour, as long as it is solid (a see-through colour would
+// stack darker where shapes overlap); dark mode's divider is see-through.
+function networkGrey() {
+    const isDark = document.body.classList.contains('dark') || document.documentElement.dataset.theme === 'dark';
+    const token = getComputedStyle(document.documentElement).getPropertyValue('--border-outer').trim();
+    if (!isDark && /^#[\da-f]{3,6}$/i.test(token)) return token;
+    return isDark ? '#3a4b48' : '#d5e1dd';
+}
+
+function tripRouteSignature(trips = []) {
+    return [...new Set(trips
+        .map(trip => `${String(trip.agency || '').trim()}|${String(trip.route || '').trim()}`)
+        .filter(key => !key.startsWith('|') && !key.endsWith('|')))].sort().join(',');
+}
+
+export const MapRouteViews = {
+    view: 'stops',
+    _getTrips: () => [],
+    _control: null,
+    _buttons: [],
+    _legend: null,
+    _status: null,
+    _caption: null,
+    _corridorLayer: null,
+    _networkLayer: null,
+    _tripLines: null, // { signature, features } once loaded
+    _tripLinesRequest: null, // { signature, promise }
+    _tripLinesFailed: null, // signature that last failed
+    _ridden: null, // { agency, routes, features }
+    _riddenRequest: null,
+    _riddenFailed: null, // agency that last failed
+    _fitted: { trips: false, ridden: false },
+    _stopsViewport: null,
+
+    /** Adds the Views switch to the dashboard map and opens `initialView`. */
+    init({ getTrips, initialView = 'stops' } = {}) {
+        if (!MapEngine.map || this._control) return;
+        this._getTrips = typeof getTrips === 'function' ? getTrips : () => MapEngine.trips || [];
+        this._networkLayer = L.layerGroup();
+        this._corridorLayer = L.layerGroup();
+        this._addControl();
+        this.setView(initialView, { updateUrl: false });
+    },
+
+    _addControl() {
+        const control = L.control({ position: 'bottomright' });
+        control.onAdd = () => {
+            const container = L.DomUtil.create('div', 'map-view-control');
+            const caption = L.DomUtil.create('div', 'map-view-caption hidden', container);
+            caption.setAttribute('aria-live', 'polite');
+            this._legend = L.DomUtil.create('p', 'map-view-legend', caption);
+            this._status = L.DomUtil.create('p', 'map-view-status', caption);
+            this._caption = caption;
+
+            const group = L.DomUtil.create('div', 'map-view-switch', container);
+            group.setAttribute('role', 'group');
+            group.setAttribute('aria-label', 'Map view');
+            this._buttons = MAP_VIEWS.map(({ id, label }) => {
+                const button = L.DomUtil.create('button', 'map-view-option', group);
+                button.type = 'button';
+                button.dataset.mapView = id;
+                button.textContent = label;
+                L.DomEvent.on(button, 'click', event => {
+                    L.DomEvent.stop(event);
+                    this.setView(id);
+                });
+                return button;
+            });
+            L.DomEvent.disableClickPropagation(container);
+            L.DomEvent.disableScrollPropagation(container);
+            return container;
+        };
+        control.addTo(MapEngine.map);
+        this._control = control;
+    },
+
+    setView(view, { updateUrl = true } = {}) {
+        const next = MAP_VIEWS.some(option => option.id === view) ? view : 'stops';
+        const map = MapEngine.map;
+        if (!map) return;
+        const previous = this.view;
+        this.view = next;
+
+        this._buttons.forEach(button => {
+            const active = button.dataset.mapView === next;
+            button.classList.toggle('active', active);
+            button.setAttribute('aria-pressed', String(active));
+        });
+
+        if (updateUrl) {
+            const params = new URLSearchParams(location.search);
+            if (next === 'stops') params.delete('view');
+            else params.set('view', next);
+            const query = params.toString();
+            history.replaceState(history.state, '', location.pathname + (query ? `?${query}` : '') + location.hash);
+        }
+
+        this._corridorLayer.clearLayers();
+        this._networkLayer.clearLayers();
+
+        if (next === 'stops') {
+            this._networkLayer.remove();
+            this._corridorLayer.remove();
+            MapEngine.layers.markers?.addTo(map);
+            this._setCaption({ legend: '', status: '' });
+            // Return to where the stop map was before a route view moved it.
+            if (previous !== 'stops' && this._stopsViewport) {
+                map.setView(this._stopsViewport.center, this._stopsViewport.zoom, { animate: false });
+            }
+            return;
+        }
+
+        // Opening a view again retries a load that failed before.
+        if (next === 'trips') this._tripLinesFailed = null;
+        if (next === 'ridden') this._riddenFailed = null;
+        if (previous === 'stops') {
+            this._stopsViewport = { center: map.getCenter(), zoom: map.getZoom() };
+        }
+        // Route views replace the stop map; markers would bury the route colour.
+        MapEngine.layers.markers?.remove();
+        this._networkLayer.addTo(map);
+        this._corridorLayer.addTo(map);
+        this.refresh();
+    },
+
+    /** Redraws the open route view with the latest trips (call after trips or stops change). */
+    refresh() {
+        if (this.view === 'trips') this._renderTripLines();
+        else if (this.view === 'ridden') this._renderRidden();
+    },
+
+    _setCaption({ legend = '', status = '' }) {
+        if (!this._caption) return;
+        this._legend.textContent = legend;
+        this._legend.classList.toggle('hidden', !legend);
+        this._status.textContent = status;
+        this._caption.classList.toggle('hidden', !legend && !status);
+    },
+
+    _renderTripLines() {
+        const trips = this._getTrips() || [];
+        const signature = tripRouteSignature(trips);
+        if (!signature) {
+            this._corridorLayer.clearLayers();
+            this._setCaption(describeMapView({ view: 'trips', state: 'empty' }));
+            return;
+        }
+        if (this._tripLines?.signature !== signature) {
+            if (this._tripLinesFailed === signature) {
+                this._setCaption(describeMapView({ view: 'trips', state: 'error' }));
+                return;
+            }
+            if (!this._tripLines) this._setCaption(describeMapView({ view: 'trips', state: 'loading' }));
+            this._loadTripLines(trips, signature);
+            if (!this._tripLines) return;
+        }
+
+        const clipped = this._drawCorridors(trips, this._tripLines.features);
+        const values = [...clipped.values()];
+        const complete = values.filter(corridor => !corridor.estimated).reduce((total, corridor) => total + corridor.count, 0);
+        const estimated = values.filter(corridor => corridor.estimated).reduce((total, corridor) => total + corridor.count, 0);
+        this._setCaption(describeMapView({ view: 'trips', state: 'ready', counts: { complete, estimated } }));
+        if (!this._fitted.trips) this._fitted.trips = this._fitToCorridors(clipped);
+    },
+
+    _loadTripLines(trips, signature) {
+        if (this._tripLinesRequest?.signature === signature) return;
+        const promise = loadAtlasRoutes(trips)
+            .then(features => {
+                // loadAtlasRoutes drops agencies that fail; none at all means nothing loaded.
+                if (features.length === 0) throw new Error('No route shapes returned');
+                this._tripLines = { signature, features };
+                this._tripLinesFailed = null;
+            })
+            .catch(error => {
+                console.warn('Route geometry unavailable:', error);
+                this._tripLinesFailed = signature;
+            })
+            .finally(() => {
+                if (this._tripLinesRequest?.promise === promise) this._tripLinesRequest = null;
+                if (this.view === 'trips') this._renderTripLines();
+            });
+        this._tripLinesRequest = { signature, promise };
+    },
+
+    _renderRidden() {
+        const trips = this._getTrips() || [];
+        const agency = pickRiddenAgency(trips);
+        if (!agency) {
+            this._networkLayer.clearLayers();
+            this._corridorLayer.clearLayers();
+            this._setCaption(describeMapView({ view: 'ridden', state: 'empty' }));
+            return;
+        }
+        if (this._ridden?.agency !== agency) {
+            this._networkLayer.clearLayers();
+            this._corridorLayer.clearLayers();
+            if (this._riddenFailed === agency) {
+                this._setCaption(describeMapView({ view: 'ridden', state: 'error', agency }));
+                return;
+            }
+            this._setCaption(describeMapView({ view: 'ridden', state: 'loading', agency }));
+            this._loadRidden(agency);
+            return;
+        }
+
+        const ridden = this._ridden;
+        this._networkLayer.clearLayers();
+        L.geoJSON({ type: 'FeatureCollection', features: ridden.features }, {
+            interactive: false,
+            // Atlas has several shapes per route (directions, days), so the grey is
+            // drawn fully opaque; see-through lines would stack darker where they overlap.
+            // Same thin width as the ridden stretches: only colour tells them apart.
+            style: { color: networkGrey(), weight: 1.5, opacity: 1 },
+        }).addTo(this._networkLayer);
+
+        // Trips are compared by canonical agency so "ttc" and "TTC" both draw.
+        const agencyTrips = trips
+            .filter(trip => tripAgency(trip) === agency)
+            .map(trip => ({ ...trip, agency }));
+        const clipped = this._drawCorridors(agencyTrips, ridden.features, { emphasis: true });
+        this._setCaption(describeMapView({
+            view: 'ridden',
+            state: 'ready',
+            agency,
+            counts: countRiddenRoutes(ridden.routes, trips, agency),
+        }));
+
+        if (!this._fitted.ridden) {
+            this._fitted.ridden = this._fitToCorridors(clipped);
+            if (!this._fitted.ridden) {
+                const bounds = L.geoJSON({ type: 'FeatureCollection', features: ridden.features }).getBounds();
+                if (bounds.isValid()) {
+                    MapEngine.map.fitBounds(bounds, { maxZoom: 12 });
+                    this._fitted.ridden = true;
+                }
+            }
+        }
+    },
+
+    _loadRidden(agency) {
+        if (this._riddenRequest?.agency === agency) return;
+        const promise = (async () => {
+            const routes = await loadAgencyRouteList(agency);
+            const names = [...new Set(routes.map(route => String(route.routeShortName || '').trim()).filter(Boolean))];
+            const features = await loadAgencyRouteShapes(agency, names);
+            this._ridden = { agency, routes, features };
+            this._riddenFailed = null;
+        })()
+            .catch(error => {
+                console.warn('Ridden routes unavailable:', error);
+                this._riddenFailed = agency;
+            })
+            .finally(() => {
+                if (this._riddenRequest?.promise === promise) this._riddenRequest = null;
+                if (this.view === 'ridden') this._renderRidden();
+            });
+        this._riddenRequest = { agency, promise };
+    },
+
+    _drawCorridors(trips, features, { emphasis = false } = {}) {
+        const endpoints = MapEngine.getTripEndpointLocations(trips);
+        this._corridorLayer.clearLayers();
+        const clipped = new Map();
+        endpoints.forEach(({ trip, boarding, exiting }) => {
+            const start = boarding?.location;
+            const end = exiting?.location;
+            if (!start || !end) return;
+            // Only admins ever get a guessed exit; it is drawn dashed and kept
+            // out of the trip count so it never reads as a real ride.
+            const estimated = exiting.estimated === true;
+            features
+                .filter(feature => feature.__agency === trip.agency)
+                .filter(feature => routeMatches(feature.properties?.routeShortName || feature.properties?.routeId, trip.route))
+                .map(feature => ({ feature, line: clipTripToRoute(feature, trip, start, end) }))
+                .filter(candidate => candidate.line)
+                .slice(0, 1)
+                .forEach(({ feature, line }) => {
+                    const key = [estimated ? 'estimated' : 'recorded', features.indexOf(feature), trip.startStopCode || '', trip.endStopCode || '', estimated ? exiting.label || '' : ''].join(':');
+                    const existing = clipped.get(key);
+                    if (existing) existing.count += 1;
+                    else clipped.set(key, {
+                        line,
+                        count: 1,
+                        start,
+                        end,
+                        estimated,
+                        agency: feature.__agency || trip.agency,
+                        route: feature.properties?.routeShortName || getTripRouteLabel(trip),
+                        startLabel: getTripStopLabel(trip, 'boarding', boarding),
+                        endLabel: getTripStopLabel(trip, 'exiting', exiting),
+                    });
+                });
+        });
+        const maxCount = Math.max(1, ...[...clipped.values()].filter(item => !item.estimated).map(item => item.count));
+        clipped.forEach(corridor => {
+            const layer = L.polyline(corridor.line, {
+                ...getCorridorStyle(corridor.count, maxCount, { estimated: corridor.estimated, emphasis }),
+                interactive: true,
+                lineCap: 'round',
+                lineJoin: 'round',
+            });
+            layer.bindPopup(buildCorridorPopup(corridor));
+            layer.addTo(this._corridorLayer);
+        });
+        return clipped;
+    },
+
+    _fitToCorridors(clipped) {
+        if (clipped.size === 0) return false;
+        const viewportPoints = [...clipped.values()].filter(corridor => !corridor.estimated).flatMap(({ start, end, count }) => [
+            { ...start, usage: count },
+            { ...end, usage: count },
+        ]);
+        return fitMapToDensePoints(
+            MapEngine.map,
+            getDensestCorridorViewport(viewportPoints),
+            { maxZoom: 12 },
+        );
+    },
+};

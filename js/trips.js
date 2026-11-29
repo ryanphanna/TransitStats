@@ -126,5 +126,8 @@ export const Trips = {
         // stays hidden whenever the trip listener is broken.
         const isEmpty = trips.length === 0 && this._prestoTrips.length === 0;
         setAtlasCardEmptyState(isEmpty && !this.loadError);
+
+        // The dashboard's route views redraw from this.
+        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('ts:trips-synced'));
     },
 };

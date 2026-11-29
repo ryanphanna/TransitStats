@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 
 // Every top-level page shares the same core head. Pages may add to it (wrapped
-// loads its ticket fonts, route-heatmap its own CSS) but must not drop any of it.
+// loads its ticket fonts) but must not drop any of it.
 // Intentional gaps go in the allow-lists below, with the reason.
 const PAGES = readdirSync('.').filter(f => f.endsWith('.html'));
 

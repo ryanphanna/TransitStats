@@ -40,6 +40,16 @@
           "source": "/wrapped.html",
           "destination": "/recap",
           "type": 301
+        },
+        {
+          "source": "/route-heatmap",
+          "destination": "/dashboard",
+          "type": 301
+        },
+        {
+          "source": "/route-heatmap.html",
+          "destination": "/dashboard",
+          "type": 301
         }
       ],
       "ignore": [
@@ -158,10 +168,6 @@
         {
           "source": "/recap",
           "destination": "/recap.html"
-        },
-        {
-          "source": "/route-heatmap",
-          "destination": "/route-heatmap.html"
         },
         {
           "source": "**",

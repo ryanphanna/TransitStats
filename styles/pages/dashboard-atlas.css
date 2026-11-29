@@ -160,6 +160,80 @@ body.dark .dashboard-map-wash {
   color: var(--accent);
 }
 
+/* Map views (Stops / Trip lines / Routes ridden): sits above the zoom buttons,
+   in the same card and pill language as the rest of the map chrome. */
+.map-view-control {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  margin-right: 18px;
+  margin-bottom: 10px;
+  max-width: calc(100vw - 36px);
+}
+
+.map-view-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border-outer);
+  border-radius: 999px;
+  background: var(--bg-card);
+  box-shadow: 0 8px 22px rgb(16 42 42 / 10%);
+  backdrop-filter: blur(14px);
+}
+
+.map-view-option {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.map-view-option:hover {
+  color: var(--text-primary);
+}
+
+.map-view-option.active {
+  background: var(--accent);
+  color: white;
+}
+
+.map-view-caption {
+  width: min(280px, calc(100vw - 36px));
+  padding: 10px 13px;
+  border: 1px solid var(--border-outer);
+  border-radius: 16px;
+  background: var(--bg-card);
+  box-shadow: 0 8px 22px rgb(16 42 42 / 10%);
+  backdrop-filter: blur(14px);
+}
+
+.map-view-caption p {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.map-view-caption .map-view-status {
+  margin-top: 4px;
+  color: var(--text-primary);
+  font-weight: 800;
+}
+
+.map-view-caption .map-view-legend.hidden + .map-view-status {
+  margin-top: 0;
+}
+
 .atlas-identity-card {
   position: absolute;
   border: 1px solid var(--border-outer);
