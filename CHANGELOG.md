@@ -11,7 +11,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 ### Website
 
 - **You can link or unlink your phone from Settings → Account.** Linking texts your phone a 6-digit code to enter, instead of texting REGISTER and waiting for an email.
-- **You can delete your account** from Settings → Account (tap twice to confirm). It removes your trips, profile, imports and phone link, then signs you out. Admin accounts can't be deleted here.
+- **You can delete your account** from Settings → Account (tap twice to confirm). It removes your trips, profile, imports, phone link and invite, then signs you out; your public profile link stays reserved so nobody else can take it. Admin accounts can't be deleted here.
 - **You can download your data** from Settings → Account: one .zip with your trips, profile and imported PRESTO rides as JSON, plus your trips as a spreadsheet (CSV).
 - **Settings are grouped into Account, Profile, Preferences and Import.**
 - **Settings shows the phone you linked by text**; it said Not linked.

@@ -391,7 +391,7 @@ function setupDeleteAccount({ isAdmin }) {
             button.disabled = true;
             button.textContent = 'Deleting…';
             try {
-                await Auth.accountAction('delete_account');
+                await Auth.deleteAccount();
             } catch (error) {
                 UI.showNotification(error.message || 'Could not delete your account. Please try again.');
                 button.disabled = false;

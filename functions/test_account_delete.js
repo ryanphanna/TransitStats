@@ -7,6 +7,18 @@ const {
   PHONE_DOC_COLLECTIONS,
   BATCH_SIZE,
 } = require('./lib/account-delete');
+const { createDeleteAccountHandler } = require('./delete-account');
+
+function applyChange(current, value) {
+  const next = { ...current };
+  for (const [key, change] of Object.entries(value)) {
+    const kind = change?.constructor?.name;
+    if (kind === 'DeleteTransform') delete next[key];
+    else if (kind === 'ServerTimestampTransform') next[key] = 'SERVER_TS';
+    else next[key] = change;
+  }
+  return next;
+}
 
 // Minimal Firestore stand-in: docs live under "collection/id" keys.
 function createFakeDb(seed = {}, { failCommitAfter = Infinity } = {}) {
@@ -46,15 +58,21 @@ function createFakeDb(seed = {}, { failCommitAfter = Infinity } = {}) {
       };
     },
     batch() {
-      const deletes = [];
+      const ops = [];
       return {
-        delete(reference) { deletes.push(`${reference.collection}/${reference.id}`); },
+        delete(reference) { ops.push(() => data.delete(`${reference.collection}/${reference.id}`)); },
+        set(reference, value, options = {}) {
+          ops.push(() => {
+            const key = `${reference.collection}/${reference.id}`;
+            data.set(key, applyChange(options.merge ? (data.get(key) || {}) : {}, value));
+          });
+        },
         async commit() {
           if (commits >= failCommitAfter) throw new Error('simulated outage');
           commits += 1;
-          assert.ok(deletes.length <= BATCH_SIZE, `batch of ${deletes.length} is over ${BATCH_SIZE}`);
-          batchSizes.push(deletes.length);
-          deletes.forEach(key => data.delete(key));
+          assert.ok(ops.length <= BATCH_SIZE, `batch of ${ops.length} is over ${BATCH_SIZE}`);
+          batchSizes.push(ops.length);
+          ops.forEach(op => op());
         },
       };
     },
@@ -90,17 +108,22 @@ function seedTwoRiders({ myTrips = 950 } = {}) {
       seed[`${name}/web:${uid}`] = { phone: `web:${uid}` };
     });
     seed[`smsOptOuts/${phone}`] = { reason: 'twilio-21610' };
+    seed[`smsWelcomes/${phone}`] = { at: 1 };
+    seed[`allowedUsers/${uid}@example.com`] = { email: `${uid}@example.com`, phone };
   }
+  // A second invite carrying my phone, under an email that isn't the link's.
+  seed['allowedUsers/me-old@example.com'] = { email: 'me-old@example.com', phone: '+15195550101' };
   for (let i = 0; i < myTrips; i++) seed[`trips/me-extra-${i}`] = { userId: 'me' };
   seed['networkGraph/global_ttc_504'] = { agency: 'TTC', global: true };
-  seed['allowedUsers/me@example.com'] = { email: 'me@example.com' };
   return seed;
 }
 
 function keysFor(db, owner, phone) {
   return [...db.data.entries()]
     .filter(([key, value]) => value?.userId === owner || value?.uid === owner
-      || key.endsWith(`/${owner}`) || key.endsWith(`/web:${owner}`) || key.endsWith(`/${phone}`))
+      || key.endsWith(`/${owner}`) || key.endsWith(`/web:${owner}`) || key.endsWith(`/${phone}`)
+      || value?.phone === phone || key.startsWith(`allowedUsers/${owner}`)
+      || key.startsWith(`usernames/${owner}-`))
     .map(([key]) => key);
 }
 
@@ -117,10 +140,18 @@ test('deletes every per-user doc for the caller and nothing of anyone else', asy
   assert.equal(result.status, 'deleted');
   assert.equal(result.counts.trips, 951);
   assert.equal(result.counts.phoneNumbers, 1);
-  assert.deepEqual(keysFor(db, 'me', '+15195550101').sort(), ['smsOptOuts/+15195550101']);
+  assert.equal(result.counts.usernamesReleased, 1);
+  // Left: the STOP record, and the username, kept reserved with no owner.
+  assert.deepEqual(keysFor(db, 'me', '+15195550101').sort(), ['smsOptOuts/+15195550101', 'usernames/me-name']);
+  assert.deepEqual(db.data.get('usernames/me-name'), { type: 'emoji', released: true, releasedAt: 'SERVER_TS' });
+  // The invite is gone: by email, and any other entry carrying the phone.
+  assert.equal(db.data.has('allowedUsers/me@example.com'), false);
+  assert.equal(db.data.has('allowedUsers/me-old@example.com'), false);
+  assert.equal(db.data.has('smsWelcomes/+15195550101'), false);
   assert.deepEqual(keysFor(db, 'other', '+15195550202').sort(), otherBefore);
+  assert.deepEqual(db.data.get('usernames/other-name'), { uid: 'other', type: 'emoji' });
+  assert.ok(db.data.has('allowedUsers/other@example.com'));
   assert.ok(db.data.has('networkGraph/global_ttc_504'), 'shared graphs stay');
-  assert.ok(db.data.has('allowedUsers/me@example.com'), 'the invite list is admin-managed');
   assert.equal(adminAuth.existing.has('me'), false);
   assert.equal(adminAuth.existing.has('other'), true);
   assert.ok(Math.max(...db.batchSizes) <= BATCH_SIZE);
@@ -140,7 +171,8 @@ test('a retry after a partial failure finishes the job', async () => {
   const healthy = createFakeDb(Object.fromEntries(failing.data));
   const result = await createAccountDeleter({ db: healthy, adminAuth }).deleteAccount({ uid: 'me' });
   assert.equal(result.status, 'deleted');
-  assert.deepEqual(keysFor(healthy, 'me', '+15195550101'), ['smsOptOuts/+15195550101']);
+  assert.deepEqual(keysFor(healthy, 'me', '+15195550101').sort(), ['smsOptOuts/+15195550101', 'usernames/me-name']);
+  assert.equal(healthy.data.get('usernames/me-name').released, true);
 
   // And once more, with nothing left (Auth user already gone).
   const again = await createAccountDeleter({ db: healthy, adminAuth }).deleteAccount({ uid: 'me' });
@@ -150,7 +182,7 @@ test('a retry after a partial failure finishes the job', async () => {
 
 test('admin accounts are refused and nothing is deleted', async () => {
   const seed = seedTwoRiders({ myTrips: 0 });
-  seed['allowedUsers/me@example.com'] = { email: 'me@example.com', isAdmin: true };
+  seed['allowedUsers/me@example.com'] = { email: 'me@example.com', phone: '+15195550101', isAdmin: true };
   const db = createFakeDb(seed);
   const adminAuth = createAdminAuth();
   const before = db.data.size;
@@ -175,4 +207,53 @@ test('an admin flag on the profile also blocks deletion', async () => {
 test('needs a uid', async () => {
   const db = createFakeDb({});
   await assert.rejects(createAccountDeleter({ db, adminAuth: createAdminAuth() }).deleteAccount({ uid: '' }));
+});
+
+test('an unverified email never removes the invite for that address', async () => {
+  const seed = seedTwoRiders({ myTrips: 0 });
+  seed['allowedUsers/victim@example.com'] = { email: 'victim@example.com' };
+  const db = createFakeDb(seed);
+  await createAccountDeleter({ db, adminAuth: createAdminAuth() }).deleteAccount({
+    uid: 'me', email: 'victim@example.com', emailVerified: false,
+  });
+  assert.ok(db.data.has('allowedUsers/victim@example.com'));
+});
+
+test('the deleteAccount endpoint uses the token uid, never the body', async () => {
+  const calls = [];
+  const handler = createDeleteAccountHandler({
+    adminAuth: {
+      async verifyIdToken(token) {
+        if (token !== 'good') throw new Error('bad token');
+        return { uid: 'me', email: 'me@example.com', email_verified: true };
+      },
+    },
+    async deleteAccount(caller) {
+      calls.push(caller);
+      return { status: 'deleted' };
+    },
+    log: { error() {} },
+  });
+  const res = () => {
+    const r = { statusCode: 200, body: null, headers: {} };
+    r.set = (k, v) => { r.headers[k] = v; return r; };
+    r.status = code => { r.statusCode = code; return r; };
+    r.json = body => { r.body = body; return r; };
+    r.send = body => { r.body = body; return r; };
+    return r;
+  };
+
+  const noToken = res();
+  await handler({ method: 'POST', headers: {}, body: { uid: 'other' } }, noToken);
+  assert.equal(noToken.statusCode, 401);
+
+  const badToken = res();
+  await handler({ method: 'POST', headers: { authorization: 'Bearer nope' }, body: {} }, badToken);
+  assert.equal(badToken.statusCode, 401);
+  assert.equal(calls.length, 0);
+
+  const ok = res();
+  await handler({ method: 'POST', headers: { authorization: 'Bearer good' }, body: { uid: 'other' } }, ok);
+  assert.equal(ok.statusCode, 200);
+  assert.deepEqual(calls, [{ uid: 'me', email: 'me@example.com', emailVerified: true }]);
 });

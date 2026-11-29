@@ -8,6 +8,8 @@
  * retry from the same signed-in session can finish the job.
  */
 
+const { FieldValue: AdminFieldValue } = require('firebase-admin/firestore');
+
 const BATCH_SIZE = 400;
 
 // Collections whose docs carry the rider's uid in a `userId` field.
@@ -67,7 +69,28 @@ async function isAdminAccount(db, uid, email, emailVerified) {
   return profile.exists && profile.data()?.isAdmin === true;
 }
 
-function createAccountDeleter({ db, adminAuth, logger }) {
+// Usernames are kept reserved: the doc stays (so nobody can claim the old
+// profile link; firestore.rules never lets a client overwrite or delete one)
+// but loses its uid and is marked released, which the public profile treats as
+// not found. Repeats are harmless: a released doc no longer matches the query.
+async function releaseUsernames(db, uid, FieldValue) {
+  let released = 0;
+  for (;;) {
+    const snap = await db.collection('usernames').where('uid', '==', uid).limit(BATCH_SIZE).get();
+    if (snap.empty) return released;
+    const batch = db.batch();
+    snap.docs.forEach(doc => batch.set(doc.ref, {
+      uid: FieldValue.delete(),
+      released: true,
+      releasedAt: FieldValue.serverTimestamp(),
+    }, { merge: true }));
+    await batch.commit();
+    released += snap.docs.length;
+    if (snap.docs.length < BATCH_SIZE) return released;
+  }
+}
+
+function createAccountDeleter({ db, adminAuth, logger, FieldValue = AdminFieldValue }) {
   const log = logger || { info() {}, warn() {}, error() {} };
 
   /**
@@ -84,23 +107,44 @@ function createAccountDeleter({ db, adminAuth, logger }) {
     for (const name of USER_ID_COLLECTIONS) {
       counts[name] = await deleteQueryInChunks(db, db.collection(name).where('userId', '==', uid));
     }
-    counts.usernames = await deleteQueryInChunks(db, db.collection('usernames').where('uid', '==', uid));
+    counts.usernamesReleased = await releaseUsernames(db, uid, FieldValue);
 
-    // Each linked phone: its per-number records and the link itself go in one
-    // batch, so a retry never finds the link gone but its records left behind.
+    // Each linked phone: its per-number records, its invite (allowedUsers
+    // entries for that phone or for the link's email, plus the welcome-text
+    // marker) and the link itself go in one batch, so a retry never finds the
+    // link gone but its records left behind. Without the invite, texting from
+    // the number afterwards doesn't set the account up again.
     const phoneSnap = await db.collection('phoneNumbers').where('userId', '==', uid).get();
-    const phones = [...phoneSnap.docs.map(doc => doc.id), `web:${uid}`];
-    for (const phone of phones) {
+    let invitesRemoved = 0;
+    for (const phoneDoc of phoneSnap.docs) {
+      const phone = phoneDoc.id;
       const batch = db.batch();
       PHONE_DOC_COLLECTIONS.forEach(name => batch.delete(db.collection(name).doc(phone)));
-      if (!phone.startsWith('web:')) batch.delete(db.collection('phoneNumbers').doc(phone));
+      batch.delete(db.collection('smsWelcomes').doc(phone));
+      const inviteIds = new Set();
+      const linkEmail = String(phoneDoc.data()?.email || '').toLowerCase();
+      if (linkEmail) inviteIds.add(linkEmail);
+      const invites = await db.collection('allowedUsers').where('phone', '==', phone).limit(10).get();
+      invites.docs.forEach(doc => inviteIds.add(doc.id));
+      inviteIds.forEach(id => batch.delete(db.collection('allowedUsers').doc(id)));
+      invitesRemoved += inviteIds.size;
+      batch.delete(db.collection('phoneNumbers').doc(phone));
       await batch.commit();
     }
     counts.phoneNumbers = phoneSnap.docs.length;
 
+    // The app's own identity (`web:{uid}`), the uid-keyed docs, and the invite
+    // for the account's email. Only a verified email counts: an unverified one
+    // could be anyone's address, and must not remove their invite.
     const uidBatch = db.batch();
+    PHONE_DOC_COLLECTIONS.forEach(name => uidBatch.delete(db.collection(name).doc(`web:${uid}`)));
     UID_DOC_COLLECTIONS.forEach(name => uidBatch.delete(db.collection(name).doc(uid)));
+    if (email && emailVerified) {
+      uidBatch.delete(db.collection('allowedUsers').doc(String(email).toLowerCase()));
+      invitesRemoved += 1;
+    }
     await uidBatch.commit();
+    counts.invites = invitesRemoved;
 
     try {
       await adminAuth.deleteUser(uid);

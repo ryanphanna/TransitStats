@@ -17,6 +17,7 @@ if (getApps().length === 0) {
 const { sms } = require('./sms');
 const { api } = require('./api');
 const { authSession } = require('./auth-session');
+const { deleteAccount } = require('./delete-account');
 const { atlasStops } = require('./atlas-stops');
 const { atlasStopsMeta } = require('./atlas-stops-meta');
 const { atlasRoutes } = require('./atlas-routes');
@@ -39,6 +40,9 @@ exports.api = api;
 // Shared parent-domain session used to move an authenticated user between
 // the regular, beta, and admin surfaces without putting an ID token in a URL.
 exports.authSession = authSession;
+
+// Settings → Account → Delete account (its own long timeout).
+exports.deleteAccount = deleteAccount;
 
 // Admin-only operational metrics. The browser cannot read other users' trips
 // under Firestore rules, so this endpoint returns aggregate counts only after

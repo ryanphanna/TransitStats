@@ -88,6 +88,16 @@ test('publicProfile returns 404 when username is not found', async () => {
   assert.equal(res.statusCode, 404);
 });
 
+test('publicProfile returns 404 for a username kept reserved after its account was deleted', async () => {
+  const handler = loadPublicProfile({
+    docs: { usernames: { 'subway-subway-subway': { exists: true, data: () => ({ type: 'emoji', released: true }) } } },
+    profile: { isPublic: true },
+  });
+  const res = mockRes();
+  await handler({ method: 'GET', query: { user: 'subway-subway-subway' } }, res);
+  assert.equal(res.statusCode, 404);
+});
+
 test('publicProfile returns 403 when profile is not public', async () => {
   const handler = loadPublicProfile({
     docs: { usernames: { 'subway-subway-subway': { exists: true, data: () => ({ uid: 'u1' }) } } },

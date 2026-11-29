@@ -468,6 +468,18 @@ describe('firestore.rules: account isolation and invite-only writes', () => {
         await assertSucceeds(setDoc(doc(db, 'usernames/bus-taco-panda'), { uid: 'user_1', type: 'emoji' }));
     });
 
+    test('a username kept reserved after its account was deleted cannot be claimed or changed', async () => {
+        await invite('user@example.com');
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            await setDoc(doc(context.firestore(), 'usernames/bus-taco-panda'), { type: 'emoji', released: true });
+        });
+        const db = authedDb('user_1', 'user@example.com');
+        await assertSucceeds(getDoc(doc(db, 'usernames/bus-taco-panda')));
+        await assertFails(setDoc(doc(db, 'usernames/bus-taco-panda'), { uid: 'user_1', type: 'emoji' }));
+        await assertFails(updateDoc(doc(db, 'usernames/bus-taco-panda'), { uid: 'user_1' }));
+        await assertFails(deleteDoc(doc(db, 'usernames/bus-taco-panda')));
+    });
+
     test('phone (custom token) accounts can write their own trips, anonymous and other providers cannot', async () => {
         await assertSucceeds(setDoc(doc(phoneDb('phone_1'), 'trips/t1'), { userId: 'phone_1' }));
         const anon = testEnv.authenticatedContext('anon_1', { firebase: { sign_in_provider: 'anonymous' } }).firestore();

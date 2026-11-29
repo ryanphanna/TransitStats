@@ -32,6 +32,7 @@ async function fetchWithTimeout(url, init, ms, controller = new AbortController(
 
 export const Auth = {
     phoneApiUrl: getFunctionUrl('api', import.meta.env, 'VITE_API_URL'),
+    deleteAccountUrl: getFunctionUrl('deleteAccount', import.meta.env, 'VITE_DELETE_ACCOUNT_URL'),
     sharedSessionUrl: '/auth/session',
     _restorePromise: null,
     // True only when the last cookie check got a definite "no session" answer
@@ -203,13 +204,13 @@ export const Auth = {
 
     // Settings → Account actions (delete account, link/unlink phone). The
     // server acts only on the uid in this ID token.
-    async accountAction(action, payload = {}) {
+    async accountAction(action, payload = {}, url = this.phoneApiUrl) {
         const user = auth.currentUser;
         if (!user) throw new Error('Please sign in again.');
         const token = await user.getIdToken();
         let response;
         try {
-            response = await fetch(this.phoneApiUrl, {
+            response = await fetch(url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
                 body: JSON.stringify({ ...payload, action }),
@@ -220,6 +221,10 @@ export const Auth = {
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
         return data;
+    },
+
+    async deleteAccount() {
+        return this.accountAction('delete_account', {}, this.deleteAccountUrl);
     },
 
     async verifyPhoneCode(phoneNumber, code) {

@@ -147,11 +147,13 @@ async function handlePublicProfile(req, res) {
       username = username.replace(/-/g, '_');
       usernameDoc = await db.collection('usernames').doc(username).get();
     }
-    if (!usernameDoc.exists) {
+    // A deleted account's name stays reserved (doc kept, no uid, released:
+    // true) so nobody can claim its link; it shows as not found.
+    const userId = usernameDoc.exists ? usernameDoc.data()?.uid : null;
+    if (!usernameDoc.exists || usernameDoc.data()?.released === true || typeof userId !== 'string' || !userId) {
       res.status(404).json({ error: 'User not found' });
       return;
     }
-    const userId = usernameDoc.data().uid;
 
     const profile = await getUserProfile(userId);
     if (!profile || !profile.isPublic) {
