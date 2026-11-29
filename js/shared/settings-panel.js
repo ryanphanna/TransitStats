@@ -155,9 +155,10 @@ export function panelMarkup() {
                                 </div>
                                 <div class="settings-row">
                                     <div class="settings-label-group">
+                                        <span class="settings-main-label">Public page</span>
                                         <span class="settings-sub-label">Allow others to view your shared stats page</span>
                                     </div>
-                                    <input type="checkbox" id="settings-public-profile" aria-label="Allow others to view your shared stats page">
+                                    <input type="checkbox" id="settings-public-profile" aria-label="Public page: allow others to view your shared stats page">
                                 </div>
                                 <div class="settings-row settings-identity-row">
                                     <span class="settings-main-label">Public identity</span>
