@@ -70,10 +70,15 @@
   font-weight: 700;
 }
 
-#settings-theme,
-#settings-map-stop-mode {
+#settings-theme {
   width: 124px !important;
   flex: 0 0 124px !important;
+}
+
+/* The toggle sizes to its options and never shrinks or clips. */
+#settings-map-stop-mode {
+  width: auto;
+  flex: 0 0 auto;
 }
 
 .settings-password-value-row {
