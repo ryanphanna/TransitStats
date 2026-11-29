@@ -58,27 +58,25 @@ describe('parseMapView', () => {
 describe('describeMapView', () => {
     it('says what Routes ridden shows, with the count once drawn', () => {
         const ready = describeMapView({ view: 'ridden', state: 'ready', agency: 'TTC', counts: { ridden: 41, total: 160 } });
-        expect(ready.legend).toBe('Grey: every TTC route. Colour: the parts you’ve ridden.');
-        expect(ready.status).toBe('You’ve ridden 41 of 160 TTC routes');
+        expect(ready).toEqual({ legend: 'ridden', count: { value: '41', label: 'of 160 TTC routes ridden' }, status: '' });
     });
 
     it('shows loading and failure instead of failing silently', () => {
         expect(describeMapView({ view: 'ridden', state: 'loading', agency: 'TTC' }).status).toBe('Loading TTC routes…');
-        expect(describeMapView({ view: 'ridden', state: 'error', agency: 'TTC' }).status).toMatch(/couldn’t load/);
+        expect(describeMapView({ view: 'ridden', state: 'error', agency: 'TTC' }).status).toMatch(/didn’t load/);
         expect(describeMapView({ view: 'trips', state: 'loading' }).status).toBe('Loading route lines…');
-        expect(describeMapView({ view: 'trips', state: 'error' }).status).toMatch(/couldn’t load/);
-        expect(describeMapView({ view: 'ridden', state: 'empty' }).status).toBe('No trips yet, so no routes ridden.');
+        expect(describeMapView({ view: 'trips', state: 'error' }).status).toMatch(/didn’t load/);
+        expect(describeMapView({ view: 'ridden', state: 'empty' }).status).toBe('No trips yet, so no routes ridden');
     });
 
-    it('explains Trip lines and counts estimated exits separately', () => {
-        const caption = describeMapView({ view: 'trips', state: 'ready', counts: { complete: 12, estimated: 2 } });
-        expect(caption.legend).toMatch(/routes you’ve travelled/);
-        expect(caption.status).toBe('12 trips shown, plus 2 with an estimated exit (dashed)');
-        expect(describeMapView({ view: 'trips', state: 'ready', counts: { complete: 1 } }).status).toBe('1 trip shown');
+    it('keys Trip lines by shade with a plain trip count, no estimated-exit wording', () => {
+        const caption = describeMapView({ view: 'trips', state: 'ready', counts: { complete: 1043, estimated: 17 } });
+        expect(caption).toEqual({ legend: 'trips', count: { value: '1,043', label: 'trips' }, status: '' });
+        expect(describeMapView({ view: 'trips', state: 'ready', counts: { complete: 1 } }).count.label).toBe('trip');
     });
 
     it('has no caption for the stop map', () => {
-        expect(describeMapView({ view: 'stops' })).toEqual({ legend: '', status: '' });
+        expect(describeMapView({ view: 'stops' })).toEqual({ legend: '', count: null, status: '' });
     });
 });
 
@@ -118,7 +116,8 @@ describe('MapRouteViews', () => {
         expect(markers.onMap).toBe(false);
         expect(atlasRoutes.loadAgencyRouteList).toHaveBeenCalledWith('TTC');
         expect(document.querySelector('.map-view-status').textContent).toBe('Loading TTC routes…');
-        expect(document.querySelector('.map-view-legend').textContent).toMatch(/Grey: every TTC route/);
+        expect([...document.querySelectorAll('.map-view-key')].map(key => key.textContent)).toEqual(['All routes', 'Ridden']);
+        expect(document.querySelectorAll('.map-view-swatch')).toHaveLength(2);
         expect(location.search).toBe('?view=ridden');
 
         document.querySelector('[data-map-view="stops"]').click();

@@ -94,7 +94,8 @@
 .dashboard-map {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  /* No z-index: the wash must slot between Leaflet's map panes (400) and its
+     controls (1000), so the controls aren't faded under it. */
   background: #dce6e2;
 }
 
@@ -105,7 +106,7 @@
 .dashboard-map-wash {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 500;
   pointer-events: none;
   background:
     linear-gradient(90deg, rgb(244 247 246 / 90%) 0%, rgb(244 247 246 / 68%) 24%, rgb(244 247 246 / 18%) 52%, transparent 76%),
@@ -121,7 +122,7 @@ body.dark .dashboard-map-wash {
 
 .dashboard-atlas-hero-inner {
   position: relative;
-  z-index: 3;
+  z-index: 1001;
   width: calc(100% - 48px);
   height: 100%;
   margin: 0 auto;
@@ -161,36 +162,58 @@ body.dark .dashboard-map-wash {
   color: var(--accent);
 }
 
-/* Map views (Stops / Trip lines / Routes ridden): sits above the zoom buttons,
+/* Map views (Stops / Trip lines / Routes ridden): beside the zoom buttons,
    in the same card and pill language as the rest of the map chrome. */
+/* The dashboard's bottom-right controls form one row: the Views switch (its
+   caption above it) sits left of the zoom buttons, bottoms aligned. Leaflet
+   stacks controls and adds its own margins (which outrank single-class rules),
+   so both are replaced here. Later controls go first, so Views is leftmost. */
+.dashboard-map .leaflet-bottom.leaflet-right {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 0 18px 18px 0;
+}
+
+.dashboard-map .leaflet-bottom.leaflet-right .leaflet-control {
+  float: none;
+  clear: none;
+  margin: 0;
+}
+
+/* Leaflet sets its own font (Helvetica Neue) on the map; use the app's, as in base.css. */
 .map-view-control {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 8px;
-  margin-right: 18px;
-  margin-bottom: 10px;
-  max-width: calc(100vw - 36px);
+  gap: 6px;
+  min-width: 0;
+  /* Room left of the 36px zoom buttons and the screen edge, so they never overlap. */
+  max-width: calc(100vw - 80px);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  line-height: 1.2;
 }
 
+/* Same height and chrome as one zoom button beside it; type as the header pills. */
 .map-view-switch {
   display: inline-flex;
+  max-width: 100%;
   gap: 2px;
   padding: 3px;
-  border: 1px solid var(--border-outer);
+  border: 1px solid rgb(220 231 227 / 92%);
   border-radius: 999px;
-  background: var(--bg-card);
+  background: rgb(255 255 255 / 88%);
   box-shadow: 0 8px 22px rgb(16 42 42 / 10%);
   backdrop-filter: blur(14px);
 }
 
 .map-view-option {
-  min-height: 30px;
-  padding: 0 12px;
+  min-height: 28px;
+  padding: 0 10px;
   border: 0;
   border-radius: 999px;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--text-primary);
   cursor: pointer;
   font-family: inherit;
   font-size: 0.7rem;
@@ -200,7 +223,7 @@ body.dark .dashboard-map-wash {
 }
 
 .map-view-option:hover {
-  color: var(--text-primary);
+  color: var(--accent);
 }
 
 .map-view-option.active {
@@ -208,31 +231,71 @@ body.dark .dashboard-map-wash {
   color: white;
 }
 
+/* Small card in the stats card's type: bold number, small muted labels. */
 .map-view-caption {
-  width: min(280px, calc(100vw - 36px));
-  padding: 10px 13px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  max-width: min(260px, calc(100vw - 36px));
+  padding: 7px 11px;
   border: 1px solid var(--border-outer);
-  border-radius: 16px;
+  border-radius: var(--radius);
   background: var(--bg-card);
-  box-shadow: 0 8px 22px rgb(16 42 42 / 10%);
+  box-shadow: 0 8px 22px rgb(16 42 42 / 8%);
   backdrop-filter: blur(14px);
 }
 
-.map-view-caption p {
+.map-view-count {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
   margin: 0;
-  color: var(--text-secondary);
-  font-size: 0.72rem;
-  line-height: 1.35;
 }
 
-.map-view-caption .map-view-status {
-  margin-top: 4px;
-  color: var(--text-primary);
+.map-view-count strong {
+  color: var(--accent);
+  font-size: 1.15rem;
+  font-weight: 900;
+  letter-spacing: -0.055em;
+}
+
+.map-view-count span,
+.map-view-legend,
+.map-view-status {
+  color: var(--text-muted);
+  font-size: 0.59rem;
   font-weight: 800;
 }
 
-.map-view-caption .map-view-legend.hidden + .map-view-status {
-  margin-top: 0;
+.map-view-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.map-view-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.map-view-swatch {
+  display: inline-block;
+  width: 16px;
+  height: 3px;
+  border-radius: 999px;
+}
+
+/* The Trip lines gradient sits between its two labels. */
+.map-view-legend > .map-view-swatch {
+  width: 28px;
+}
+
+.map-view-status {
+  margin: 0;
 }
 
 .atlas-identity-card {
@@ -566,5 +629,9 @@ body.dark .dashboard-map-wash {
 
   .atlas-hero-count {
     margin-top: 26px;
+  }
+
+  .map-view-option {
+    padding: 0 7px;
   }
 }

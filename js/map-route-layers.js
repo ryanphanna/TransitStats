@@ -11,7 +11,6 @@ import {
     buildCorridorPopup,
     clipTripToRoute,
     countRiddenRoutes,
-    formatRiddenHeadline,
     getCorridorStyle,
     getDensestCorridorViewport,
     pickRiddenAgency,
@@ -32,27 +31,37 @@ export function parseMapView(search = '') {
 }
 
 /**
- * Caption text for a route view: `legend` says what the lines mean, `status`
- * says how far loading got (or the count once drawn). Stops has no caption.
+ * Caption for a route view, in the stats card's style: `legend` names the
+ * swatch key to show ('ridden' or 'trips'), `count` is a bold number plus a
+ * small label once lines are drawn, and `status` is one short muted line for
+ * loading, failure or nothing to draw. Stops has no caption.
  */
 export function describeMapView({ view, state = 'loading', agency = '', counts = null } = {}) {
+    const none = { legend: '', count: null, status: '' };
     if (view === 'trips') {
-        const legend = 'Lines along the routes you’ve travelled; darker green = more trips.';
-        if (state === 'loading') return { legend, status: 'Loading route lines…' };
-        if (state === 'error') return { legend, status: 'Route lines couldn’t load right now. Pick the view again to retry.' };
-        if (state === 'empty') return { legend, status: 'No trips with a known route to draw yet.' };
-        const { complete = 0, estimated = 0 } = counts || {};
-        const trips = `${complete} ${complete === 1 ? 'trip' : 'trips'} shown`;
-        return { legend, status: estimated > 0 ? `${trips}, plus ${estimated} with an estimated exit (dashed)` : trips };
+        if (state === 'empty') return { ...none, status: 'No trips with a known route yet' };
+        const legend = 'trips';
+        if (state === 'loading') return { ...none, legend, status: 'Loading route lines…' };
+        if (state === 'error') return { ...none, legend, status: 'Route lines didn’t load. Tap Trip lines to retry.' };
+        // Guessed exits (admin-only) stay dashed on the map but out of the count.
+        const { complete = 0 } = counts || {};
+        return { ...none, legend, count: { value: formatCount(complete), label: complete === 1 ? 'trip' : 'trips' } };
     }
     if (view === 'ridden') {
-        if (state === 'empty' || !agency) return { legend: '', status: 'No trips yet, so no routes ridden.' };
-        const legend = `Grey: every ${agency} route. Colour: the parts you’ve ridden.`;
-        if (state === 'loading') return { legend, status: `Loading ${agency} routes…` };
-        if (state === 'error') return { legend, status: `${agency} routes couldn’t load right now. Pick the view again to retry.` };
-        return { legend, status: formatRiddenHeadline({ ...(counts || {}), agency }) };
+        if (state === 'empty' || !agency) return { ...none, status: 'No trips yet, so no routes ridden' };
+        const legend = 'ridden';
+        if (state === 'loading') return { ...none, legend, status: `Loading ${agency} routes…` };
+        if (state === 'error') return { ...none, legend, status: `${agency} routes didn’t load. Tap Routes ridden to retry.` };
+        const { ridden = 0, total = 0 } = counts || {};
+        const label = `of ${formatCount(total)} ${agency} ${total === 1 ? 'route' : 'routes'} ridden`;
+        return { ...none, legend, count: { value: formatCount(ridden), label } };
     }
-    return { legend: '', status: '' };
+    return none;
+}
+
+const COUNT_FORMAT = new Intl.NumberFormat('en-CA');
+function formatCount(value) {
+    return COUNT_FORMAT.format(Number(value) || 0);
 }
 
 // The divider colour, as long as it is solid (a see-through colour would
@@ -76,6 +85,7 @@ export const MapRouteViews = {
     _control: null,
     _buttons: [],
     _legend: null,
+    _count: null,
     _status: null,
     _caption: null,
     _corridorLayer: null,
@@ -107,7 +117,8 @@ export const MapRouteViews = {
             const container = L.DomUtil.create('div', 'map-view-control');
             const caption = L.DomUtil.create('div', 'map-view-caption hidden', container);
             caption.setAttribute('aria-live', 'polite');
-            this._legend = L.DomUtil.create('p', 'map-view-legend', caption);
+            this._count = L.DomUtil.create('p', 'map-view-count', caption);
+            this._legend = L.DomUtil.create('div', 'map-view-legend', caption);
             this._status = L.DomUtil.create('p', 'map-view-status', caption);
             this._caption = caption;
 
@@ -163,7 +174,7 @@ export const MapRouteViews = {
             this._networkLayer.remove();
             this._corridorLayer.remove();
             MapEngine.layers.markers?.addTo(map);
-            this._setCaption({ legend: '', status: '' });
+            this._setCaption({});
             if (MapEngine._isFirstLoad && !MapEngine._deferInitialView) {
                 // Opened straight into a route view: the stop map never fitted, so fit it now.
                 MapEngine.renderMarkers();
@@ -195,12 +206,55 @@ export const MapRouteViews = {
         else if (this.view === 'ridden') this._renderRidden();
     },
 
-    _setCaption({ legend = '', status = '' }) {
+    _setCaption({ legend = '', count = null, status = '' } = {}) {
         if (!this._caption) return;
-        this._legend.textContent = legend;
-        this._legend.classList.toggle('hidden', !legend);
+        this._count.replaceChildren();
+        if (count) {
+            const value = document.createElement('strong');
+            value.textContent = count.value;
+            const label = document.createElement('span');
+            label.textContent = count.label;
+            this._count.append(value, label);
+        }
+        this._count.classList.toggle('hidden', !count);
+        this._renderLegend(legend);
         this._status.textContent = status;
-        this._caption.classList.toggle('hidden', !legend && !status);
+        this._status.classList.toggle('hidden', !status);
+        this._caption.classList.toggle('hidden', !legend && !count && !status);
+    },
+
+    // A tiny key drawn in the map's own line colours, so it always matches the lines.
+    _renderLegend(kind) {
+        const swatch = background => {
+            const line = document.createElement('i');
+            line.className = 'map-view-swatch';
+            line.setAttribute('aria-hidden', 'true');
+            line.style.background = background;
+            return line;
+        };
+        const key = (text, mark) => {
+            const item = document.createElement('span');
+            item.className = 'map-view-key';
+            if (mark) item.append(mark);
+            item.append(document.createTextNode(text));
+            return item;
+        };
+        this._legend.replaceChildren();
+        if (kind === 'ridden') {
+            this._legend.append(
+                key('All routes', swatch(networkGrey())),
+                key('Ridden', swatch(getCorridorStyle(1, 1, { emphasis: true }).color)),
+            );
+        } else if (kind === 'trips') {
+            const few = getCorridorStyle(0, 1).color;
+            const many = getCorridorStyle(1, 1).color;
+            this._legend.append(
+                key('Fewer trips'),
+                swatch(`linear-gradient(90deg, ${few}, ${many})`),
+                key('More trips'),
+            );
+        }
+        this._legend.classList.toggle('hidden', !kind);
     },
 
     _renderTripLines() {
@@ -224,8 +278,7 @@ export const MapRouteViews = {
         const clipped = this._drawCorridors(trips, this._tripLines.features);
         const values = [...clipped.values()];
         const complete = values.filter(corridor => !corridor.estimated).reduce((total, corridor) => total + corridor.count, 0);
-        const estimated = values.filter(corridor => corridor.estimated).reduce((total, corridor) => total + corridor.count, 0);
-        this._setCaption(describeMapView({ view: 'trips', state: 'ready', counts: { complete, estimated } }));
+        this._setCaption(describeMapView({ view: 'trips', state: 'ready', counts: { complete } }));
         this._fitView('trips', clipped);
     },
 
