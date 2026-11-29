@@ -72,6 +72,59 @@ function stopTokens(label) {
   });
 }
 
+/**
+ * The two (or more) streets of a corner stop, order-insensitive (RYN-926): "King / Yonge",
+ * "Yonge & King" and "King St West at Yonge St West Side - King Station" are one corner. Uses the
+ * same cleanup as stopTokens (joiners "/", "at", "&", "and" are one; W -> west, St -> street;
+ * street types and filler dropped). Compass words are left out of the street ("King St West" is
+ * "king") but kept per street, so "King E / Yonge" never matches "King W at Yonge". A trailing
+ * landmark ("- King Station") and parts that are only a number (a stop code in an alias) are
+ * ignored. Returns null for anything that is not a corner of two or more streets.
+ * @returns {{ key: string, compass: Object<string, string[]> } | null}
+ */
+function cornerStreets(label) {
+  if (typeof label !== 'string' || !label || label.length > MAX_STOP_TEXT) return null;
+  const corner = normalizeStopName(label).split(/\s+[-–—]\s+/)[0];
+  const streets = new Map();
+  for (const part of corner.split('/')) {
+    const words = part.replace(/['’.]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+    if (words.length === 0 || words.every(word => /^\d+$/.test(word))) continue;
+    if (words.some(word => word.length > MAX_TOKEN_LENGTH)) return null;
+    const name = [];
+    const compass = [];
+    words.forEach((word, i) => {
+      // A leading "St" is Saint ("St Clair", "St George"), not Street.
+      const full = i === 0 && word === 'st' && words.length > 1 ? 'saint' : (ABBREVIATIONS[word] || word);
+      if (COMPASS[full]) {
+        // "Northbound" is the direction of travel and "West Side" which side of the street:
+        // neither says which street.
+        if (!full.endsWith('bound') && words[i + 1] !== 'side') compass.push(COMPASS[full]);
+      } else if (!FILLER.has(full)) name.push(full);
+    });
+    if (name.length === 0) continue;
+    const street = name.join(' ');
+    streets.set(street, [...new Set([...(streets.get(street) || []), ...compass])]);
+  }
+  if (streets.size < 2) return null;
+  return { key: [...streets.keys()].sort().join(' | '), compass: Object.fromEntries(streets) };
+}
+
+/**
+ * Whether two labels name the same corner: the same streets in any order, and no street carries
+ * opposite compass words on the two sides ("King E" vs "King W"). A side that leaves the compass
+ * word off ("King / Yonge") is not a conflict.
+ */
+function sameCorner(a, b) {
+  const x = typeof a === 'string' ? cornerStreets(a) : a;
+  const y = typeof b === 'string' ? cornerStreets(b) : b;
+  if (!x || !y || x.key !== y.key) return false;
+  return Object.keys(x.compass).every(street => {
+    const cx = x.compass[street];
+    const cy = y.compass[street] || [];
+    return !cx.length || !cy.length || cx.some(word => cy.includes(word));
+  });
+}
+
 function jaro(a, b) {
   if (a === b) return 1;
   if (!a.length || !b.length) return 0;
@@ -288,6 +341,8 @@ module.exports = {
   countRidesAtStop,
   labelSimilarity,
   stopTokens,
+  cornerStreets,
+  sameCorner,
   jaroWinkler,
   MIN_SCORE,
   MIN_MARGIN,

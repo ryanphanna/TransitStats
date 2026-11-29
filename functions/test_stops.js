@@ -520,3 +520,80 @@ test('invalidateStopsLibrary: a load already in flight is not kept', async () =>
   await m.getStopsLibrary();
   assert.equal(scans.length, 2);
 });
+
+// RYN-926: the corners as the live library had them on 2026-11-29 (names, aliases, codes,
+// directions, routes, coordinates).
+const corner = (id, code, name, direction, routes, aliases = [], lat = null, lng = null) => ({
+  id, data: { agencies: ['TTC'], agency: 'TTC', code, name, direction, routes, aliases, lat, lng },
+});
+const CORNER_STOPS = [
+  corner('ky_15637', '15637', 'King St West at Yonge St West Side - King Station', 'Westbound', ['504', '503', '304'], [], 43.649058, -79.378565),
+  corner('sk_7353', '7353', 'Spadina / King', 'Northbound', ['510', '310'], ['Spadina/King', '13161 Spadina / King', 'Spadina Ave at King St West North Side'], 43.645998, -79.395149),
+  corner('sk_8126', '8126', 'Spadina / King', 'Southbound', ['510', '310'], ['Spadina Ave at King St West'], 43.645671, -79.395169),
+  corner('sk_15647', '15647', 'Spadina / King', 'Westbound', ['504', '304'], ['King St West at Spadina Ave West Side'], 43.64537, -79.395811),
+  corner('sk_15648', '15648', 'Spadina / King', 'Eastbound', ['504', '304'], ['King St West at Spadina Ave East Side', 'King / Spadina / 15648'], 43.645507, -79.394296),
+  corner('sq_7355', '7355', 'Spadina Ave at Queen St West North Side', 'Northbound', ['510', '310'], ['7355'], 43.649178, -79.396495),
+  corner('sq_8129', '8129', 'Spadina Ave at Queen St West South Side', 'Southbound', ['510', '510A', '510B', '310'], ['8129'], 43.64822, -79.396223),
+  corner('sq_179', '179', 'Spadina Ave at Queen St West North Side', 'Southbound', ['7', '307'], ['Spadina St / Queen St W'], 43.649178, -79.396495),
+  corner('sq_1634', '1634', 'Spadina Ave at Queen St West South Side', null, [], ['Spadina / Queen St W'], 43.64822, -79.396223),
+  corner('qs_3088', '3088', 'Queen St West at Spadina Ave', 'Westbound', ['501', '501A', '301'], ['Spadina / Queen', 'Queen / Spadina'], 43.648886, -79.396062),
+  corner('qs_6853', '6853', 'Queen St West at Spadina Ave', 'Eastbound', ['501', '301'], ['Spadina / Queen', 'Queen / Spadina'], 43.648381, -79.397609),
+  corner('sd_2190', '2190', 'Spadina / Dundas', 'Westbound', ['505', '305'], ['Spadina and Dundas W', 'Dundas St West at Spadina Ave']),
+  corner('sd_2189', '2189', 'Spadina / Dundas', 'Eastbound', ['505', '305'], ['Spadina & Dundas St West', 'Dundas St West at Spadina Ave'], 43.652776, -79.398341),
+  corner('sd_7349', '7349', 'Spadina / Dundas', 'Northbound', ['510', '310'], ['Spadina/Dundas', 'Spadina Ave at Dundas St West North Side'], 43.653388, -79.398172),
+  corner('sd_8121', '8121', 'Spadina / Dundas', 'Southbound', ['510', '310'], ['Spadina / Dundas St W S', 'Spadina Ave at Dundas St West South Side'], 43.65248, -79.397924),
+  corner('sd_5137', '5137', 'Dundas St West at Spadina Ave', null, [], ['Spadina Ave at Dundas St West'], 43.653063, -79.397708),
+];
+const CORNER_STOP_ROUTES = Object.fromEntries(CORNER_STOPS.filter(s => s.data.routes.length).map(s => [`TTC_${s.data.code}`, s.data.routes]));
+
+test('lookupStop: a corner typed with the streets the other way round resolves by route, then direction (RYN-926)', async () => {
+  const { lookupStop, lookupStopCheck } = loadStopsModule({ stops: CORNER_STOPS, stopRoutes: CORNER_STOP_ROUTES });
+  const cases = [
+    ['King / Yonge', '504A', 'Westbound', '15637'],
+    ['King / Yonge', '504', 'Westbound', '15637'],
+    ['King / Spadina', '504A', 'Westbound', '15647'],
+    ['Spadina / Queen', '510', 'Northbound', '7355'],
+    ['Dundas / Spadina', '505', 'Westbound', '2190'],
+    ['Spadina / King', '510', 'Northbound', '7353'],
+    ['Yonge & King', '504', 'Westbound', '15637'],
+    ['Yonge at King St W', '504', 'Westbound', '15637'],
+  ];
+  for (const [typed, route, direction, code] of cases) {
+    assert.equal((await lookupStop(null, typed, 'TTC', route, direction))?.stopCode, code, `${typed} on the ${route} ${direction}`);
+    const check = await lookupStopCheck(null, typed, 'TTC', route, direction);
+    assert.equal(check.stop?.stopCode, code, `read-only check: ${typed} on the ${route} ${direction}`);
+  }
+});
+
+test('lookupStop: a reversed corner the route does not serve, or the other direction\'s stop, never matches (RYN-926)', async () => {
+  const { lookupStopCheck } = loadStopsModule({ stops: CORNER_STOPS, stopRoutes: CORNER_STOP_ROUTES });
+  // The 505 doesn't serve King / Yonge; the 7's only record at Queen / Spadina is the southbound one.
+  assert.equal((await lookupStopCheck(null, 'King / Yonge', 'TTC', '505', 'Westbound')).status, 'notFound');
+  assert.equal((await lookupStopCheck(null, 'Queen / Spadina', 'TTC', '7', 'Northbound')).status, 'notFound');
+  // King / Yonge has only a westbound record: an eastbound trip is not given it.
+  assert.equal((await lookupStopCheck(null, 'King / Yonge', 'TTC', '504', 'Eastbound')).status, 'notFound');
+  // "King E" is a different corner from "King St West at Yonge".
+  assert.equal((await lookupStopCheck(null, 'King E / Yonge', 'TTC', '504', 'Westbound')).status, 'notFound');
+  // Another agency's corner is never matched.
+  assert.equal((await lookupStopCheck(null, 'King / Yonge', 'GO Transit', '504', 'Westbound', { atlas: false })).status, 'notFound');
+});
+
+test('lookupStop: a split corner still ambiguous after route and direction stays unmatched and prompts (RYN-926)', async () => {
+  const { lookupStopCheck, findMatchingStops } = loadStopsModule({ stops: CORNER_STOPS, stopRoutes: CORNER_STOP_ROUTES });
+  // No direction: the 510's northbound and southbound stops both fit.
+  assert.equal((await lookupStopCheck(null, 'Queen / Spadina', 'TTC', '510', null)).status, 'notFound');
+  assert.equal((await lookupStopCheck(null, 'Dundas / Spadina', 'TTC', '510', null)).status, 'notFound');
+  // No route: several stops at the corner, so no guess.
+  assert.equal((await lookupStopCheck(null, 'King / Spadina', 'TTC', null, null)).status, 'notFound');
+  // The prompt offers only the route's stops at the corner (both 510 directions), not the 501's.
+  const offered = (await findMatchingStops('Spadina / Queen', 'TTC', '510')).map(s => s.stopCode).sort();
+  assert.deepEqual(offered, ['7355', '8129']);
+  // ... and with the trip's direction, only that direction's stop.
+  assert.deepEqual((await findMatchingStops('King / Spadina', 'TTC', '504', 'Westbound')).map(s => s.stopCode), ['15647']);
+});
+
+test('findMatchingStops: a name that matches stops on the route is unchanged by corner matching (RYN-926)', async () => {
+  const { findMatchingStops } = loadStopsModule({ stops: CORNER_STOPS, stopRoutes: CORNER_STOP_ROUTES });
+  const offered = (await findMatchingStops('Spadina / Queen', 'TTC', '501')).map(s => s.stopCode).sort();
+  assert.deepEqual(offered, ['3088', '6853']);
+});

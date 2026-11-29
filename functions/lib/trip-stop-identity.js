@@ -5,11 +5,14 @@
  * and "Spadina Station" are the same stop only once resolved: by the stop code when the trip has
  * one (startStopCode / endStopCode, linked at logging or by correctTrip), else by the typed name
  * matched exactly against the library's names and aliases within the trip's agency, the way the
- * app does (js/stop-library-match.js). Anything that does not resolve stays as typed.
+ * app does (js/stop-library-match.js), else as the same corner typed with the streets in another
+ * order (on the trip's route). Anything that does not resolve stays as typed.
  *
- * Pure: callers pass the stops library (db getStopsLibrary(): { name, aliases, code, agency, agencies }).
+ * Pure: callers pass the stops library (db getStopsLibrary(): { name, aliases, code, agency, agencies,
+ * routes, direction }).
  */
 const { stopBelongsToAgency } = require('./agency-aliases');
+const { cornerStreets, sameCorner } = require('./stop-typo');
 
 // Same as normalizeStopLibraryLabel in js/stop-library-match.js.
 function normalizeStopLibraryLabel(value) {
@@ -28,7 +31,7 @@ function libraryIndex(stopsLibrary) {
   if (!Array.isArray(stopsLibrary)) return null;
   let index = indexes.get(stopsLibrary);
   if (index) return index;
-  index = { byCode: new Map(), byLabel: new Map() };
+  index = { byCode: new Map(), byLabel: new Map(), byCorner: new Map() };
   const add = (map, key, stop) => {
     if (!key) return;
     if (!map.has(key)) map.set(key, []);
@@ -37,10 +40,49 @@ function libraryIndex(stopsLibrary) {
   for (const stop of stopsLibrary) {
     if (!stop?.name) continue;
     add(index.byCode, stop.code == null ? '' : String(stop.code).trim(), stop);
-    for (const label of [stop.name, ...(stop.aliases || [])]) add(index.byLabel, normalizeStopLibraryLabel(label), stop);
+    for (const label of [stop.name, ...(stop.aliases || [])]) {
+      add(index.byLabel, normalizeStopLibraryLabel(label), stop);
+      const corner = cornerStreets(label);
+      if (corner) add(index.byCorner, corner.key, { stop, corner });
+    }
   }
   if (Object.isFrozen(stopsLibrary) || stopsLibrary.length > 0) indexes.set(stopsLibrary, index);
   return index;
+}
+
+function servesRoute(routes, route) {
+  const key = value => String(value || '').replace(/\s+/g, '').toLowerCase();
+  const routeKey = key(route);
+  const baseKey = routeKey.replace(/^(\d+)[a-z]+$/, '$1');
+  return !!routeKey && (routes || []).some(r => key(r) === routeKey || key(r) === baseKey);
+}
+
+/**
+ * The stop at the corner the rider typed with the streets in another order ("King / Yonge" for
+ * "King St West at Yonge St West Side - King Station", RYN-926), within the trip's agency. A
+ * corner stored as one record per direction is picked by the trip's route, then its direction;
+ * anything still ambiguous stays unresolved.
+ */
+function cornerStop(index, typed, trip) {
+  const corner = cornerStreets(typed);
+  if (!corner) return null;
+  const byCode = new Map();
+  for (const entry of index.byCorner.get(corner.key) || []) {
+    if (!entry.stop.code || !stopBelongsToAgency(entry.stop, trip.agency || null) || !sameCorner(corner, entry.corner)) continue;
+    byCode.set(String(entry.stop.code), entry.stop);
+  }
+  let stops = [...byCode.values()];
+  if (stops.length > 1 || trip.route) {
+    if (!trip.route) return null;
+    stops = stops.filter(stop => servesRoute(stop.routes, trip.route));
+  }
+  if (trip.direction) {
+    // Never the other direction's stop; the trip's own direction picks among the rest.
+    const dir = value => String(value || '').trim().toLowerCase().replace(/bound$/, '');
+    stops = stops.filter(stop => !stop.direction || dir(stop.direction) === dir(trip.direction));
+    if (stops.length > 1) stops = stops.filter(stop => stop.direction);
+  }
+  return stops.length === 1 ? stops[0] : null;
 }
 
 /**
@@ -69,6 +111,8 @@ function canonicalStop(trip, side, stopsLibrary) {
     const label = normalizeStopLibraryLabel(typed);
     const byName = label ? pick(index.byLabel.get(label)) : null;
     if (byName) return { name: byName.name, code: code || (byName.code ? String(byName.code) : null), typed, resolved: true };
+    const byCorner = cornerStop(index, typed, trip);
+    if (byCorner) return { name: byCorner.name, code: String(byCorner.code), typed, resolved: true };
   }
   return { name: typed || code, code, typed, resolved: false };
 }

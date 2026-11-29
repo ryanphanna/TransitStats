@@ -4,7 +4,7 @@
  */
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { suggestStopCorrection, countRidesAtStop, labelSimilarity } = require('./lib/stop-typo');
+const { suggestStopCorrection, countRidesAtStop, labelSimilarity, cornerStreets, sameCorner } = require('./lib/stop-typo');
 const text = require('./lib/sms-text');
 
 // The 509's stops as the library had them on 2026-11-28 (names and the aliases that matter).
@@ -124,4 +124,20 @@ test('over-long or oversized-word input gets no suggestion, fast (CodeQL #57)', 
   assert.ok(Date.now() - start < 500);
   const result = await suggest('Queens Quay / Dan Leslie');
   assert.equal(result.stop.stopCode, '13367');
+});
+
+test('cornerStreets: the streets of a corner in any order, any joiner, any abbreviation (RYN-926)', () => {
+  const key = label => cornerStreets(label)?.key || null;
+  assert.equal(key('King / Yonge'), key('King St West at Yonge St West Side - King Station'));
+  assert.equal(key('Yonge & King'), key('King / Yonge'));
+  assert.equal(key('Dundas / Spadina'), key('Spadina Ave at Dundas St West South Side'));
+  assert.equal(key('St Clair / Yonge'), key('Yonge St at St Clair Ave'));
+  assert.notEqual(key('St Clair / Yonge'), key('Clair / Yonge'), 'a leading St is Saint');
+  assert.equal(key('King / Spadina / 15648'), key('Spadina / King'), 'a stop code is not a street');
+  assert.equal(key('Union Station'), null);
+  assert.equal(key('Spadina'), null);
+  assert.ok(sameCorner('King / Yonge', 'King St West at Yonge St West Side'));
+  assert.ok(sameCorner('Queen St W / Spadina', 'Spadina Ave at Queen St West North Side'));
+  assert.ok(!sameCorner('King E / Yonge', 'King St West at Yonge St'), 'King East is not King West');
+  assert.ok(!sameCorner('King / Bay', 'King / Yonge'));
 });

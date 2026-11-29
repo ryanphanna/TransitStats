@@ -618,7 +618,7 @@ async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification 
   // active trip already has both, so we can almost always auto-select with no prompt.
   let endStopData = null;
   if (!parsedEndStop.stopCode && parsedEndStop.stopName) {
-    let endCandidates = await findMatchingStops(parsedEndStop.stopName, agency, tripRoute, null);
+    let endCandidates = await findMatchingStops(parsedEndStop.stopName, agency, tripRoute, tripDirection);
     if (endCandidates.length > 1 && tripRoute) {
       const routeFiltered = endCandidates.filter(c =>
         !c.routes || c.routes.length === 0 ||
@@ -637,7 +637,7 @@ async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification 
     }
   }
   if (!endStopData) {
-    endStopData = await lookupStop(parsedEndStop.stopCode, parsedEndStop.stopName, agency, tripRoute, null);
+    endStopData = await lookupStop(parsedEndStop.stopCode, parsedEndStop.stopName, agency, tripRoute, tripDirection);
   }
 
   const endStopCodeFinal = endStopData ? endStopData.stopCode : parsedEndStop.stopCode;

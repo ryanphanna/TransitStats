@@ -6,6 +6,7 @@ const { AGENCY_CITY } = require('../constants');
 const { getConnectionGroup, areConnectedStops, normalizeStopName } = require('../transfer-connections');
 const { getStopCandidateDirection, collapseEquivalentStopCandidates, stopNameKey } = require('../utils');
 const { findAtlasStopByCode } = require('../atlas-enrich');
+const { cornerStreets, sameCorner } = require('../stop-typo');
 const { AGENCY_ALIASES, canonicalAgency } = require('../agency-aliases');
 const TopologyConstraints = require('../topology-constraints');
 let _topology = null;
@@ -62,12 +63,20 @@ async function _lookupStopCore(stopCode, stopName, agency, route, direction, { c
         .where('agencies', 'array-contains', agency)
         .get();
       const candidates = _findStopCandidates(stopName, agencySnap.docs);
+      const resolved = candidates.length > 0
+        ? await _resolveCandidates(candidates, agency, route, direction, stopName)
+        : null;
+      if (resolved) return resolved;
 
-      if (candidates.length > 0) {
-        const resolved = await _resolveCandidates(candidates, agency, route, direction, stopName);
-        if (resolved) return resolved;
-        return null;
+      // The same corner typed with the streets the other way round ("King / Yonge" for "King St
+      // West at Yonge St") or split into one record per direction (RYN-926). Stricter than a name
+      // match: the stop must be confirmed on the trip's route, or be the only stop at that corner.
+      const cornerMatches = _findCornerCandidates(stopName, agencySnap.docs);
+      if (cornerMatches.length > 0) {
+        const corner = await _resolveCandidates(cornerMatches, agency, route, direction, stopName, { corner: true });
+        if (corner) return corner;
       }
+      if (candidates.length > 0) return null;
     }
 
     // Cross-agency fallback: stop exists in library under a different agency.
@@ -348,6 +357,8 @@ function _projectLibraryEntry(data) {
     agencies: Object.freeze([...(data.agencies || [])]),
     lat: data.lat ?? data.location?.lat ?? null,
     lng: data.lng ?? data.lon ?? data.location?.lng ?? data.location?.lon ?? null,
+    routes: Object.freeze([...(data.routes || [])]),
+    direction: data.direction || null,
   });
 }
 
@@ -403,14 +414,47 @@ function resetStopsLibraryForTests() {
  * Find all stops within an agency matching a name or alias (case-insensitive).
  * Returns up to 5 candidates. Used for stop disambiguation before trip start.
  */
-async function findMatchingStops(stopName, agency) {
+async function findMatchingStops(stopName, agency, route = null, direction = null) {
   if (!stopName || !agency) return [];
 
   const snap = await db.collection('stops')
     .where('agencies', 'array-contains', agency)
     .get();
 
-  return _findStopCandidates(stopName, snap.docs).slice(0, 5);
+  const byName = _findStopCandidates(stopName, snap.docs);
+  // Corner matches (RYN-926) only when the name finds nothing that could be on the trip's route,
+  // and only stops the route serves in the trip's direction, so a prompt never offers a stop the
+  // rider couldn't have used.
+  const couldServe = c => !Array.isArray(c.routes) || c.routes.length === 0 || _servesRoute(c.routes, route);
+  if (byName.length > 0 && (!route || byName.some(couldServe))) return byName.slice(0, 5);
+  const corner = _findCornerCandidates(stopName, snap.docs)
+    .filter(c => !route || _servesRoute(c.routes, route))
+    .filter(c => !direction || !getStopCandidateDirection(c) || _directionMatches(getStopCandidateDirection(c), direction));
+  return (corner.length > 0 ? corner : byName).slice(0, 5);
+}
+
+/**
+ * Stops of the agency at the same corner as the typed name, in any street order (RYN-926):
+ * "King / Yonge" finds "King St West at Yonge St West Side - King Station". See cornerStreets.
+ */
+function _findCornerCandidates(stopName, docs) {
+  const typed = cornerStreets(stopName);
+  if (!typed) return [];
+  const found = [];
+  for (const doc of docs) {
+    const data = doc.data();
+    if (!data?.name) continue;
+    if (![data.name, ...(data.aliases || [])].some(label => sameCorner(typed, cornerStreets(label)))) continue;
+    found.push({
+      id: doc.id,
+      ...data,
+      stopCode: data.code,
+      stopName: data.name,
+      routes: data.routes || [],
+      direction: data.direction || null,
+    });
+  }
+  return found;
 }
 
 function _findStopCandidates(stopName, docs) {
@@ -464,14 +508,24 @@ function _findStopCandidates(stopName, docs) {
   return [...(literalMatches.length ? literalMatches : keyedMatches), ...connectedMatches];
 }
 
-async function _resolveCandidates(candidates, agency, route, direction, rawStopName) {
+async function _resolveCandidates(candidates, agency, route, direction, rawStopName, { corner = false } = {}) {
   // Fold duplicate records of one station (platform children, punctuation twins) before the
   // route check, so a duplicate can't make a single station look ambiguous or unconfirmed.
   candidates = collapseEquivalentStopCandidates(candidates, { strict: true, direction });
-  if (!route || candidates.length === 1) return candidates[0];
+  if (corner && !route) return candidates.length === 1 ? candidates[0] : null;
+  if (!route || (!corner && candidates.length === 1)) return candidates[0];
 
-  const routeResult = await _filterCandidatesByRoute(candidates, agency, route);
+  // A corner match is only trusted on a stop the route is known to serve (a branch like "504A"
+  // counts its base route "504"); a name match keeps the older, looser rule.
+  const routeResult = await _filterCandidatesByRoute(candidates, agency, route, { matchBase: corner });
+  if (corner && !routeResult.confirmed) return null;
   let narrowed = routeResult.candidates;
+  // ... and never on the other side's stop: a corner record marked for another direction is out
+  // even when it is the only one the route confirms (its own direction's stop may be missing).
+  if (corner && direction) {
+    narrowed = narrowed.filter(c => !getStopCandidateDirection(c) || _directionMatches(getStopCandidateDirection(c), direction));
+    if (narrowed.length === 0) return null;
+  }
   if (routeResult.confirmed) narrowed = collapseEquivalentStopCandidates(narrowed, { direction });
   if (narrowed.length === 0) {
     if (candidates.length === 1) return candidates[0];
@@ -495,14 +549,17 @@ async function _resolveCandidates(candidates, agency, route, direction, rawStopN
   return narrowed.length === 1 ? narrowed[0] : null;
 }
 
-async function _filterCandidatesByRoute(candidates, agency, route) {
+async function _filterCandidatesByRoute(candidates, agency, route, { matchBase = false } = {}) {
   const normRoute = _normalizeRouteKey(route);
+  const serves = routes => (matchBase
+    ? _servesRoute(routes, route)
+    : routes.some(r => _normalizeRouteKey(r) === normRoute));
   const confirmed = [];
   const fallback = [];
 
   for (const candidate of candidates) {
     const localRoutes = Array.isArray(candidate.routes) ? candidate.routes : [];
-    if (localRoutes.some(r => _normalizeRouteKey(r) === normRoute)) {
+    if (serves(localRoutes)) {
       confirmed.push(candidate);
       continue;
     }
@@ -512,7 +569,7 @@ async function _filterCandidatesByRoute(candidates, agency, route) {
         const srDoc = await db.collection('stopRoutes').doc(docId).get();
         if (srDoc.exists) {
           const routes = srDoc.data().routes || [];
-          if (routes.some(r => _normalizeRouteKey(r) === normRoute)) {
+          if (serves(routes)) {
             confirmed.push(candidate);
             continue;
           }
@@ -529,6 +586,17 @@ async function _filterCandidatesByRoute(candidates, agency, route) {
 
 function _normalizeRouteKey(route) {
   return route?.toString().replace(/\s+/g, '').toLowerCase() || '';
+}
+
+/** Whether a routes list serves the route, a branch ("504A") also counting its base route ("504"). */
+function _servesRoute(routes, route) {
+  const routeKey = _normalizeRouteKey(route);
+  if (!routeKey || !Array.isArray(routes)) return false;
+  const baseKey = routeKey.replace(/^(\d+)[a-z]+$/, '$1');
+  return routes.some(r => {
+    const key = _normalizeRouteKey(r);
+    return key === routeKey || key === baseKey;
+  });
 }
 
 function _directionMatches(candidateDirection, requestedDirection) {
@@ -590,5 +658,6 @@ module.exports = {
   resetStopsLibraryForTests,
   _lookupStopInTopology,
   _findStopCandidates,
+  _findCornerCandidates,
   _preferCandidatesByRouteMode,
 };

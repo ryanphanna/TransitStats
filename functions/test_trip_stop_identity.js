@@ -79,3 +79,25 @@ test('stop stats: a trip typed "Spadinq" with code 14777 counts as Spadina Stati
   const { boarding } = tripsByStop(trips, resolve);
   assert.deepEqual(boarding, [['Spadina Station', 2]]);
 });
+
+// RYN-926: the corner as the live library had it, one record per direction.
+const CORNERS = Object.freeze([
+  { name: 'King St West at Yonge St West Side - King Station', aliases: [], code: '15637', agency: 'TTC', agencies: ['TTC'], routes: ['504', '503', '304'], direction: 'Westbound' },
+  { name: 'Spadina / King', aliases: [], code: '7353', agency: 'TTC', agencies: ['TTC'], routes: ['510', '310'], direction: 'Northbound' },
+  { name: 'Spadina / King', aliases: [], code: '8126', agency: 'TTC', agencies: ['TTC'], routes: ['510', '310'], direction: 'Southbound' },
+  { name: 'Spadina / King', aliases: [], code: '15647', agency: 'TTC', agencies: ['TTC'], routes: ['504', '304'], direction: 'Westbound' },
+  { name: 'Spadina / King', aliases: [], code: '15648', agency: 'TTC', agencies: ['TTC'], routes: ['504', '304'], direction: 'Eastbound' },
+]);
+
+test('canonicalStop: a corner typed with the streets the other way round resolves on the trip\'s route and direction (RYN-926)', () => {
+  const at = (trip) => canonicalStop({ agency: 'TTC', ...trip }, 'start', CORNERS);
+  assert.deepEqual(at({ route: '504A', direction: 'Westbound', startStopName: 'King / Yonge' }),
+    { name: 'King St West at Yonge St West Side - King Station', code: '15637', typed: 'King / Yonge', resolved: true });
+  assert.equal(at({ route: '504', direction: 'Westbound', startStopName: 'King / Spadina' }).code, '15647');
+  assert.equal(at({ route: '510', direction: 'Northbound', startStopName: 'King & Spadina' }).code, '7353');
+  // Still ambiguous without a direction, off the route, in the other direction, or in another agency.
+  assert.equal(at({ route: '510', startStopName: 'King / Spadina' }).resolved, false);
+  assert.equal(at({ route: '505', direction: 'Westbound', startStopName: 'King / Yonge' }).resolved, false);
+  assert.equal(at({ route: '504', direction: 'Eastbound', startStopName: 'King / Yonge' }).resolved, false);
+  assert.equal(canonicalStop({ agency: 'GO Transit', route: '504', direction: 'Westbound', startStopName: 'King / Yonge' }, 'start', CORNERS).resolved, false);
+});

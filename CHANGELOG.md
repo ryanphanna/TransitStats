@@ -45,6 +45,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Texting
 
+- **Stops typed with the streets the other way round, like "King / Yonge", now match.** Where a corner has a separate stop for each direction, your route and direction pick the right one, including when you end a trip; if that still leaves more than one, you're asked as before.
 - **Fixing a stop by text keeps what you typed.** Replying 1 to a stop suggestion, or picking a stop from a list, now links the stop you meant to the trip instead of replacing your wording with the stop's official name.
 - **A misspelled stop gets a suggestion.** If a stop you text when starting or ending a trip doesn't match, you're asked whether you meant the closest stop on your route (often it's phone autocorrect); reply 1 to use it. When two stops are spelled about as close, the one you ride more on that route is suggested.
 - **Texting a note after a trip always attaches it.** Notes were refused when the last trip's stops hadn't been matched to a known stop.
