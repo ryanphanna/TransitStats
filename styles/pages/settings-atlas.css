@@ -75,10 +75,48 @@
   flex: 0 0 124px !important;
 }
 
-/* The toggle sizes to its options and never shrinks or clips. */
-#settings-map-stop-mode {
-  width: auto;
-  flex: 0 0 auto;
+/* Row with a full-width control under its label (Map stops tiles). */
+.settings-row-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+}
+
+.settings-tile-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+}
+
+.settings-tile {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.settings-tile:hover {
+  border-color: var(--text-secondary);
+}
+
+.settings-tile[aria-pressed="true"] {
+  border: 1.5px solid var(--accent);
+  padding: calc(12px - 0.5px) calc(14px - 0.5px);
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg-card));
+  color: var(--accent);
+}
+
+.settings-tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .settings-password-value-row {

@@ -11,7 +11,7 @@ vi.mock('../js/shared/icons.js', () => ({ refreshIcons: vi.fn() }));
 import { panelMarkup } from '../js/shared/settings-panel.js';
 import { setupProfileListeners } from '../js/profile-settings-ui.js';
 
-describe('Map stops toggle', () => {
+describe('Map stops tiles', () => {
     it('saves the clicked mode and marks it pressed', () => {
         document.body.innerHTML = panelMarkup();
         const profile = { updateSetting: vi.fn() };
@@ -20,6 +20,10 @@ describe('Map stops toggle', () => {
         setupProfileListeners(profile);
 
         const [boarding, exiting] = document.querySelectorAll('#settings-map-stop-mode button');
+        expect([boarding.textContent, exiting.textContent]).toEqual(['Boarding', 'Exiting']);
+        expect(boarding.className).toContain('settings-tile');
+        expect(document.querySelector('#settings-map-stop-mode .map-view-option')).toBeNull();
+        expect(boarding.getAttribute('aria-pressed')).toBe('true');
         exiting.click();
         expect(profile.updateSetting).toHaveBeenLastCalledWith('mapStopMode', 'exiting');
         expect(localStorage.getItem('transitstats-map-stop-mode')).toBe('exiting');

@@ -208,14 +208,14 @@ export function panelMarkup() {
                                     <button type="button" id="btn-clear-agency" class="btn btn-link settings-text-action" title="Use automatic detection">Use automatic</button>
                                 </div>
                             </div>
-                            <div class="settings-row">
+                            <div class="settings-row settings-row-stacked">
                                 <div class="settings-label-group">
                                     <span class="settings-main-label">Map stops</span>
                                     <span class="settings-sub-label">Choose boarding or exiting stops</span>
                                 </div>
-                                <div id="settings-map-stop-mode" class="map-view-switch" role="group" aria-label="Map stops">
-                                    <button type="button" class="map-view-option active" data-map-stop-mode="boarding" aria-pressed="true">Boarding</button>
-                                    <button type="button" class="map-view-option" data-map-stop-mode="exiting" aria-pressed="false">Exiting</button>
+                                <div id="settings-map-stop-mode" class="settings-tile-group" role="group" aria-label="Map stops">
+                                    <button type="button" class="settings-tile active" data-map-stop-mode="boarding" aria-pressed="true">Boarding</button>
+                                    <button type="button" class="settings-tile" data-map-stop-mode="exiting" aria-pressed="false">Exiting</button>
                                 </div>
                             </div>
                         </div>
