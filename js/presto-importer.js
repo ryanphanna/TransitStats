@@ -379,8 +379,8 @@ export async function rematchUnmatchedPresto(userId, docs, { now = Date.now() } 
     }
 }
 
-// The import flow is a few screens, one per phase: get the file, review it,
-// save, done. Both hosts (Settings → Import and the
+// The import flow is a few screens, one per phase: pick a source, get the
+// file, review it, save, done. Both hosts (Settings → Import and the
 // /import page) supply an empty #presto-import-group and this fills it.
 const PRESTO_LINK = '<a href="https://www.prestocard.ca" target="_blank" rel="noopener">prestocard.ca</a>';
 const HOWTO_STEPS = [
@@ -391,7 +391,15 @@ const HOWTO_STEPS = [
     'Click <strong>Export CSV</strong>',
 ];
 
-const STEP_LABELS = ['Get file', 'Review', 'Done'];
+// Where rides can be imported from: one card each on the first screen.
+// Adding a source is one entry here (status 'live' can be picked; anything
+// else shows as "Coming soon") plus its own get-file screen.
+export const IMPORT_SOURCES = [
+    { id: 'presto', name: 'PRESTO', description: 'Fares from your PRESTO card, exported from prestocard.ca.', status: 'live' },
+];
+
+const STEP_LABELS = ['Source', 'Get file', 'Review', 'Done'];
+const STEP_FOR_SCREEN = { source: 0, file: 1, review: 2, saving: 2, done: 3 };
 
 function escapeHtml(value) {
     return String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
@@ -414,6 +422,19 @@ function plural(count, word) {
     return `${count.toLocaleString('en-CA')} ${word}${count === 1 ? '' : 's'}`;
 }
 
+function sourceCardMarkup(source) {
+    const live = source.status === 'live';
+    return `
+        <button type="button" class="import-source" data-source="${escapeHtml(source.id)}"${live ? '' : ' disabled'}>
+            <span class="import-source-text">
+                <span class="import-source-name">${escapeHtml(source.name)}</span>
+                <span class="import-source-desc">${escapeHtml(source.description)}</span>
+                <span class="import-source-note hidden" data-source-note="${escapeHtml(source.id)}"></span>
+            </span>
+            ${live ? '<span class="import-source-go" aria-hidden="true">→</span>' : '<span class="import-source-pill">Coming soon</span>'}
+        </button>`;
+}
+
 function importerMarkup() {
     return `
         <div class="presto-flow">
@@ -421,19 +442,30 @@ function importerMarkup() {
                 ${STEP_LABELS.map((label, index) => `<li data-step="${index}">${label}</li>`).join('')}
             </ol>
 
-            <section class="presto-screen" data-screen="file">
-                <h3 class="presto-title">Import PRESTO rides</h3>
-                <p class="presto-lede">Add rides from your PRESTO card to your map. Importing the same file twice never adds a ride twice.</p>
-                <p class="presto-existing hidden" data-existing></p>
-                <ol class="presto-howto">
-                    ${HOWTO_STEPS.map(step => `<li>${step}</li>`).join('')}
-                </ol>
-                <p class="presto-note">Transaction History goes back two years. For older rides, also add a <strong>Transit Usage Report</strong> for each earlier year.</p>
-                <label class="presto-drop" data-drop>
-                    <input id="presto-file-input" type="file" accept=".csv,text/csv" multiple>
-                    <span class="presto-drop-main">Drop your CSV files here or <u>choose files</u></span>
-                    <span class="presto-drop-sub">Nothing is saved until you confirm.</span>
-                </label>
+            <section class="presto-screen" data-screen="source">
+                <h3 class="presto-title">Where are your rides from?</h3>
+                <div class="import-sources">
+                    ${IMPORT_SOURCES.map(sourceCardMarkup).join('')}
+                </div>
+            </section>
+
+            <section class="presto-screen hidden" data-screen="file">
+                <button type="button" class="presto-back" data-go="source">← Choose a different source</button>
+                <h3 class="presto-title">Export your PRESTO rides</h3>
+                <div class="presto-file-layout">
+                    <ol class="presto-howto">
+                        ${HOWTO_STEPS.map(step => `<li>${step}</li>`).join('')}
+                    </ol>
+                    <label class="presto-drop" data-drop>
+                        <input id="presto-file-input" type="file" accept=".csv,text/csv" multiple>
+                        <span class="presto-drop-main">Drop your CSV files here or <u>choose files</u></span>
+                        <span class="presto-drop-sub">Nothing is saved until you confirm, and no ride is added twice.</span>
+                    </label>
+                </div>
+                <details class="presto-details">
+                    <summary>Older rides?</summary>
+                    <p class="presto-note">Transaction History goes back two years. For each earlier year, also add that year's <strong>Transit Usage Report</strong> (Export CSV).</p>
+                </details>
             </section>
 
             <section class="presto-screen hidden" data-screen="review">
@@ -481,7 +513,7 @@ export function initPrestoImporter({ user }) {
 
     const showScreen = name => {
         group.querySelectorAll('.presto-screen').forEach(screen => show(screen, screen.dataset.screen === name));
-        const stepIndex = { file: 0, review: 1, saving: 1, done: 2 }[name];
+        const stepIndex = STEP_FOR_SCREEN[name];
         group.querySelectorAll('.presto-steps li').forEach(item => {
             const index = Number(item.dataset.step);
             item.classList.toggle('is-current', index === stepIndex);
@@ -489,26 +521,30 @@ export function initPrestoImporter({ user }) {
         });
         show(statusElement, false);
         if (name !== 'review') clearPreviewMap();
-        if (name === 'file') refreshExisting();
+        if (name === 'source') refreshImported();
     };
 
-    const refreshExisting = async () => {
-        const line = $('[data-existing]');
+    // A muted line on the PRESTO card: what's already imported, or nothing.
+    const refreshImported = async () => {
+        const line = $('[data-source-note="presto"]');
         try {
             const snap = await db.collection('prestoTransactions').where('userId', '==', user.uid).get();
-            const rows = snap.docs.map(doc => doc.data());
-            if (!rows.length) return show(line, false);
-            const pass = rows.filter(row => row.passRide).length;
-            const parts = [pass ? `${plural(rows.length - pass, 'paid fare')} and ${plural(pass, 'pass ride')}` : plural(rows.length, 'ride')];
-            const range = rangeLabel(rows);
-            line.textContent = `Already on your map: ${parts[0]}${range ? `, ${range}` : ''}.`;
-            show(line, true);
+            const text = importedNoteText(snap.docs.map(doc => doc.data()));
+            line.textContent = text;
+            show(line, Boolean(text));
         } catch {
             show(line, false);
         }
     };
 
     group.addEventListener('click', event => {
+        const source = event.target.closest('[data-source]');
+        if (source && !source.disabled) {
+            // PRESTO is the only live source; a new one would pick its own screen here.
+            input.value = '';
+            showScreen('file');
+            return;
+        }
         const go = event.target.closest('[data-go]');
         if (go) {
             if (go.dataset.go === 'file') input.value = '';
@@ -701,7 +737,13 @@ export function initPrestoImporter({ user }) {
         }
     });
 
-    showScreen('file');
+    showScreen('source');
+}
+
+export function importedNoteText(rows) {
+    if (!rows?.length) return '';
+    const range = rangeLabel(rows);
+    return `${plural(rows.length, 'ride')} imported${range ? ` · ${range}` : ''}`;
 }
 
 export { classifyType, parseAmountCents, parseCsv, parseDate, summarize, toRecord };

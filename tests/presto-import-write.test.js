@@ -33,7 +33,7 @@ vi.mock('../js/firebase.js', () => ({
 }));
 vi.mock('../js/atlas-stops.js', () => ({ loadAtlasStops: async () => [] }));
 
-import { initPrestoImporter } from '../js/presto-importer.js';
+import { IMPORT_SOURCES, importedNoteText, initPrestoImporter } from '../js/presto-importer.js';
 
 const HEADER = 'Date,TransitAgency,Location,Type,Amount';
 const csv = (...rows) => [HEADER, ...rows].join('\n');
@@ -167,8 +167,11 @@ describe('PRESTO import write', () => {
 describe('PRESTO import screens', () => {
     beforeEach(() => { store.clear(); batches.length = 0; });
 
-    it('walks file → review → done and reports what was added', async () => {
+    it('walks source → file → review → done and reports what was added', async () => {
         const dom = setupDom();
+        expect(visible(dom.screen('source'))).toBe(true);
+        expect(visible(dom.screen('file'))).toBe(false);
+        dom.group.querySelector('[data-source="presto"]').click();
         expect(visible(dom.screen('file'))).toBe(true);
         await chooseFile(dom, csv(fare('1/1/2026 8:00:00 AM'), fare('1/2/2026 8:00:00 AM')));
         expect(dom.screen('review').textContent).toMatch(/2\s*new rides to add/);
@@ -197,9 +200,36 @@ describe('PRESTO import screens', () => {
         expect(visible(dom.screen('review'))).toBe(false);
     });
 
-    it('opens on the Transaction History steps, with older years from the Usage Report', () => {
+    it('opens on a source picker built from the source list', () => {
         const dom = setupDom();
+        const cards = [...dom.group.querySelectorAll('[data-source]')];
+        expect(cards.map(card => card.dataset.source)).toEqual(IMPORT_SOURCES.map(source => source.id));
+        expect(dom.screen('source').textContent).toMatch(/PRESTO/);
+        expect(dom.group.querySelector('.presto-steps li.is-current').textContent).toBe('Source');
+    });
+
+    it('shows what is already imported on the PRESTO card, and nothing when empty', async () => {
+        let dom = setupDom();
+        const note = () => dom.group.querySelector('[data-source-note="presto"]');
+        await vi.waitFor(() => expect(visible(note())).toBe(false));
+        store.set('prestoTransactions/a', { userId: 'user_1', occurredAtSortKey: Date.UTC(2024, 10, 3) });
+        store.set('prestoTransactions/b', { userId: 'user_1', occurredAtSortKey: Date.UTC(2026, 10, 20), passRide: true });
+        dom = setupDom();
+        await vi.waitFor(() => expect(visible(note())).toBe(true));
+        expect(note().textContent).toBe('2 rides imported · Nov 2024 – Nov 2026');
+        expect(dom.screen('source').textContent).not.toMatch(/Already on your map/);
+    });
+
+    it('words the imported note for one ride and for none', () => {
+        expect(importedNoteText([])).toBe('');
+        expect(importedNoteText([{ occurredAtSortKey: Date.UTC(2026, 0, 5) }])).toBe('1 ride imported · Jan 2026');
+    });
+
+    it('picking PRESTO opens its steps, with older years from the Usage Report', () => {
+        const dom = setupDom();
+        dom.group.querySelector('[data-source="presto"]').click();
         expect(visible(dom.screen('file'))).toBe(true);
+        expect(dom.group.querySelector('.presto-steps li.is-current').textContent).toBe('Get file');
         expect(dom.screen('file').textContent).toMatch(/Transaction History/);
         expect(dom.screen('file').textContent).toMatch(/Load More/);
         expect(dom.screen('file').textContent).toMatch(/Transit Usage Report/);

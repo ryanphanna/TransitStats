@@ -23,7 +23,7 @@ const IDS = [
     'import-denied-step', 'import-loading-step', 'import-active', 'import-denied-message',
     'import-heading', 'import-email', 'btn-import-send-link', 'btn-import-use-email',
     'btn-import-use-phone', 'import-sent-to', 'import-status', 'import-phone', 'import-phone-wrap',
-    'btn-import-request-code', 'import-code', 'btn-import-verify-code', 'import-turnstile',
+    'btn-import-request-code', 'import-code', 'btn-import-verify-code', 'import-turnstile', 'view-auth',
 ];
 
 describe('/import page access', () => {
@@ -46,6 +46,8 @@ describe('/import page access', () => {
         const { initPrestoImporter } = await import('../js/presto-importer.js');
         await vi.waitFor(() => expect(initPrestoImporter).toHaveBeenCalled());
         expect(document.getElementById('import-active').classList.contains('hidden')).toBe(false);
+        // The compact layout (one-line title, no card heading) is on while importing.
+        expect(document.getElementById('view-auth').classList.contains('is-importing')).toBe(true);
         expect(signOut).not.toHaveBeenCalled();
     });
 

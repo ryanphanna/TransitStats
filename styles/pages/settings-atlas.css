@@ -141,8 +141,8 @@
   padding: 12px 16px;
 }
 
-/* PRESTO import: one screen per phase (choose, get file, review, saving, done). */
-.presto-flow { padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+/* PRESTO import: one screen per phase (source, get file, review, saving, done). */
+.presto-flow { padding: 20px; display: flex; flex-direction: column; gap: 14px; container-type: inline-size; }
 .presto-steps { display: flex; gap: 6px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
 .presto-steps li {
   counter-increment: step; flex: 1; padding-top: 8px; border-top: 3px solid var(--border);
@@ -154,18 +154,45 @@
 .presto-screen { display: flex; flex-direction: column; gap: 10px; }
 .presto-screen.hidden { display: none; }
 .presto-title { margin: 0; font-size: 1.05rem; font-weight: 800; color: var(--text-primary); }
-.presto-lede, .presto-note, .presto-existing { margin: 0; color: var(--text-secondary); font-size: 0.8rem; line-height: 1.5; }
-.presto-existing { color: var(--text-primary); font-weight: 600; }
+.presto-lede, .presto-note { margin: 0; color: var(--text-secondary); font-size: 0.8rem; line-height: 1.5; }
+/* Source picker: one card per source (IMPORT_SOURCES in presto-importer.js). */
+.import-sources { display: grid; gap: 8px; }
+.import-source {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
+  padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-card);
+  box-shadow: var(--shadow-sm); color: var(--text-primary); font-family: inherit; text-align: left; cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.import-source:hover:not(:disabled), .import-source:focus-visible { border-color: var(--accent); background: var(--bg-muted); }
+.import-source:disabled { cursor: default; opacity: 0.6; box-shadow: none; }
+.import-source-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.import-source-name { font-size: 0.9rem; font-weight: 800; }
+.import-source-desc, .import-source-note { color: var(--text-secondary); font-size: 0.76rem; line-height: 1.4; }
+.import-source-note { color: var(--text-muted); }
+.import-source-go { flex: none; color: var(--accent); font-weight: 800; }
+.import-source-pill {
+  flex: none; display: inline-flex; align-items: center; min-height: var(--control-height-sm); padding: 0 var(--pill-padding-x);
+  border: 1px solid var(--border); border-radius: 999px; color: var(--text-secondary);
+  font-size: var(--pill-font-size); font-weight: var(--pill-font-weight);
+}
 .presto-back {
   align-self: flex-start; padding: 0; border: 0; background: none; color: var(--text-secondary);
   font-family: inherit; font-size: 0.74rem; font-weight: 700; cursor: pointer;
 }
 .presto-back:hover { color: var(--text-primary); }
-.presto-howto { margin: 0; padding-left: 20px; color: var(--text-secondary); font-size: 0.8rem; line-height: 1.7; }
+.presto-howto { margin: 0; padding-left: 20px; color: var(--text-secondary); font-size: 0.78rem; line-height: 1.55; }
+.presto-howto li + li { margin-top: 2px; }
 .presto-howto a { color: var(--accent); }
+.presto-file-layout { display: grid; gap: 10px; }
+/* Wide enough: the drop area sits beside the steps so it's on screen without scrolling. */
+@container (min-width: 600px) {
+  .presto-file-layout { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: stretch; }
+  .presto-file-layout .presto-drop { justify-content: center; }
+}
+.presto-details .presto-note { margin-top: 4px; font-size: 0.76rem; }
 .presto-drop {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px;
-  padding: 22px 14px; border: 2px dashed var(--border); border-radius: 14px; text-align: center; cursor: pointer;
+  padding: 16px 14px; border: 2px dashed var(--border); border-radius: 14px; text-align: center; cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 .presto-drop:hover, .presto-drop.is-over, .presto-drop:focus-within { border-color: var(--accent); background: var(--bg-muted); }

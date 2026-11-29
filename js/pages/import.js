@@ -143,6 +143,7 @@ async function handleSignedInUser(user) {
         return;
     }
     DOM.heading.textContent = 'Import your rides';
+    document.getElementById('view-auth')?.classList.add('is-importing');
     showStep('active');
     initPrestoImporter({ user });
 }

@@ -142,6 +142,16 @@
   .auth-legal-links { padding-bottom: 16px; }
 }
 
+/* /import once signed in: the importer needs the room, so the hero shrinks to
+   one line and the card drops its own heading (the steps say where you are). */
+.import-view.is-importing .auth-copy { margin: 8px 0 16px; }
+.import-view.is-importing .auth-title { font-size: clamp(2rem, 3.4vw, 2.6rem); }
+.import-view.is-importing .auth-subtitle,
+.import-view.is-importing .auth-card-heading,
+.import-view.is-importing .auth-invite-note { display: none; }
+.import-view.is-importing .auth-card { padding: 16px 18px; }
+.import-view.is-importing .presto-flow { padding: 0; }
+
 @media (prefers-reduced-motion: no-preference) {
   .auth-route-map { animation: authMapDrift 18s ease-in-out infinite alternate; }
   .auth-route { stroke-dasharray: 0.07 0.035; animation: authRouteFlow 8s linear infinite; }

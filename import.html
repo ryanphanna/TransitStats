@@ -41,13 +41,17 @@
 </head>
 <body>
     <main id="app-root">
-        <section id="view-auth" class="view auth-view active">
-            <div class="auth-content">
-                <header class="auth-brand" aria-label="TransitStats">
-                    <span class="auth-brand-mark"><i data-lucide="zap"></i></span>
+        <section id="view-auth" class="view auth-view import-view active">
+            <!-- Same column as the sign-in page, so the gutter and the map panel line up. -->
+            <div class="auth-column">
+            <header class="auth-header">
+                <a href="/dashboard" class="logo" aria-label="TransitStats dashboard">
+                    <div class="logo-icon"><i data-lucide="zap"></i></div>
                     <span class="logo-text">TransitStats</span>
-                </header>
+                </a>
+            </header>
 
+            <div class="auth-content">
                 <div class="auth-copy">
                     <h1 class="auth-title">Import your ride <em>history.</em></h1>
                     <p class="auth-subtitle">Upload your transit history and see it mapped.</p>
@@ -117,6 +121,7 @@
                 <a href="/terms">Terms</a>
                 <span aria-hidden="true">·</span>
                 <a href="/privacy">Privacy</a>
+            </div>
             </div>
 
             <div class="auth-visual" aria-hidden="true">
