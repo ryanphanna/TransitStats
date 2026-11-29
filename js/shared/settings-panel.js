@@ -6,6 +6,8 @@ import { ModalManager } from './modal-engine.js';
 import { refreshIcons } from './icons.js';
 import { initPrestoImporter } from '../presto-importer.js';
 import { downloadMyData } from './data-export.js';
+import { createTurnstileClient } from './turnstile.js';
+import { normalizePhone } from '../phone-fields.js';
 
 const TABS = [
     { id: 'account', label: 'Account' },
@@ -73,7 +75,24 @@ export function panelMarkup() {
                             <div class="settings-row">
                                 <div class="settings-label-group">
                                     <span class="settings-main-label">Phone</span>
-                                    <span id="settings-phone" class="settings-main-label settings-account-value text-xs">Loading...</span>
+                                    <div class="settings-name-value-row">
+                                        <span id="settings-phone" class="settings-main-label settings-account-value text-xs">Loading...</span>
+                                        <button id="btn-link-phone" class="btn btn-link settings-text-action hidden" type="button">Link</button>
+                                        <button id="btn-unlink-phone" class="btn btn-link settings-text-action settings-danger-action hidden" type="button">Unlink</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="link-phone-editor" class="settings-row settings-link-email-editor hidden">
+                                <div class="settings-label-group">
+                                    <span class="settings-sub-label">Link your phone to log trips by text. We’ll text it a 6-digit code.</span>
+                                    <input type="tel" id="link-phone-number" class="minimal-input" placeholder="Phone number" autocomplete="tel" inputmode="tel">
+                                    <input type="text" id="link-phone-code" class="minimal-input hidden" placeholder="6-digit code" autocomplete="one-time-code" inputmode="numeric" maxlength="6">
+                                    <div id="link-phone-turnstile"></div>
+                                    <div class="settings-link-email-actions">
+                                        <button id="btn-send-phone-code" class="btn btn-sm btn-primary" type="button">Text me a code</button>
+                                        <button id="btn-verify-phone-code" class="btn btn-sm btn-primary hidden" type="button">Link phone</button>
+                                        <button id="btn-cancel-link-phone" class="btn btn-sm btn-ghost" type="button">Cancel</button>
+                                    </div>
                                 </div>
                             </div>
                             <div class="settings-row">
@@ -327,6 +346,7 @@ async function initPanelData() {
         }
     });
 
+    setupPhoneLink(user);
     setupDownloadData(user);
     setupDeleteAccount({ isAdmin });
 
@@ -386,6 +406,127 @@ function setupDeleteAccount({ isAdmin }) {
             window.location.href = '/';
         },
     });
+}
+
+// Which phone action the row offers. A phone from a phone sign-in (Firebase
+// Auth) can't be unlinked here; a phone-only account has no email to fall
+// back on, so it gets neither.
+export function phoneRowAction({ authPhone, profile, email }) {
+    if (authPhone) return null;
+    const masked = profile?.linkedPhoneMasked;
+    if (typeof masked === 'string' && masked) return email ? 'unlink' : null;
+    return email ? 'link' : null;
+}
+
+function setupPhoneLink(user) {
+    const linkButton = document.getElementById('btn-link-phone');
+    const unlinkButton = document.getElementById('btn-unlink-phone');
+    const editor = document.getElementById('link-phone-editor');
+    const numberInput = document.getElementById('link-phone-number');
+    const codeInput = document.getElementById('link-phone-code');
+    const sendButton = document.getElementById('btn-send-phone-code');
+    const verifyButton = document.getElementById('btn-verify-phone-code');
+    if (!linkButton || !unlinkButton || !editor) return;
+
+    const turnstile = createTurnstileClient({ container: document.getElementById('link-phone-turnstile') });
+    let pendingPhone = null;
+
+    const syncButtons = () => {
+        const action = phoneRowAction({ authPhone: Profile.phone, profile: Profile.data, email: user.email });
+        const editing = !editor.classList.contains('hidden');
+        linkButton.classList.toggle('hidden', action !== 'link' || editing);
+        unlinkButton.classList.toggle('hidden', action !== 'unlink');
+    };
+
+    const resetEditor = () => {
+        pendingPhone = null;
+        editor.classList.add('hidden');
+        numberInput.value = '';
+        codeInput.value = '';
+        numberInput.disabled = false;
+        codeInput.classList.add('hidden');
+        verifyButton.classList.add('hidden');
+        sendButton.classList.remove('hidden');
+        sendButton.textContent = 'Text me a code';
+        syncButtons();
+    };
+
+    linkButton.addEventListener('click', () => {
+        editor.classList.remove('hidden');
+        syncButtons();
+        turnstile.load().catch(() => {});
+        numberInput.focus();
+    });
+    document.getElementById('btn-cancel-link-phone')?.addEventListener('click', resetEditor);
+
+    sendButton.addEventListener('click', async () => {
+        const phoneNumber = normalizePhone(numberInput.value);
+        if (phoneNumber.replace(/\D/g, '').length < 10) {
+            UI.showNotification('Enter a valid phone number.');
+            return;
+        }
+        sendButton.disabled = true;
+        sendButton.textContent = 'Sending…';
+        try {
+            const turnstileToken = await turnstile.getToken();
+            await Auth.accountAction('link_phone_request', { phoneNumber, turnstileToken });
+            pendingPhone = phoneNumber;
+            numberInput.disabled = true;
+            codeInput.classList.remove('hidden');
+            verifyButton.classList.remove('hidden');
+            sendButton.classList.add('hidden');
+            codeInput.focus();
+        } catch (error) {
+            UI.showNotification(error.message);
+            sendButton.textContent = 'Text me a code';
+        } finally {
+            sendButton.disabled = false;
+        }
+    });
+
+    verifyButton.addEventListener('click', async () => {
+        const code = codeInput.value.trim();
+        if (!pendingPhone || !/^\d{6}$/.test(code)) {
+            UI.showNotification('Enter the 6-digit code we texted you.');
+            return;
+        }
+        verifyButton.disabled = true;
+        verifyButton.textContent = 'Linking…';
+        try {
+            const result = await Auth.accountAction('link_phone_verify', { phoneNumber: pendingPhone, code });
+            Profile.data = { ...(Profile.data || {}), linkedPhoneMasked: result.linkedPhoneMasked || 'Linked' };
+            await Profile.syncUI(user.email);
+            resetEditor();
+            UI.showNotification('Phone linked. Text a route and stop to log a trip.', 'success');
+        } catch (error) {
+            UI.showNotification(error.message);
+        } finally {
+            verifyButton.disabled = false;
+            verifyButton.textContent = 'Link phone';
+        }
+    });
+
+    armTwoTap(unlinkButton, {
+        label: 'Unlink',
+        onConfirm: async () => {
+            unlinkButton.disabled = true;
+            unlinkButton.textContent = 'Unlinking…';
+            try {
+                await Auth.accountAction('unlink_phone');
+                if (Profile.data) delete Profile.data.linkedPhoneMasked;
+                await Profile.syncUI(user.email);
+                UI.showNotification('Phone unlinked.', 'success');
+            } catch (error) {
+                UI.showNotification(error.message);
+            } finally {
+                unlinkButton.disabled = false;
+                unlinkButton.textContent = 'Unlink';
+                syncButtons();
+            }
+        },
+    });
+
+    syncButtons();
 }
 
 function setupDownloadData(user) {

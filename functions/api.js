@@ -13,6 +13,7 @@ const { createOtpHandlers } = require('./lib/otp');
 const { verifyTurnstile, turnstileSecretKey, createTurnstileModeReader } = require('./lib/turnstile');
 const { createCommandHandler } = require('./lib/api-command');
 const { createAccountDeleter } = require('./lib/account-delete');
+const { createPhoneLinkHandlers } = require('./lib/phone-link');
 const logger = require('./lib/logger');
 
 if (getApps().length === 0) {
@@ -33,7 +34,7 @@ function generateTraceId() {
   }
 }
 
-const { handleRequestOtp, handleVerifyOtp } = createOtpHandlers({
+const { handleRequestOtp, handleVerifyOtp, passesTurnstile, sendLimitedCode } = createOtpHandlers({
   db,
   adminAuth,
   sendSmsReply,
@@ -51,6 +52,7 @@ const handleAuthenticatedCommand = createCommandHandler({
 });
 
 const { deleteAccount } = createAccountDeleter({ db, adminAuth, logger });
+const phoneLink = createPhoneLinkHandlers({ db, passesTurnstile, sendLimitedCode, logger });
 
 // Settings → Account actions. Each acts only on the caller's own uid, taken
 // from the verified ID token.
@@ -64,10 +66,13 @@ async function handleAccountAction(action, req, res, caller) {
     res.status(200).json({ success: true });
     return;
   }
+  if (action === 'link_phone_request') return phoneLink.handleRequestLink(req, res, caller);
+  if (action === 'link_phone_verify') return phoneLink.handleVerifyLink(req, res, caller);
+  if (action === 'unlink_phone') return phoneLink.handleUnlink(req, res, caller);
   res.status(400).json({ error: 'Unknown action' });
 }
 
-const ACCOUNT_ACTIONS = new Set(['delete_account']);
+const ACCOUNT_ACTIONS = new Set(['delete_account', 'link_phone_request', 'link_phone_verify', 'unlink_phone']);
 
 async function handleApiRequest(req, res) {
   const traceId = generateTraceId();

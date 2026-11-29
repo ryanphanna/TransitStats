@@ -48,6 +48,32 @@ function normalizePhoneNumber(phone) {
 }
 
 function createOtpHandlers({ db, adminAuth, sendSmsReply, verifyTurnstile, getTurnstileMode, logger }) {
+  // Bot check. Runs before anything else, so a failed request never looks up
+  // the number or uses up a limit slot, and every number gets the same answer.
+  // 'monitor' mode only logs; 'enforce' blocks. Returns false once it has
+  // answered the request.
+  async function passesTurnstile(req, res, traceId) {
+    const turnstileMode = await getTurnstileMode();
+    const turnstile = await verifyTurnstile(req.body.turnstileToken, getTrustedClientIp(req));
+    if (!turnstile.success) {
+      // Log the page's origin too: the widget only issues tokens on hostnames
+      // allowed in the Cloudflare dashboard, so a login page served elsewhere
+      // shows up here as missing_token.
+      const origin = String(req.headers?.origin || 'none').slice(0, 100);
+      if (turnstileMode === 'enforce') {
+        // logger.warn only prints the message, so the reason goes in it.
+        logger.warn(`OTP Request blocked: Turnstile check failed (${turnstile.reason}, origin ${origin})`, traceId);
+        res.status(403).json({ error: 'Security check failed. Please refresh the page and try again.' });
+        return false;
+      }
+      logger.warn(
+        `OTP Request Turnstile check failed (${turnstile.reason}, origin ${origin}); monitor mode, allowed`, traceId);
+    } else {
+      logger.info('OTP Request Turnstile check passed', { mode: turnstileMode, traceId }, traceId);
+    }
+    return true;
+  }
+
   async function handleRequestOtp(req, res, traceId) {
     const phoneNumber = normalizePhoneNumber(req.body.phoneNumber);
 
@@ -57,26 +83,7 @@ function createOtpHandlers({ db, adminAuth, sendSmsReply, verifyTurnstile, getTu
     }
 
     try {
-      // Bot check runs before anything else, so a failed request never looks
-      // up the number or uses up a limit slot, and every number gets the same
-      // answer. 'monitor' mode only logs; 'enforce' blocks.
-      const turnstileMode = await getTurnstileMode();
-      const turnstile = await verifyTurnstile(req.body.turnstileToken, getTrustedClientIp(req));
-      if (!turnstile.success) {
-        // Log the page's origin too: the widget only issues tokens on hostnames
-        // allowed in the Cloudflare dashboard, so a login page served elsewhere
-        // shows up here as missing_token.
-        const origin = String(req.headers?.origin || 'none').slice(0, 100);
-        if (turnstileMode === 'enforce') {
-          // logger.warn only prints the message, so the reason goes in it.
-          logger.warn(`OTP Request blocked: Turnstile check failed (${turnstile.reason}, origin ${origin})`, traceId);
-          res.status(403).json({ error: 'Security check failed. Please refresh the page and try again.' });
-          return;
-        }
-        logger.warn(`OTP Request Turnstile check failed (${turnstile.reason}, origin ${origin}); monitor mode, allowed`, traceId);
-      } else {
-        logger.info('OTP Request Turnstile check passed', { mode: turnstileMode, traceId }, traceId);
-      }
+      if (!(await passesTurnstile(req, res, traceId))) return;
 
       // The response must not reveal whether a number is registered or confirmed.
       // Ineligible numbers go through the same limits, store a decoy record whose
@@ -87,185 +94,204 @@ function createOtpHandlers({ db, adminAuth, sendSmsReply, verifyTurnstile, getTu
         logger.warn('OTP Request skipped: number not registered or not confirmed', { phoneNumber, traceId }, traceId);
       }
 
-      const verificationRef = db.collection('phoneLoginVerification').doc(phoneNumber);
-      const limitRef = db.collection('phoneLoginOtpLimits').doc(phoneNumber);
-      const code = randomInt(100000, 1000000).toString();
-      const expiresAt = Timestamp.fromDate(new Date(Date.now() + 10 * 60 * 1000));
-      let secondsRemaining = 0;
-      let dailyLimitReached = false;
-      let ipLimitReached = false;
-      let globalLimitReached = false;
-      const clientIp = getTrustedClientIp(req);
-      const ipRef = db.collection('phoneLoginIpLimits').doc(ipLimitKey(clientIp));
-      const globalDay = new Date().toISOString().slice(0, 10);
-      const globalRef = db.collection('phoneLoginGlobalLimits').doc(globalDay);
-      const activityRef = db.collection('phoneLoginActivity').doc(phoneNumber);
-      const reservedSentAt = Date.now() + Math.random();
-      let usedReserve = false;
-      let sharedFull = false;
-
-      await db.runTransaction(async transaction => {
-        // Firestore re-runs this callback when it retries a contended
-        // transaction, so every outcome flag starts fresh on each attempt.
-        secondsRemaining = 0;
-        dailyLimitReached = false;
-        ipLimitReached = false;
-        globalLimitReached = false;
-        usedReserve = false;
-        sharedFull = false;
-
-        const existingVerification = await transaction.get(verificationRef);
-        const lastSentAt = existingVerification.exists ? existingVerification.data().sentAt : null;
-        if (lastSentAt?.toDate) {
-          secondsRemaining = Math.ceil((lastSentAt.toDate().getTime() + OTP_RESEND_COOLDOWN_MS - Date.now()) / 1000);
-          if (secondsRemaining > 0) return;
-        }
-
-        const existingLimit = await transaction.get(limitRef);
-        const existingIpLimit = await transaction.get(ipRef);
-        const existingGlobal = await transaction.get(globalRef);
-        const existingActivity = await transaction.get(activityRef);
-        const sentAt = existingLimit.exists ? existingLimit.data().sentAt : [];
-        const recentSentAt = Array.isArray(sentAt)
-          ? sentAt.filter(value => Number(value) > Date.now() - OTP_LIMIT_WINDOW_MS)
-          : [];
-        if (recentSentAt.length >= OTP_DAILY_LIMIT) {
-          dailyLimitReached = true;
-          return;
-        }
-
-        const ipSentAt = existingIpLimit.exists ? existingIpLimit.data().sentAt : [];
-        const recentIpSentAt = Array.isArray(ipSentAt)
-          ? ipSentAt.filter(value => Number(value) > Date.now() - OTP_IP_WINDOW_MS)
-          : [];
-        if (recentIpSentAt.length >= OTP_IP_HOURLY_LIMIT) {
-          ipLimitReached = true;
-          return;
-        }
-
-        // A decoy sends nothing, so it never uses up the cap (it still counts
-        // toward the IP limit). But once the shared part is full, every number
-        // that can't use the reserve gets the same answer, registered or not.
-        const globalData = existingGlobal.exists ? existingGlobal.data() : {};
-        const sharedCount = Number(globalData.count || 0);
-        const reserveCount = Number(globalData.reserveCount || 0);
-        if (sharedCount >= OTP_GLOBAL_SHARED_LIMIT) {
-          sharedFull = true;
-          const lastVerifiedAt = existingActivity.exists ? existingActivity.data().lastVerifiedAt : null;
-          const recentlyActive = eligible && typeof lastVerifiedAt?.toMillis === 'function'
-            && lastVerifiedAt.toMillis() > Date.now() - OTP_RESERVE_WINDOW_MS;
-          if (!recentlyActive || reserveCount >= OTP_GLOBAL_RESERVE_LIMIT) {
-            globalLimitReached = true;
-            return;
-          }
-          usedReserve = true;
-        }
-
-        transaction.set(ipRef, {
-          sentAt: [...recentIpSentAt, reservedSentAt],
-          updatedAt: Timestamp.now(),
-        });
-        if (eligible) {
-          transaction.set(globalRef, {
-            count: usedReserve ? sharedCount : sharedCount + 1,
-            reserveCount: usedReserve ? reserveCount + 1 : reserveCount,
-            updatedAt: Timestamp.now(),
-          });
-        }
-        transaction.set(limitRef, {
-          sentAt: [...recentSentAt, reservedSentAt],
-          updatedAt: Timestamp.now(),
-        });
-
-        transaction.set(verificationRef, {
-          code: eligible ? code : '',
-          expiresAt,
-          attempts: 0,
-          sentAt: Timestamp.now(),
-        });
+      await sendLimitedCode(req, res, traceId, {
+        phoneNumber,
+        eligible,
+        verificationRef: db.collection('phoneLoginVerification').doc(phoneNumber),
+        message: otpLoginCode,
       });
-
-      if (secondsRemaining > 0) {
-        res.status(429).json({ error: `Please wait ${secondsRemaining} seconds before requesting another code.` });
-        return;
-      }
-
-      if (dailyLimitReached) {
-        res.status(429).json({ error: 'Daily text limit reached. Try again tomorrow.' });
-        return;
-      }
-
-      if (ipLimitReached) {
-        logger.warn('OTP Request blocked: per-IP hourly limit reached', { phoneNumber, traceId }, traceId);
-        res.status(429).json({ error: 'Too many text requests. Try again later.' });
-        return;
-      }
-
-      if (sharedFull) {
-        const capMessage = 'OTP Request: shared daily send cap reached (possible attack); '
-          + 'only recent text sign-ins get codes';
-        logger.error(capMessage, {
-          sharedCap: OTP_GLOBAL_SHARED_LIMIT,
-          reserveCap: OTP_GLOBAL_RESERVE_LIMIT,
-          usedReserve,
-          blocked: globalLimitReached,
-          traceId,
-        }, traceId);
-      }
-
-      if (globalLimitReached) {
-        res.status(429).json({ error: 'Text sign-in is temporarily unavailable. Try again tomorrow.' });
-        return;
-      }
-
-      if (!eligible) {
-        // Take about as long as a real send, so timing doesn't give the number away.
-        await new Promise(resolve => setTimeout(resolve, DECOY_DELAY_MIN_MS + Math.random() * DECOY_DELAY_SPREAD_MS));
-        res.status(200).json({ success: true });
-        return;
-      }
-
-      const smsSent = await sendSmsReply(phoneNumber, otpLoginCode(code));
-      if (!smsSent) {
-        const globalField = usedReserve ? 'reserveCount' : 'count';
-        await globalRef.update({ [globalField]: FieldValue.increment(-1) }).catch(() => {});
-        // A number that replied STOP fails here (Twilio 21610, which
-        // sendSmsReply records in smsOptOuts). Twilio is the source of truth
-        // for opt-outs, so we ask it rather than our own list. Leave the
-        // records exactly as a decoy would (unredeemable code, cooldown and
-        // limits still used) and give the decoy's answer, so the failure
-        // doesn't mark the number as real.
-        // Only an opt-out Twilio reported just now counts: an old record plus an
-        // unrelated failure must still show the real user an error.
-        const optedOut = await db.collection('smsOptOuts').doc(phoneNumber).get()
-          .then(doc => {
-            const at = doc.exists ? doc.data().at : null;
-            return doc.data()?.reason === 'twilio-21610' && typeof at?.toMillis === 'function'
-              && at.toMillis() > Date.now() - 60 * 1000;
-          })
-          .catch(() => false);
-        if (optedOut) {
-          // If the code can't be blanked, delete it: never leave it redeemable.
-          await verificationRef.update({ code: '' }).catch(() => verificationRef.delete());
-          logger.warn('OTP Request: number has opted out of texts; answered like a decoy',
-            { phoneNumber, traceId }, traceId);
-          res.status(200).json({ success: true });
-          return;
-        }
-        await verificationRef.delete();
-        await limitRef.update({ sentAt: FieldValue.arrayRemove(reservedSentAt) }).catch(() => {});
-        await ipRef.update({ sentAt: FieldValue.arrayRemove(reservedSentAt) }).catch(() => {});
-        logger.error('OTP Request failed: Twilio send failed', { phoneNumber, traceId }, traceId);
-        res.status(500).json({ error: 'Failed to send SMS verification code. Please try again.' });
-        return;
-      }
-
-      logger.info('OTP code sent successfully', { phoneNumber, traceId }, traceId);
-      res.status(200).json({ success: true });
     } catch (error) {
       logger.error('Error in request_otp handler', { error: error.message, phoneNumber, traceId }, traceId);
       res.status(500).json({ error: 'Internal Server Error', traceId });
     }
+  }
+
+  /**
+   * Stores a 6-digit code and texts it, under every sign-in text limit: the
+   * per-number cooldown (on verificationRef), the per-number daily cap, the
+   * per-IP hourly cap and the global daily cap. Phone sign-in and linking a
+   * phone from Settings both send through here, so they share the same caps.
+   * An ineligible request goes through the same limits but sends nothing and
+   * stores a code that can never match. Always answers the request.
+   */
+  async function sendLimitedCode(req, res, traceId, {
+    phoneNumber, eligible, verificationRef, message, extraFields = {},
+  }) {
+    const limitRef = db.collection('phoneLoginOtpLimits').doc(phoneNumber);
+    const code = randomInt(100000, 1000000).toString();
+    const expiresAt = Timestamp.fromDate(new Date(Date.now() + 10 * 60 * 1000));
+    let secondsRemaining = 0;
+    let dailyLimitReached = false;
+    let ipLimitReached = false;
+    let globalLimitReached = false;
+    const clientIp = getTrustedClientIp(req);
+    const ipRef = db.collection('phoneLoginIpLimits').doc(ipLimitKey(clientIp));
+    const globalDay = new Date().toISOString().slice(0, 10);
+    const globalRef = db.collection('phoneLoginGlobalLimits').doc(globalDay);
+    const activityRef = db.collection('phoneLoginActivity').doc(phoneNumber);
+    const reservedSentAt = Date.now() + Math.random();
+    let usedReserve = false;
+    let sharedFull = false;
+
+    await db.runTransaction(async transaction => {
+      // Firestore re-runs this callback when it retries a contended
+      // transaction, so every outcome flag starts fresh on each attempt.
+      secondsRemaining = 0;
+      dailyLimitReached = false;
+      ipLimitReached = false;
+      globalLimitReached = false;
+      usedReserve = false;
+      sharedFull = false;
+
+      const existingVerification = await transaction.get(verificationRef);
+      const lastSentAt = existingVerification.exists ? existingVerification.data().sentAt : null;
+      if (lastSentAt?.toDate) {
+        secondsRemaining = Math.ceil((lastSentAt.toDate().getTime() + OTP_RESEND_COOLDOWN_MS - Date.now()) / 1000);
+        if (secondsRemaining > 0) return;
+      }
+
+      const existingLimit = await transaction.get(limitRef);
+      const existingIpLimit = await transaction.get(ipRef);
+      const existingGlobal = await transaction.get(globalRef);
+      const existingActivity = await transaction.get(activityRef);
+      const sentAt = existingLimit.exists ? existingLimit.data().sentAt : [];
+      const recentSentAt = Array.isArray(sentAt)
+        ? sentAt.filter(value => Number(value) > Date.now() - OTP_LIMIT_WINDOW_MS)
+        : [];
+      if (recentSentAt.length >= OTP_DAILY_LIMIT) {
+        dailyLimitReached = true;
+        return;
+      }
+
+      const ipSentAt = existingIpLimit.exists ? existingIpLimit.data().sentAt : [];
+      const recentIpSentAt = Array.isArray(ipSentAt)
+        ? ipSentAt.filter(value => Number(value) > Date.now() - OTP_IP_WINDOW_MS)
+        : [];
+      if (recentIpSentAt.length >= OTP_IP_HOURLY_LIMIT) {
+        ipLimitReached = true;
+        return;
+      }
+
+      // A decoy sends nothing, so it never uses up the cap (it still counts
+      // toward the IP limit). But once the shared part is full, every number
+      // that can't use the reserve gets the same answer, registered or not.
+      const globalData = existingGlobal.exists ? existingGlobal.data() : {};
+      const sharedCount = Number(globalData.count || 0);
+      const reserveCount = Number(globalData.reserveCount || 0);
+      if (sharedCount >= OTP_GLOBAL_SHARED_LIMIT) {
+        sharedFull = true;
+        const lastVerifiedAt = existingActivity.exists ? existingActivity.data().lastVerifiedAt : null;
+        const recentlyActive = eligible && typeof lastVerifiedAt?.toMillis === 'function'
+          && lastVerifiedAt.toMillis() > Date.now() - OTP_RESERVE_WINDOW_MS;
+        if (!recentlyActive || reserveCount >= OTP_GLOBAL_RESERVE_LIMIT) {
+          globalLimitReached = true;
+          return;
+        }
+        usedReserve = true;
+      }
+
+      transaction.set(ipRef, {
+        sentAt: [...recentIpSentAt, reservedSentAt],
+        updatedAt: Timestamp.now(),
+      });
+      if (eligible) {
+        transaction.set(globalRef, {
+          count: usedReserve ? sharedCount : sharedCount + 1,
+          reserveCount: usedReserve ? reserveCount + 1 : reserveCount,
+          updatedAt: Timestamp.now(),
+        });
+      }
+      transaction.set(limitRef, {
+        sentAt: [...recentSentAt, reservedSentAt],
+        updatedAt: Timestamp.now(),
+      });
+
+      transaction.set(verificationRef, {
+        ...extraFields,
+        code: eligible ? code : '',
+        expiresAt,
+        attempts: 0,
+        sentAt: Timestamp.now(),
+      });
+    });
+
+    if (secondsRemaining > 0) {
+      res.status(429).json({ error: `Please wait ${secondsRemaining} seconds before requesting another code.` });
+      return;
+    }
+
+    if (dailyLimitReached) {
+      res.status(429).json({ error: 'Daily text limit reached. Try again tomorrow.' });
+      return;
+    }
+
+    if (ipLimitReached) {
+      logger.warn('OTP Request blocked: per-IP hourly limit reached', { phoneNumber, traceId }, traceId);
+      res.status(429).json({ error: 'Too many text requests. Try again later.' });
+      return;
+    }
+
+    if (sharedFull) {
+      const capMessage = 'OTP Request: shared daily send cap reached (possible attack); '
+        + 'only recent text sign-ins get codes';
+      logger.error(capMessage, {
+        sharedCap: OTP_GLOBAL_SHARED_LIMIT,
+        reserveCap: OTP_GLOBAL_RESERVE_LIMIT,
+        usedReserve,
+        blocked: globalLimitReached,
+        traceId,
+      }, traceId);
+    }
+
+    if (globalLimitReached) {
+      res.status(429).json({ error: 'Text sign-in is temporarily unavailable. Try again tomorrow.' });
+      return;
+    }
+
+    if (!eligible) {
+      // Take about as long as a real send, so timing doesn't give the number away.
+      await new Promise(resolve => setTimeout(resolve, DECOY_DELAY_MIN_MS + Math.random() * DECOY_DELAY_SPREAD_MS));
+      res.status(200).json({ success: true });
+      return;
+    }
+
+    const smsSent = await sendSmsReply(phoneNumber, message(code));
+    if (!smsSent) {
+      const globalField = usedReserve ? 'reserveCount' : 'count';
+      await globalRef.update({ [globalField]: FieldValue.increment(-1) }).catch(() => {});
+      // A number that replied STOP fails here (Twilio 21610, which
+      // sendSmsReply records in smsOptOuts). Twilio is the source of truth
+      // for opt-outs, so we ask it rather than our own list. Leave the
+      // records exactly as a decoy would (unredeemable code, cooldown and
+      // limits still used) and give the decoy's answer, so the failure
+      // doesn't mark the number as real.
+      // Only an opt-out Twilio reported just now counts: an old record plus an
+      // unrelated failure must still show the real user an error.
+      const optedOut = await db.collection('smsOptOuts').doc(phoneNumber).get()
+        .then(doc => {
+          const at = doc.exists ? doc.data().at : null;
+          return doc.data()?.reason === 'twilio-21610' && typeof at?.toMillis === 'function'
+            && at.toMillis() > Date.now() - 60 * 1000;
+        })
+        .catch(() => false);
+      if (optedOut) {
+        // If the code can't be blanked, delete it: never leave it redeemable.
+        await verificationRef.update({ code: '' }).catch(() => verificationRef.delete());
+        logger.warn('OTP Request: number has opted out of texts; answered like a decoy',
+          { phoneNumber, traceId }, traceId);
+        res.status(200).json({ success: true });
+        return;
+      }
+      await verificationRef.delete();
+      await limitRef.update({ sentAt: FieldValue.arrayRemove(reservedSentAt) }).catch(() => {});
+      await ipRef.update({ sentAt: FieldValue.arrayRemove(reservedSentAt) }).catch(() => {});
+      logger.error('OTP Request failed: Twilio send failed', { phoneNumber, traceId }, traceId);
+      res.status(500).json({ error: 'Failed to send SMS verification code. Please try again.' });
+      return;
+    }
+
+    logger.info('OTP code sent successfully', { phoneNumber, traceId }, traceId);
+    res.status(200).json({ success: true });
   }
 
   async function handleVerifyOtp(req, res, traceId) {
@@ -351,7 +377,7 @@ function createOtpHandlers({ db, adminAuth, sendSmsReply, verifyTurnstile, getTu
     }
   }
 
-  return { handleRequestOtp, handleVerifyOtp };
+  return { handleRequestOtp, handleVerifyOtp, passesTurnstile, sendLimitedCode };
 }
 
 module.exports = {

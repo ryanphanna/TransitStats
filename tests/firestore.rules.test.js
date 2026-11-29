@@ -695,6 +695,7 @@ describe('firestore.rules: phone sign-in limit records are server-only', () => {
         'phoneLoginIpLimits/abc123',
         'phoneLoginGlobalLimits/2026-10-16',
         'phoneLoginVerification/+15195550143',
+        'phoneLinkVerification/+15195550143',
         'config/turnstile',
     ];
 

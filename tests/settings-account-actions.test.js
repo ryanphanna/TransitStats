@@ -8,7 +8,7 @@ vi.mock('../js/firebase.js', () => ({
 vi.mock('../js/presto-importer.js', () => ({ initPrestoImporter: vi.fn() }));
 vi.mock('../js/shared/icons.js', () => ({ refreshIcons: vi.fn() }));
 
-import { armTwoTap, panelMarkup } from '../js/shared/settings-panel.js';
+import { armTwoTap, panelMarkup, phoneRowAction } from '../js/shared/settings-panel.js';
 
 function paneOf(id) {
     return document.getElementById(id)?.closest('[data-settings-pane]')?.dataset.settingsPane;
@@ -46,5 +46,16 @@ describe('Settings → Account actions', () => {
         await Promise.resolve();
         expect(onConfirm).toHaveBeenCalledTimes(1);
         expect(button.textContent).toBe('Delete');
+    });
+
+    it('offers Link or Unlink on the phone row, never for a sign-in phone or a phone-only account', () => {
+        expect(paneOf('btn-link-phone')).toBe('account');
+        expect(paneOf('btn-unlink-phone')).toBe('account');
+        expect(paneOf('link-phone-turnstile')).toBe('account');
+        const masked = { linkedPhoneMasked: '(•••) •••-0101' };
+        expect(phoneRowAction({ authPhone: null, profile: {}, email: 'a@b.c' })).toBe('link');
+        expect(phoneRowAction({ authPhone: null, profile: masked, email: 'a@b.c' })).toBe('unlink');
+        expect(phoneRowAction({ authPhone: null, profile: masked, email: null })).toBe(null);
+        expect(phoneRowAction({ authPhone: '+15195550101', profile: masked, email: 'a@b.c' })).toBe(null);
     });
 });

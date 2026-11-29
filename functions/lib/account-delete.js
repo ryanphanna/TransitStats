@@ -40,6 +40,7 @@ const PHONE_DOC_COLLECTIONS = [
   'phoneLoginVerification',
   'phoneLoginOtpLimits',
   'phoneLoginActivity',
+  'phoneLinkVerification',
   'rateLimits',
   'geminiRateLimits',
 ];

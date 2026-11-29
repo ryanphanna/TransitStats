@@ -140,6 +140,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Codes for linking a phone from Settings - only cloud functions (admin SDK)
+    match /phoneLinkVerification/{phoneNumber} {
+      allow read, write: if false;
+    }
+
     // Mail queue - only cloud functions can write (for sending emails)
     match /mail/{mailId} {
       allow read, write: if false;
