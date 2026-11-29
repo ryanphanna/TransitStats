@@ -174,7 +174,7 @@ export async function reserveCustomUsername(profile, value) {
         profile.data = { ...profile.data, username, emojiUsername, usernameAliases: aliases, usernameType: 'custom' };
         window.currentUserProfile = profile.data;
         await profile.syncUI(user.email);
-        UI.showNotification('Custom username saved.', 'success');
+        UI.showNotification('Custom link saved.', 'success');
     } catch (error) {
         console.error('Custom username save failed:', error);
         UI.showNotification("Couldn't save that username. Please try again.");

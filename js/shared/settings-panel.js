@@ -135,33 +135,20 @@ export function panelMarkup() {
                                     </div>
                                 </div>
                             </div>
-                            <div id="settings-admin-username" class="settings-row settings-admin-username-row hidden">
-                                <div class="settings-label-group">
-                                    <span class="settings-main-label">Custom username</span>
-                                    <div class="settings-custom-username-value-row">
-                                        <span id="settings-custom-username-display" class="settings-main-label settings-account-value">Not set</span>
-                                        <button id="btn-change-custom-username" class="btn btn-link settings-text-action">Change</button>
-                                    </div>
-                                    <div id="settings-custom-link" class="settings-profile-link-slot hidden"></div>
-                                </div>
-                                <div id="settings-custom-username-editor" class="settings-custom-username-editor hidden">
-                                    <input id="settings-custom-username" class="minimal-input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. r" aria-label="Custom username">
-                                    <button id="btn-save-custom-username" class="btn btn-link settings-text-action">Save</button>
-                                </div>
-                            </div>
                             <div id="settings-sharing-content">
                                 <div id="emoji-popover" class="emoji-popover hidden">
                                     <div class="emoji-grid"></div>
                                 </div>
+                                <div class="settings-section-heading">Public page</div>
                                 <div class="settings-row">
                                     <div class="settings-label-group">
-                                        <span class="settings-main-label">Public page</span>
+                                        <span class="settings-main-label">Show my page</span>
                                         <span class="settings-sub-label">Allow others to view your shared stats page</span>
                                     </div>
-                                    <input type="checkbox" id="settings-public-profile" aria-label="Public page: allow others to view your shared stats page">
+                                    <input type="checkbox" id="settings-public-profile" aria-label="Show my page: allow others to view your shared stats page">
                                 </div>
                                 <div class="settings-row settings-identity-row">
-                                    <span class="settings-main-label">Public identity</span>
+                                    <span class="settings-main-label">Emoji link</span>
                                     <div id="emoji-identity-picker" class="emoji-picker-container">
                                         <div class="emoji-slots">
                                             <div class="emoji-slot" data-index="0">❓</div>
@@ -173,6 +160,20 @@ export function panelMarkup() {
                                     <span id="settings-identity-help" class="settings-sub-label">Choose carefully — this identity can’t be changed later.</span>
                                     <div id="settings-username-display" class="settings-main-label settings-account-value text-xxs text-muted"></div>
                                     <div id="settings-public-link" class="settings-profile-link-slot hidden"></div>
+                                </div>
+                                <div id="settings-admin-username" class="settings-row settings-admin-username-row hidden">
+                                    <div class="settings-label-group">
+                                        <span class="settings-main-label">Custom link</span>
+                                        <div class="settings-custom-username-value-row">
+                                            <span id="settings-custom-username-display" class="settings-main-label settings-account-value">Not set</span>
+                                            <button id="btn-change-custom-username" class="btn btn-link settings-text-action">Change</button>
+                                        </div>
+                                        <div id="settings-custom-link" class="settings-profile-link-slot hidden"></div>
+                                    </div>
+                                    <div id="settings-custom-username-editor" class="settings-custom-username-editor hidden">
+                                        <input id="settings-custom-username" class="minimal-input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. r" aria-label="Custom link">
+                                        <button id="btn-save-custom-username" class="btn btn-link settings-text-action">Save</button>
+                                    </div>
                                 </div>
                             </div>
                         </div>

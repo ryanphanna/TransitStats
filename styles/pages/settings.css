@@ -82,3 +82,12 @@
   width: 0;
   height: 0;
 }
+
+/* Quiet group label above a run of related settings rows */
+.settings-section-heading {
+    margin: 18px 0 2px;
+    color: var(--text-muted);
+    font-size: 0.73rem;
+    font-weight: 600;
+}
+.settings-identity-row:has(+ .hidden) { border-bottom: 0; }
