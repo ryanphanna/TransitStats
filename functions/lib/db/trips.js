@@ -6,6 +6,7 @@ const { getUserProfile } = require('./users');
 const { timezoneForAgency } = require('../constants');
 const { ACTIVE_TRIP_WINDOW_MS } = require('../trip-stats');
 const { normalizeDirection } = require('../utils');
+const { canonicalHistory } = require('../trip-stop-identity');
 
 const HIGH_IMPACT_CORRECTION_FIELDS = new Set([
   'route',
@@ -88,7 +89,7 @@ async function getRecentCompletedTrips(userId, limit = 50) {
     .limit(limit)
     .get();
 
-  return snapshot.docs
+  const trips = snapshot.docs
     .map(doc => ({ id: doc.id, ...doc.data() }))
     .filter((t) => {
       if (t.incomplete || t.discarded || t.needs_review) return false;
@@ -96,6 +97,15 @@ async function getRecentCompletedTrips(userId, limit = 50) {
       const stopMatched = t.stop_matched != null ? !!t.stop_matched : !!t.verified;
       return stopMatched;
     });
+  // Everything that learns from history (habits, V3, transfers, route and stop typo checks)
+  // groups trips by stop name; give it the canonical stop, not what was typed.
+  let stopsLibrary = null;
+  try {
+    stopsLibrary = await require('./stops').getStopsLibrary();
+  } catch (err) {
+    console.error('Stops library unavailable for history; using typed stop names:', err.message);
+  }
+  return canonicalHistory(trips, stopsLibrary);
 }
 
 /**

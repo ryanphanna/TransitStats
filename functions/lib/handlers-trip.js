@@ -53,6 +53,7 @@ const { buildEndStopContext } = require('./endstop-context');
 const { suggestRouteCorrection } = require('./route-typo');
 const { suggestStopCorrection, countRidesAtStop } = require('./stop-typo');
 const { correctTrip, stopLinkFor } = require('./trip-correction');
+const { withCanonicalStops } = require('./trip-stop-identity');
 const {
   requestEngine,
   replyDefaultAgency,
@@ -662,9 +663,12 @@ async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification 
 
   // Detect previous trip for journey linking (used only for the immediate reply note).
   // The actual linking write happens in the background finalizer.
+  // The reply notes compare stops by name: use the canonical boarding stop (a typed stop linked
+  // by code reads as the library stop). In memory only.
+  const canonicalActive = withCanonicalStops(activeTrip, await Promise.resolve().then(getStopsLibrary).catch(() => null));
   let prevTrip = null;
   try {
-    prevTrip = await finalization.detectJourneyLink(activeTrip);
+    prevTrip = await finalization.detectJourneyLink(canonicalActive);
   } catch (err) {
     console.error('Error detecting journey link for reply note:', err);
   }
@@ -676,8 +680,8 @@ async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification 
   const { journeyNote } = await finalization.computeJourneyLink(activeTrip, prevTrip, startTime);
 
   const [anomalyNote, nextLegNote, endStopSuggestion] = await Promise.all([
-    finalization.detectAnomaly(activeTrip, endStopNameFinal, duration, agency),
-    finalization.getNextLegSuggestion(activeTrip, endStopNameFinal, agency, journeyNote),
+    finalization.detectAnomaly(canonicalActive, endStopNameFinal, duration, agency),
+    finalization.getNextLegSuggestion(canonicalActive, endStopNameFinal, agency, journeyNote),
     // Stop typo check (RYN-840): the trip has ended with what was typed; "1" switches it.
     (!endStopData && parsedEndStop.stopName)
       ? findStopSuggestion({ typed: parsedEndStop.stopName, agency, route: tripRoute, userId: user.userId, traceId })

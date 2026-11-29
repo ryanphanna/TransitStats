@@ -26,6 +26,7 @@ const { tripStartHour } = require('./trip-hour');
 const logger = require('./logger');
 const text = require('./sms-text');
 const { recomputeStopMatch, stopMatchInputsChanged } = require('./trip-correction');
+const { withCanonicalStops } = require('./trip-stop-identity');
 
 async function gradeAllPredictions(activeTrip, user, endStopData, duration) {
   const actualEndStop = endStopData ? endStopData.stopName : (activeTrip.endStopName || '');
@@ -315,11 +316,21 @@ async function runPostEndFinalization(tripData, options = {}) {
     logger.error('Automatic stop matching failed', { tripId, error: err.message });
   }
 
+  // Learning, grading and journey linking compare stops by name: use the canonical stops
+  // (linked codes, library names and aliases), not what the rider typed. In memory only.
+  let learnTrip = tripData;
+  try {
+    learnTrip = withCanonicalStops(tripData, await getStopsLibrary());
+  } catch (err) {
+    logger.error('Stops library unavailable; finalizing with typed stop names', { tripId, error: err.message });
+  }
+  const learnEndStop = endStopData ? { ...endStopData, stopName: learnTrip.endStopName || endStopData.stopName } : null;
+
   const stepsRun = [];
 
   // === Learning side-effects (Network + Habit) ===
   try {
-    await triggerPostEndLearning(tripData, user, endStopData, null, duration);
+    await triggerPostEndLearning(learnTrip, user, learnEndStop, null, duration);
     stepsRun.push('learning');
     logger.info('Background learning side-effects completed', { tripId });
   } catch (err) {
@@ -328,7 +339,7 @@ async function runPostEndFinalization(tripData, options = {}) {
 
   // === Grading ===
   try {
-    await gradeAllPredictions(tripData, user, endStopData, duration);
+    await gradeAllPredictions(learnTrip, user, learnEndStop, duration);
     stepsRun.push('grading');
     logger.info('Background grading completed', { tripId });
   } catch (err) {
@@ -337,7 +348,7 @@ async function runPostEndFinalization(tripData, options = {}) {
 
   // === Journey linking ===
   try {
-    const prevTrip = await detectJourneyLink(tripData);
+    const prevTrip = await detectJourneyLink(learnTrip);
     if (prevTrip) {
       const journeyId = prevTrip.journeyId || tripData.journeyId || randomUUID();
       await applyJourneyLink(tripData, prevTrip, journeyId);

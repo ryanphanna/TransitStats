@@ -8,6 +8,7 @@
  * for the map.
  */
 
+const { withCanonicalStops } = require('./trip-stop-identity');
 const { onRequest } = require('firebase-functions/v2/https');
 const { db, getUserProfile, getStopsLibrary } = require('./db');
 const logger = require('./logger');
@@ -223,7 +224,9 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
       ...(name ? { names: [name] } : {}),
     });
   };
-  for (const trip of historyTrips) {
+  for (const rawTrip of historyTrips) {
+    // Typed stops linked by code (or spelled like a library name or alias) find their stop.
+    const trip = withCanonicalStops(rawTrip, stops);
     // The stop library is read only when a trip lacks saved coordinates.
     const boardingLocation = resolveTripLocation(
       trip.boardingLocation || trip.boardLocation,

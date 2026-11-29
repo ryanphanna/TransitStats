@@ -462,3 +462,23 @@ test('no timezone write when the agency is unchanged or the zone is already righ
   assert.equal(finalization.timezoneUpdateAfterAgencyChange(corrected, followUp), null);
   assert.equal(finalization.timezoneUpdateAfterAgencyChange(null, trip), null);
 });
+
+test('runPostEndFinalization grades and learns a typed end stop linked by code as the library stop', async () => {
+  const library = [{ name: 'Spadina Station', aliases: [], code: '14777', agency: 'TTC', agencies: ['TTC'] }];
+  let observedEnd = null;
+  const { finalization, calls } = loadFinalization({
+    dbModule: { getStopsLibrary: async () => library },
+    predict: { PredictionEngine: { _stopMatch: (a, b) => a === b } },
+    network: { NetworkEngine: { observe: async (_db, _uid, trip) => { observedEnd = trip.endStop.stopName; } } },
+  });
+  await finalization.runPostEndFinalization({
+    id: 't-typed', userId: 'u1', agency: 'TTC', route: '510', direction: 'Southbound',
+    startStopName: 'Queens Quay', endStopName: 'Spadinq', endStopCode: '14777', stop_matched: true, duration: 12,
+    endStopPrediction: { stop: 'Spadina Station', confidence: 80 },
+  });
+  const grade = calls.collectionAdds.find(a => a.collection === 'predictionStats');
+  assert.equal(grade.data.endStopActual, 'Spadina Station');
+  assert.equal(grade.data.endStopHit, true);
+  assert.equal(observedEnd, 'Spadina Station');
+  assert.ok(!calls.docUpdates.some(u => u.collection === 'trips' && 'endStopName' in u.data), 'the typed name is never written back');
+});
