@@ -56,27 +56,28 @@ describe('parseMapView', () => {
 });
 
 describe('describeMapView', () => {
-    it('says what Routes ridden shows, with the count once drawn', () => {
+    it('shows the Routes ridden count as a short pill once drawn', () => {
         const ready = describeMapView({ view: 'ridden', state: 'ready', agency: 'TTC', counts: { ridden: 41, total: 160 } });
-        expect(ready).toEqual({ legend: 'ridden', count: { value: '41', label: 'of 160 TTC routes ridden' }, status: '' });
+        expect(ready).toEqual({ count: { value: '41', label: '/ 160 TTC routes' }, status: '' });
     });
 
-    it('shows loading and failure instead of failing silently', () => {
-        expect(describeMapView({ view: 'ridden', state: 'loading', agency: 'TTC' }).status).toBe('Loading TTC routes…');
+    it('hides the pill while loading and shows failures instead of failing silently', () => {
+        const hidden = { count: null, status: '' };
+        expect(describeMapView({ view: 'ridden', state: 'loading', agency: 'TTC' })).toEqual(hidden);
+        expect(describeMapView({ view: 'trips', state: 'loading' })).toEqual(hidden);
         expect(describeMapView({ view: 'ridden', state: 'error', agency: 'TTC' }).status).toMatch(/didn’t load/);
-        expect(describeMapView({ view: 'trips', state: 'loading' }).status).toBe('Loading route lines…');
         expect(describeMapView({ view: 'trips', state: 'error' }).status).toMatch(/didn’t load/);
         expect(describeMapView({ view: 'ridden', state: 'empty' }).status).toBe('No trips yet, so no routes ridden');
     });
 
-    it('keys Trip lines by shade with a plain trip count, no estimated-exit wording', () => {
+    it('shows Trip lines as a plain trip count, no key and no estimated-exit wording', () => {
         const caption = describeMapView({ view: 'trips', state: 'ready', counts: { complete: 1043, estimated: 17 } });
-        expect(caption).toEqual({ legend: 'trips', count: { value: '1,043', label: 'trips' }, status: '' });
+        expect(caption).toEqual({ count: { value: '1,043', label: 'trips' }, status: '' });
         expect(describeMapView({ view: 'trips', state: 'ready', counts: { complete: 1 } }).count.label).toBe('trip');
     });
 
     it('has no caption for the stop map', () => {
-        expect(describeMapView({ view: 'stops' })).toEqual({ legend: '', count: null, status: '' });
+        expect(describeMapView({ view: 'stops' })).toEqual({ count: null, status: '' });
     });
 });
 
@@ -123,14 +124,13 @@ describe('MapRouteViews', () => {
         expect(atlasRoutes.loadAgencyRouteList).not.toHaveBeenCalled();
     });
 
-    it('Routes ridden hides stops, fetches routes and says it is loading; Stops brings them back', () => {
+    it('Routes ridden hides stops, fetches routes and hides the pill while loading; Stops brings them back', () => {
         MapRouteViews.init({ getTrips: () => trips });
         document.querySelector('[data-map-view="ridden"]').click();
         expect(markers.onMap).toBe(false);
         expect(atlasRoutes.loadAgencyRouteList).toHaveBeenCalledWith('TTC');
-        expect(document.querySelector('.map-view-status').textContent).toBe('Loading TTC routes…');
-        expect([...document.querySelectorAll('.map-view-key')].map(key => key.textContent)).toEqual(['All routes', 'Ridden']);
-        expect(document.querySelectorAll('.map-view-swatch')).toHaveLength(2);
+        expect(document.querySelector('.map-view-caption').classList.contains('hidden')).toBe(true);
+        expect(document.querySelector('.map-view-key, .map-view-swatch, .map-view-legend')).toBeNull();
         expect(location.search).toBe('?view=ridden');
 
         document.querySelector('[data-map-view="stops"]').click();
@@ -144,7 +144,8 @@ describe('MapRouteViews', () => {
         expect(markers.onMap).toBe(false);
         expect(atlasRoutes.loadAtlasRoutes).toHaveBeenCalledTimes(1);
         expect(document.querySelector('[data-map-view="trips"]').getAttribute('aria-pressed')).toBe('true');
-        expect(document.querySelector('.map-view-status').textContent).toBe('Loading route lines…');
+        expect(document.querySelector('.map-view-caption').classList.contains('hidden')).toBe(true);
+        expect(document.querySelector('.map-view-legend')).toBeNull();
     });
 
     it('fits Routes ridden to its lines once per switch, clear of the hero card, and holds the stop map fit meanwhile', async () => {

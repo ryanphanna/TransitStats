@@ -236,67 +236,38 @@ body.dark .dashboard-map-wash {
   color: white;
 }
 
-/* Small card in the stats card's type: bold number, small muted labels. */
+/* One small pill above the Views switch, same chrome as the switch. */
 .map-view-caption {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  max-width: min(260px, calc(100vw - 36px));
-  padding: 7px 11px;
-  border: 1px solid var(--border-outer);
-  border-radius: var(--radius);
-  background: var(--bg-card);
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--control-height);
+  max-width: min(320px, calc(100vw - 36px));
+  padding: 0 var(--pill-padding-x);
+  border: 1px solid rgb(220 231 227 / 92%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 88%);
   box-shadow: var(--control-shadow);
   backdrop-filter: blur(14px);
+  color: var(--text-primary);
+  font-size: var(--pill-font-size);
+  font-weight: var(--pill-font-weight);
+  white-space: nowrap;
 }
 
 .map-view-count {
   display: flex;
   align-items: baseline;
-  gap: 5px;
+  gap: 4px;
   margin: 0;
 }
 
 .map-view-count strong {
-  color: var(--accent);
-  font-size: 1.15rem;
   font-weight: 900;
-  letter-spacing: -0.055em;
 }
 
-.map-view-count span,
-.map-view-legend,
 .map-view-status {
-  color: var(--text-muted);
-  font-size: 0.59rem;
-  font-weight: 800;
-}
-
-.map-view-legend {
-  display: flex;
-  align-items: center;
-  gap: 6px 10px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.map-view-key {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.map-view-swatch {
-  display: inline-block;
-  width: 16px;
-  height: 3px;
-  border-radius: 999px;
-}
-
-/* The Trip lines gradient sits between its two labels. */
-.map-view-legend > .map-view-swatch {
-  width: 28px;
+  margin: 0;
 }
 
 .map-view-status {
