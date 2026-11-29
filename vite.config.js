@@ -48,12 +48,11 @@ export default defineConfig(({ mode, command }) => {
                         if (id.includes('node_modules/lucide')) return 'lucide';
                         return undefined;
                     },
-                    entryFileNames: (chunkInfo) => chunkInfo.name === 'public'
-                        ? 'assets/public.js'
-                        : 'assets/[name]-[hash].js',
-                    assetFileNames: (assetInfo) => assetInfo.name === 'main.css'
-                        ? 'assets/main.css'
-                        : 'assets/[name]-[hash][extname]',
+                    // Every file is content-hashed so a deploy never pairs new pages with
+                    // hour-old cached CSS/JS. The /user/** template is copied from
+                    // dist/public.html on each build, so it picks up the hashed names.
+                    entryFileNames: 'assets/[name]-[hash].js',
+                    assetFileNames: 'assets/[name]-[hash][extname]',
                 },
             },
         },
