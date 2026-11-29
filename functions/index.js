@@ -15,7 +15,6 @@ if (getApps().length === 0) {
 }
 
 const { onDocumentWritten, onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
-const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { defineSecret } = require('firebase-functions/params');
 
 // Each deployed function runs in its own instance with FUNCTION_TARGET set to
@@ -38,7 +37,7 @@ const HTTP_FUNCTIONS = {
 const target = process.env.FUNCTION_TARGET;
 // Background functions defined further down (they load their modules when they run).
 const BACKGROUND_FUNCTIONS = [
-  'onStopCreated', 'onTripFinalized', 'onPrestoTransactionWritten', 'rebuildPublicProfileCaches',
+  'onStopCreated', 'onTripFinalized', 'onPrestoTransactionWritten',
   'onInvitePhoneWritten', 'onProfileNameChanged',
 ];
 const loadOnlyTarget = Boolean(target)
@@ -79,11 +78,20 @@ exports.onStopCreated = onDocumentCreated('stops/{stopId}', async (event) => {
 // High-impact corrections set exclusion flags on the trip but do NOT auto-trigger
 // re-finalization (prevents tainting accuracy metrics / models from known-bad data).
 // Use triggerManualFinalization(tripId) for explicit reprocessing after corrections.
-exports.onTripFinalized = onDocumentWritten('trips/{tripId}', async (event) => {
+exports.onTripFinalized = onDocumentWritten({
+  document: 'trips/{tripId}', timeoutSeconds: 120, memory: '512MiB',
+}, async (event) => {
+  const userId = event.data.after?.data()?.userId || event.data.before?.data()?.userId;
+  // Any trip change (create, edit, delete) marks the rider's saved public profile as changed.
+  const marked = await markPublicProfileChanged(userId, { force: true });
+  await finalizeTripChange(event);
+  // Last, so a slow or failing rebuild never delays or fails the finalization above.
+  if (marked) await rebuildPublicProfileNow(userId);
+});
+
+async function finalizeTripChange(event) {
   const before = event.data.before?.data();
   const after = event.data.after?.data();
-  // Any trip change (create, edit, delete) marks the rider's saved public profile as changed.
-  await markPublicProfileChanged(after?.userId || before?.userId);
   if (!before || !after) return;
   const finalization = require('./lib/finalization');
 
@@ -125,39 +133,40 @@ exports.onTripFinalized = onDocumentWritten('trips/{tripId}', async (event) => {
     }
   }
   if (Object.keys(update).length > 0) await applyTripUpdate(event, tripId, update);
-});
+}
 
-async function markPublicProfileChanged(userId) {
+// Returns true when this call marked a saved copy as changed (false: none exists, already
+// marked, or the mark failed). Never throws.
+async function markPublicProfileChanged(userId, options) {
   try {
     const { markPublicProfileCacheDirty } = require('./lib/public-profile-cache');
-    await markPublicProfileCacheDirty(getFirestore(), userId);
+    return await markPublicProfileCacheDirty(getFirestore(), userId, Date.now(), options);
   } catch (err) {
     console.error('Marking the public profile copy as changed failed', err.message);
+    return false;
   }
 }
 
-// A PRESTO import, edit or delete marks the rider's saved public profile as changed.
+// Recomputes the rider's saved public profile right away so the next view is fast.
+// Only runs while the copy is still marked changed (a burst of triggers that lands after
+// another one already rebuilt it does nothing). Never throws: a failed rebuild leaves the
+// copy marked and the next view recomputes it.
+async function rebuildPublicProfileNow(userId) {
+  try {
+    const { isPublicProfileCacheStale } = require('./lib/public-profile-cache');
+    if (!(await isPublicProfileCacheStale(getFirestore(), userId))) return;
+    const { rebuildPublicProfileCache } = require('./lib/public-profile');
+    console.log(`rebuildPublicProfileNow ${userId}: ${await rebuildPublicProfileCache(userId)}`);
+  } catch (err) {
+    console.error(`rebuildPublicProfileNow ${userId} failed`, err.message);
+  }
+}
+
+// A PRESTO import, edit or delete marks the rider's saved public profile as changed and
+// nothing more: an import writes thousands of rows, so the next profile view recomputes once
+// instead of every row triggering a rebuild.
 exports.onPrestoTransactionWritten = onDocumentWritten('prestoTransactions/{transactionId}', async (event) => {
   await markPublicProfileChanged(event.data.after?.data()?.userId || event.data.before?.data()?.userId);
-});
-
-// Rebuilds saved public profiles marked changed, so most profile views read one
-// saved document instead of every trip. A view that lands before the rebuild
-// recomputes on the spot, so nobody sees stale totals.
-exports.rebuildPublicProfileCaches = onSchedule({
-  schedule: 'every 10 minutes', timeoutSeconds: 300, memory: '512MiB',
-}, async () => {
-  const { listDirtyPublicProfileCaches } = require('./lib/public-profile-cache');
-  const { rebuildPublicProfileCache } = require('./lib/public-profile');
-  const userIds = await listDirtyPublicProfileCaches(getFirestore());
-  for (const userId of userIds) {
-    try {
-      const outcome = await rebuildPublicProfileCache(userId);
-      console.log(`rebuildPublicProfileCaches ${userId}: ${outcome}`);
-    } catch (err) {
-      console.error(`rebuildPublicProfileCaches ${userId} failed`, err.message);
-    }
-  }
 });
 
 async function applyTripUpdate(event, tripId, update) {

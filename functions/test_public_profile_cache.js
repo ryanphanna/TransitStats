@@ -150,12 +150,12 @@ test('cache: a change marked after the reads started keeps the new copy marked c
   await cache.markPublicProfileCacheDirty(db, 'u1', readsStarted + 100); // trip written mid-compute
   await cache.writePublicProfileCache(db, 'u1', { totalTrips: 2 }, { computedAt: readsStarted });
   assert.equal(await cache.readPublicProfileCache(db, 'u1'), null);
-  assert.deepEqual(await cache.listDirtyPublicProfileCaches(db), ['u1']);
+  assert.equal(await cache.isPublicProfileCacheStale(db, 'u1'), true);
 
   // A change marked before the reads started is in the new copy.
   await cache.writePublicProfileCache(db, 'u1', { totalTrips: 3 }, { computedAt: readsStarted + 200 });
   assert.deepEqual(await cache.readPublicProfileCache(db, 'u1'), { totalTrips: 3 });
-  assert.deepEqual(await cache.listDirtyPublicProfileCaches(db), []);
+  assert.equal(await cache.isPublicProfileCacheStale(db, 'u1'), false);
 });
 
 test('cache: old versions, expired copies and passed validUntil are misses', async () => {
@@ -172,7 +172,7 @@ test('cache: old versions, expired copies and passed validUntil are misses', asy
   assert.deepEqual(await cache.readPublicProfileCache(db, 'ok', now), { a: 1 });
 });
 
-test('cache: the scheduled rebuild never recreates a deleted copy', async () => {
+test('cache: a background rebuild never recreates a deleted copy', async () => {
   const db = fakeDb();
   const saved = await cache.writePublicProfileCache(db, 'u1', { a: 1 }, { computedAt: Date.now(), onlyIfExists: true });
   assert.equal(saved, false);
@@ -287,4 +287,94 @@ test('rebuildPublicProfileCache: rebuilds a public copy and drops a private one'
   assert.equal((await cache.readPublicProfileCache(db, 'u1')).totalTrips, 1);
   assert.equal(await mod.rebuildPublicProfileCache('u2'), 'deleted');
   assert.equal(db.docs.has('publicProfileCache/u2'), false);
+});
+
+// Loads functions/index.js with the database, profile module and finalization stubbed,
+// so the real trigger code runs against the in-memory database. The triggers require
+// their modules when they run, so the stubs stay in place until the next loadIndex.
+const indexStubs = {};
+const realLoad = Module._load;
+Module._load = function stubbedLoad(request, parent, isMain) {
+  if (parent && parent.id === require.resolve('./index')) {
+    if (request === 'firebase-admin/firestore') return { getFirestore: () => indexStubs.db };
+    if (request === 'firebase-admin/app') return { getApps: () => [{}], initializeApp: () => {} };
+    if (request === './lib/public-profile') return indexStubs.publicProfile;
+    if (request === './lib/finalization') return indexStubs.finalization;
+  }
+  return realLoad(request, parent, isMain);
+};
+
+function loadIndex(db, { publicProfile, finalization }) {
+  Object.assign(indexStubs, { db, publicProfile, finalization });
+  delete require.cache[require.resolve('./index')];
+  delete process.env.FUNCTION_TARGET;
+  return require('./index');
+}
+
+function tripEvent(before, after) {
+  const doc = d => ({ data: () => d });
+  return { params: { tripId: 't1' }, data: { before: doc(before), after: { ...doc(after), ref: { update: async () => {} } } } };
+}
+
+const noFinalization = { timezoneUpdateAfterAgencyChange: () => null, runPostEndFinalization: async () => { await new Promise(r => setTimeout(r, 5)); } };
+
+async function cleanCopy(db, computedAt = Date.now() - 10000) {
+  await cache.writePublicProfileCache(db, 'u1', { totalTrips: 0 }, { computedAt });
+}
+
+test('onTripFinalized: a finished trip rebuilds the saved copy right away', async () => {
+  const db = fakeDb(seed(trip('t1', 2 * DAY)));
+  const real = loadPublicProfile(db, { u1: { isPublic: true } });
+  await cleanCopy(db);
+  const index = loadIndex(db, { publicProfile: real, finalization: noFinalization });
+  const [, data] = trip('t1', 2 * DAY);
+  await index.onTripFinalized.run(tripEvent({ ...data, endTime: null }, data));
+  assert.equal(await cache.isPublicProfileCacheStale(db, 'u1'), false);
+  assert.equal((await cache.readPublicProfileCache(db, 'u1')).totalTrips, 1);
+});
+
+test('onTripFinalized: a rebuild error does not fail finalization and the next view recomputes', async () => {
+  const db = fakeDb(seed(trip('t1', 2 * DAY)));
+  await cleanCopy(db);
+  const finalized = [];
+  const index = loadIndex(db, {
+    publicProfile: { rebuildPublicProfileCache: async () => { throw new Error('boom'); } },
+    finalization: { ...noFinalization, runPostEndFinalization: async t => { finalized.push(t.id); } },
+  });
+  const [, data] = trip('t1', 2 * DAY);
+  await index.onTripFinalized.run(tripEvent({ ...data, endTime: null }, data));
+  assert.deepEqual(finalized, ['t1']);
+  // Still marked changed, so the view-time fallback recomputes.
+  assert.equal(await cache.readPublicProfileCache(db, 'u1'), null);
+});
+
+test('onPrestoTransactionWritten: an import burst marks once and never rebuilds per row', async () => {
+  const db = fakeDb(seed(trip('t1', 2 * DAY)));
+  await cleanCopy(db);
+  let rebuilds = 0;
+  const index = loadIndex(db, {
+    publicProfile: { rebuildPublicProfileCache: async () => { rebuilds += 1; return 'rebuilt'; } },
+    finalization: noFinalization,
+  });
+  db.docs.get('publicProfileCache/u1'); // seeded copy exists
+  const writesBefore = db.reads.length;
+  for (let i = 0; i < 200; i++) {
+    await index.onPrestoTransactionWritten.run({ data: { before: { data: () => undefined }, after: { data: () => ({ userId: 'u1' }) } } });
+  }
+  assert.equal(rebuilds, 0);
+  assert.equal(await cache.isPublicProfileCacheStale(db, 'u1'), true);
+  assert.ok(db.reads.length > writesBefore); // sanity: the triggers ran
+  // The first row marked it; the other 199 saw it already marked.
+  assert.equal(db.docs.get('publicProfileCache/u1').dirty, true);
+});
+
+test('index: every exported function is mapped and no scheduled function remains', () => {
+  const index = loadIndex(fakeDb(), { publicProfile: {}, finalization: noFinalization });
+  assert.equal(index.rebuildPublicProfileCaches, undefined);
+  const exported = Object.keys(index).sort();
+  assert.deepEqual(exported, [
+    'api', 'atlasRoutes', 'atlasStops', 'atlasStopsMeta', 'authSession', 'deleteAccount',
+    'onInvitePhoneWritten', 'onPrestoTransactionWritten', 'onProfileNameChanged', 'onStopCreated',
+    'onTripFinalized', 'publicProfile', 'publicProfileOg', 'publicProfilePage', 'sms',
+  ]);
 });

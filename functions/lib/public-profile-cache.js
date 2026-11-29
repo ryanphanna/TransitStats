@@ -19,8 +19,9 @@
  *
  * Freshness: a copy is used only when it is the current version, not marked
  * changed after it was computed, under MAX_AGE_MS old and before validUntil.
- * Otherwise the request recomputes and saves a new copy. A scheduled job
- * rebuilds changed copies every few minutes so most views hit a fresh one.
+ * Otherwise the request recomputes and saves a new copy. A finished or edited
+ * trip rebuilds its rider's copy right away; a PRESTO import only marks it, and
+ * the next view rebuilds it.
  */
 
 const COLLECTION = 'publicProfileCache';
@@ -59,7 +60,7 @@ async function readPublicProfileCache(db, userId, now = Date.now()) {
  * Saves freshly computed data. computedAt is when its reads started: a change
  * marked at or after that moment may be missing from it, so the copy stays
  * marked changed and the next view (or the scheduled job) recomputes.
- * onlyIfExists: the scheduled rebuild never recreates a copy that was deleted
+ * onlyIfExists: a background rebuild never recreates a copy that was deleted
  * meanwhile (account deletion).
  */
 async function writePublicProfileCache(db, userId, payload, {
@@ -89,15 +90,17 @@ async function writePublicProfileCache(db, userId, payload, {
  * Marks a rider's saved copy as changed (trip or PRESTO row written). Does
  * nothing for riders without a copy (private profiles, never viewed), and
  * skips the write when it is already marked, so a 2,000-row import is reads,
- * not 2,000 writes to one document.
+ * not 2,000 writes to one document. force: always write the mark (a trip
+ * change that will rebuild right after must not be skipped because an earlier
+ * mark is still waiting on a rebuild that began before this change).
  */
-async function markPublicProfileCacheDirty(db, userId, now = Date.now()) {
+async function markPublicProfileCacheDirty(db, userId, now = Date.now(), { force = false } = {}) {
   if (typeof userId !== 'string' || !userId) return false;
   const ref = cacheRef(db, userId);
   const snap = await ref.get();
   if (!snap.exists) return false;
   const data = snap.data() || {};
-  if (isDirtyAfterCompute(data)) return false;
+  if (!force && isDirtyAfterCompute(data)) return false;
   try {
     await ref.update({ dirty: true, dirtyAt: now });
   } catch (err) {
@@ -112,10 +115,10 @@ async function deletePublicProfileCache(db, userId) {
   await cacheRef(db, userId).delete();
 }
 
-/** Saved copies marked changed, for the scheduled rebuild. */
-async function listDirtyPublicProfileCaches(db, limit = 25) {
-  const snap = await db.collection(COLLECTION).where('dirty', '==', true).limit(limit).get();
-  return snap.docs.map(doc => doc.id);
+/** True when a saved copy exists and is marked changed since it was computed. */
+async function isPublicProfileCacheStale(db, userId) {
+  const snap = await cacheRef(db, userId).get();
+  return snap.exists && isDirtyAfterCompute(snap.data() || {});
 }
 
 module.exports = {
@@ -126,5 +129,5 @@ module.exports = {
   writePublicProfileCache,
   markPublicProfileCacheDirty,
   deletePublicProfileCache,
-  listDirtyPublicProfileCaches,
+  isPublicProfileCacheStale,
 };
