@@ -44,6 +44,14 @@ service cloud.firestore {
               'betaFeatures', 'createdAt', 'updatedAt'];
     }
 
+    // A displayName write (not an unrelated update that merely carries an old
+    // value) must be a short string. The word filter itself is client-side only.
+    function displayNameOk(data, before) {
+      return !('displayName' in data) ||
+        (before != null && before.get('displayName', null) == data.displayName) ||
+        (data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 60);
+    }
+
     // Public emoji identities are three keys from js/identity.js joined with '-'
     // (repeats allowed; a test keeps this list in sync with that file).
     function emojiKeys() {
@@ -67,13 +75,15 @@ service cloud.firestore {
         request.resource.data.keys().hasOnly(clientProfileFields().concat(['isAdmin', 'isPremium'])) &&
         (!('isAdmin' in request.resource.data) || request.resource.data.isAdmin == false) &&
         (!('isPremium' in request.resource.data) || request.resource.data.isPremium == false) &&
-        (!('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid)
+        (!('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid) &&
+        displayNameOk(request.resource.data, null)
       );
       allow update: if isAdmin() || (
         ownsDoc(userId) &&
         isInvited() &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(clientProfileFields()) &&
-        (!('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid)
+        (!('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid) &&
+        displayNameOk(request.resource.data, resource.data)
       );
       allow delete: if ownsDoc(userId) || isAdmin();
     }

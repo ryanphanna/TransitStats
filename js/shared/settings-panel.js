@@ -102,12 +102,12 @@ function panelMarkup() {
                         <div class="settings-card premium-card">
                             <div class="settings-row">
                                 <div class="settings-label-group">
-                                    <span class="settings-main-label">Display name</span>
+                                    <span class="settings-main-label">First name</span><span class="settings-hint text-xxs text-muted">Shown on your public profile</span>
                                     <div class="settings-name-value-row">
                                         <span id="settings-name-display" class="settings-main-label settings-account-value">Not set</span>
-                                        <input type="text" id="settings-name" class="minimal-input hidden" placeholder="Enter name...">
-                                        <button id="btn-change-name" class="btn btn-link settings-text-action" title="Change display name">Change</button>
-                                        <button id="btn-save-name" class="btn btn-link settings-text-action hidden" title="Save name">Save</button>
+                                        <input type="text" id="settings-name" class="minimal-input hidden" placeholder="First name" maxlength="30" autocomplete="given-name">
+                                        <button id="btn-change-name" class="btn btn-link settings-text-action" title="Change first name">Change</button>
+                                        <button id="btn-save-name" class="btn btn-link settings-text-action hidden" title="Save first name">Save</button>
                                     </div>
                                 </div>
                             </div>

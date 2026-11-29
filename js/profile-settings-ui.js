@@ -1,3 +1,4 @@
+import { checkFirstName, NAME_MAX_LENGTH } from './shared/name-filter.js';
 import { UI } from './ui-utils.js';
 import { Identity } from './identity.js';
 import { createAgencyAutocomplete } from './agency-autocomplete.js';
@@ -72,8 +73,13 @@ export function setupProfileListeners(profile) {
     });
 
     saveNameButton?.addEventListener('click', async () => {
-        const name = nameInput?.value.trim();
-        if (!name) return;
+        const checked = checkFirstName(nameInput?.value);
+        if (checked.reason === 'empty') return;
+        if (!checked.ok) {
+            UI.showNotification(checked.reason === 'too-long' ? `Keep it under ${NAME_MAX_LENGTH} characters` : 'Pick a different name');
+            return;
+        }
+        const name = checked.name;
         if (!await profile.updateSetting('displayName', name)) return;
         nameDisplay.textContent = name;
         nameInput.classList.add('hidden');

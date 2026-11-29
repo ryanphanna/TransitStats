@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
+- **Your profile name is now asked for as your first name**, and names with swear words are turned away.
 - **Recap is admin-only for now.** The Recap button and page are hidden from other riders.
 - **The header buttons (Recap, Profile, Settings, Log out) are slimmer** and sit closer together, so they take less room above the map.
 - **The Routes ridden and Trip lines views no longer lag when you move the map.**
