@@ -16,15 +16,27 @@ const TABS = [
     { id: 'account', label: 'Account' },
     { id: 'profile', label: 'Profile' },
     { id: 'preferences', label: 'Preferences' },
+    { id: 'plan', label: 'Plan', adminOnly: true },
     { id: 'import', label: 'Import' },
 ];
+
+// The Plan tab is admin-only; set once the account is known.
+let viewerIsAdmin = false;
 
 // Old tab names (links, other pages) open the tab their settings moved to.
 const TAB_ALIASES = { sharing: 'profile', map: 'preferences' };
 
+export function setViewerIsAdmin(isAdmin) {
+    viewerIsAdmin = !!isAdmin;
+    document.querySelectorAll('.settings-panel-tab').forEach(tab => {
+        const config = TABS.find(t => t.id === tab.dataset.settingsTab);
+        if (config?.adminOnly) tab.classList.toggle('hidden', !viewerIsAdmin);
+    });
+}
+
 export function resolveSettingsTab(tabId) {
     const id = TAB_ALIASES[tabId] || tabId;
-    return TABS.some(tab => tab.id === id) ? id : TABS[0].id;
+    return TABS.some(tab => tab.id === id && (!tab.adminOnly || viewerIsAdmin)) ? id : TABS[0].id;
 }
 
 let injected = false;
@@ -40,7 +52,7 @@ export function panelMarkup() {
             <div class="settings-panel-body">
                 <nav class="settings-panel-nav">
                     ${TABS.map((tab, index) => `
-                        <button type="button" class="settings-panel-tab ${index === 0 ? 'active' : ''}" data-settings-tab="${tab.id}">${tab.label}</button>
+                        <button type="button" class="settings-panel-tab ${index === 0 ? 'active' : ''} ${tab.adminOnly ? 'hidden' : ''}" data-settings-tab="${tab.id}">${tab.label}</button>
                     `).join('')}
                 </nav>
                 <div class="settings-panel-content">
@@ -97,12 +109,6 @@ export function panelMarkup() {
                                         <button id="btn-verify-phone-code" class="btn btn-sm btn-primary hidden" type="button">Link phone</button>
                                         <button id="btn-cancel-link-phone" class="btn btn-sm btn-ghost" type="button">Cancel</button>
                                     </div>
-                                </div>
-                            </div>
-                            <div class="settings-row">
-                                <div class="settings-label-group">
-                                    <span class="settings-main-label">Plan</span>
-                                    <span id="settings-plan" class="settings-main-label settings-account-value text-xs">—</span>
                                 </div>
                             </div>
                             <div class="settings-row">
@@ -215,6 +221,17 @@ export function panelMarkup() {
                         </div>
                     </div>
 
+                    <div class="settings-panel-pane" data-settings-pane="plan">
+                        <div class="settings-group">
+                            <div class="settings-row">
+                                <div class="settings-label-group">
+                                    <span class="settings-main-label">Plan</span>
+                                    <span id="settings-plan" class="settings-main-label settings-account-value text-xs">—</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="settings-panel-pane" data-settings-pane="import">
                         <div id="presto-import-group" class="settings-group"></div>
                     </div>
@@ -266,6 +283,7 @@ async function initPanelData() {
     initialized = true;
 
     const { user, isAdmin } = context;
+    setViewerIsAdmin(isAdmin);
     await Profile.load(user);
     await Profile.loadAgencies(user);
     await Profile.init();
