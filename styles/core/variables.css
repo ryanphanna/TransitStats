@@ -16,6 +16,8 @@
   
   --success: #10b981;
   --danger: #526b68;
+  /* Actions that delete something for good (Delete account, Unlink). */
+  --destructive: #c0392b;
   --warning: #b7791f;
   
   --border: #dce7e3;
@@ -68,6 +70,7 @@ html[data-theme="dark"] {
   --text-primary: #eef8f4;
   --text-secondary: #c3d7d1;
   --text-muted: #91aaa3;
+  --destructive: #f07167;
   --border: rgba(255, 255, 255, 0.08);
   --border-outer: rgba(255, 255, 255, 0.12);
   --shadow: 0 10px 26px rgba(0, 0, 0, 0.22);

@@ -201,6 +201,27 @@ export const Auth = {
         return data;
     },
 
+    // Settings → Account actions (delete account, link/unlink phone). The
+    // server acts only on the uid in this ID token.
+    async accountAction(action, payload = {}) {
+        const user = auth.currentUser;
+        if (!user) throw new Error('Please sign in again.');
+        const token = await user.getIdToken();
+        let response;
+        try {
+            response = await fetch(this.phoneApiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                body: JSON.stringify({ ...payload, action }),
+            });
+        } catch {
+            throw new Error('Could not reach TransitStats. Please check your connection and try again.');
+        }
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Something went wrong. Please try again.');
+        return data;
+    },
+
     async verifyPhoneCode(phoneNumber, code) {
         const response = await fetch(this.phoneApiUrl, {
             method: 'POST',

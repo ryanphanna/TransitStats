@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
+- **You can delete your account** from Settings → Account (tap twice to confirm). It removes your trips, profile, imports and phone link, then signs you out. Admin accounts can't be deleted here.
 - **You can download your data** from Settings → Account: one .zip with your trips, profile and imported PRESTO rides as JSON, plus your trips as a spreadsheet (CSV).
 - **Settings are grouped into Account, Profile, Preferences and Import.**
 - **Settings shows the phone you linked by text**; it said Not linked.

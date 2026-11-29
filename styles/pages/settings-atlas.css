@@ -59,6 +59,17 @@
   font-size: 0.85em;
 }
 
+/* Delete-for-good actions are red, and stay red while armed. */
+.settings-danger-action,
+.settings-danger-action:hover:not(:disabled),
+.settings-text-action.confirming {
+  color: var(--destructive);
+}
+
+.settings-text-action.confirming {
+  font-weight: 700;
+}
+
 #settings-theme,
 #settings-map-stop-mode {
   width: 124px !important;

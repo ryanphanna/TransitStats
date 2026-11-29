@@ -12,6 +12,7 @@ const { apiContextStorage, sendSmsReply } = require('./lib/twilio');
 const { createOtpHandlers } = require('./lib/otp');
 const { verifyTurnstile, turnstileSecretKey, createTurnstileModeReader } = require('./lib/turnstile');
 const { createCommandHandler } = require('./lib/api-command');
+const { createAccountDeleter } = require('./lib/account-delete');
 const logger = require('./lib/logger');
 
 if (getApps().length === 0) {
@@ -48,6 +49,25 @@ const handleAuthenticatedCommand = createCommandHandler({
   logger,
   generateTraceId,
 });
+
+const { deleteAccount } = createAccountDeleter({ db, adminAuth, logger });
+
+// Settings → Account actions. Each acts only on the caller's own uid, taken
+// from the verified ID token.
+async function handleAccountAction(action, req, res, caller) {
+  if (action === 'delete_account') {
+    const result = await deleteAccount(caller);
+    if (result.status === 'admin') {
+      res.status(403).json({ error: 'Admin accounts can\'t be deleted here.' });
+      return;
+    }
+    res.status(200).json({ success: true });
+    return;
+  }
+  res.status(400).json({ error: 'Unknown action' });
+}
+
+const ACCOUNT_ACTIONS = new Set(['delete_account']);
 
 async function handleApiRequest(req, res) {
   const traceId = generateTraceId();
@@ -88,6 +108,16 @@ async function handleApiRequest(req, res) {
       return;
     }
 
+    if (ACCOUNT_ACTIONS.has(action)) {
+      await handleAccountAction(action, req, res, {
+        uid: decodedToken.uid,
+        email: decodedToken.email || '',
+        emailVerified: decodedToken.email_verified === true,
+        traceId,
+      });
+      return;
+    }
+
     await handleAuthenticatedCommand(req, res, {
       uid: decodedToken.uid,
       email: decodedToken.email || '',
@@ -116,4 +146,7 @@ exports.api = onRequest({
   secrets: [geminiApiKey, anthropicApiKey, twilioAuthToken, twilioAccountSid, twilioPhoneNumber, turnstileSecretKey],
   concurrency: 80,
   maxInstances: 10,
+  // Deleting a large account (thousands of trips, in 400-doc batches) can
+  // outlast the 60 s default.
+  timeoutSeconds: 300,
 }, handleApiRequest);
