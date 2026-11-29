@@ -15,7 +15,7 @@ import {
     getDensestCorridorViewport,
     pickRiddenAgency,
     routeMatches,
-} from './route-heatmap.js';
+} from './map-corridors.js';
 import { tripAgency } from './shared/trip-stats.js';
 
 export const MAP_VIEWS = Object.freeze([

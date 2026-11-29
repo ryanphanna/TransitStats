@@ -11,7 +11,7 @@ import {
     getDensestCorridorViewport,
     pickRiddenAgency,
     routeMatches,
-} from '../js/route-heatmap.js';
+} from '../js/map-corridors.js';
 
 const endpoint = (agency, start, end) => ({
     trip: { agency, startStopName: 'Start', endStopName: 'End' },
