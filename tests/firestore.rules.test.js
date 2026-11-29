@@ -737,3 +737,58 @@ describe('firestore.rules: phone sign-in limit records are server-only', () => {
         }
     });
 });
+
+describe('firestore.rules: name-change history and displayName length', () => {
+    beforeAll(async () => {
+        testEnv = await initializeTestEnvironment({
+            projectId: PROJECT_ID,
+            firestore: { rules: readFileSync(RULES_PATH, 'utf8') },
+        });
+    });
+
+    beforeEach(async () => {
+        await testEnv.clearFirestore();
+    });
+
+    afterAll(async () => {
+        await testEnv.cleanup();
+    });
+
+    async function seed() {
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            const db = context.firestore();
+            await setDoc(doc(db, 'allowedUsers/admin@example.com'), { email: 'admin@example.com', isAdmin: true });
+            await setDoc(doc(db, 'allowedUsers/user@example.com'), { email: 'user@example.com' });
+            await setDoc(doc(db, 'nameChanges/c1'), { userId: 'user_1', oldName: 'A', newName: 'B' });
+            await setDoc(doc(db, 'profiles/user_1'), { displayName: 'A'.repeat(70), isPublic: false });
+        });
+    }
+
+    test('only admins can read nameChanges', async () => {
+        await seed();
+        await assertSucceeds(getDoc(doc(authedDb('admin_user', 'admin@example.com'), 'nameChanges/c1')));
+        await assertFails(getDoc(doc(authedDb('user_1', 'user@example.com'), 'nameChanges/c1')));
+    });
+
+    test('no client, including admins, can write nameChanges', async () => {
+        await seed();
+        const entry = { userId: 'user_1', oldName: 'A', newName: 'B' };
+        await assertFails(setDoc(doc(authedDb('user_1', 'user@example.com'), 'nameChanges/c2'), entry));
+        await assertFails(setDoc(doc(authedDb('admin_user', 'admin@example.com'), 'nameChanges/c2'), entry));
+        await assertFails(deleteDoc(doc(authedDb('admin_user', 'admin@example.com'), 'nameChanges/c1')));
+    });
+
+    test('a changed displayName must be a short string', async () => {
+        await seed();
+        const db = authedDb('user_1', 'user@example.com');
+        await assertFails(updateDoc(doc(db, 'profiles/user_1'), { displayName: 'B'.repeat(61) }));
+        await assertFails(updateDoc(doc(db, 'profiles/user_1'), { displayName: '' }));
+        await assertSucceeds(updateDoc(doc(db, 'profiles/user_1'), { displayName: 'Ryan' }));
+    });
+
+    test('unrelated updates still work when an old displayName is long', async () => {
+        await seed();
+        const db = authedDb('user_1', 'user@example.com');
+        await assertSucceeds(updateDoc(doc(db, 'profiles/user_1'), { isPublic: true }));
+    });
+});

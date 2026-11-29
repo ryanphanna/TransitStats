@@ -235,6 +235,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // History of profile name changes, written by the onProfileNameChanged
+    // function (Admin SDK). Admins can read it; no client can write.
+    match /nameChanges/{changeId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     // Server-only settings (e.g. config/turnstile mode), changed via the console.
     match /config/{docId} {
       allow read, write: if false;

@@ -23,7 +23,7 @@ const { atlasRoutes } = require('./atlas-routes');
 const { publicProfile } = require('./lib/public-profile');
 const { publicProfileOg } = require('./lib/public-profile-og');
 const { publicProfilePage } = require('./lib/public-profile-page');
-const { onDocumentWritten, onDocumentCreated } = require('firebase-functions/v2/firestore');
+const { onDocumentWritten, onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
 const { defineSecret } = require('firebase-functions/params');
 const { getAuth } = require('firebase-admin/auth');
 const { createInviteHandlers } = require('./lib/sms-invite');
@@ -159,5 +159,25 @@ exports.onInvitePhoneWritten = onDocumentWritten({
     console.log(`onInvitePhoneWritten ${event.params.email}: ${outcome}`);
   } catch (error) {
     console.error('onInvitePhoneWritten failed', error.message);
+  }
+});
+
+// Admin-only history of profile name changes. Written here (Admin SDK) rather
+// than by the browser so it can't be skipped; firestore.rules denies client
+// access to `nameChanges` except admin reads.
+exports.onProfileNameChanged = onDocumentUpdated('profiles/{uid}', async (event) => {
+  const before = event.data?.before?.data()?.displayName ?? null;
+  const after = event.data?.after?.data()?.displayName ?? null;
+  if (before === after) return;
+  try {
+    const { FieldValue } = require('./lib/db');
+    await getFirestore().collection('nameChanges').add({
+      userId: event.params.uid,
+      oldName: before,
+      newName: after,
+      changedAt: FieldValue.serverTimestamp(),
+    });
+  } catch (error) {
+    console.error('onProfileNameChanged failed', error.message);
   }
 });
