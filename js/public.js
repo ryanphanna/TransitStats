@@ -5,7 +5,6 @@ import {
 } from './map-presentation.js';
 import { createMapSurface, DEFAULT_MAP_CENTER, DEFAULT_MAP_OVERVIEW_ZOOM } from './map-surface.js';
 import { refreshIcons } from './shared/icons.js';
-import { initHeader } from './shared/header.js';
 import { getPublicProfileUrl } from './shared/function-urls.js';
 import {
     formatAtlasNumber,
@@ -59,8 +58,12 @@ function updatePublicNavigation(user) {
     }
     if (signedIn && !publicHeaderRendered) {
         publicHeaderRendered = true;
-        initHeader({ currentPage: 'dashboard', shareAction: true });
-        document.getElementById('btn-header-share')?.addEventListener('click', shareCurrentPage);
+        // The signed-in header brings Firebase, settings and the importer, so
+        // visitors who aren't signed in never download it.
+        void import('./shared/header.js').then(({ initHeader }) => {
+            initHeader({ currentPage: 'dashboard', shareAction: true });
+            document.getElementById('btn-header-share')?.addEventListener('click', shareCurrentPage);
+        }).catch((error) => console.warn('Public profile header unavailable:', error.message));
     }
     if (signedIn || !cardAction) return;
 
