@@ -14,52 +14,48 @@ if (getApps().length === 0) {
   });
 }
 
-const { sms } = require('./sms');
-const { api } = require('./api');
-const { authSession } = require('./auth-session');
-const { deleteAccount } = require('./delete-account');
-const { atlasStops } = require('./atlas-stops');
-const { atlasStopsMeta } = require('./atlas-stops-meta');
-const { atlasRoutes } = require('./atlas-routes');
-const { publicProfile } = require('./lib/public-profile');
-const { publicProfileOg } = require('./lib/public-profile-og');
-const { publicProfilePage } = require('./lib/public-profile-page');
 const { onDocumentWritten, onDocumentCreated, onDocumentUpdated } = require('firebase-functions/v2/firestore');
 const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { defineSecret } = require('firebase-functions/params');
-const { getAuth } = require('firebase-admin/auth');
-const { createInviteHandlers } = require('./lib/sms-invite');
-const finalization = require('./lib/finalization');
-const { enrichStopDoc } = require('./lib/atlas-enrich');
 
-// Export the SMS webhook function
-exports.sms = sms;
+// Each deployed function runs in its own instance with FUNCTION_TARGET set to
+// its name, but every instance loads this file. Loading only the module that
+// instance serves keeps cold starts small (the SMS stack alone is most of the
+// load time, and a profile view should not pay for it). With no target (deploy,
+// emulator, tests) or a name not listed here, everything loads as before.
+const HTTP_FUNCTIONS = {
+  sms: () => require('./sms').sms,
+  api: () => require('./api').api,
+  authSession: () => require('./auth-session').authSession,
+  deleteAccount: () => require('./delete-account').deleteAccount,
+  atlasStops: () => require('./atlas-stops').atlasStops,
+  atlasStopsMeta: () => require('./atlas-stops-meta').atlasStopsMeta,
+  atlasRoutes: () => require('./atlas-routes').atlasRoutes,
+  publicProfile: () => require('./lib/public-profile').publicProfile,
+  publicProfileOg: () => require('./lib/public-profile-og').publicProfileOg,
+  publicProfilePage: () => require('./lib/public-profile-page').publicProfilePage,
+};
+const target = process.env.FUNCTION_TARGET;
+// Background functions defined further down (they load their modules when they run).
+const BACKGROUND_FUNCTIONS = [
+  'onStopCreated', 'onTripFinalized', 'onPrestoTransactionWritten', 'rebuildPublicProfileCaches',
+  'onInvitePhoneWritten', 'onProfileNameChanged',
+];
+const loadOnlyTarget = Boolean(target)
+  && (Object.prototype.hasOwnProperty.call(HTTP_FUNCTIONS, target) || BACKGROUND_FUNCTIONS.includes(target));
+for (const [name, load] of Object.entries(HTTP_FUNCTIONS)) {
+  if (!loadOnlyTarget || name === target) exports[name] = load();
+}
 
-// Export the iOS companion app API endpoint
-exports.api = api;
-
-// Shared parent-domain session used to move an authenticated user between
-// the regular, beta, and admin surfaces without putting an ID token in a URL.
-exports.authSession = authSession;
-
-// Settings → Account → Delete account (its own long timeout).
-exports.deleteAccount = deleteAccount;
-
-// Admin-only operational metrics. The browser cannot read other users' trips
-// under Firestore rules, so this endpoint returns aggregate counts only after
-// verifying the caller against the admin whitelist.
-
-// Public Atlas proxies used by the map and heatmap views.
-exports.atlasStops = atlasStops;
-exports.atlasStopsMeta = atlasStopsMeta;
-exports.atlasRoutes = atlasRoutes;
-
-// Public profile stats — the only sanctioned way to read another user's trip
-// data. Trips are not publicly readable via Firestore rules; this endpoint
-// reads them with the Admin SDK and returns only aggregate/anonymized fields.
-exports.publicProfile = publicProfile;
-exports.publicProfileOg = publicProfileOg;
-exports.publicProfilePage = publicProfilePage;
+// sms: the Twilio webhook. api: the iOS companion app endpoint.
+// authSession: shared parent-domain session used to move an authenticated user
+// between surfaces without putting an ID token in a URL.
+// deleteAccount: Settings → Account → Delete account (its own long timeout).
+// atlasStops/atlasStopsMeta/atlasRoutes: public Atlas proxies for the maps.
+// publicProfile/publicProfileOg/publicProfilePage: public profile stats — the
+// only sanctioned way to read another user's trip data. Trips are not publicly
+// readable via Firestore rules; these read them with the Admin SDK and return
+// only aggregate/anonymized fields.
 
 // Background trigger: fill Layer-2 facts (direction, routes, official-name alias)
 // on newly created stop docs from Atlas R2 stops-meta. No-ops gracefully while
@@ -69,6 +65,7 @@ exports.onStopCreated = onDocumentCreated('stops/{stopId}', async (event) => {
   const stop = event.data?.data();
   if (!stop) return;
   try {
+    const { enrichStopDoc } = require('./lib/atlas-enrich');
     const db = getFirestore();
     const outcome = await enrichStopDoc(db, event.params.stopId, stop);
     console.log(`onStopCreated ${event.params.stopId}: ${outcome}`);
@@ -88,6 +85,7 @@ exports.onTripFinalized = onDocumentWritten('trips/{tripId}', async (event) => {
   // Any trip change (create, edit, delete) marks the rider's saved public profile as changed.
   await markPublicProfileChanged(after?.userId || before?.userId);
   if (!before || !after) return;
+  const finalization = require('./lib/finalization');
 
   const tripId = event.params.tripId;
   const justEnded = before.endTime == null && after.endTime != null;
@@ -146,7 +144,9 @@ exports.onPrestoTransactionWritten = onDocumentWritten('prestoTransactions/{tran
 // Rebuilds saved public profiles marked changed, so most profile views read one
 // saved document instead of every trip. A view that lands before the rebuild
 // recomputes on the spot, so nobody sees stale totals.
-exports.rebuildPublicProfileCaches = onSchedule({ schedule: 'every 10 minutes', timeoutSeconds: 300, memory: '512MiB' }, async () => {
+exports.rebuildPublicProfileCaches = onSchedule({
+  schedule: 'every 10 minutes', timeoutSeconds: 300, memory: '512MiB',
+}, async () => {
   const { listDirtyPublicProfileCaches } = require('./lib/public-profile-cache');
   const { rebuildPublicProfileCache } = require('./lib/public-profile');
   const userIds = await listDirtyPublicProfileCaches(getFirestore());
@@ -183,6 +183,8 @@ exports.onInvitePhoneWritten = onDocumentWritten({
   ],
 }, async (event) => {
   const { sendSmsReply } = require('./lib/twilio');
+  const { createInviteHandlers } = require('./lib/sms-invite');
+  const { getAuth } = require('firebase-admin/auth');
   const { shouldRespondToUnknown, FieldValue } = require('./lib/db');
   const invites = createInviteHandlers({
     db: getFirestore(), adminAuth: getAuth(), sendSmsReply, shouldRespondToUnknown, FieldValue,
