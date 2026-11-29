@@ -274,64 +274,56 @@ export const Profile = {
 
         updateUsernameDisplay(this);
 
-        if (publicLinkEl) {
-            const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
-            const baseUrl = isLocal ? 'https://transitstats.fyi' : window.location.origin;
-            const profileUsernames = [...new Set([username, emojiUsername].filter(Boolean))];
-            const profileLinks = profileUsernames.map(value => ({
-                label: value === customUsername ? 'Custom' : 'Emoji',
-                url: `${baseUrl}/user/${encodeURIComponent(value)}`,
-            }));
-            
-            if (profileLinks.length > 0) {
-                publicLinkEl.innerHTML = '';
-                profileLinks.forEach(({ label, url }) => {
-                    const linkBox = document.createElement('div');
-                    linkBox.className = 'public-link-box';
+        const customLinkEl = document.getElementById('settings-custom-link');
+        const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+        const baseUrl = isLocal ? 'https://transitstats.fyi' : window.location.origin;
+        const renderProfileLink = (container, value) => {
+            if (!container) return;
+            container.innerHTML = '';
+            container.classList.toggle('hidden', !value);
+            if (!value) return;
+            const url = `${baseUrl}/user/${encodeURIComponent(value)}`;
 
-                    const linkLabel = document.createElement('span');
-                    linkLabel.className = 'settings-profile-url-label';
-                    linkLabel.textContent = label;
+            const linkBox = document.createElement('div');
+            linkBox.className = 'public-link-box';
 
-                    const link = document.createElement('a');
-                    link.className = 'public-url settings-profile-url';
-                    link.href = url;
-                    link.target = '_blank';
-                    link.rel = 'noopener';
-                    link.textContent = url;
+            const link = document.createElement('a');
+            link.className = 'public-url settings-profile-url';
+            link.href = url;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            link.textContent = url;
 
-                    const shareButton = document.createElement('button');
-                    shareButton.className = 'btn btn-link settings-text-action';
-                    shareButton.textContent = navigator.share ? 'Share' : 'Copy';
-                    linkBox.append(linkLabel, link, shareButton);
-                    publicLinkEl.append(linkBox);
+            const shareButton = document.createElement('button');
+            shareButton.className = 'btn btn-link settings-text-action';
+            shareButton.textContent = navigator.share ? 'Share' : 'Copy';
+            linkBox.append(link, shareButton);
+            container.append(linkBox);
 
-                    shareButton.addEventListener('click', async () => {
-                        if (navigator.share) {
-                            try {
-                                await navigator.share({
-                                    title: `${this.getDisplayName() || 'My'} TransitStats`,
-                                    url,
-                                });
-                                return;
-                            } catch (error) {
-                                if (error?.name === 'AbortError') return;
-                            }
-                        }
+            shareButton.addEventListener('click', async () => {
+                if (navigator.share) {
+                    try {
+                        await navigator.share({
+                            title: `${this.getDisplayName() || 'My'} TransitStats`,
+                            url,
+                        });
+                        return;
+                    } catch (error) {
+                        if (error?.name === 'AbortError') return;
+                    }
+                }
 
-                        try {
-                            if (!navigator.clipboard?.writeText) return;
-                            await navigator.clipboard.writeText(url);
-                            UI.showNotification('Link copied.', 'success');
-                        } catch {
-                            // Sharing is optional; avoid surfacing a generic failure toast.
-                        }
-                    });
-                });
-            } else {
-                publicLinkEl.textContent = 'Pick your identity to enable sharing.';
-            }
-        }
+                try {
+                    if (!navigator.clipboard?.writeText) return;
+                    await navigator.clipboard.writeText(url);
+                    UI.showNotification('Link copied.', 'success');
+                } catch {
+                    // Sharing is optional; avoid surfacing a generic failure toast.
+                }
+            });
+        };
+        renderProfileLink(customLinkEl, customUsername);
+        renderProfileLink(publicLinkEl, emojiUsername);
     },
 
     /**

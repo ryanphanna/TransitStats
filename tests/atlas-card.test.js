@@ -76,11 +76,13 @@ describe('shared Atlas card', () => {
         expect(publicJs).toContain("'Make your own map <span aria-hidden=\"true\">→</span>'");
     });
 
-    it('shows both custom and emoji profile links when both exist', () => {
-        expect(settingsPanelJs).toContain('Profile URLs');
+    it('shows the custom and emoji profile links inside their own rows', () => {
+        expect(settingsPanelJs).not.toContain('Profile URLs');
+        expect(settingsPanelJs).toContain('id="settings-custom-link"');
+        expect(settingsPanelJs).toContain('id="settings-public-link"');
         expect(settingsPanelJs).not.toContain('Admins only');
-        expect(profileJs).toContain('const profileUsernames = [...new Set([username, emojiUsername].filter(Boolean))];');
-        expect(profileJs).toContain("label: value === customUsername ? 'Custom' : 'Emoji'");
+        expect(profileJs).toContain('renderProfileLink(customLinkEl, customUsername);');
+        expect(profileJs).toContain('renderProfileLink(publicLinkEl, emojiUsername);');
     });
 
     it('keeps the public card visible with neutral placeholders while profile data loads', () => {

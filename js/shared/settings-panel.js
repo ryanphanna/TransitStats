@@ -142,6 +142,7 @@ export function panelMarkup() {
                                         <span id="settings-custom-username-display" class="settings-main-label settings-account-value">Not set</span>
                                         <button id="btn-change-custom-username" class="btn btn-link settings-text-action">Change</button>
                                     </div>
+                                    <div id="settings-custom-link" class="settings-profile-link-slot hidden"></div>
                                 </div>
                                 <div id="settings-custom-username-editor" class="settings-custom-username-editor hidden">
                                     <input id="settings-custom-username" class="minimal-input" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. r" aria-label="Custom username">
@@ -170,12 +171,7 @@ export function panelMarkup() {
                                     </div>
                                     <span id="settings-identity-help" class="settings-sub-label">Choose carefully — this identity can’t be changed later.</span>
                                     <div id="settings-username-display" class="settings-main-label settings-account-value text-xxs text-muted"></div>
-                                </div>
-                                <div class="settings-row">
-                                    <div class="settings-label-group">
-                                        <span class="settings-main-label">Profile URLs</span>
-                                        <div id="settings-public-link" class="settings-profile-links settings-main-label text-xs">Pick your identity to enable sharing.</div>
-                                    </div>
+                                    <div id="settings-public-link" class="settings-profile-link-slot hidden"></div>
                                 </div>
                             </div>
                         </div>

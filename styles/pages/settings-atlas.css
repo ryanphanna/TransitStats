@@ -240,21 +240,14 @@
   flex: 1 1 auto;
 }
 
-.settings-profile-links {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.settings-profile-link-slot {
+  margin-top: 4px;
 }
 
-.settings-profile-links .public-link-box {
+.settings-profile-link-slot .public-link-box {
   margin-top: 0;
-}
-
-.settings-profile-url-label {
-  flex: 0 0 42px;
-  color: var(--text-muted);
-  font-size: 0.68rem;
-  font-weight: 700;
+  justify-content: space-between;
+  gap: 28px;
 }
 
 .settings-public-profile-group .settings-identity-row {
@@ -270,6 +263,11 @@
   grid-column: 1;
 }
 
+.settings-public-profile-group .settings-identity-row > #settings-public-link {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
 .settings-public-profile-group .settings-identity-row > #emoji-identity-picker {
   grid-column: 2;
   grid-row: 1 / span 3;
@@ -278,6 +276,10 @@
 
 .settings-public-profile-group .settings-identity-row.is-reserved > #emoji-identity-picker {
   grid-row: 2;
+}
+
+.settings-public-profile-group .settings-identity-row > #settings-public-link:not(.hidden) {
+  grid-row: 4;
 }
 
 #settings-public-profile {

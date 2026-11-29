@@ -28,7 +28,7 @@ describe('settings panel tabs', () => {
         for (const id of ['settings-email', 'settings-phone', 'settings-plan', 'btn-reset-password']) {
             expect(paneOf(id)).toBe('account');
         }
-        for (const id of ['settings-name', 'settings-admin-username', 'settings-public-profile', 'emoji-identity-picker', 'emoji-popover', 'settings-public-link']) {
+        for (const id of ['settings-name', 'settings-admin-username', 'settings-public-profile', 'emoji-identity-picker', 'emoji-popover', 'settings-public-link', 'settings-custom-link']) {
             expect(paneOf(id)).toBe('profile');
         }
         for (const id of ['settings-agency-row', 'settings-agency', 'settings-map-stop-mode']) {
