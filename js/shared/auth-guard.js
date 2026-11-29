@@ -176,6 +176,13 @@ else document.body.classList.remove('dark');
  * @param {boolean} options.returnToPage — send the visitor back to this page after sign-in
  * @param {boolean} options.adminOnly — redirect to /dashboard if user is not admin
  */
+// Recap is admin-only for now: anyone else goes to the dashboard before any data loads.
+export function leaveIfNotAdmin(isAdmin) {
+    if (isAdmin === true) return false;
+    window.location.replace('/dashboard');
+    return true;
+}
+
 export function requireAuth(options = {}) {
     let checking = false;
     let resolved = false;

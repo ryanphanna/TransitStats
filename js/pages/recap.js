@@ -1,4 +1,4 @@
-import { requireAuth } from '../shared/auth-guard.js';
+import { requireAuth, leaveIfNotAdmin } from '../shared/auth-guard.js';
 import { initHeader } from '../shared/header.js';
 import { Trips } from '../trips.js';
 import { TripController } from '../trips/TripController.js';
@@ -284,6 +284,7 @@ async function init() {
         initHeader({ currentPage: 'recap' });
     } else {
         const auth = await requireAuth({ returnToPage: true });
+        if (leaveIfNotAdmin(auth.isAdmin)) return;
         user = auth.user;
         setStatus('Loading your trips…');
         await Profile.load(user);

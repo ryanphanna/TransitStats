@@ -4,11 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../js/firebase.js', () => ({ auth: {}, authPersistenceReady: Promise.resolve(), authPersistenceStatus: 'ok', firestorePersistenceStatus: 'ok', db: {} }));
 vi.mock('../js/auth.js', () => ({ Auth: { signOut: vi.fn() } }));
 vi.mock('../js/shared/settings-panel.js', () => ({ openSettingsPanel: vi.fn() }));
 vi.mock('../js/shared/icons.js', () => ({ refreshIcons: vi.fn() }));
 
 import { initHeader } from '../js/shared/header.js';
+import { leaveIfNotAdmin } from '../js/shared/auth-guard.js';
 
 const root = path.resolve(process.cwd());
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
@@ -66,9 +68,31 @@ describe('header Recap link', () => {
         expect(document.querySelector('a[href="/recap"]')).toBeNull();
     });
 
-    it('is turned on by the signed-in pages', () => {
-        for (const file of ['js/pages/dashboard.js', 'js/pages/recap.js', 'js/public.js']) {
-            expect(read(file)).toMatch(/showRecap: true/);
-        }
+    it('is shown only to admins on the dashboard and the recap page', () => {
+        expect(read('js/pages/dashboard.js')).toMatch(/showRecap: isAdmin === true/);
+        expect(read('js/pages/recap.js')).toMatch(/showRecap: true/);
+        expect(read('js/public.js')).not.toMatch(/showRecap/);
+    });
+
+    it('does not show a non-admin the Recap button', () => {
+        initHeader({ currentPage: 'dashboard', showRecap: false });
+        expect(document.querySelector('a[href="/recap"]')).toBeNull();
+    });
+
+    it('sends a non-admin on /recap to the dashboard, but not an admin', () => {
+        const replace = vi.fn();
+        Object.defineProperty(window, 'location', { value: { replace }, configurable: true, writable: true });
+        expect(leaveIfNotAdmin(false)).toBe(true);
+        expect(leaveIfNotAdmin(undefined)).toBe(true);
+        expect(replace).toHaveBeenCalledWith('/dashboard');
+        replace.mockClear();
+        expect(leaveIfNotAdmin(true)).toBe(false);
+        expect(replace).not.toHaveBeenCalled();
+    });
+
+    it('checks admin before loading profile or trips', () => {
+        const js = read('js/pages/recap.js');
+        expect(js.indexOf('leaveIfNotAdmin(auth.isAdmin)')).toBeGreaterThan(-1);
+        expect(js.indexOf('leaveIfNotAdmin(auth.isAdmin)')).toBeLessThan(js.indexOf('Profile.load(user)'));
     });
 });
