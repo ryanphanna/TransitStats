@@ -71,14 +71,16 @@ html[data-theme="dark"] .header {
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    min-height: 26px;
-    padding: 0 10px;
+    min-height: var(--control-height-sm);
+    padding: 0 var(--pill-padding-x);
     border: 1px solid var(--border);
     border-radius: 999px;
     background: var(--bg-card);
     color: var(--text-primary);
-    font-size: 0.7rem;
-    font-weight: 800;
+    /* Settings and Log out are buttons, which default to the arrow. */
+    cursor: pointer;
+    font-size: var(--pill-font-size);
+    font-weight: var(--pill-font-weight);
     text-decoration: none;
 }
 

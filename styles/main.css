@@ -116,7 +116,7 @@
     border: 1px solid rgb(255 255 255 / 88%);
     border-radius: 999px;
     background: rgb(255 255 255 / 82%);
-    box-shadow: 0 8px 22px rgb(16 42 42 / 8%);
+    box-shadow: var(--control-shadow);
     color: var(--text-primary);
     text-decoration: none;
     backdrop-filter: blur(14px);

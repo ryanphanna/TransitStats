@@ -30,7 +30,7 @@
   border: 1px solid rgb(255 255 255 / 88%);
   border-radius: 999px;
   background: rgb(255 255 255 / 82%);
-  box-shadow: 0 8px 22px rgb(16 42 42 / 8%);
+  box-shadow: var(--control-shadow);
   backdrop-filter: blur(14px);
 }
 
@@ -49,16 +49,16 @@
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 26px;
-  padding: 0 10px;
+  min-height: var(--control-height-sm);
+  padding: 0 var(--pill-padding-x);
   border: 1px solid rgb(255 255 255 / 88%);
   border-radius: 999px;
   background: rgb(255 255 255 / 82%);
   color: var(--text-primary);
-  font-size: 0.7rem;
-  font-weight: 800;
+  font-size: var(--pill-font-size);
+  font-weight: var(--pill-font-weight);
   text-decoration: none;
-  box-shadow: 0 8px 22px rgb(16 42 42 / 8%);
+  box-shadow: var(--control-shadow);
   backdrop-filter: blur(14px);
 }
 
@@ -143,16 +143,18 @@ body.dark .dashboard-map-wash {
 
 .atlas-zoom-button {
   display: grid;
-  width: 36px;
-  height: 36px;
+  width: var(--control-height);
+  height: var(--control-height);
   padding: 0;
   place-items: center;
   border: 1px solid rgb(220 231 227 / 92%);
   border-radius: 50%;
   background: rgb(255 255 255 / 88%);
   color: var(--text-primary);
-  box-shadow: 0 8px 22px rgb(16 42 42 / 10%);
-  font-size: 1.1rem;
+  box-shadow: var(--control-shadow);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 1rem;
   line-height: 1;
   backdrop-filter: blur(14px);
 }
@@ -163,8 +165,8 @@ body.dark .dashboard-map-wash {
 }
 
 /* Map views (Stops / Trip lines / Routes ridden): beside the zoom buttons,
-   in the same card and pill language as the rest of the map chrome. */
-/* The dashboard's bottom-right controls form one row: the Views switch (its
+   in the same card and pill language as the rest of the map chrome.
+   The dashboard's bottom-right controls form one row: the Views switch (its
    caption above it) sits left of the zoom buttons, bottoms aligned. Leaflet
    stacks controls and adds its own margins (which outrank single-class rules),
    so both are replaced here. Later controls go first, so Views is leftmost. */
@@ -188,36 +190,39 @@ body.dark .dashboard-map-wash {
   align-items: flex-end;
   gap: 6px;
   min-width: 0;
-  /* Room left of the 36px zoom buttons and the screen edge, so they never overlap. */
-  max-width: calc(100vw - 80px);
+  /* Room left of the zoom buttons, the row gap and the screen edge, so they never overlap. */
+  max-width: calc(100vw - var(--control-height) - 44px);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   line-height: 1.2;
 }
 
-/* Same height and chrome as one zoom button beside it; type as the header pills. */
+/* Same height and chrome as one zoom button beside it: header-pill-sized
+   options inside a 2px inset and 1px border make exactly --control-height. */
 .map-view-switch {
   display: inline-flex;
+  box-sizing: border-box;
+  height: var(--control-height);
   max-width: 100%;
   gap: 2px;
-  padding: 3px;
+  padding: calc((var(--control-height) - var(--control-height-sm)) / 2 - 1px);
   border: 1px solid rgb(220 231 227 / 92%);
   border-radius: 999px;
   background: rgb(255 255 255 / 88%);
-  box-shadow: 0 8px 22px rgb(16 42 42 / 10%);
+  box-shadow: var(--control-shadow);
   backdrop-filter: blur(14px);
 }
 
 .map-view-option {
-  min-height: 28px;
-  padding: 0 10px;
+  height: var(--control-height-sm);
+  padding: 0 var(--pill-padding-x);
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: var(--text-primary);
   cursor: pointer;
   font-family: inherit;
-  font-size: 0.7rem;
-  font-weight: 800;
+  font-size: var(--pill-font-size);
+  font-weight: var(--pill-font-weight);
   white-space: nowrap;
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -242,7 +247,7 @@ body.dark .dashboard-map-wash {
   border: 1px solid var(--border-outer);
   border-radius: var(--radius);
   background: var(--bg-card);
-  box-shadow: 0 8px 22px rgb(16 42 42 / 8%);
+  box-shadow: var(--control-shadow);
   backdrop-filter: blur(14px);
 }
 

@@ -310,7 +310,7 @@ html[data-theme="dark"] .wrapped-surface .header {
   border: 1px solid rgb(255 255 255 / 88%);
   border-radius: 999px;
   background: rgb(255 255 255 / 82%);
-  box-shadow: 0 8px 22px rgb(16 42 42 / 8%);
+  box-shadow: var(--control-shadow);
   backdrop-filter: blur(14px);
 }
 
@@ -329,15 +329,15 @@ html[data-theme="dark"] .wrapped-surface .header {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 26px;
-  padding: 0 10px;
+  min-height: var(--control-height-sm);
+  padding: 0 var(--pill-padding-x);
   border: 1px solid rgb(255 255 255 / 88%);
   border-radius: 999px;
   background: rgb(255 255 255 / 82%);
   color: var(--text-primary);
-  font-size: 0.7rem;
-  font-weight: 800;
+  font-size: var(--pill-font-size);
+  font-weight: var(--pill-font-weight);
   text-decoration: none;
-  box-shadow: 0 8px 22px rgb(16 42 42 / 8%);
+  box-shadow: var(--control-shadow);
   backdrop-filter: blur(14px);
 }

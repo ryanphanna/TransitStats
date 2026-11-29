@@ -40,6 +40,15 @@
   --radius-lg: 18px;
   --radius-xl: 24px;
 
+  /* Small controls: header pills are the small size; the map's zoom buttons
+     and Views switch are the regular size. Pill type is shared by both. */
+  --control-height-sm: 26px;
+  --control-height: 32px;
+  --pill-padding-x: 10px;
+  --pill-font-size: 0.7rem;
+  --pill-font-weight: 800;
+  --control-shadow: 0 8px 22px rgb(16 42 42 / 8%);
+
   /* Strict Layering Control */
   --z-bg: 0;
   --z-map: 1;
