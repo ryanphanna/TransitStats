@@ -57,6 +57,9 @@ export const MapEngine = {
     _canvasRenderer: null,
     _renderGeneration: 0,
     _deferInitialView: false,
+    // A dashboard route view (Trip lines / Routes ridden) fits the map to its own
+    // lines; while one is open the stop map's first fit waits until Stops is back.
+    autoFitSuspended: false,
     _isDragging: false,
     _renderQueued: false,
     // Exit guesses for trips with no recorded exit are an admin-only
@@ -525,7 +528,7 @@ export const MapEngine = {
         // Fit bounds only on first load or when filters change
         // A global history should open on the region with the highest trip
         // density instead of fitting every continent into one unusable view.
-        if (this._isFirstLoad && !this._deferInitialView) {
+        if (this._isFirstLoad && !this._deferInitialView && !this.autoFitSuspended) {
             try {
                 const fitOptions = getAtlasMapFitOptions();
                 if (fitMapToDensePoints(this.map, points, fitOptions)) this._isFirstLoad = false;

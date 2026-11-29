@@ -5,7 +5,7 @@
 // data is fetched only when a route view is opened.
 import { MapEngine } from './map-engine.js';
 import { loadAgencyRouteList, loadAgencyRouteShapes, loadAtlasRoutes } from './atlas-routes.js';
-import { fitMapToDensePoints } from './map-presentation.js';
+import { fitMapToDensePoints, getAtlasMapFitOptions } from './map-presentation.js';
 import { getTripRouteLabel, getTripStopLabel } from './trip-display.js';
 import {
     buildCorridorPopup,
@@ -86,7 +86,9 @@ export const MapRouteViews = {
     _ridden: null, // { agency, routes, features }
     _riddenRequest: null,
     _riddenFailed: null, // agency that last failed
-    _fitted: { trips: false, ridden: false },
+    // The route view still owed its one fit since it was opened:
+    // { view, done: null | 'corridors' | 'network', center, zoom }.
+    _fit: null,
     _stopsViewport: null,
 
     /** Adds the Views switch to the dashboard map and opens `initialView`. */
@@ -154,14 +156,19 @@ export const MapRouteViews = {
 
         this._corridorLayer.clearLayers();
         this._networkLayer.clearLayers();
+        MapEngine.autoFitSuspended = next !== 'stops';
 
         if (next === 'stops') {
+            this._fit = null;
             this._networkLayer.remove();
             this._corridorLayer.remove();
             MapEngine.layers.markers?.addTo(map);
             this._setCaption({ legend: '', status: '' });
-            // Return to where the stop map was before a route view moved it.
-            if (previous !== 'stops' && this._stopsViewport) {
+            if (MapEngine._isFirstLoad && !MapEngine._deferInitialView) {
+                // Opened straight into a route view: the stop map never fitted, so fit it now.
+                MapEngine.renderMarkers();
+            } else if (previous !== 'stops' && this._stopsViewport) {
+                // Return to where the stop map was before a route view moved it.
                 map.setView(this._stopsViewport.center, this._stopsViewport.zoom, { animate: false });
             }
             return;
@@ -173,6 +180,8 @@ export const MapRouteViews = {
         if (previous === 'stops') {
             this._stopsViewport = { center: map.getCenter(), zoom: map.getZoom() };
         }
+        // Each switch into a route view fits the map once, when its lines are drawn.
+        if (next !== previous || !this._fit) this._fit = { view: next, done: null };
         // Route views replace the stop map; markers would bury the route colour.
         MapEngine.layers.markers?.remove();
         this._networkLayer.addTo(map);
@@ -217,7 +226,7 @@ export const MapRouteViews = {
         const complete = values.filter(corridor => !corridor.estimated).reduce((total, corridor) => total + corridor.count, 0);
         const estimated = values.filter(corridor => corridor.estimated).reduce((total, corridor) => total + corridor.count, 0);
         this._setCaption(describeMapView({ view: 'trips', state: 'ready', counts: { complete, estimated } }));
-        if (!this._fitted.trips) this._fitted.trips = this._fitToCorridors(clipped);
+        this._fitView('trips', clipped);
     },
 
     _loadTripLines(trips, signature) {
@@ -283,16 +292,7 @@ export const MapRouteViews = {
             counts: countRiddenRoutes(ridden.routes, trips, agency),
         }));
 
-        if (!this._fitted.ridden) {
-            this._fitted.ridden = this._fitToCorridors(clipped);
-            if (!this._fitted.ridden) {
-                const bounds = L.geoJSON({ type: 'FeatureCollection', features: ridden.features }).getBounds();
-                if (bounds.isValid()) {
-                    MapEngine.map.fitBounds(bounds, { maxZoom: 12 });
-                    this._fitted.ridden = true;
-                }
-            }
-        }
+        this._fitView('ridden', clipped, ridden.features);
     },
 
     _loadRidden(agency) {
@@ -363,16 +363,44 @@ export const MapRouteViews = {
         return clipped;
     },
 
-    _fitToCorridors(clipped) {
+    /**
+     * Fits the map to a route view's drawn lines once per switch into it: the
+     * densest trip lines, else (Routes ridden) the whole grey network. Padded
+     * like the stop map so the hero card doesn't cover the lines. A network fit
+     * is upgraded once ridden stretches can be drawn (e.g. after Atlas stops
+     * load), unless the rider has moved the map since.
+     */
+    _fitView(view, clipped, networkFeatures = null) {
+        const fit = this._fit;
+        const map = MapEngine.map;
+        if (!fit || fit.view !== view || !map) return;
+        if (fit.done) {
+            const untouched = map.getZoom() === fit.zoom
+                && Math.abs(map.getCenter().lat - fit.center.lat) < 1e-6
+                && Math.abs(map.getCenter().lng - fit.center.lng) < 1e-6;
+            if (fit.done !== 'network' || clipped.size === 0 || !untouched) return;
+        }
+        const options = getAtlasMapFitOptions(12);
+        if (this._fitToCorridors(clipped, options)) {
+            fit.done = 'corridors';
+        } else if (!fit.done && networkFeatures?.length) {
+            const bounds = L.geoJSON({ type: 'FeatureCollection', features: networkFeatures }).getBounds();
+            if (!bounds.isValid()) return;
+            map.fitBounds(bounds, { padding: [60, 60], animate: false, ...options });
+            fit.done = 'network';
+        } else {
+            return;
+        }
+        fit.center = map.getCenter();
+        fit.zoom = map.getZoom();
+    },
+
+    _fitToCorridors(clipped, options = { maxZoom: 12 }) {
         if (clipped.size === 0) return false;
         const viewportPoints = [...clipped.values()].filter(corridor => !corridor.estimated).flatMap(({ start, end, count }) => [
             { ...start, usage: count },
             { ...end, usage: count },
         ]);
-        return fitMapToDensePoints(
-            MapEngine.map,
-            getDensestCorridorViewport(viewportPoints),
-            { maxZoom: 12 },
-        );
+        return fitMapToDensePoints(MapEngine.map, getDensestCorridorViewport(viewportPoints), options);
     },
 };

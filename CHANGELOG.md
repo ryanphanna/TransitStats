@@ -11,6 +11,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 ### Website
 
 - **The header buttons (Recap, Profile, Settings, Log out) are slimmer** and sit closer together, so they take less room above the map.
+- **Trip lines and Routes ridden zoom to your lines** when you open them, clear of the side card, instead of leaving the map zoomed out so far your routes were a speck.
 - **The trip map is now part of your dashboard map.** A Views switch on the map picks Stops (the usual map), Trip lines (your trips drawn along their routes, darker for ones you repeat) or Routes ridden (every route of your main agency in grey, the parts you've ridden in green, with how many you've ridden). Each view says what its lines mean, and old trip map links open the dashboard.
 - **Route lines load on the trip map again.** The page asked for every agency's routes at once and the server turned most requests away, so the Ridden view showed "routes are unavailable" and many trip lines were missing.
 - **Saving no longer stops working about an hour after you sign in.** Sign-ins couldn't renew, so saves and imports hung until you signed in again; this was a Google Cloud key setting, fixed for the website and the iOS app.

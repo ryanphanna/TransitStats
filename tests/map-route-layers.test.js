@@ -134,6 +134,33 @@ describe('MapRouteViews', () => {
         expect(document.querySelector('[data-map-view="trips"]').getAttribute('aria-pressed')).toBe('true');
         expect(document.querySelector('.map-view-status').textContent).toBe('Loading route lines…');
     });
+
+    it('fits Routes ridden to its lines once per switch, clear of the hero card, and holds the stop map fit meanwhile', async () => {
+        const network = [{ type: 'Feature', __agency: 'TTC', properties: { routeShortName: '510' }, geometry: { type: 'LineString', coordinates: [[-79.4, 43.6], [-79.3, 43.7]] } }];
+        atlasRoutes.loadAgencyRouteList.mockResolvedValue([{ routeShortName: '510' }]);
+        atlasRoutes.loadAgencyRouteShapes.mockResolvedValue(network);
+        const networkBounds = { isValid: () => true };
+        L.geoJSON = vi.fn(() => ({ addTo() { return this; }, getBounds: () => networkBounds }));
+        MapEngine.getTripEndpointLocations = () => [];
+        MapEngine.map.fitBounds = vi.fn();
+        MapEngine._isFirstLoad = false;
+        MapEngine._deferInitialView = false;
+
+        MapRouteViews.init({ getTrips: () => trips, initialView: 'ridden' });
+        expect(MapEngine.autoFitSuspended).toBe(true);
+        await vi.waitFor(() => expect(MapEngine.map.fitBounds).toHaveBeenCalledTimes(1));
+        expect(MapEngine.map.fitBounds).toHaveBeenCalledWith(networkBounds, expect.objectContaining({ maxZoom: 12, padding: [60, 60] }));
+
+        // A trips refresh redraws but keeps the rider's view.
+        MapRouteViews.refresh();
+        expect(MapEngine.map.fitBounds).toHaveBeenCalledTimes(1);
+
+        // Leaving and coming back fits again.
+        document.querySelector('[data-map-view="stops"]').click();
+        expect(MapEngine.autoFitSuspended).toBe(false);
+        document.querySelector('[data-map-view="ridden"]').click();
+        expect(MapEngine.map.fitBounds).toHaveBeenCalledTimes(2);
+    });
 });
 
 describe('old trip map page', () => {
