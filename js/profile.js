@@ -14,6 +14,7 @@ import {
     hasLinkedPhone,
     isEmojiUsername,
     linkedPhoneDisplay,
+    setMapStopToggle,
 } from './profile-fields.js';
 
 export { displayAgencyName, formatPhoneNumber } from './profile-fields.js';
@@ -233,7 +234,7 @@ export const Profile = {
 
         if (mapStopModeEl) {
             const mode = getMapStopMode(this.data || {}, localStorage.getItem('transitstats-map-stop-mode'));
-            mapStopModeEl.value = mode;
+            setMapStopToggle(mapStopModeEl, mode);
             localStorage.setItem('transitstats-map-stop-mode', mode);
             window.dispatchEvent(new CustomEvent('ts:map-stop-mode', { detail: mode }));
         }

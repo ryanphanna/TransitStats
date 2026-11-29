@@ -4,6 +4,7 @@ import { Identity } from './identity.js';
 import { createAgencyAutocomplete } from './agency-autocomplete.js';
 import { reserveCustomUsername, reserveUsername } from './profile-identity.js';
 import { db, auth } from './firebase.js';
+import { setMapStopToggle } from './profile-fields.js';
 
 export function setupProfileListeners(profile) {
     const agencySelect = document.getElementById('settings-agency');
@@ -16,7 +17,7 @@ export function setupProfileListeners(profile) {
     const saveCustomUsernameButton = document.getElementById('btn-save-custom-username');
     const customUsernameEditor = document.getElementById('settings-custom-username-editor');
     const publicProfile = document.getElementById('settings-public-profile');
-    const mapStopModeSelect = document.getElementById('settings-map-stop-mode');
+    const mapStopToggle = document.getElementById('settings-map-stop-mode');
 
     if (agencySelect) {
         profile.agencyAutocomplete = createAgencyAutocomplete({
@@ -113,8 +114,11 @@ export function setupProfileListeners(profile) {
         }
     });
 
-    mapStopModeSelect?.addEventListener('change', event => {
-        const mode = event.target.value === 'exiting' ? 'exiting' : 'boarding';
+    mapStopToggle?.addEventListener('click', event => {
+        const button = event.target.closest('[data-map-stop-mode]');
+        if (!button) return;
+        const mode = button.dataset.mapStopMode === 'exiting' ? 'exiting' : 'boarding';
+        setMapStopToggle(mapStopToggle, mode);
         localStorage.setItem('transitstats-map-stop-mode', mode);
         window.dispatchEvent(new CustomEvent('ts:map-stop-mode', { detail: mode }));
         profile.updateSetting('mapStopMode', mode);

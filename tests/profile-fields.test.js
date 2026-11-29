@@ -4,6 +4,7 @@ import {
     formatPhoneNumber,
     getConfiguredAgency,
     getMapStopMode,
+    setMapStopToggle,
     isEmojiUsername,
 } from '../js/profile-fields.js';
 
@@ -23,6 +24,17 @@ describe('profile field helpers', () => {
         expect(getMapStopMode({ mapStopMode: 'exiting' }, 'boarding')).toBe('exiting');
         expect(getMapStopMode({}, 'exiting')).toBe('exiting');
         expect(getMapStopMode({}, 'invalid')).toBe('boarding');
+    });
+
+    it('shows the saved map-stop mode on the Boarding | Exiting toggle', () => {
+        document.body.innerHTML = `<div id="t"><button data-map-stop-mode="boarding" class="active" aria-pressed="true"></button><button data-map-stop-mode="exiting" aria-pressed="false"></button></div>`;
+        const group = document.getElementById('t');
+        setMapStopToggle(group, 'exiting');
+        const [boarding, exiting] = group.querySelectorAll('button');
+        expect(exiting.classList.contains('active')).toBe(true);
+        expect(exiting.getAttribute('aria-pressed')).toBe('true');
+        expect(boarding.classList.contains('active')).toBe(false);
+        expect(boarding.getAttribute('aria-pressed')).toBe('false');
     });
 
     it('keeps agency labels and emoji usernames deterministic', () => {

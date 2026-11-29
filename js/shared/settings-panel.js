@@ -201,10 +201,10 @@ export function panelMarkup() {
                                     <span class="settings-main-label">Map stops</span>
                                     <span class="settings-sub-label">Choose boarding or exiting stops</span>
                                 </div>
-                                <select id="settings-map-stop-mode" class="minimal-select" aria-label="Map stops">
-                                    <option value="boarding">Boarding</option>
-                                    <option value="exiting">Exiting</option>
-                                </select>
+                                <div id="settings-map-stop-mode" class="map-view-switch" role="group" aria-label="Map stops">
+                                    <button type="button" class="map-view-option active" data-map-stop-mode="boarding" aria-pressed="true">Boarding</button>
+                                    <button type="button" class="map-view-option" data-map-stop-mode="exiting" aria-pressed="false">Exiting</button>
+                                </div>
                             </div>
                         </div>
                     </div>
