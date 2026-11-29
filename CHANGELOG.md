@@ -36,6 +36,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **A message that failed to process can be sent again.** Retries and resends used to be dropped as duplicates even though nothing had happened.
 - **STATUS, STATS, INFO, ASK and number replies like "1" always work**, instead of being ignored when sent twice within 5 minutes.
 - **"END TRIP" and "stop the bus" end your trip like plain END**, instead of saving "Trip" or "The Bus" as the stop.
+- **Starting a trip at a station no longer asks you to pick between two copies of the same station.** A short name like "Keele" that the stop list holds twice now matches the one station; same-name stops far apart still ask.
 - **A new trip text like "2 Spadina West" no longer picks option 2** when a stop question is open; only a bare number does.
 - **Trip learning, habit updates and agency refresh now finish before the system shuts down**, instead of sometimes being cut off.
 - **Slow-trip warnings compare against the right hour of day**: trip times are now filed under the hour the trip started, in its own time zone.

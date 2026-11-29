@@ -222,19 +222,84 @@ function collapseEquivalentStopCandidates(candidates, { strict = false, directio
     // another agency's record). Platform records fold into their parent regardless of code; real
     // stops also need their codes not to conflict.
     const sameAgency = m => (m.agency ?? null) === (candidate.agency ?? null);
-    const compatible = ([, members]) => members.every(m => sameAgency(m) && (isPlatformChild
+    // Same-name records that both have a location but sit far apart are different stops (#425).
+    const compatible = ([, members]) => members.every(m => sameAgency(m) && !isFarApart(m, candidate) && (isPlatformChild
       || isPlatformRecord(m.stopName || m.name) || !m.stopCode || !candidate.stopCode || m.stopCode === candidate.stopCode));
-    const home = strict ? sameIdentity.find(compatible) : sameIdentity[0];
+    const home = strict
+      ? sameIdentity.find(compatible)
+      : sameIdentity.find(([, members]) => members.every(m => !isFarApart(m, candidate)));
     if (home) home[1].push(candidate);
     else groups.set(sameIdentity.length ? `${key}#${sameIdentity.length}` : key, [candidate]);
   }
 
-  return [...groups.values()].map(group => {
+  return mergeAliasTwins([...groups.values()]).map(group => {
     if (group.length === 1) return group[0];
     const winner = group.reduce((best, c) => (score(c) > score(best) ? c : best), group[0]);
     const routes = [...new Set(group.flatMap(c => (Array.isArray(c?.routes) ? c.routes : [])))];
     return routes.length ? { ...winner, routes } : winner;
   });
+}
+
+// Within this distance two same-name records of one agency are the same station (platforms,
+// entrances); beyond it they are different stops that happen to share a name.
+const SAME_STATION_METERS = 300;
+
+function candidateLocation(candidate) {
+  const lat = Number(candidate?.lat);
+  const lng = Number(candidate?.lng);
+  if (candidate?.lat == null || candidate?.lng == null || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return { lat, lng };
+}
+
+function metersBetween(a, b) {
+  const rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad;
+  const dLng = (b.lng - a.lng) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 2 * 6371000 * Math.asin(Math.sqrt(h));
+}
+
+function isFarApart(a, b) {
+  const la = candidateLocation(a);
+  const lb = candidateLocation(b);
+  return !!(la && lb && metersBetween(la, lb) > SAME_STATION_METERS);
+}
+
+/** Every name a record answers to (name + aliases), as station keys. */
+function candidateNameKeys(candidate) {
+  const labels = [candidate?.stopName, candidate?.name, ...(Array.isArray(candidate?.aliases) ? candidate.aliases : [])];
+  return new Set(labels.filter(Boolean).map(label => stopNameKey(label)).filter(Boolean));
+}
+
+/**
+ * One station stored twice under different names: "Keele" (a bare record with no code or
+ * location) next to "Keele Station" whose aliases include "Keele" (#425). Two groups merge when
+ * one record's name is a name or alias of the other's, same home agency, no conflicting stop
+ * codes, the same direction (or none), and they are either close together or one is a bare record with neither
+ * a code nor a location (nothing to tell it apart).
+ */
+function mergeAliasTwins(groups) {
+  const sameStation = (a, b) => {
+    if ((a.agency ?? null) !== (b.agency ?? null)) return false;
+    if (a.stopCode && b.stopCode && a.stopCode !== b.stopCode) return false;
+    // A neutral station record never folds into one directional platform of it.
+    if ((getStopCandidateDirection(a) || null) !== (getStopCandidateDirection(b) || null)) return false;
+    const keysA = candidateNameKeys(a);
+    const keysB = candidateNameKeys(b);
+    if (![...keysA].some(key => keysB.has(key))) return false;
+    const la = candidateLocation(a);
+    const lb = candidateLocation(b);
+    if (la && lb) return metersBetween(la, lb) <= SAME_STATION_METERS;
+    const isBare = c => !c.stopCode && !candidateLocation(c);
+    return isBare(a) || isBare(b);
+  };
+  const out = [];
+  for (const group of groups) {
+    const home = out.find(existing => group.every(c => existing.every(m => sameStation(m, c))));
+    if (home) home.push(...group);
+    else out.push([...group]);
+  }
+  return out;
 }
 
 /**

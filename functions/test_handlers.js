@@ -355,6 +355,56 @@ test('handleTripLog: ambiguous stop starts and offers the existing stop choice f
   assert.match(msg, /Reply with a number/);
 });
 
+test('handleTripLog: 2 Keele with a bare "Keele" twin of Keele Station starts with no stop prompt (#425)', async () => {
+  const { collapseEquivalentStopCandidates } = require('./lib/utils');
+  const { handlers, calls, restore } = loadHandlers({
+    utils: { collapseEquivalentStopCandidates },
+    dbModule: {
+      findMatchingStops: async () => [
+        { id: 'OlbaolLebuwXJsem7s4b', agency: 'TTC', stopCode: '14704', stopName: 'Keele Station', aliases: ['Keele'], lat: 43.65565, lng: -79.459571, routes: [], direction: null },
+        { id: 'xzxzELCL2BkMpcbzIQZY', agency: 'TTC', stopCode: '', stopName: 'Keele', aliases: [], routes: [], direction: null },
+      ],
+      getRoutesAtStop: async (code) => (code === '14704' ? ['2'] : null),
+      lookupStop: async () => ({ id: 'OlbaolLebuwXJsem7s4b', stopCode: '14704', stopName: 'Keele Station', source: 'verified' }),
+    },
+  });
+
+  try {
+    await handlers.handleTripLog('+14165550031', { userId: 'u31' }, 'Keele', '2', 'Eastbound', 'TTC');
+  } finally {
+    restore();
+  }
+
+  assert.equal(calls.setPendingState.length, 0);
+  assert.equal(calls.createTrip.length, 1);
+  assert.equal(calls.createTrip[0].startStopCode, '14704');
+  assert.doesNotMatch(calls.sendSmsReply[0]?.message || '', /matches more than one stop/i);
+});
+
+test('handleTripLog: same-name stations far apart still ask which one', async () => {
+  const { collapseEquivalentStopCandidates } = require('./lib/utils');
+  const { handlers, calls, restore } = loadHandlers({
+    utils: { collapseEquivalentStopCandidates },
+    dbModule: {
+      findMatchingStops: async () => [
+        { id: 'a', agency: 'TTC', stopName: 'Main St Station', lat: 43.6889, lng: -79.3015, routes: [], direction: null },
+        { id: 'b', agency: 'TTC', stopName: 'Main St Station', lat: 43.7600, lng: -79.4100, routes: [], direction: null },
+      ],
+      lookupStop: async () => null,
+    },
+  });
+
+  try {
+    await handlers.handleTripLog('+14165550032', { userId: 'u32' }, 'Main St Station', '2', null, 'TTC');
+  } finally {
+    restore();
+  }
+
+  assert.equal(calls.setPendingState.length, 1);
+  assert.equal(calls.setPendingState[0].type, 'confirm_stop');
+  assert.match(calls.sendSmsReply[0]?.message || '', /matches more than one stop/i);
+});
+
 test('handleTripLog: 506 College Westbound auto-resolves to one surface stop', async () => {
   const { handlers, calls, restore } = loadHandlers({
     dbModule: {

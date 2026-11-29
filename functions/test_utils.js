@@ -85,3 +85,31 @@ test('collapseEquivalentStopCandidates does not merge records from different hom
   assert.equal(out.length, 2);
   assert.deepEqual(out.find(c => c.agency === 'TTC').routes, ['1']); // no GO route attached to the TTC record
 });
+
+test('collapseEquivalentStopCandidates folds a bare record into the station that lists it as an alias (#425)', () => {
+  const { collapseEquivalentStopCandidates } = require('./lib/utils');
+  const station = { agency: 'TTC', stopCode: '14704', stopName: 'Keele Station', aliases: ['Keele'], lat: 43.65565, lng: -79.459571, routes: [] };
+  const bare = { agency: 'TTC', stopCode: '', stopName: 'Keele', aliases: [], routes: [] };
+  const out = collapseEquivalentStopCandidates([station, bare], { strict: true });
+  assert.equal(out.length, 1);
+  assert.equal(out[0].stopCode, '14704');
+});
+
+test('collapseEquivalentStopCandidates folds same-name records of one station a few metres apart', () => {
+  const { collapseEquivalentStopCandidates } = require('./lib/utils');
+  const a = { agency: 'TTC', stopName: 'Keele Station', lat: 43.65565, lng: -79.459571 };
+  const b = { agency: 'TTC', stopCode: '14704', stopName: 'Keele Station', lat: 43.6558, lng: -79.4600 };
+  assert.equal(collapseEquivalentStopCandidates([a, b], { strict: true }).length, 1);
+});
+
+test('collapseEquivalentStopCandidates keeps same-name stops far apart separate', () => {
+  const { collapseEquivalentStopCandidates } = require('./lib/utils');
+  const a = { agency: 'TTC', stopName: 'Main St Station', lat: 43.6889, lng: -79.3015 };
+  const b = { agency: 'TTC', stopName: 'Main St Station', lat: 43.7600, lng: -79.4100 };
+  assert.equal(collapseEquivalentStopCandidates([a, b], { strict: true }).length, 2);
+  assert.equal(collapseEquivalentStopCandidates([a, b]).length, 2);
+  // An alias link alone doesn't merge records far apart either.
+  const c = { agency: 'TTC', stopName: 'Main', lat: 43.7600, lng: -79.4100 };
+  const d = { agency: 'TTC', stopName: 'Main St Station', aliases: ['Main'], lat: 43.6889, lng: -79.3015 };
+  assert.equal(collapseEquivalentStopCandidates([c, d], { strict: true }).length, 2);
+});
