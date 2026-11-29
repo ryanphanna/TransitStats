@@ -33,17 +33,32 @@ function validStopLocation(stop) {
   return { lat, lng };
 }
 
-function uniquePrestoStopCandidates(record, stops) {
+/**
+ * Stops by normalized code/name/alias, in library order, so matching a PRESTO
+ * row is one lookup instead of normalizing every stop's labels for every row
+ * (that scan was most of the endpoint's CPU time for a rider with ~2,000 rows).
+ */
+function buildPrestoLabelIndex(stops = []) {
+  const index = new Map();
+  for (const stop of stops) {
+    const labels = new Set([stop.code, stop.name, ...(stop.aliases || [])]
+      .filter(Boolean)
+      .map(normalizeStopLabel));
+    for (const label of labels) {
+      if (!index.has(label)) index.set(label, []);
+      index.get(label).push(stop);
+    }
+  }
+  return index;
+}
+
+function uniquePrestoStopCandidates(record, labelIndex) {
   const target = normalizeStopLabel(record.locationLabel || record.location);
   if (!target) return [];
   const candidates = new Map();
 
-  for (const stop of stops) {
+  for (const stop of labelIndex.get(target) || []) {
     if (!stopBelongsToAgency(stop, record.agency)) continue;
-    const labels = [stop.code, stop.name, ...(stop.aliases || [])]
-      .filter(Boolean)
-      .map(normalizeStopLabel);
-    if (!labels.includes(target)) continue;
 
     const location = validStopLocation(stop);
     const agency = String(stop.agency || (stop.agencies || [])[0] || '').toLowerCase();
@@ -246,17 +261,18 @@ async function handlePublicProfile(req, res) {
       }
     }
 
+    const prestoLabelIndex = buildPrestoLabelIndex(stops);
     prestoTrips.forEach((trip) => {
       const { startRecord, endRecord } = trip;
 
       // Only uniquely resolved PRESTO locations are exposed. Ambiguous
       // directional candidates remain stored but do not get guessed publicly.
-      const startCandidates = uniquePrestoStopCandidates(startRecord, stops);
+      const startCandidates = uniquePrestoStopCandidates(startRecord, prestoLabelIndex);
       if (startCandidates.length === 1) {
         addPoint(startCandidates[0].location, 'start', startCandidates[0].name);
       }
       if (endRecord) {
-        const endCandidates = uniquePrestoStopCandidates(endRecord, stops);
+        const endCandidates = uniquePrestoStopCandidates(endRecord, prestoLabelIndex);
         if (endCandidates.length === 1) {
           addPoint(endCandidates[0].location, 'end', endCandidates[0].name);
         }
