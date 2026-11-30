@@ -228,17 +228,6 @@
         ]
       },
       {
-        "code": "5959",
-        "name": "Queens Quay West at Lower Spadina Ave West Side",
-        "lat": 43.637528,
-        "lng": -79.392624,
-        "aliases": [
-          "Lower Spadina / Queens Quay",
-          "Queens Quay / Lower Spadina",
-          "Spadina / Queens Quay"
-        ]
-      },
-      {
         "code": "9483",
         "name": "Spadina Ave at Queens Quay West North Side",
         "lat": 43.638141,
@@ -266,16 +255,6 @@
         "lng": -79.396223,
         "aliases": [
           "Spadina / Queen St W"
-        ]
-      },
-      {
-        "code": "179",
-        "name": "Spadina Ave at Queen St West North Side",
-        "lat": 43.649178,
-        "lng": -79.396495,
-        "aliases": [
-          "Spadina and Queen 7355",
-          "Spadina St / Queen St W"
         ]
       },
       {
@@ -450,7 +429,7 @@
         ]
       },
       {
-        "code": "1416",
+        "code": "2093",
         "name": "Dufferin St at St Clair Ave West",
         "lat": 43.677768,
         "lng": -79.442907,
@@ -459,7 +438,7 @@
         ]
       },
       {
-        "code": "7119",
+        "code": "2094",
         "name": "Dufferin St at St Clair Ave West",
         "lat": 43.678395,
         "lng": -79.443316,
@@ -477,7 +456,7 @@
         ]
       },
       {
-        "code": "8017",
+        "code": "13362",
         "name": "Fleet St at Bathurst St West Side",
         "lat": 43.63642,
         "lng": -79.400545,
@@ -486,13 +465,11 @@
         ]
       },
       {
-        "code": "7706",
+        "code": "6289",
         "name": "Carlaw Ave at Gerrard St East",
         "lat": 43.667707,
         "lng": -79.342879,
-        "aliases": [
-          "Gerrard St E / Carlaw St"
-        ]
+        "aliases": []
       },
       {
         "code": "9721",
@@ -531,7 +508,7 @@
         ]
       },
       {
-        "code": "5291",
+        "code": "2813",
         "name": "Lawrence Ave East at Blaine Dr",
         "lat": 43.734799,
         "lng": -79.35908,
@@ -576,7 +553,7 @@
         ]
       },
       {
-        "code": "4971",
+        "code": "13371",
         "name": "Queens Quay West at Bathurst St East Side Billy Bishop Airport",
         "lat": 43.636048,
         "lng": -79.397767,
@@ -650,16 +627,6 @@
         ]
       },
       {
-        "code": "620",
-        "name": "Spadina Ave at Front St West North Side",
-        "lat": 43.643182,
-        "lng": -79.394027,
-        "aliases": [
-          "Spadina / Front",
-          "Spadina Avenue and Front St., West"
-        ]
-      },
-      {
         "code": "10277",
         "name": "Spadina Ave at Front St West",
         "lat": 43.642934,
@@ -688,7 +655,7 @@
         ]
       },
       {
-        "code": "4002",
+        "code": "14937",
         "name": "St Clair Ave West at Old Weston Rd East Side",
         "lat": 43.673599,
         "lng": -79.462439,
@@ -697,7 +664,7 @@
         ]
       },
       {
-        "code": "4003",
+        "code": "14938",
         "name": "St Clair Ave West at Old Weston Rd West Side",
         "lat": 43.673427,
         "lng": -79.463578,
@@ -773,15 +740,6 @@
         "aliases": [
           "Lawrence Weet",
           "LAWRENCE W STATION"
-        ]
-      },
-      {
-        "code": "6900",
-        "name": "Pearson Airport Terminal 3 (Arrivals Level Columns C8-C12)",
-        "lat": 43.686811,
-        "lng": -79.620932,
-        "aliases": [
-          "Terminal 3"
         ]
       },
       {
@@ -3554,7 +3512,8 @@
         "lat": 43.686811,
         "lng": -79.620932,
         "aliases": [
-          "Pearson Terminal 3 Arrivals"
+          "Pearson Terminal 3 Arrivals",
+          "Terminal 3"
         ]
       },
       {
@@ -3891,7 +3850,8 @@
         "lat": 43.643182,
         "lng": -79.394027,
         "aliases": [
-          "7346"
+          "7346",
+          "Spadina Avenue and Front St., West"
         ]
       },
       {
@@ -3900,7 +3860,9 @@
         "lat": 43.649178,
         "lng": -79.396495,
         "aliases": [
-          "7355"
+          "7355",
+          "Spadina and Queen 7355",
+          "Spadina St / Queen St W"
         ]
       },
       {

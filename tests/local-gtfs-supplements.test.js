@@ -64,3 +64,24 @@ describe('local GTFS stop supplements', () => {
         expect(result.location).toEqual({ lat: 38.457134, lng: -122.732567 });
     });
 });
+
+describe('TTC supplement stop codes (RYN-977)', () => {
+    const ttc = stopSupplements.local.TTC;
+    const at = (lat, lng) => ttc.filter(stop => stop.lat === lat && stop.lng === lng).map(stop => stop.code);
+
+    it('no longer carries the 12 codes that belonged to other stops', () => {
+        const wrong = ['179', '620', '1416', '4002', '4003', '4971', '5291', '5959', '6900', '7119', '7706', '8017'];
+        expect(ttc.map(stop => stop.code).filter(code => wrong.includes(code))).toEqual([]);
+    });
+
+    it('keeps those stops under the codes TTC gives them', () => {
+        expect(at(43.677768, -79.442907)).toEqual(['2093']);
+        expect(at(43.678395, -79.443316)).toEqual(['2094']);
+        expect(at(43.673599, -79.462439)).toEqual(['14937']);
+        expect(at(43.673427, -79.463578)).toEqual(['14938']);
+        expect(at(43.636048, -79.397767)).toEqual(['13371']);
+        expect(at(43.734799, -79.35908)).toEqual(['2813']);
+        expect(at(43.63642, -79.400545)).toEqual(['13362']);
+        expect(at(43.667707, -79.342879)).toEqual(['6289']);
+    });
+});

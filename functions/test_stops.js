@@ -532,9 +532,8 @@ const CORNER_STOPS = [
   corner('sk_8126', '8126', 'Spadina / King', 'Southbound', ['510', '310'], ['Spadina Ave at King St West'], 43.645671, -79.395169),
   corner('sk_15647', '15647', 'Spadina / King', 'Westbound', ['504', '304'], ['King St West at Spadina Ave West Side'], 43.64537, -79.395811),
   corner('sk_15648', '15648', 'Spadina / King', 'Eastbound', ['504', '304'], ['King St West at Spadina Ave East Side', 'King / Spadina / 15648'], 43.645507, -79.394296),
-  corner('sq_7355', '7355', 'Spadina Ave at Queen St West North Side', 'Northbound', ['510', '310'], ['7355'], 43.649178, -79.396495),
+  corner('sq_7355', '7355', 'Spadina Ave at Queen St West North Side', 'Northbound', ['510', '310'], ['7355', 'Spadina and Queen 7355', 'Spadina St / Queen St W'], 43.649178, -79.396495),
   corner('sq_8129', '8129', 'Spadina Ave at Queen St West South Side', 'Southbound', ['510', '510A', '510B', '310'], ['8129'], 43.64822, -79.396223),
-  corner('sq_179', '179', 'Spadina Ave at Queen St West North Side', 'Southbound', ['7', '307'], ['Spadina St / Queen St W'], 43.649178, -79.396495),
   corner('sq_1634', '1634', 'Spadina Ave at Queen St West South Side', null, [], ['Spadina / Queen St W'], 43.64822, -79.396223),
   corner('qs_3088', '3088', 'Queen St West at Spadina Ave', 'Westbound', ['501', '501A', '301'], ['Spadina / Queen', 'Queen / Spadina'], 43.648886, -79.396062),
   corner('qs_6853', '6853', 'Queen St West at Spadina Ave', 'Eastbound', ['501', '301'], ['Spadina / Queen', 'Queen / Spadina'], 43.648381, -79.397609),
@@ -567,7 +566,7 @@ test('lookupStop: a corner typed with the streets the other way round resolves b
 
 test('lookupStop: a reversed corner the route does not serve, or the other direction\'s stop, never matches (RYN-926)', async () => {
   const { lookupStopCheck } = loadStopsModule({ stops: CORNER_STOPS, stopRoutes: CORNER_STOP_ROUTES });
-  // The 505 doesn't serve King / Yonge; the 7's only record at Queen / Spadina is the southbound one.
+  // The 505 doesn't serve King / Yonge; the 7 doesn't stop at Queen / Spadina (RYN-977 folded the doc that said it did into 7355).
   assert.equal((await lookupStopCheck(null, 'King / Yonge', 'TTC', '505', 'Westbound')).status, 'notFound');
   assert.equal((await lookupStopCheck(null, 'Queen / Spadina', 'TTC', '7', 'Northbound')).status, 'notFound');
   // King / Yonge has only a westbound record: an eastbound trip is not given it.
