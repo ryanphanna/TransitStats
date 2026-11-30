@@ -261,16 +261,7 @@
         ]
       },
       {
-        "code": "9344",
-        "name": "Spadina Ave at Sussex Ave",
-        "lat": 43.664513,
-        "lng": -79.40261,
-        "aliases": [
-          "Spadina Ave at Sussex Ave"
-        ]
-      },
-      {
-        "code": "4140",
+        "code": "15224",
         "name": "Bathurst St at Niagara St",
         "lat": 43.641779,
         "lng": -79.401753,
@@ -369,7 +360,7 @@
         ]
       },
       {
-        "code": "5792",
+        "code": "758",
         "name": "Carlton St at Sherbourne St",
         "lat": 43.66307,
         "lng": -79.373237,
@@ -502,7 +493,7 @@
         ]
       },
       {
-        "code": "1535",
+        "code": "6846",
         "name": "Queen St West at Ossington Ave",
         "lat": 43.64406,
         "lng": -79.418976,
@@ -511,7 +502,7 @@
         ]
       },
       {
-        "code": "5919",
+        "code": "6859",
         "name": "Queen St West at University Ave - Osgoode Station",
         "lat": 43.65097,
         "lng": -79.386257,
@@ -585,15 +576,6 @@
         ]
       },
       {
-        "code": "863",
-        "name": "King St East at Sherbourne St",
-        "lat": 43.651169,
-        "lng": -79.368367,
-        "aliases": [
-          "Sherbourne / King"
-        ]
-      },
-      {
         "code": "5808",
         "name": "King St East at Sherbourne St",
         "lat": 43.651347,
@@ -622,15 +604,6 @@
         ]
       },
       {
-        "code": "9454",
-        "name": "Dundas St West at Spadina Ave",
-        "lat": 43.652776,
-        "lng": -79.397341,
-        "aliases": [
-          "Spadina Ave at Dundas St West"
-        ]
-      },
-      {
         "code": "14937",
         "name": "St Clair Ave West at Old Weston Rd East Side",
         "lat": 43.673599,
@@ -646,26 +619,6 @@
         "lng": -79.463578,
         "aliases": [
           "St Clair / Old Weston Road"
-        ]
-      },
-      {
-        "code": "2640",
-        "name": "Gerrard St East at Pape Ave",
-        "lat": 43.668045,
-        "lng": -79.340492,
-        "aliases": [
-          "Gerrard St E / Pape",
-          "1101 Gerrard St E / Pape"
-        ]
-      },
-      {
-        "code": "6896",
-        "name": "Gerrard St East at Pape Ave",
-        "lat": 43.668233,
-        "lng": -79.340247,
-        "aliases": [
-          "Gerrard St E / Pape",
-          "1101 Gerrard St E / Pape"
         ]
       },
       {
@@ -2735,7 +2688,9 @@
         "lat": 43.668233,
         "lng": -79.340247,
         "aliases": [
-          "1101"
+          "1101",
+          "Gerrard St E / Pape",
+          "1101 Gerrard St E / Pape"
         ]
       },
       {

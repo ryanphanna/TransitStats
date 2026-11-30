@@ -81,7 +81,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 ### Fixes
 
 - **A stop code can no longer land on a different stop.** Looking up a code (like 2040) could land on another stop that listed that number as an alias, so the wrong stop's name and place got attached. Codes now match only a stop's own code, and a bare stop code is never stored as another stop's alias.
-- **12 TTC stops had the wrong stop number.** They had another stop's number (for example Spadina at Queen carried the code of a stop on Bathurst), so lookups by number could land on the wrong stop. Each now has its own TTC number, and duplicate entries at Dufferin Park and Queens Quay / Lower Spadina are gone, including one with a made-up number.
+- **TTC stops with the wrong stop number are fixed.** They had another stop's number (for example Spadina at Queen carried the code of a stop on Bathurst), so lookups by number could land on the wrong stop. Each now has its own TTC number (23 stops in all), and duplicate entries at Dufferin Park and Queens Quay / Lower Spadina are gone, including one with a made-up number.
 
 - **GO Transit shows up once** in the agency list, and imported PRESTO rides use the same name as texted trips.
 - **The agency count merges spelling variants of one agency**, such as NFTA and NFTA Metro, on the dashboard and public profile as ASK already did. The default-agency list in settings shows each agency once too.
