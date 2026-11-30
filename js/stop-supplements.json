@@ -693,28 +693,6 @@
         ]
       },
       {
-        "code": "4740",
-        "name": "Dufferin St at Dufferin Park Ave",
-        "lat": 43.657218,
-        "lng": -79.43441,
-        "aliases": [
-          "Dufferin / Dufferin Park",
-          "Dufferin / Dufferin Parked",
-          "Dufferin Park"
-        ]
-      },
-      {
-        "code": "7240",
-        "name": "Dufferin St at Dufferin Park Ave",
-        "lat": 43.656933,
-        "lng": -79.434122,
-        "aliases": [
-          "Dufferin / Dufferin Park",
-          "Dufferin / Dufferin Parked",
-          "Dufferin Park"
-        ]
-      },
-      {
         "code": "11190",
         "name": "King St East at Church St East Side",
         "lat": 43.649982,
