@@ -5,6 +5,25 @@ One entry per trained version. See `docs/INTELLIGENCE.md` for full engineering n
 
 ---
 
+## Auto-retrain — 2026-11-30
+
+### End-Stop Models
+
+| Model | Top-1 | Top-3 | Classes | Trips |
+|---|---|---|---|---|
+| V5 XGBoost | 68.0% | 78.9% | 32 | 739 |
+| V4 LogReg  | 70.1% | 80.3% | 32 | 739 |
+
+### Shadow grading: past 7 days (models 20261123T140413Z, 22 trips)
+
+| Model | Top-1 | Answered | Right when answered | Paired top-1 (n=22) |
+|---|---|---|---|---|
+| V3 (live) | 50.0% | 100.0% | 50.0% | 50.0% |
+| V4 | 63.6% | 100.0% | 63.6% | 63.6% |
+| V5 | 54.5% | 100.0% | 54.5% | 54.5% |
+
+---
+
 ## Auto-retrain — 2026-11-23
 
 ### End-Stop Models
