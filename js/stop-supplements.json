@@ -216,18 +216,6 @@
         ]
       },
       {
-        "code": "9483",
-        "name": "Spadina Ave at Queens Quay West North Side",
-        "lat": 43.638141,
-        "lng": -79.39201,
-        "aliases": [
-          "Lower Spadina / Queens Quay",
-          "Queens Quay / Lower Spadina",
-          "Spadina / Queens Quay",
-          "Spadina / Queens Quay West North"
-        ]
-      },
-      {
         "code": "4512",
         "name": "Queens Quay Loop at Lower Spadina Ave",
         "lat": 43.638419,
@@ -3847,7 +3835,11 @@
         "lat": 43.638141,
         "lng": -79.39201,
         "aliases": [
-          "Spadina / Queens Quay W North"
+          "Spadina / Queens Quay W North",
+          "Lower Spadina / Queens Quay",
+          "Queens Quay / Lower Spadina",
+          "Spadina / Queens Quay",
+          "Spadina / Queens Quay West North"
         ]
       },
       {
