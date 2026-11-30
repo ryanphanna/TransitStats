@@ -16,7 +16,7 @@ initializeApp({ credential: cert(require(KEY_PATH)) });
 const db = getFirestore();
 
 async function run() {
-  const { LOCAL_GTFS_STOP_SUPPLEMENTS } = await import('../js/local-gtfs-stop-supplements.js');
+  const LOCAL_GTFS_STOP_SUPPLEMENTS = require('../js/stop-supplements.json').local;
   const snapshot = await db.collection('stops').get();
   const existing = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
   let created = 0;
@@ -33,7 +33,10 @@ async function run() {
         return String(candidate.name || '').toLowerCase() === stop.name.toLowerCase();
       });
 
-      const aliases = [...new Set(stop.aliases || [])].filter((alias) => alias !== stop.name);
+      // A bare number is a stop code: only the stop's own code may be an alias (RYN-977).
+      const own = String(stop.code || '').trim();
+      const aliases = [...new Set(stop.aliases || [])]
+        .filter((alias) => alias !== stop.name && (!/^\d+$/.test(String(alias).trim()) || String(alias).trim() === own));
       const data = {
         name: stop.name,
         code: stop.code || '',

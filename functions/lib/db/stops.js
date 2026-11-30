@@ -6,6 +6,7 @@ const { AGENCY_CITY } = require('../constants');
 const { getConnectionGroup, areConnectedStops, normalizeStopName } = require('../transfer-connections');
 const { getStopCandidateDirection, collapseEquivalentStopCandidates, stopNameKey } = require('../utils');
 const { findAtlasStopByCode } = require('../atlas-enrich');
+const { usableAliases } = require('../stop-code-alias');
 const { cornerStreets, sameCorner } = require('../stop-typo');
 const { AGENCY_ALIASES, canonicalAgency } = require('../agency-aliases');
 const TopologyConstraints = require('../topology-constraints');
@@ -81,10 +82,11 @@ async function _lookupStopCore(stopCode, stopName, agency, route, direction, { c
 
     // Cross-agency fallback: stop exists in library under a different agency.
     // If found, auto-expand the stop's agencies array so future lookups hit directly.
+    // A stop code matches only a stop's own code, never its name or aliases (RYN-977).
     const term = stopCode || stopName;
     let atlasUnavailable = false;
     if (crossAgency && term) {
-      const found = await _findAndExpandStop(term, agency);
+      const found = await _findAndExpandStop(term, agency, { byCode: !!stopCode });
       if (found) return found;
     }
 
@@ -224,7 +226,7 @@ function _topologyStop(canon, agency, route, line, aliases = null) {
 // Search all stops by name, alias, or code. Scoped to the same city as the
 // requesting agency to prevent wrong-city matches (e.g. Toronto Union Station
 // matching a Muni trip). When a match is found, auto-expands the agencies array.
-async function _findAndExpandStop(term, agency) {
+async function _findAndExpandStop(term, agency, { byCode = false } = {}) {
   const lowerTerm = term.toLowerCase();
   const tripCity = AGENCY_CITY[agency] || null;
 
@@ -245,10 +247,11 @@ async function _findAndExpandStop(term, agency) {
     // Skip stops whose home agency is in a different city
     if (data.agency && !cityAgencies.has(data.agency)) continue;
 
-    const match =
-      data.name?.toLowerCase() === lowerTerm ||
-      data.code === term ||
-      data.aliases?.some(a => a.toLowerCase() === lowerTerm);
+    const match = byCode
+      ? data.code != null && String(data.code) === String(term)
+      : data.name?.toLowerCase() === lowerTerm ||
+        data.code === term ||
+        usableAliases(data.aliases, data.code).some(a => a.toLowerCase() === lowerTerm);
 
     if (match) {
       if (!data.agencies?.includes(agency)) {
@@ -480,7 +483,7 @@ function _findStopCandidates(stopName, docs) {
       routes: data.routes || [],
       direction: data.direction || null,
     };
-    const names = [data.name, ...(data.aliases || [])].filter(Boolean);
+    const names = [data.name, ...usableAliases(data.aliases, data.code)].filter(Boolean);
     // Literal name match first; the station-key match (punctuation twins, platform records of the
     // same station) is only a fallback, so a directional platform asked for by its full name never
     // resolves to its opposite-direction twin.

@@ -20,6 +20,7 @@
 const { FieldValue } = require('firebase-admin/firestore');
 
 const { resolveAtlasAgency } = require('../atlas-agency');
+const { isBareCode } = require('./stop-code-alias');
 
 const ATLAS_R2_BASE = process.env.ATLAS_R2_BASE || 'https://data.transitatlas.fyi';
 
@@ -79,13 +80,15 @@ async function findAtlasStopByCode(agency, code) {
   if (entries.length === 0) return { status: 'notFound', stop: null };
   const directions = new Set(entries.map(e => e.direction).filter(Boolean));
   const names = [...new Set(entries.map(e => e.name).filter(Boolean))];
+  // A bare number is a stop code, never a name: it must not become an alias (RYN-977).
+  const aliasNames = names.slice(1).filter(n => !isBareCode(n));
   return {
     status: 'found',
     stop: {
       slug,
       code: clean,
       name: names[0] || null,
-      aliases: names.slice(1),
+      aliases: aliasNames,
       routes: [...new Set(entries.flatMap(e => e.routes || []))],
       direction: directions.size === 1 && entries.every(e => e.direction) ? [...directions][0] : null,
       lat: entries[0].lat ?? null,
@@ -119,7 +122,7 @@ function buildStopEnrichment(stop, metaFile) {
   if (newRoutes.length) update.newRoutes = newRoutes;
 
   const knownNames = [stop.name, ...(stop.aliases || [])].filter(Boolean).map(n => n.toLowerCase());
-  const officialNames = [...new Set(entries.map(e => e.name).filter(Boolean))];
+  const officialNames = [...new Set(entries.map(e => e.name).filter(Boolean))].filter(n => !isBareCode(n));
   const newAliases = officialNames.filter(n => !knownNames.includes(n.toLowerCase()));
   if (newAliases.length) update.newAliases = newAliases;
 

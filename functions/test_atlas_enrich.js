@@ -17,6 +17,14 @@ test('buildStopEnrichment: fills direction, routes, official alias on a bare sto
   assert.deepEqual(result.stopRoutes, ['510', '310']);
 });
 
+test('buildStopEnrichment: a bare number in the feed is never proposed as an alias (RYN-977)', () => {
+  const result = buildStopEnrichment(
+    { code: '2812', name: 'Lawrence / Blaine', aliases: [] },
+    meta([{ code: '2812', id: '2812', name: '2040', routes: ['162'], direction: 'Eastbound' }])
+  );
+  assert.equal(result.stopUpdate.newAliases, undefined);
+});
+
 test('buildStopEnrichment: never proposes touching name; existing values kept', () => {
   const result = buildStopEnrichment(
     { code: '7349', name: 'My Corner', direction: 'Southbound', routes: ['510'], aliases: ['Spadina Ave at Dundas St West North Side'] },

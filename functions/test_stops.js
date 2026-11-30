@@ -597,3 +597,35 @@ test('findMatchingStops: a name that matches stops on the route is unchanged by 
   const offered = (await findMatchingStops('Spadina / Queen', 'TTC', '501')).map(s => s.stopCode).sort();
   assert.deepEqual(offered, ['3088', '6853']);
 });
+
+// RYN-977: a stop code must never resolve through another stop's aliases.
+const TWO_STOPS = [
+  { id: 'doc_2812', data: { agencies: ['TTC'], agency: 'TTC', code: '2812', name: 'Lawrence Ave East at Blaine Dr East Side', aliases: ['2040'] } },
+  // Home agency label differs, so the direct code query misses and the fallback runs.
+  { id: 'doc_2040', data: { agencies: ['Legacy Label'], agency: 'TTC', code: '2040', name: 'Dufferin St at Dufferin Park Ave', aliases: [] } },
+];
+
+test('lookupStop: a stop code never matches another stop through its aliases', async () => {
+  const { lookupStop } = loadStopsModule({ stops: TWO_STOPS });
+  const result = await lookupStop('2040', null, 'TTC');
+  assert.equal(result.id, 'doc_2040');
+  assert.equal(result.stopCode, '2040');
+});
+
+test('lookupStop: a typed number that is another stop\'s code does not match its alias', async () => {
+  const { lookupStop } = loadStopsModule({ stops: TWO_STOPS.slice(0, 1) });
+  assert.equal(await lookupStop(null, '2040', 'TTC'), null);
+});
+
+test('lookupStop: a stop code that exists nowhere does not match an alias either', async () => {
+  const { lookupStop } = loadStopsModule({ stops: TWO_STOPS.slice(0, 1) });
+  assert.equal(await lookupStop('2040', null, 'TTC'), null);
+});
+
+test('lookupStop: a stop still matches its own code written as an alias, and normal name aliases', async () => {
+  const { lookupStop } = loadStopsModule({ stops: [
+    { id: 'a', data: { agencies: ['TTC'], agency: 'TTC', code: '7349', name: 'Spadina / Dundas', aliases: ['7349', 'Spadina/Dundas'] } },
+  ] });
+  assert.equal((await lookupStop(null, '7349', 'TTC')).id, 'a');
+  assert.equal((await lookupStop(null, 'spadina/dundas', 'TTC')).id, 'a');
+});

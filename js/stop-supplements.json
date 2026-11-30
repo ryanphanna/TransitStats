@@ -531,15 +531,6 @@
         ]
       },
       {
-        "code": "2040",
-        "name": "Lawrence Ave East at Blaine Dr East Side",
-        "lat": 43.734605,
-        "lng": -79.358928,
-        "aliases": [
-          "Lawrence / Blaine"
-        ]
-      },
-      {
         "code": "5291",
         "name": "Lawrence Ave East at Blaine Dr",
         "lat": 43.734799,
@@ -3128,7 +3119,7 @@
         "lat": 43.734605,
         "lng": -79.358928,
         "aliases": [
-          "2040"
+          "Lawrence / Blaine"
         ]
       },
       {

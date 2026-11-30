@@ -29,7 +29,9 @@ export function isStopLinked({ agency, stopName, stopCode }, stop) {
     const target = normalizeStopLibraryLabel(stopName);
     if (!target) return false;
 
-    return [stop.name, ...(stop.aliases || [])]
+    // A bare number in an alias is a stop code: it matches only the stop that owns it (RYN-977).
+    const own = String(stop.code ?? '').trim();
+    return [stop.name, ...(stop.aliases || []).filter(alias => !/^\d+$/.test(String(alias).trim()) || String(alias).trim() === own)]
         .filter(Boolean)
         .some(label => normalizeStopLibraryLabel(label) === target);
 }

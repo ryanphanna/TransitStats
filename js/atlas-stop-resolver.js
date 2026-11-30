@@ -49,7 +49,10 @@ function indexKey(agency, label) {
 }
 
 function stopLabels(stop) {
-    return [stop.code, stop.name, ...(stop.aliases || [])].filter(Boolean);
+    // A bare number in an alias is a stop code: it labels only the stop that owns it (RYN-977).
+    const own = String(stop.code ?? '').trim();
+    const aliases = (stop.aliases || []).filter(alias => !/^\d+$/.test(String(alias).trim()) || String(alias).trim() === own);
+    return [stop.code, stop.name, ...aliases].filter(Boolean);
 }
 
 function addStops(index, stops, source) {
