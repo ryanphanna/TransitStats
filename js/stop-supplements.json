@@ -270,15 +270,6 @@
         ]
       },
       {
-        "code": "4141",
-        "name": "Bathurst St at Niagara St",
-        "lat": 43.642032,
-        "lng": -79.401977,
-        "aliases": [
-          "Bathurst / Niagara"
-        ]
-      },
-      {
         "code": "1298",
         "name": "Bay St at College St",
         "lat": 43.660921,
@@ -573,15 +564,6 @@
         "lng": -79.381319,
         "aliases": [
           "Queens Quay/Harbourfront Ctr"
-        ]
-      },
-      {
-        "code": "5808",
-        "name": "King St East at Sherbourne St",
-        "lat": 43.651347,
-        "lng": -79.368135,
-        "aliases": [
-          "Sherbourne / King"
         ]
       },
       {
