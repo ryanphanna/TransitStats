@@ -30,6 +30,9 @@ const MISSING_TTL_MS = 10 * 60 * 1000; // no file published yet (404)
 const ERROR_TTL_MS = 90 * 1000; // network/server problem: retry soon
 const FETCH_TIMEOUT_MS = 4000;
 const SLUG_PATTERN = /^[a-z0-9-]+$/;
+// A stop doc may only copy facts from an Atlas entry that sits this close to it (RYN-977 / PLA-566):
+// stops that carried another stop's code used to inherit that far-away stop's routes and direction.
+const MAX_ENRICH_DISTANCE_M = 150;
 const metaCache = new Map(); // slug -> { fetchedAt, data | null }
 
 // Resolves { data, status } where status is 'ok', 'missing' (no file published: 404) or 'error'
@@ -97,6 +100,43 @@ async function findAtlasStopByCode(agency, code) {
   };
 }
 
+function distanceMeters(lat1, lng1, lat2, lng2) {
+  const rad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * rad;
+  const dLng = (lng2 - lng1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLng / 2) ** 2;
+  return 6371000 * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
+function coordOf(v) {
+  return v === null || v === undefined || v === '' ? NaN : Number(v);
+}
+
+/**
+ * Keeps the code-matched entries that lie within MAX_ENRICH_DISTANCE_M of the stop doc. A doc without
+ * coordinates is not checked (entries returned unchanged). Entries without coordinates are dropped when
+ * the doc has them. When everything is too far away, warns once and returns [].
+ */
+function entriesNearStop(stop, code, entries) {
+  const lat = coordOf(stop.lat);
+  const lng = coordOf(stop.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return entries;
+  let nearest = Infinity;
+  const near = entries.filter(e => {
+    const eLat = coordOf(e.lat);
+    const eLng = coordOf(e.lng ?? e.lon);
+    if (!Number.isFinite(eLat) || !Number.isFinite(eLng)) return false;
+    const d = distanceMeters(lat, lng, eLat, eLng);
+    nearest = Math.min(nearest, d);
+    return d <= MAX_ENRICH_DISTANCE_M;
+  });
+  if (near.length === 0) {
+    const where = Number.isFinite(nearest) ? `${Math.round(nearest)} m away` : 'with no coordinates';
+    console.warn(`atlas-enrich: skipped stop code ${code}: Atlas entry is ${where} (limit ${MAX_ENRICH_DISTANCE_M} m)`);
+  }
+  return near;
+}
+
 /**
  * Pure: compute the update for a stop doc from the agency's stops-meta file.
  * Returns { stopUpdate, stopRoutes } or null when there is nothing to add.
@@ -106,7 +146,9 @@ async function findAtlasStopByCode(agency, code) {
 function buildStopEnrichment(stop, metaFile) {
   if (!stop?.code || !metaFile?.stops) return null;
   const code = String(stop.code).trim();
-  const entries = metaFile.stops.filter(e => e.code && String(e.code).trim() === code);
+  const codeMatches = metaFile.stops.filter(e => e.code && String(e.code).trim() === code);
+  if (codeMatches.length === 0) return null;
+  const entries = entriesNearStop(stop, code, codeMatches);
   if (entries.length === 0) return null;
 
   const update = {};
@@ -184,4 +226,4 @@ function resetMetaCacheForTests() {
   metaCache.clear();
 }
 
-module.exports = { buildStopEnrichment, enrichStopDoc, fetchStopsMeta, findAtlasStopByCode, resetMetaCacheForTests };
+module.exports = { MAX_ENRICH_DISTANCE_M, buildStopEnrichment, enrichStopDoc, fetchStopsMeta, findAtlasStopByCode, resetMetaCacheForTests };

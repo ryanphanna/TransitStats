@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { buildStopEnrichment } = require('./lib/atlas-enrich');
+const { buildStopEnrichment, MAX_ENRICH_DISTANCE_M } = require('./lib/atlas-enrich');
 
 const meta = (stops) => ({ generatedAt: 'x', stopCount: stops.length, stops });
 
@@ -55,6 +55,50 @@ test('buildStopEnrichment: returns null when nothing to add or no match', () => 
   assert.equal(buildStopEnrichment(full, meta([{ code: '1', id: '1', name: 'Official A', routes: ['510'], direction: 'Northbound' }])), null);
   assert.equal(buildStopEnrichment({ code: '404', name: 'B' }, meta([])), null);
   assert.equal(buildStopEnrichment({ name: 'no code' }, meta([])), null);
+});
+
+test('buildStopEnrichment distance guard: a near entry enriches', () => {
+  const result = buildStopEnrichment(
+    { code: '7349', name: 'Spadina / Dundas', lat: 43.6529, lng: -79.3999, aliases: [] },
+    meta([{ code: '7349', name: 'Spadina Ave at Dundas', lat: 43.6531, lon: -79.3999, routes: ['510'], direction: 'Northbound' }])
+  );
+  assert.deepEqual(result.stopUpdate.newRoutes, ['510']);
+  assert.equal(result.stopUpdate.direction, 'Northbound');
+});
+
+test('buildStopEnrichment distance guard: a far entry is skipped with one warning', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const result = buildStopEnrichment(
+    { code: '7349', name: 'Mine', lat: 43.6529, lng: -79.3999, aliases: [] },
+    meta([{ code: '7349', name: 'Far Away Stop', lat: 43.7529, lon: -79.3999, routes: ['510'], direction: 'Northbound' }])
+  );
+  assert.equal(result, null);
+  assert.equal(warn.mock.callCount(), 1);
+  const msg = warn.mock.calls[0].arguments[0];
+  assert.ok(msg.includes('7349') && /\d+ m away/.test(msg));
+  assert.ok(MAX_ENRICH_DISTANCE_M > 0);
+});
+
+test('buildStopEnrichment distance guard: a doc without coordinates behaves as before', () => {
+  const result = buildStopEnrichment(
+    { code: '7349', name: 'Mine', aliases: [] },
+    meta([{ code: '7349', name: 'Far Away Stop', lat: 43.7529, lon: -79.3999, routes: ['510'], direction: 'Northbound' }])
+  );
+  assert.deepEqual(result.stopUpdate.newRoutes, ['510']);
+});
+
+test('buildStopEnrichment distance guard: paired platforms near the doc both count, a far namesake does not', () => {
+  const result = buildStopEnrichment(
+    { code: '99', name: 'X', lat: 43.65, lng: -79.4, aliases: [] },
+    meta([
+      { code: '99', name: 'X St North Side', lat: 43.6501, lon: -79.4, routes: ['510'], direction: 'Northbound' },
+      { code: '99', name: 'X St South Side', lat: 43.6499, lon: -79.4, routes: ['310'], direction: 'Southbound' },
+      { code: '99', name: 'Elsewhere', lat: 43.75, lon: -79.4, routes: ['999'], direction: 'Northbound' },
+    ])
+  );
+  assert.equal(result.stopUpdate.direction, undefined);
+  assert.deepEqual(result.stopUpdate.newRoutes, ['510', '310']);
+  assert.deepEqual(result.stopUpdate.newAliases, ['X St North Side', 'X St South Side']);
 });
 
 test('findAtlasStopByCode: rejects an unsafe slug before building a URL, and caches errors only briefly', async () => {

@@ -21,6 +21,7 @@ jobs:
       - run: cd functions && npm install
       - run: npm test
       - run: cd functions && npm test
+      - run: npm run test:supplements
 
   rules:
     runs-on: ubuntu-latest
