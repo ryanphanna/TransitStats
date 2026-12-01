@@ -439,12 +439,13 @@
         ]
       },
       {
-        "code": "2295",
-        "name": "Bloor St West at High Park Ave",
-        "lat": 43.653658,
-        "lng": -79.465101,
+        "code": "13773",
+        "name": "High Park Station - Eastbound Platform",
+        "lat": 43.653849,
+        "lng": -79.466991,
         "aliases": [
-          "High Park"
+          "High Park",
+          "High Park Station"
         ]
       },
       {
