@@ -47,12 +47,8 @@ console.log(`Validated ${totalStops} normalized stop supplements.`);
 const ATLAS_TTC_META_URL = 'https://data.transitatlas.fyi/atlas/ttc-stops-meta.json';
 const MAX_ATLAS_DISTANCE_M = 150;
 
-// Known offenders still waiting on Ryan's call (PLA-159). Remove an entry once it is fixed.
-const ATLAS_CHECK_ALLOWLIST = new Map([
-    ['4913', 'Hamilton stop (Jane / Norwood) filed under TTC, awaiting Ryan'],
-    ['2714', 'York/Hamilton stop (Main / Kenilworth) filed under TTC, awaiting Ryan'],
-    ['1434', 'Lime Ridge Terminal (Hamilton) filed under TTC, awaiting Ryan'],
-]);
+// Known offenders still waiting on a decision. Remove an entry once it is fixed.
+const ATLAS_CHECK_ALLOWLIST = new Map([]);
 
 function distanceMeters(lat1, lng1, lat2, lng2) {
     const rad = Math.PI / 180;

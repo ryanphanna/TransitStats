@@ -136,6 +136,15 @@
         "aliases": [
           "Vmc"
         ]
+      },
+      {
+        "code": "4913",
+        "name": "JANE ST / NORWOOD AV",
+        "lat": 43.843215,
+        "lng": -79.53543,
+        "aliases": [
+          "Jane / Norwood"
+        ]
       }
     ],
     "MiWay": [
@@ -651,27 +660,6 @@
         ]
       },
       {
-        "code": "02730",
-        "name": "Confederation GO Bus",
-        "lat": 43.2425830614163,
-        "lng": -79.7599571072281,
-        "aliases": [
-          "Confederation"
-        ],
-        "sourceAgency": "GO Transit"
-      },
-      {
-        "code": "OA",
-        "name": "Oakville GO",
-        "lat": 43.455594,
-        "lng": -79.682242,
-        "aliases": [
-          "Oakville",
-          "Oakville Go"
-        ],
-        "sourceAgency": "GO Transit"
-      },
-      {
         "code": "5337",
         "name": "Lawrence Ave West at Bathurst St",
         "lat": 43.719036,
@@ -682,16 +670,6 @@
         "sourceAgency": "TTC"
       },
       {
-        "code": "4913",
-        "name": "JANE ST / NORWOOD AV",
-        "lat": 43.843215,
-        "lng": -79.53543,
-        "aliases": [
-          "Jane / Norwood"
-        ],
-        "sourceAgency": "YRT"
-      },
-      {
         "code": "14494",
         "name": "550 Bayview Ave - Evergreen Brick Works",
         "lat": 43.683841,
@@ -700,16 +678,6 @@
           "Brickworks"
         ],
         "sourceAgency": "TTC"
-      },
-      {
-        "code": "2714",
-        "name": "MAIN at KENILWORTH",
-        "lat": 43.240438,
-        "lng": -79.81013,
-        "aliases": [
-          "Main / Kenilworth"
-        ],
-        "sourceAgency": "HSR"
       },
       {
         "code": "11986",
@@ -857,37 +825,6 @@
         "name": "Queen St East at Wineva Ave",
         "lat": 43.671104,
         "lng": -79.295327
-      },
-      {
-        "code": "BU",
-        "name": "Burlington GO",
-        "lat": 43.341265,
-        "lng": -79.809141,
-        "aliases": [
-          "Burlington"
-        ],
-        "sourceAgency": "GO Transit"
-      },
-      {
-        "code": "EX",
-        "name": "Exhibition GO",
-        "lat": 43.635549,
-        "lng": -79.418927,
-        "aliases": [
-          "Exhibition"
-        ],
-        "sourceAgency": "GO Transit"
-      },
-      {
-        "code": "1434",
-        "name": "LIME RIDGE TERMINAL PLATFORM 2",
-        "lat": 43.218096,
-        "lng": -79.863219,
-        "aliases": [
-          "Lime Ridge Terminal",
-          "Lime Ridge"
-        ],
-        "sourceAgency": "HSR"
       }
     ],
     "LA Metro": [
@@ -1711,16 +1648,6 @@
           "Lime Ridge Terminal",
           "Lime Ridge"
         ]
-      },
-      {
-        "code": "EX",
-        "name": "Exhibition GO",
-        "lat": 43.635549,
-        "lng": -79.418927,
-        "aliases": [
-          "Exhibition"
-        ],
-        "sourceAgency": "GO Transit"
       }
     ],
     "Niagara Region Transit": [
@@ -2024,6 +1951,43 @@
         "lng": -79.586881,
         "aliases": [
           "Port Credit"
+        ]
+      },
+      {
+        "code": "102730",
+        "name": "Confederation GO Bus",
+        "lat": 43.2425830614163,
+        "lng": -79.7599571072281,
+        "aliases": [
+          "Confederation"
+        ]
+      },
+      {
+        "code": "OA",
+        "name": "Oakville GO",
+        "lat": 43.455594,
+        "lng": -79.682242,
+        "aliases": [
+          "Oakville",
+          "Oakville Go"
+        ]
+      },
+      {
+        "code": "BU",
+        "name": "Burlington GO",
+        "lat": 43.341265,
+        "lng": -79.809141,
+        "aliases": [
+          "Burlington"
+        ]
+      },
+      {
+        "code": "EX",
+        "name": "Exhibition GO",
+        "lat": 43.635549,
+        "lng": -79.418927,
+        "aliases": [
+          "Exhibition"
         ]
       }
     ]
