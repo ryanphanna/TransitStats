@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
+- **The import page is now a general "import your trips" page.** PRESTO works as before, and you can tell us which other card or transit system you want supported.
 - **Stop details can no longer be copied from a far-away stop that shares a number.** New stops only take routes and direction from a transit-data entry within about 150 m, so a wrong stop code can't give a stop another stop's routes.
 - **Profile pages open in a second or two instead of up to 12.** Your totals and map are saved ahead and updated when your trips change, instead of being recounted from every trip on each visit.
 - **The Primary agency setting is gone**; texted trips use the agency you ride most lately, as they already did by default.

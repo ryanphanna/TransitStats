@@ -1,6 +1,7 @@
 import { auth } from '../firebase.js';
 import { Auth } from '../auth.js';
 import { initPrestoImporter } from '../presto-importer.js';
+import { initImportRequest } from '../import-request.js';
 import { normalizePhone } from '../phone-fields.js';
 import { getPhoneCooldownSeconds, persistPhoneCooldown, clearPhoneCooldown } from '../shared/phone-cooldown.js';
 import { refreshIcons } from '../shared/icons.js';
@@ -146,6 +147,7 @@ async function handleSignedInUser(user) {
     document.getElementById('view-auth')?.classList.add('is-importing');
     showStep('active');
     initPrestoImporter({ user });
+    initImportRequest({ user });
 }
 
 async function init() {

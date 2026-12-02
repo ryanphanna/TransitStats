@@ -101,6 +101,21 @@ service cloud.firestore {
       allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
     }
 
+    // "Support my card or system" requests from the /import page. Invited
+    // users can only add their own, with a short text and the server time;
+    // nobody reads, changes or deletes them from the client (admins use the
+    // console).
+    match /importRequests/{requestId} {
+      allow create: if isInvited()
+                    && request.resource.data.keys().hasOnly(['userId', 'text', 'createdAt'])
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.text is string
+                    && request.resource.data.text.size() > 0
+                    && request.resource.data.text.size() <= 500
+                    && request.resource.data.createdAt == request.time;
+      allow read, update, delete: if false;
+    }
+
     // PRESTO pilot activity stays separate from canonical trip history.
     match /prestoTransactions/{transactionId} {
       allow read: if request.auth != null && resource.data.userId == request.auth.uid;

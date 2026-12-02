@@ -6,7 +6,7 @@ import {
     assertSucceeds,
     initializeTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { deleteDoc, doc, getDoc, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
+import { deleteDoc, doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { getDocs, collection, query, where } from 'firebase/firestore';
 
 const PROJECT_ID = 'transit-stats-rules-test';
@@ -803,5 +803,49 @@ describe('firestore.rules: name-change history and displayName length', () => {
         await seed();
         const db = authedDb('user_1', 'user@example.com');
         await assertSucceeds(updateDoc(doc(db, 'profiles/user_1'), { isPublic: true }));
+    });
+
+    // importRequests: "support my card or system" requests from /import.
+    const importRequest = (over = {}) => ({ userId: 'user_1', text: 'Compass card', createdAt: serverTimestamp(), ...over });
+
+    test('an invited user can create their own import request', async () => {
+        await invite('user@example.com');
+        await assertSucceeds(setDoc(doc(authedDb('user_1', 'user@example.com'), 'importRequests/r1'), importRequest()));
+    });
+
+    test('a signed-in user who is not invited cannot create an import request', async () => {
+        await assertFails(setDoc(doc(authedDb('user_1', 'user@example.com'), 'importRequests/r1'), importRequest()));
+    });
+
+    test('signed-out visitors cannot create an import request', async () => {
+        const db = testEnv.unauthenticatedContext().firestore();
+        await assertFails(setDoc(doc(db, 'importRequests/r1'), importRequest()));
+    });
+
+    test('an import request must be yours, short, non-empty, server-timed and have only its three fields', async () => {
+        await invite('user@example.com');
+        const db = authedDb('user_1', 'user@example.com');
+        await assertFails(setDoc(doc(db, 'importRequests/r1'), importRequest({ userId: 'someone_else' })));
+        await assertFails(setDoc(doc(db, 'importRequests/r2'), importRequest({ text: '' })));
+        await assertFails(setDoc(doc(db, 'importRequests/r3'), importRequest({ text: 'x'.repeat(501) })));
+        await assertFails(setDoc(doc(db, 'importRequests/r4'), importRequest({ text: 42 })));
+        await assertFails(setDoc(doc(db, 'importRequests/r5'), importRequest({ createdAt: new Date('2020-01-01') })));
+        await assertFails(setDoc(doc(db, 'importRequests/r6'), importRequest({ extra: true })));
+        await assertSucceeds(setDoc(doc(db, 'importRequests/r7'), importRequest({ text: 'x'.repeat(500) })));
+    });
+
+    test('no client can read, update or delete an import request, even the author or an admin', async () => {
+        await invite('user@example.com');
+        await invite('admin@example.com', { isAdmin: true });
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            await setDoc(doc(context.firestore(), 'importRequests/r1'), { userId: 'user_1', text: 'Compass card' });
+        });
+        const owner = authedDb('user_1', 'user@example.com');
+        const admin = authedDb('admin_user', 'admin@example.com');
+        await assertFails(getDoc(doc(owner, 'importRequests/r1')));
+        await assertFails(getDoc(doc(admin, 'importRequests/r1')));
+        await assertFails(updateDoc(doc(owner, 'importRequests/r1'), { text: 'Other' }));
+        await assertFails(deleteDoc(doc(owner, 'importRequests/r1')));
+        await assertFails(deleteDoc(doc(admin, 'importRequests/r1')));
     });
 });

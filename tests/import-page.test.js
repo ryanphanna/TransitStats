@@ -17,6 +17,7 @@ vi.mock('../js/shared/turnstile.js', () => ({
     createTurnstileClient: () => ({ getToken, load: async () => {} }),
 }));
 vi.mock('../js/presto-importer.js', () => ({ initPrestoImporter: vi.fn() }));
+vi.mock('../js/import-request.js', () => ({ initImportRequest: vi.fn() }));
 
 const IDS = [
     'import-email-step', 'import-phone-step', 'import-code-step', 'import-check-email-step',

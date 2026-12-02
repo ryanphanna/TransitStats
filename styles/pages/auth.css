@@ -167,3 +167,6 @@
   @keyframes authStationPulse { 0%, 100% { transform: scale(0.88); opacity: 0.75; } 50% { transform: scale(1.18); opacity: 1; } }
   @keyframes authMapDrift { to { transform: rotate(-2deg) translate(1.5%, -1%); } }
 }
+
+.import-request { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--border); }
+.import-request .btn { margin-top: 10px; }
