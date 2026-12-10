@@ -51,6 +51,12 @@
   --pill-font-weight: 800;
   --control-shadow: 0 8px 22px rgb(16 42 42 / 8%);
 
+  /* Frosted pill chrome shared by the dashboard's floating controls */
+  --glass-bg: rgb(255 255 255 / 88%);
+  --glass-border: rgb(220 231 227 / 92%);
+  --glass-border-light: rgb(255 255 255 / 88%);
+  --glass-blur: blur(14px);
+
   /* Strict Layering Control */
   --z-bg: 0;
   --z-map: 1;
