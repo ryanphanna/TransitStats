@@ -33,7 +33,7 @@
   "dependencies": {
     "firebase-admin": "^14.5.1",
     "lucide": "1.88.0",
-    "playwright": "^1.65.0"
+    "playwright": "^1.65.2"
   },
   "overrides": {
     "undici": "^7.30.0",
