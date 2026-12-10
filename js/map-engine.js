@@ -35,6 +35,28 @@ function getMapMarkerLabel(trip = {}, side = 'boarding', resolution = null) {
  * TransitStats V2 Map Engine
  * Handles Leaflet integration and geospatial visualization of trip data.
  */
+const LAST_VIEW_KEY = 'transitstats-map-last-view';
+
+function readLastMapView() {
+    try {
+        const view = JSON.parse(localStorage.getItem(LAST_VIEW_KEY) || 'null');
+        const [lat, lng] = view?.center || [];
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(view.zoom)) return null;
+        return { center: [lat, lng], zoom: view.zoom };
+    } catch {
+        return null;
+    }
+}
+
+function saveLastMapView(map) {
+    try {
+        const { lat, lng } = map.getCenter();
+        localStorage.setItem(LAST_VIEW_KEY, JSON.stringify({ center: [lat, lng], zoom: map.getZoom() }));
+    } catch {
+        // Storage can be unavailable (private mode); the map just opens on the overview.
+    }
+}
+
 export const MapEngine = {
     map: null,
     trips: [],
@@ -89,7 +111,10 @@ export const MapEngine = {
 
         console.log("MapEngine: Initializing Leaflet map instance...");
 
-        const center = initialCenter || DEFAULT_MAP_CENTER;
+        // Reopen where the map last settled on the rider's trips, so coming
+        // back to the dashboard doesn't flash a zoomed-out region first.
+        const lastView = deferInitialView && !initialCenter ? readLastMapView() : null;
+        const center = initialCenter || lastView?.center || DEFAULT_MAP_CENTER;
 
         try {
             const isDark = document.body.classList.contains('dark')
@@ -100,7 +125,7 @@ export const MapEngine = {
             const surface = createMapSurface({
                 containerId: 'main-map',
                 center,
-                zoom: deferInitialView ? DEFAULT_MAP_OVERVIEW_ZOOM : 13,
+                zoom: lastView?.zoom ?? (deferInitialView ? DEFAULT_MAP_OVERVIEW_ZOOM : 13),
                 tileTheme,
             });
             this.map = surface.map;
@@ -531,7 +556,10 @@ export const MapEngine = {
         if (this._isFirstLoad && !this._deferInitialView && !this.autoFitSuspended) {
             try {
                 const fitOptions = getAtlasMapFitOptions();
-                if (fitMapToDensePoints(this.map, points, fitOptions)) this._isFirstLoad = false;
+                if (fitMapToDensePoints(this.map, points, fitOptions)) {
+                    this._isFirstLoad = false;
+                    saveLastMapView(this.map);
+                }
             } catch (err) {
                 console.warn("MapEngine: Fit bounds failed", err);
             }

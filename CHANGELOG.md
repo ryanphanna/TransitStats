@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
+- **Going back to the dashboard opens the map where your trips are**, instead of flashing a zoomed-out view of the region first.
 - **Your name's "'s" on the dashboard and profile card is now as bold as the name.**
 - **Refreshing the dashboard no longer flashes "No rides yet — import your PRESTO history" and zeros** while your trips load; the card keeps its loading look until they arrive.
 - **The map's route and trip counts now sit inside the Stops / Trips / Routes switch**, in the selected button, instead of in a separate pill above it. The zoom buttons stand upright, plus on top.

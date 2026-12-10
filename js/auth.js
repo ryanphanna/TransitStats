@@ -403,6 +403,8 @@ export const Auth = {
                 new Promise(resolve => setTimeout(resolve, SIGN_OUT_SYNC_WAIT_MS)),
             ]);
             await this.clearSharedSession();
+            // The map's remembered view points at this rider's area.
+            try { localStorage.removeItem('transitstats-map-last-view'); } catch { /* storage unavailable */ }
             return await auth.signOut();
         } finally {
             this._signingOut = false;
