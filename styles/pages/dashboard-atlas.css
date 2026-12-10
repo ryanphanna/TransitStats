@@ -310,11 +310,6 @@ body.dark .dashboard-map-wash {
   line-height: 0.98;
 }
 
-.atlas-title-tail {
-  color: var(--text-primary);
-  font-weight: 500;
-}
-
 .atlas-title-product {
   display: block;
   color: var(--text-secondary);

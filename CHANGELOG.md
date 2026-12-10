@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
+- **Your name's "'s" on the dashboard and profile card is now as bold as the name.**
 - **Refreshing the dashboard no longer flashes "No rides yet — import your PRESTO history" and zeros** while your trips load; the card keeps its loading look until they arrive.
 - **The map's route and trip counts now sit inside the Stops / Trips / Routes switch**, in the selected button, instead of in a separate pill above it. The zoom buttons stand upright, plus on top.
 - **Transit Wrapped: your year of rides on an annual pass you can share**, at /wrapped (admins only for now). It prints like Recap's transfer, with the year's rides, hours, top routes and a bar for each month.
