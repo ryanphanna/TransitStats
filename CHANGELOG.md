@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
+- **Transit Wrapped: your year of rides on an annual pass you can share**, at /wrapped (admins only for now). It prints like Recap's transfer, with the year's rides, hours, top routes and a bar for each month.
 - **The import page is now a general "import your trips" page.** PRESTO works as before, and you can tell us which other card or transit system you want supported.
 - **Stop details can no longer be copied from a far-away stop that shares a number.** New stops only take routes and direction from a transit-data entry within about 150 m, so a wrong stop code can't give a stop another stop's routes.
 - **Profile pages open in a second or two instead of up to 12.** Your totals and map are saved ahead and updated when your trips change, instead of being recounted from every trip on each visit.

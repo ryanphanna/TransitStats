@@ -174,6 +174,57 @@ export const Stats = {
         };
     },
 
+    /** The year Transit Wrapped shows: this year from December on, otherwise last year. */
+    wrappedYear(now = new Date()) {
+        return now.getMonth() === 11 ? now.getFullYear() : now.getFullYear() - 1;
+    },
+
+    /**
+     * Calendar-year Transit Wrapped summary for the annual-pass card.
+     * `now` sets how far a year still in progress is counted (its stamp date).
+     */
+    computeYearWrapped(trips, year, now = new Date()) {
+        const y = Number(year);
+        const yearTrips = Number.isInteger(y)
+            ? (trips || []).filter(trip => tripLocalDay(trip)?.year === y)
+            : [];
+        const metrics = this.computeMetrics(yearTrips);
+        const streaks = this.calculateStreaks(yearTrips);
+        const period = this.computeTripPeriodCounts(yearTrips);
+        const monthCounts = Array(12).fill(0);
+        yearTrips.forEach(trip => {
+            monthCounts[Number(tripLocalDay(trip).month.slice(5)) - 1]++;
+        });
+        const busiestCount = Math.max(...monthCounts);
+        const busiestIndex = monthCounts.indexOf(busiestCount);
+        // A finished year is stamped Dec 31; one still running is stamped today.
+        const done = now.getFullYear() > y;
+        const through = done ? new Date(y, 11, 31) : now;
+
+        return {
+            kind: 'year',
+            year: y,
+            label: String(y),
+            trips: metrics.trips,
+            hours: metrics.hours,
+            routes: metrics.routes,
+            stops: metrics.stops,
+            daysRidden: period.daysRidden,
+            monthCounts,
+            topRoute: metrics.topRoutes[0] || null,
+            topRoutes: metrics.topRoutes,
+            favoriteStop: metrics.topStops[0] || null,
+            bestStreak: streaks.best,
+            busiestMonth: busiestCount > 0 ? {
+                monthIndex: busiestIndex,
+                label: new Date(y, busiestIndex, 1).toLocaleString('en-US', { month: 'long' }),
+                count: busiestCount,
+            } : null,
+            throughMonthIndex: through.getMonth(),
+            throughDay: through.getDate(),
+        };
+    },
+
     calculateStreaks(trips) {
         const streaks = ridingStreaks(trips);
         return { current: streaks.current, best: streaks.longest };

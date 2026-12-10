@@ -59,13 +59,15 @@ export function seeded(seed) {
 }
 
 export function seedFor(wrapped) {
-    return ((wrapped?.year || 0) * 100 + (wrapped?.monthIndex || 0)) * 7919
+    // A year card uses slot 12, so it never shares January's barcode.
+    const slot = wrapped?.kind === 'year' ? 12 : (wrapped?.monthIndex || 0);
+    return ((wrapped?.year || 0) * 100 + slot) * 7919
         + (wrapped?.trips || 0) * 131 + Math.round((wrapped?.hours || 0) * 10);
 }
 
 export function serialFor(wrapped) {
     const rand = seeded(seedFor(wrapped));
     const block = () => String(Math.floor(rand() * 10000)).padStart(4, '0');
-    const mm = String((wrapped?.monthIndex || 0) + 1).padStart(2, '0');
+    const mm = wrapped?.kind === 'year' ? 'AP' : String((wrapped?.monthIndex || 0) + 1).padStart(2, '0');
     return `${mm}${String(wrapped?.year || 0).slice(-2)}-${block()}-${block()}`;
 }

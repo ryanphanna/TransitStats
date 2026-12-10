@@ -1,4 +1,5 @@
 // Concept A: a printed monthly transfer ticket with a perforated stub and a punched day grid.
+// A year summary (kind 'year') prints as an annual pass with a 12-month bar strip instead.
 import {
     roundRect, formatCount, plural, fitFont, ellipsize, shortMonth, monthName, seeded, seedFor, serialFor,
 } from './util.js';
@@ -104,57 +105,8 @@ export function drawTicket(ctx, { displayName = 'Traveler', wrapped, anim = null
     ctx.fillStyle = INK;
     ctx.fillRect(px, ty + 112, pw, 8);
 
-    // Month
-    ctx.textAlign = 'left';
-    ctx.fillStyle = INK;
-    const month = monthName(w) || 'This month';
-    fitFont(ctx, month, { weight: 900, size: 190, min: 90, family: DISPLAY, maxWidth: pw });
-    ctx.fillText(month, px - 6, ty + 290);
-
-    ctx.fillStyle = FADED;
-    ctx.font = `400 32px ${MONO}`;
-    const last = w.daysInMonth || 30;
-    ctx.fillText(`valid ${shortMonth(w.monthIndex)} 1 to ${shortMonth(w.monthIndex)} ${last}, ${w.year}`, px, ty + 384);
-    // A transfer expires: this card is only on offer through the end of the next month.
-    const expiry = new Date(w.year, w.monthIndex + 2, 0);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = STAMP;
-    ctx.fillText(`expires ${shortMonth(expiry.getMonth())} ${expiry.getDate()}`, px + pw, ty + 384);
-    ctx.textAlign = 'left';
-
-    // Punch grid: one ring per day, punched where a ride happened
-    const cols = 16;
-    const cell = Math.floor(pw / cols);
-    const gridY = ty + 416;
-    const counts = w.dayCounts || [];
-    let punchOrder = 0;
-    for (let i = 0; i < last; i++) {
-        const cx = px + (i % cols) * cell + cell / 2;
-        const cy = gridY + Math.floor(i / cols) * 72 + 30;
-        ctx.lineWidth = 2.5;
-        ctx.strokeStyle = 'rgba(23, 32, 46, 0.22)';
-        ctx.beginPath();
-        ctx.arc(cx, cy, 20, 0, Math.PI * 2);
-        ctx.stroke();
-        if ((counts[i] || 0) > 0) {
-            const local = anim ? anim.punches - punchOrder : 1;
-            punchOrder++;
-            if (local > 0) {
-                const scale = local >= 1 ? 1 : Math.max(0.2, easeOutBack(local));
-                ctx.fillStyle = FIELD;
-                ctx.beginPath();
-                ctx.arc(cx, cy, 20 * scale, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.strokeStyle = INK;
-                ctx.lineWidth = 2.5;
-                ctx.stroke();
-            }
-        }
-    }
-    ctx.textAlign = 'left';
-    ctx.fillStyle = FADED;
-    ctx.font = `400 26px ${MONO}`;
-    ctx.fillText(`${formatCount(w.daysRidden ?? 0)} ${plural(w.daysRidden, 'day', 'days')} punched`, px, gridY + 160);
+    if (w.kind === 'year') drawYearStub(ctx, { px, pw, ty, w, anim });
+    else drawMonthStub(ctx, { px, pw, ty, w, anim });
 
     if (!w.trips) {
         drawEmptyBody(ctx, { px, pw, perfY, ty, th, w, W });
@@ -175,7 +127,9 @@ export function drawTicket(ctx, { displayName = 'Traveler', wrapped, anim = null
     if (stampT > 0) {
         const settle = stampT < 0.6 ? 1.7 - 0.78 * (stampT / 0.6) : 0.92 + 0.08 * ((stampT - 0.6) / 0.4);
         // Fare-validator imprint: double rule, machine name, "validated", month-end date.
-        const endDate = `${shortMonth(w.monthIndex)} ${last}`;
+        const endDate = w.kind === 'year'
+            ? `${shortMonth(w.throughMonthIndex)} ${w.throughDay}`
+            : `${shortMonth(w.monthIndex)} ${w.daysInMonth || 30}`;
         ctx.save();
         ctx.translate(px + pw - 170, y + 62);
         ctx.rotate(-0.16 - (1 - stampT) * 0.3);
@@ -204,7 +158,8 @@ export function drawTicket(ctx, { displayName = 'Traveler', wrapped, anim = null
     const rows = [['hours aboard', formatCount(w.hours ?? 0)]];
     if ((w.bestStreak ?? 0) > 1) rows.push(['longest streak', `${w.bestStreak} days`]);
     else if ((w.stops ?? 0) > 0) rows.push(['stops touched', formatCount(w.stops)]);
-    const showBusiest = w.busiestDay && w.busiestDay.count > 1;
+    const busiest = w.kind === 'year' ? w.busiestMonth : w.busiestDay;
+    const showBusiest = busiest && busiest.count > 1;
     const heights = [
         rows.length * 70,
         routes.length ? 44 + routes.length * 52 : 0,
@@ -255,7 +210,7 @@ export function drawTicket(ctx, { displayName = 'Traveler', wrapped, anim = null
     if (showBusiest) {
         ctx.fillStyle = FADED;
         ctx.font = `400 28px ${MONO}`;
-        ctx.fillText(`busiest day  ${w.busiestDay.label}, ${w.busiestDay.count} rides`, px, y + 20);
+        ctx.fillText(`${w.kind === 'year' ? 'busiest month' : 'busiest day'}  ${busiest.label}, ${busiest.count} rides`, px, y + 20);
     }
 
     // Barcode and footer
@@ -278,15 +233,19 @@ export function drawTicket(ctx, { displayName = 'Traveler', wrapped, anim = null
 function drawEmptyBody(ctx, { px, pw, perfY, ty, th, w, W }) {
     ctx.textAlign = 'left';
     ctx.fillStyle = INK;
-    fitFont(ctx, 'no transfer', { weight: 900, size: 170, min: 90, family: DISPLAY, maxWidth: pw });
-    ctx.fillText('no transfer', px - 6, perfY + 230);
+    const year = w.kind === 'year';
+    const headline = year ? 'no pass' : 'no transfer';
+    fitFont(ctx, headline, { weight: 900, size: 170, min: 90, family: DISPLAY, maxWidth: pw });
+    ctx.fillText(headline, px - 6, perfY + 230);
     ctx.fillText('issued', px - 6, perfY + 400);
 
     ctx.fillStyle = FADED;
     ctx.font = `400 34px ${MONO}`;
-    ctx.fillText(`no rides were logged in ${monthName(w).toLowerCase()}.`, px, perfY + 500);
-    ctx.fillText('ride this month and your next', px, perfY + 590);
-    ctx.fillText('transfer prints on the 1st.', px, perfY + 636);
+    ctx.fillText(`no rides were logged in ${year ? w.year : monthName(w).toLowerCase()}.`, px, perfY + 500);
+    if (!year) {
+        ctx.fillText('ride this month and your next', px, perfY + 590);
+        ctx.fillText('transfer prints on the 1st.', px, perfY + 636);
+    }
 
     ctx.save();
     ctx.translate(px + pw - 130, perfY + 400);
@@ -306,4 +265,107 @@ function drawEmptyBody(ctx, { px, pw, perfY, ty, th, w, W }) {
     ctx.fillStyle = FADED;
     ctx.font = `400 26px ${MONO}`;
     ctx.fillText('transitstats.fyi', W / 2, ty + th - 60);
+}
+
+function drawMonthStub(ctx, { px, pw, ty, w, anim }) {
+    ctx.textAlign = 'left';
+    ctx.fillStyle = INK;
+    const month = monthName(w) || 'This month';
+    fitFont(ctx, month, { weight: 900, size: 190, min: 90, family: DISPLAY, maxWidth: pw });
+    ctx.fillText(month, px - 6, ty + 290);
+
+    ctx.fillStyle = FADED;
+    ctx.font = `400 32px ${MONO}`;
+    const last = w.daysInMonth || 30;
+    ctx.fillText(`valid ${shortMonth(w.monthIndex)} 1 to ${shortMonth(w.monthIndex)} ${last}, ${w.year}`, px, ty + 384);
+    // A transfer expires: this card is only on offer through the end of the next month.
+    const expiry = new Date(w.year, w.monthIndex + 2, 0);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = STAMP;
+    ctx.fillText(`expires ${shortMonth(expiry.getMonth())} ${expiry.getDate()}`, px + pw, ty + 384);
+    ctx.textAlign = 'left';
+
+    // Punch grid: one ring per day, punched where a ride happened
+    const cols = 16;
+    const cell = Math.floor(pw / cols);
+    const gridY = ty + 416;
+    const counts = w.dayCounts || [];
+    let punchOrder = 0;
+    for (let i = 0; i < last; i++) {
+        const cx = px + (i % cols) * cell + cell / 2;
+        const cy = gridY + Math.floor(i / cols) * 72 + 30;
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = 'rgba(23, 32, 46, 0.22)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+        ctx.stroke();
+        if ((counts[i] || 0) > 0) {
+            const local = anim ? anim.punches - punchOrder : 1;
+            punchOrder++;
+            if (local > 0) {
+                const scale = local >= 1 ? 1 : Math.max(0.2, easeOutBack(local));
+                ctx.fillStyle = FIELD;
+                ctx.beginPath();
+                ctx.arc(cx, cy, 20 * scale, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = INK;
+                ctx.lineWidth = 2.5;
+                ctx.stroke();
+            }
+        }
+    }
+    ctx.textAlign = 'left';
+    ctx.fillStyle = FADED;
+    ctx.font = `400 26px ${MONO}`;
+    ctx.fillText(`${formatCount(w.daysRidden ?? 0)} ${plural(w.daysRidden, 'day', 'days')} punched`, px, gridY + 160);
+}
+
+// Annual pass stub: the year, its validity line and one bar per month, scaled to the busiest month.
+function drawYearStub(ctx, { px, pw, ty, w, anim }) {
+    ctx.textAlign = 'left';
+    ctx.fillStyle = INK;
+    fitFont(ctx, w.label, { weight: 900, size: 190, min: 90, family: DISPLAY, maxWidth: pw });
+    ctx.fillText(w.label, px - 6, ty + 290);
+
+    ctx.fillStyle = FADED;
+    ctx.font = `400 32px ${MONO}`;
+    ctx.fillText(`valid jan 1 to dec 31, ${w.year}`, px, ty + 384);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = STAMP;
+    ctx.fillText('annual pass', px + pw, ty + 384);
+
+    const counts = w.monthCounts || [];
+    const max = Math.max(1, ...counts);
+    const cell = pw / 12;
+    const barW = cell - 18;
+    const base = ty + 505;
+    const maxH = 88;
+    let order = 0;
+    for (let i = 0; i < 12; i++) {
+        const x = px + i * cell + 9;
+        const count = counts[i] || 0;
+        ctx.fillStyle = 'rgba(23, 32, 46, 0.22)';
+        ctx.fillRect(x, base - 2.5, barW, 2.5);
+        if (count > 0) {
+            const local = anim ? anim.punches - order : 1;
+            order++;
+            if (local > 0) {
+                const grow = local >= 1 ? 1 : Math.max(0.05, easeOutBack(local));
+                const h = Math.max(10, (count / max) * maxH) * grow;
+                ctx.fillStyle = FIELD;
+                ctx.fillRect(x, base - h, barW, h);
+                ctx.strokeStyle = INK;
+                ctx.lineWidth = 2.5;
+                ctx.strokeRect(x, base - h, barW, h);
+            }
+        }
+        ctx.textAlign = 'center';
+        ctx.fillStyle = FADED;
+        ctx.font = `400 24px ${MONO}`;
+        ctx.fillText(shortMonth(i).charAt(0), x + barW / 2, base + 34);
+    }
+    ctx.textAlign = 'left';
+    ctx.fillStyle = FADED;
+    ctx.font = `400 26px ${MONO}`;
+    ctx.fillText(`${formatCount(w.daysRidden ?? 0)} ${plural(w.daysRidden, 'day', 'days')} ridden`, px, ty + 576);
 }

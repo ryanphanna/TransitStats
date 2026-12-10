@@ -1,4 +1,4 @@
-// Dev-only sample data for /recap?demo=1. Never imported in production builds.
+// Dev-only sample data for /recap?demo=1 and /wrapped?demo=1. Never imported in production builds.
 const add = (list, date, route, from, to, duration) =>
     list.push({ startTime: date, route, startStopName: from, endStopName: to, duration });
 
@@ -20,4 +20,16 @@ export function demoTrips() {
 
 export function demoPrestoRides() {
     return [1, 2, 3, 4, 5].map(i => ({ startTime: new Date(2026, 8, 10 + i, 7, 30), agency: 'GO' }));
+}
+
+// A full year for /wrapped?demo=1: the Recap sample plus a few rides in every other month.
+export function demoYearTrips() {
+    const trips = demoTrips();
+    [6, 4, 9, 12, 14, 10, 16, 0, 0, 18, 15, 7].forEach((count, month) => {
+        for (let i = 0; i < count; i++) {
+            add(trips, new Date(2026, month, 1 + (i * 2) % 27, 8 + (i % 10)), i % 3 ? '501' : '510',
+                'Spadina Ave at Dundas St W', 'Union Station', 22);
+        }
+    });
+    return trips;
 }

@@ -133,3 +133,39 @@ describe('Stats calendar-month Wrapped helpers', () => {
             .toEqual([12, 20]);
     });
 });
+
+describe('Stats.computeYearWrapped', () => {
+    const trips = [
+        { startTime: new Date(2026, 0, 5, 8), route: '501', startStopName: 'Spadina', endStopName: 'King', duration: 20 },
+        { startTime: new Date(2026, 2, 3, 8), route: '501', startStopName: 'Spadina', endStopName: 'King', duration: 20 },
+        { startTime: new Date(2026, 2, 4, 8), route: '504', startStopName: 'King', endStopName: 'Queen', duration: 10 },
+        { startTime: new Date(2025, 11, 31, 23), route: '2', duration: 30 },
+    ];
+
+    it('shows this year in December and last year before then', () => {
+        expect(Stats.wrappedYear(new Date(2026, 11, 10))).toBe(2026);
+        expect(Stats.wrappedYear(new Date(2027, 0, 2))).toBe(2026);
+        expect(Stats.wrappedYear(new Date(2026, 10, 30))).toBe(2025);
+    });
+
+    it('totals one calendar year with a ride count per month', () => {
+        const wrapped = Stats.computeYearWrapped(trips, 2026, new Date(2027, 0, 5));
+        expect(wrapped).toMatchObject({ kind: 'year', year: 2026, label: '2026', trips: 3, daysRidden: 3 });
+        expect(wrapped.monthCounts).toEqual([1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        expect(wrapped.topRoute).toEqual({ name: '501', count: 2 });
+        expect(wrapped.favoriteStop.name).toBe('King');
+        expect(wrapped.busiestMonth).toEqual({ monthIndex: 2, label: 'March', count: 2 });
+        expect(wrapped.hours).toBe(0.8);
+    });
+
+    it('stamps a finished year Dec 31 and a running year today', () => {
+        expect(Stats.computeYearWrapped(trips, 2026, new Date(2027, 1, 1))).toMatchObject({ throughMonthIndex: 11, throughDay: 31 });
+        expect(Stats.computeYearWrapped(trips, 2026, new Date(2026, 11, 10))).toMatchObject({ throughMonthIndex: 11, throughDay: 10 });
+    });
+
+    it('returns an empty summary for a year with no trips', () => {
+        const wrapped = Stats.computeYearWrapped(trips, 2024);
+        expect(wrapped).toMatchObject({ trips: 0, daysRidden: 0, topRoute: null, favoriteStop: null, busiestMonth: null });
+        expect(wrapped.monthCounts).toEqual(Array(12).fill(0));
+    });
+});

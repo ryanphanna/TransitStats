@@ -32,16 +32,6 @@
       "cleanUrls": true,
       "redirects": [
         {
-          "source": "/wrapped",
-          "destination": "/recap",
-          "type": 301
-        },
-        {
-          "source": "/wrapped.html",
-          "destination": "/recap",
-          "type": 301
-        },
-        {
           "source": "/route-heatmap",
           "destination": "/dashboard",
           "type": 301
@@ -168,6 +158,14 @@
         {
           "source": "/recap",
           "destination": "/recap.html"
+        },
+        {
+          "source": "/wrapped",
+          "destination": "/wrapped.html"
+        },
+        {
+          "source": "/wrapped/*",
+          "destination": "/wrapped.html"
         },
         {
           "source": "**",

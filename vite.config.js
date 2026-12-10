@@ -40,6 +40,7 @@ export default defineConfig(({ mode, command }) => {
                     privacy: './privacy.html',
                     import: './import.html',
                     recap: './recap.html',
+                    wrapped: './wrapped.html',
                 },
                 output: {
                     // Name the shared vendor chunk after what it is (Rollup otherwise borrows a module's name).
@@ -81,11 +82,10 @@ export default defineConfig(({ mode, command }) => {
                 const atlasCache = new Map();
                 server.middlewares.use((req, res, next) => {
                     const url = req.url.split('?')[0];
-                    if (url === '/wrapped' || url === '/wrapped.html') {
-                        res.statusCode = 301;
-                        res.setHeader('Location', '/recap' + (req.url.includes('?') ? '?' + req.url.split('?')[1] : ''));
-                        res.end();
-                        return;
+                    // /wrapped/2025 is the Wrapped page for that year.
+                    if (/^\/wrapped\/\d{4}\/?$/.test(url)) {
+                        req.url = '/wrapped.html' + (req.url.includes('?') ? '?' + req.url.split('?')[1] : '');
+                        return next();
                     }
                     if (url === '/route-heatmap' || url === '/route-heatmap.html') {
                         res.statusCode = 301;
@@ -93,7 +93,7 @@ export default defineConfig(({ mode, command }) => {
                         res.end();
                         return;
                     }
-                    const targets = ['/dashboard', '/public', '/terms', '/privacy', '/import', '/recap'];
+                    const targets = ['/dashboard', '/public', '/terms', '/privacy', '/import', '/recap', '/wrapped'];
                     const isUserProfilePath = url === '/user' || url.startsWith('/user/');
                     if (targets.includes(url)) {
                         req.url = url + '.html' + (req.url.includes('?') ? '?' + req.url.split('?')[1] : '');
