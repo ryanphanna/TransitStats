@@ -13,10 +13,9 @@ function targetYear() {
 initTicketPage({
     id: 'wrapped',
     name: 'Transit Wrapped',
-    printLabel: 'Print pass',
+    title: wrapped => `Your ${wrapped.year}`,
     compute: trips => Stats.computeYearWrapped(trips, targetYear()),
     punchCount: wrapped => wrapped.monthCounts.filter(count => count > 0).length,
-    emptyStatus: wrapped => `No pass issued for ${wrapped.year}.`,
     fileStem: wrapped => `transitstats-wrapped-${wrapped.year}`,
     shareTitle: wrapped => `Transit Wrapped ${wrapped.year}`,
     shareText: wrapped => `My ${wrapped.year} on TransitStats — ${wrapped.trips} trips.`,

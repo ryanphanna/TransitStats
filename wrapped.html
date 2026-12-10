@@ -38,38 +38,28 @@
     <link rel="stylesheet" href="/styles/main.css">
     <link rel="stylesheet" href="/styles/pages/recap.css">
 </head>
-<body class="wrapped-surface">
-    <main id="app-root">
-        <section class="wrapped-view" aria-labelledby="wrapped-title">
-            <div class="wrapped-panel">
-                <div class="wrapped-panel-top">
-                    <h1 id="wrapped-title">Transit Wrapped</h1>
-                    <p class="wrapped-lede">Your year of rides on an annual pass you can share.</p>
-                </div>
-
-                <div class="wrapped-perf" aria-hidden="true"></div>
-                <div class="wrapped-panel-bottom">
-                    <p id="wrapped-status" class="wrapped-status">Checking your sign-in…</p>
-
-                    <div id="wrapped-actions" class="wrapped-actions" data-state="none">
-                        <button id="wrapped-print" class="wrapped-btn wrapped-btn-primary wrapped-print" type="button" disabled>Print pass</button>
-                        <button id="wrapped-download" class="wrapped-btn wrapped-btn-primary wrapped-download" type="button" tabindex="-1">Download PNG</button>
-                        <button id="wrapped-share" class="wrapped-btn wrapped-btn-secondary wrapped-share" type="button" tabindex="-1">Share</button>
-                    </div>
-                    <button id="wrapped-reprint" class="wrapped-reprint" type="button">Print again</button>
-                </div>
-            </div>
-
-            <div id="wrapped-stage" class="wrapped-stage" hidden>
-                <div class="wrapped-printer">
-                    <div class="wrapped-housing" aria-hidden="true"><span class="wrapped-slot"></span><span class="wrapped-light"></span></div>
-                    <div class="wrapped-feed">
-                        <canvas id="wrapped-preview" class="wrapped-preview" width="470" height="870" aria-label="Transit Wrapped pass preview"></canvas>
-                    </div>
-                </div>
-            </div>
-        </section>
+<body class="ticket-screen ticket-phone-only">
+    <main id="app-root" class="ticket-main">
+        <header class="ticket-bar">
+            <a class="ticket-back" href="/dashboard" aria-label="Back to dashboard">
+                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+            <h1 id="wrapped-title"></h1>
+        </header>
+        <div class="ticket-stage">
+            <canvas id="wrapped-preview" class="ticket-preview" width="470" height="870" aria-label="Transit Wrapped pass" hidden></canvas>
+            <p id="wrapped-status" class="ticket-status" role="status">Checking your sign-in…</p>
+        </div>
+        <div class="ticket-actions">
+            <button id="wrapped-download" class="ticket-btn ticket-btn-save" type="button" disabled>Save image</button>
+            <button id="wrapped-share" class="ticket-btn ticket-btn-share" type="button" disabled>Share</button>
+        </div>
     </main>
+    <section class="ticket-desktop" aria-labelledby="ticket-desktop-title">
+        <h1 id="ticket-desktop-title">Your Wrapped is on your phone</h1>
+        <p>Open transitstats.fyi/wrapped on your phone to see and share it.</p>
+        <a href="/dashboard">Back to dashboard</a>
+    </section>
     <script type="module" src="/js/pages/wrapped.js"></script>
 </body>
 </html>

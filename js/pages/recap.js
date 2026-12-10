@@ -10,25 +10,15 @@ function targetMonth(demo) {
     return Stats.previousMonth();
 }
 
-// "Download by Oct 31": the last day of this month, when the card switches to the next month.
-function showDeadline() {
-    const el = document.getElementById('wrapped-deadline');
-    if (!el) return;
-    const end = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0);
-    el.textContent = `Download by ${end.toLocaleString('en-US', { month: 'short' })} ${end.getDate()}.`;
-}
-
 initTicketPage({
     id: 'recap',
     name: 'Recap',
-    printLabel: 'Print transfer',
+    title: wrapped => `${Stats.formatMonthLabel(wrapped.year, wrapped.monthIndex, { style: 'long' }).replace(/\s\d{4}$/, '')} recap`,
     compute(trips, demo) {
         const month = targetMonth(demo);
         return Stats.computeWrapped(trips, month.year, month.monthIndex);
     },
     punchCount: wrapped => wrapped.dayCounts.filter(count => count > 0).length,
-    onRefresh: showDeadline,
-    emptyStatus: wrapped => `No transfer issued for ${Stats.formatMonthLabel(wrapped.year, wrapped.monthIndex, { style: 'long' }).replace(/\s\d{4}$/, '')}.`,
     fileStem(wrapped) {
         const month = String(wrapped.monthIndex + 1).padStart(2, '0');
         return `transitstats-recap-${wrapped.year}-${month}`;

@@ -1,5 +1,4 @@
 import { requireAuth, leaveIfNotAdmin } from '../shared/auth-guard.js';
-import { initHeader } from '../shared/header.js';
 import { Trips } from '../trips.js';
 import { TripController } from '../trips/TripController.js';
 import { Profile } from '../profile.js';
@@ -9,47 +8,28 @@ import { db } from '../firebase.js';
 import { buildPrestoTrips } from '../presto-stop-matcher.js';
 import { downloadBlob, drawWrappedCard, loadCardFonts, renderWrappedPngBlob, TICKET_RECT } from '../wrapped-card.js';
 
-// The printed-ticket page shared by Recap (last month) and Transit Wrapped (the year).
+// The phone screen shared by Recap (last month) and Transit Wrapped (the year):
+// a back arrow and title, the ticket, then Save image and Share.
 // Each page passes a config with what it counts and the words it uses.
 
 // Dev-only sample data: ?demo=1 skips sign-in. Stripped from production builds.
 const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has('demo');
 let page = null;
+const titleEl = document.getElementById('wrapped-title');
 const statusEl = document.getElementById('wrapped-status');
 const previewCanvas = document.getElementById('wrapped-preview');
 const downloadBtn = document.getElementById('wrapped-download');
 const shareBtn = document.getElementById('wrapped-share');
-const printBtn = document.getElementById('wrapped-print');
-const actionsEl = document.getElementById('wrapped-actions');
-const reprintBtn = document.getElementById('wrapped-reprint');
-const stageEl = document.getElementById('wrapped-stage');
-const printerEl = document.querySelector('.wrapped-printer');
 
 // Imported PRESTO rides count toward Wrapped like they do on the dashboard totals.
 // Set to false to use logged trips only.
 const INCLUDE_PRESTO_TRIPS = true;
 
-// Wide windows: scale stub + ticket (the header keeps its normal size) to the viewport height so nothing needs page scroll.
-// Phones (<= 860px) stack and scroll instead. Only the on-screen size changes; the PNG is untouched.
-const MIN_SCALE = 0.4;
-function fitToViewport() {
-    const root = document.documentElement;
-    root.style.removeProperty('--wrapped-scale');
-    if (window.innerWidth <= 860 || !previewCanvas) return;
-    const view = document.querySelector('.wrapped-view');
-    const css = view ? getComputedStyle(view) : null;
-    const header = document.querySelector('.header')?.offsetHeight || 0;
-    // The view's own padding scales with it, so it counts on the content side.
-    const content = (css ? parseFloat(css.paddingTop) + parseFloat(css.paddingBottom) : 0) + 400 * previewCanvas.height / previewCanvas.width + 44;
-    const scale = (window.innerHeight - header - 1) / content;
-    root.style.setProperty('--wrapped-scale', String(Math.min(1, Math.max(MIN_SCALE, scale))));
-}
-window.addEventListener('resize', fitToViewport);
-
 let loggedTrips = [];
 let prestoRides = [];
 let allTrips = [];
 let currentWrapped = null;
+// The ticket prints once, the first time rides arrive; later updates redraw it in place.
 let printed = false;
 let printing = null;
 
@@ -62,7 +42,16 @@ function setStatus(message) {
     if (statusEl) statusEl.textContent = message;
 }
 
-// The preview shows just the paper (cropped from the 1080x1920 card); the red field is the page.
+function showTicket(visible) {
+    if (previewCanvas) previewCanvas.hidden = !visible;
+}
+
+function setButtons(enabled) {
+    if (downloadBtn) downloadBtn.disabled = !enabled;
+    if (shareBtn) shareBtn.disabled = !enabled;
+}
+
+// The preview shows just the paper, cropped from the 1080x1920 card.
 function renderPreview(wrapped, displayName, anim = null) {
     if (!previewCanvas) return;
     const scale = 0.5;
@@ -74,7 +63,7 @@ function renderPreview(wrapped, displayName, anim = null) {
 }
 
 // Print animation (on-page only; the exported PNG is always the finished card):
-// the ticket feeds out of the slot in short printer jerks, the days punch in order,
+// the ticket feeds down into view in short printer jerks, the days punch in order,
 // then the stamp thumps down.
 const FEED_MS = 1200;
 const PUNCH_START = 1250;
@@ -90,14 +79,11 @@ function prefersReducedMotion() {
 
 function playPrint(wrapped, displayName) {
     const run = ++printRun;
-    previewCanvas.style.visibility = 'visible';
     feedAnimation?.cancel();
-    printerEl?.classList.remove('is-printing');
     if (prefersReducedMotion() || !previewCanvas?.animate) {
         renderPreview(wrapped, displayName);
         return Promise.resolve();
     }
-    printerEl?.classList.add('is-printing');
 
     // Stepped feed: a quick move, then a short hold, like a ticket printer advancing.
     const stops = [0.14, 0.3, 0.45, 0.6, 0.74, 0.86, 0.95, 1];
@@ -122,7 +108,6 @@ function playPrint(wrapped, displayName) {
         const elapsed = now - start;
         if (elapsed >= total) {
             renderPreview(wrapped, displayName);
-            printerEl?.classList.remove('is-printing');
             resolve();
             return;
         }
@@ -136,59 +121,34 @@ function playPrint(wrapped, displayName) {
     });
 }
 
-// The ticket is only printed when someone presses "Print transfer"; it then stays out.
-async function startPrint() {
-    if (printing || !currentWrapped?.trips) return;
+async function printOnce() {
     printing = playPrint(currentWrapped, displayNameForCard());
-    showButtons();
     await printing;
     printing = null;
     printed = true;
-    showButtons();
-}
-
-// One fixed-size button row: Print fills it, then splits into Download and Share in place.
-function showButtons() {
-    const hasRides = currentWrapped?.trips > 0;
-    let state = 'none';
-    if (hasRides) state = printed ? 'ready' : (printing ? 'printing' : 'print');
-    actionsEl.dataset.state = state;
-    if (state === 'print' || state === 'printing') {
-        printBtn.textContent = state === 'printing' ? 'Printing…' : page.printLabel;
-        printBtn.disabled = state === 'printing';
-    }
-    const ready = state === 'ready';
-    downloadBtn.tabIndex = ready ? 0 : -1;
-    shareBtn.tabIndex = ready ? 0 : -1;
-    reprintBtn.classList.toggle('is-visible', ready);
-    reprintBtn.tabIndex = ready ? 0 : -1;
-    reprintBtn.disabled = !!printing;
+    // Rides that arrived mid-print (e.g. PRESTO after logged trips) show now.
+    if (currentWrapped?.trips) renderPreview(currentWrapped, displayNameForCard());
+    setButtons(currentWrapped?.trips > 0);
 }
 
 function refresh() {
-    page.onRefresh?.();
     const wrapped = page.compute(allTrips, DEMO);
     currentWrapped = wrapped;
+    if (titleEl) titleEl.textContent = page.title(wrapped);
     const hasRides = wrapped.trips > 0;
-    stageEl?.removeAttribute('hidden');
+    setStatus('');
+    showTicket(true);
     if (!hasRides) {
-        // Nothing to print: show the "no transfer issued" ticket straight away.
-        printed = false;
+        // Nothing to save: show the "no transfer issued" ticket straight away.
         printRun++;
-        printerEl?.classList.remove('is-printing');
-        previewCanvas.style.visibility = 'visible';
         renderPreview(wrapped, displayNameForCard());
-    } else if (printed && !printing) {
+        setButtons(false);
+    } else if (!printed && !printing) {
+        printOnce();
+    } else if (printed) {
         renderPreview(wrapped, displayNameForCard());
-    } else if (!printing) {
-        // Empty slot until the user asks for the ticket.
-        previewCanvas.style.visibility = 'hidden';
+        setButtons(true);
     }
-
-    showButtons();
-    setStatus(hasRides
-        ? `${wrapped.label} · ${wrapped.trips} ${wrapped.trips === 1 ? 'ride' : 'rides'}`
-        : page.emptyStatus(wrapped));
 }
 
 async function handleDownload() {
@@ -235,7 +195,7 @@ async function handleShare() {
     } catch (error) {
         if (error?.name === 'AbortError') return;
         if (error?.name === 'NotAllowedError') {
-            // The browser can refuse to share once the print animation has used up the click's permission.
+            // The browser can refuse to share once rendering the image has used up the click's permission.
             await handleDownload();
             return;
         }
@@ -261,23 +221,17 @@ function rebuildTrips() {
 
 async function init() {
     let user = null;
-    if (DEMO) {
-        initHeader({ currentPage: page.id });
-    } else {
+    if (!DEMO) {
         const auth = await requireAuth({ returnToPage: true });
         if (leaveIfNotAdmin(auth.isAdmin)) return;
         user = auth.user;
         setStatus('Loading your trips…');
         await Profile.load(user);
-        initHeader({ currentPage: page.id, showRecap: true });
     }
 
-    fitToViewport();
     await loadCardFonts();
     downloadBtn?.addEventListener('click', handleDownload);
     shareBtn?.addEventListener('click', handleShare);
-    printBtn?.addEventListener('click', startPrint);
-    reprintBtn?.addEventListener('click', startPrint);
 
     if (DEMO) {
         const demo = await page.demoData();
@@ -288,6 +242,7 @@ async function init() {
 
     TripController.listen(user.uid, onTrips, err => {
         console.error(`${page.name} trips failed to load:`, err);
+        showTicket(false);
         setStatus('Your trips could not be loaded. Check your connection and refresh to try again.');
     });
     if (INCLUDE_PRESTO_TRIPS) {
@@ -313,6 +268,7 @@ export function initTicketPage(config) {
     page = config;
     init().catch(error => {
         console.error(`${page.name} failed to load:`, error);
+        showTicket(false);
         setStatus(`${page.name} could not load. Return to your dashboard and try again.`);
     });
 }

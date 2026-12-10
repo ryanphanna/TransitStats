@@ -19,7 +19,7 @@ describe('Recap page', () => {
     it('is named Recap, with no "Wrapped" wording visible to users', () => {
         const html = read('recap.html');
         expect(html).toContain('<title>TransitStats — Recap</title>');
-        expect(html).toContain('>Recap</h1>');
+        expect(read('js/pages/recap.js')).toMatch(/\} recap`/);
         expect(html).not.toMatch(/Wrapped</);
         expect(html).not.toMatch(/aria-label="[^"]*Wrapped/);
         const js = read('js/pages/recap.js');
@@ -76,7 +76,6 @@ describe('header Recap link', () => {
 
     it('is shown only to admins on the dashboard and the recap page', () => {
         expect(read('js/pages/dashboard.js')).toMatch(/showRecap: isAdmin === true/);
-        expect(read('js/wrapped/ticket-page.js')).toMatch(/showRecap: true/);
         expect(read('js/public.js')).not.toMatch(/showRecap/);
     });
 
