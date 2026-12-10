@@ -101,7 +101,7 @@ async function init() {
     ModalManager.init();
 
     await Profile.load(user);
-    renderAtlasCard({ signedIn: true });
+    renderAtlasCard({ signedIn: true, loading: true });
     const profileHref = Profile.data?.isPublic && Profile.data?.username
         ? `/user/${encodeURIComponent(Profile.data.username)}`
         : '';

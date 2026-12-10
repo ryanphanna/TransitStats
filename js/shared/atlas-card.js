@@ -32,7 +32,7 @@ export function renderAtlasCard({ publicProfile = false, signedIn = false, loadi
     const action = publicProfile && !signedIn
         ? '<a class="atlas-card-cta" href="/">Make your own map <span aria-hidden="true">→</span></a>'
         : `<button id="atlas-share-map" class="atlas-card-cta" type="button">Share your map <span aria-hidden="true">→</span></button>`;
-    const initialName = loading ? '' : signedIn ? 'Your' : 'Traveler';
+    const initialName = signedIn ? 'Your' : loading ? '' : 'Traveler';
     const initialValue = loading ? '' : '0';
 
     container.innerHTML = `
@@ -57,6 +57,15 @@ export function renderAtlasCard({ publicProfile = false, signedIn = false, loadi
     `;
 
     return container;
+}
+
+// The signed-in card stays in its loading look until the rider's trips have
+// arrived, so a refresh never flashes zeros or the "No rides yet" prompt.
+export function setAtlasCardLoaded() {
+    const container = document.querySelector('[data-atlas-card]');
+    if (!container) return;
+    container.classList.remove('is-loading');
+    container.setAttribute('aria-busy', 'false');
 }
 
 // Shown only for a genuinely empty, error-free account — never during a

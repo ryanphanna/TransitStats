@@ -5,7 +5,7 @@ import { MapEngine } from './map-engine.js';
 import { PredictionEngine } from './predict.js';
 import { buildPrestoTrips } from './presto-stop-matcher.js';
 import { rematchUnmatchedPresto } from './presto-importer.js';
-import { setAtlasCardEmptyState } from './shared/atlas-card.js';
+import { setAtlasCardEmptyState, setAtlasCardLoaded } from './shared/atlas-card.js';
 
 /**
  * TransitStats Trips Orchestrator
@@ -14,6 +14,9 @@ export const Trips = {
     _readyPromise: null,
     _resolveReady: null,
     _prestoTrips: [],
+    // Until both listeners have answered once, "no trips" only means "not loaded yet".
+    _tripsLoaded: false,
+    _prestoLoaded: false,
     loadError: false,
 
     async init() {
@@ -29,6 +32,7 @@ export const Trips = {
                 window.currentUser.uid,
                 (trips, active) => {
                     this.loadError = false;
+                    this._tripsLoaded = true;
                     this.sync(trips, active);
                     if (this._resolveReady) {
                         this._resolveReady();
@@ -40,6 +44,7 @@ export const Trips = {
                     // downstream setup (Stats, Profile agencies, icons) still
                     // needs to run, just against whatever data is already local.
                     this.loadError = true;
+                    this._tripsLoaded = true;
                     this.sync(TripController.allTrips, TripController.activeTrip);
                     if (this._resolveReady) {
                         this._resolveReady();
@@ -65,11 +70,16 @@ export const Trips = {
             snap => {
                 const records = snap.docs.map(doc => doc.data());
                 this._prestoTrips = buildPrestoTrips(records);
+                this._prestoLoaded = true;
                 MapEngine.updatePrestoTrips(this._prestoTrips);
                 this.sync(TripController.allTrips, TripController.activeTrip);
                 rematchUnmatchedPresto(userId, snap.docs);
             },
-            err => console.error('PRESTO trips sync failed:', err),
+            err => {
+                console.error('PRESTO trips sync failed:', err);
+                this._prestoLoaded = true;
+                this.sync(TripController.allTrips, TripController.activeTrip);
+            },
         );
     },
 
@@ -124,8 +134,10 @@ export const Trips = {
 
         // A load error must never be mistaken for "no rides yet" — the CTA
         // stays hidden whenever the trip listener is broken.
+        const loaded = this._tripsLoaded && this._prestoLoaded;
+        if (loaded) setAtlasCardLoaded();
         const isEmpty = trips.length === 0 && this._prestoTrips.length === 0;
-        setAtlasCardEmptyState(isEmpty && !this.loadError);
+        setAtlasCardEmptyState(loaded && isEmpty && !this.loadError);
 
         // The dashboard's route views redraw from this.
         if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('ts:trips-synced'));
