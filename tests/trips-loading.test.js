@@ -8,7 +8,7 @@ vi.mock('../js/trips/TripStatsView.js', () => ({ TripStatsView: { render: vi.fn(
 vi.mock('../js/map-engine.js', () => ({ MapEngine: { updateTrips: vi.fn() } }));
 vi.mock('../js/predict.js', () => ({ PredictionEngine: {} }));
 vi.mock('../js/presto-stop-matcher.js', () => ({ buildPrestoTrips: () => [] }));
-vi.mock('../js/presto-importer.js', () => ({ rematchUnmatchedPresto: vi.fn() }));
+vi.mock('../js/presto/rematch.js', () => ({ rematchUnmatchedPresto: vi.fn() }));
 
 const { Trips } = await import('../js/trips.js');
 const { renderAtlasCard } = await import('../js/shared/atlas-card.js');

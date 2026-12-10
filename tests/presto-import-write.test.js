@@ -238,7 +238,7 @@ describe('PRESTO import screens', () => {
 
 describe('PRESTO later re-match', () => {
     it('updates only rides that now match, at most once a day', async () => {
-        const { rematchUnmatchedPresto } = await import('../js/presto-importer.js');
+        const { rematchUnmatchedPresto } = await import('../js/presto/rematch.js');
         localStorage.clear();
         const updates = [];
         const doc = (data) => ({ data: () => data, ref: { id: data.id } });

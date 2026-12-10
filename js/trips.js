@@ -4,7 +4,7 @@ import { TripStatsView } from './trips/TripStatsView.js';
 import { MapEngine } from './map-engine.js';
 import { PredictionEngine } from './predict.js';
 import { buildPrestoTrips } from './presto-stop-matcher.js';
-import { rematchUnmatchedPresto } from './presto-importer.js';
+import { rematchUnmatchedPresto } from './presto/rematch.js';
 import { setAtlasCardEmptyState, setAtlasCardLoaded } from './shared/atlas-card.js';
 
 /**

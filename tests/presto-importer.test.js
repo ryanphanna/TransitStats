@@ -1,13 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-// presto-importer.js imports firebase.js for db/serverTimestamp (used only by
-// initPrestoImporter, not by the pure functions this file tests), but
-// firebase.js initializes real Firebase Auth at module load. That throws in
-// CI, which has no Firebase env vars configured. Mock it so importing this
-// module for its parsing/summary functions doesn't require a real project.
-vi.mock('../js/firebase.js', () => ({ db: {}, serverTimestamp: () => null }));
-
-import { assertDatesReadable, classifyType, money, markRefundedFares, parseAmountCents, parseCsv, parseDate, summarize, toRecord, withoutCrossExportDuplicates } from '../js/presto-importer.js';
+import { assertDatesReadable, classifyType, money, markRefundedFares, parseAmountCents, parseCsv, parseDate, summarize, toRecord, withoutCrossExportDuplicates } from '../js/presto/parse.js';
 
 describe('parseCsv', () => {
     it('parses a PRESTO Transit Usage Report into row objects', () => {
