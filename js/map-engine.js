@@ -147,23 +147,10 @@ export const MapEngine = {
             console.log("MapEngine: Leaflet map instance created");
             this.renderMarkers();
             this._loadCachedPoints();
-            this.setupControls();
             console.log("MapEngine: Setup complete");
         } catch (err) {
             console.error("MapEngine: Failed to initialize Leaflet:", err);
         }
-    },
-
-    setupControls() {
-        const pills = document.querySelectorAll('.map-controls .pill');
-        pills.forEach(pill => {
-            pill.addEventListener('click', () => {
-                pills.forEach(p => p.classList.remove('active'));
-                pill.classList.add('active');
-                this.setFilter(pill.dataset.filter);
-            });
-        });
-
     },
 
     // Route views hide the stop markers; the stops view brings them back.

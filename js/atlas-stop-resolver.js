@@ -3,7 +3,7 @@
  * GTFS stop data from Atlas is the only geographic source used by map views.
  */
 
-export function normalizeStopLabel(value) {
+function normalizeStopLabel(value) {
     return String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 

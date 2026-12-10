@@ -59,7 +59,7 @@ function formatParts(date, timeZone) {
     return { date: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}` };
 }
 
-export const TRIP_CSV_COLUMNS = [
+const TRIP_CSV_COLUMNS = [
     'date', 'start_time', 'end_time', 'route', 'direction', 'agency',
     'start_stop_name', 'start_stop_code', 'end_stop_name', 'end_stop_code',
     'duration_minutes', 'notes', 'trip_id',
@@ -214,7 +214,7 @@ export function buildExportFiles({ profile, trips, prestoTransactions }, { user,
     ];
 }
 
-export function exportFileName(now = new Date()) {
+function exportFileName(now = new Date()) {
     const pad = value => String(value).padStart(2, '0');
     return `transitstats-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.zip`;
 }

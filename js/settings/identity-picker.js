@@ -18,7 +18,7 @@ function setIdentityNote(message) {
     else help.removeAttribute('role');
 }
 
-export function updateUsernameDisplay(profile) {
+function updateUsernameDisplay(profile) {
     const display = document.getElementById('settings-username-display');
     if (display) display.textContent = `@${Identity.toSlug(profile.currentTriplet)}`;
 }

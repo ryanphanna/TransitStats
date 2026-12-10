@@ -33,9 +33,6 @@ const AGENCY_DISPLAY_NAMES = {
     'Flagship Cruises & Events': 'Flagship Cruises & Events',
 };
 
-export const BUILT_IN_AGENCY_OPTIONS = Object.entries(AGENCY_DISPLAY_NAMES)
-    .map(([value, label]) => ({ value, label }));
-
 function normalizeUsername(username) {
     return String(username || '').trim().toLowerCase().replace(/_/g, '-');
 }
