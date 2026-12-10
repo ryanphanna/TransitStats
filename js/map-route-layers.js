@@ -219,14 +219,14 @@ export const MapRouteViews = {
         // on and off the map and never moves it. The one fit is when the page
         // opens straight into a route view.
         this._fit = fit && next !== 'stops' ? { view: next, done: null } : null;
-        if (!fit) MapEngine._isFirstLoad = false;
+        if (!fit) MapEngine.markInitialViewDone();
         if (next !== 'ridden') this._networkLayer.remove();
-        MapEngine.autoFitSuspended = next !== 'stops';
+        MapEngine.suspendAutoFit(next !== 'stops');
 
         if (next === 'stops') {
             this._corridorLayers.trips.remove();
             this._corridorLayers.ridden.remove();
-            MapEngine.layers.markers?.addTo(map);
+            MapEngine.showStopMarkers(true);
             this._setCaption({});
             return;
         }
@@ -235,7 +235,7 @@ export const MapRouteViews = {
         if (next === 'trips') this._tripLinesFailed = null;
         if (next === 'ridden') this._riddenFailed = null;
         // Route views replace the stop map; markers would bury the route colour.
-        MapEngine.layers.markers?.remove();
+        MapEngine.showStopMarkers(false);
         const other = next === 'trips' ? 'ridden' : 'trips';
         this._corridorLayers[other].remove();
         if (next === 'ridden') this._networkLayer.addTo(map);

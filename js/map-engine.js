@@ -166,6 +166,27 @@ export const MapEngine = {
 
     },
 
+    // Route views hide the stop markers; the stops view brings them back.
+    showStopMarkers(visible) {
+        const markers = this.layers.markers;
+        if (!markers) return;
+        if (visible) {
+            if (this.map) markers.addTo(this.map);
+        } else {
+            markers.remove();
+        }
+    },
+
+    // While a route view is up, new trips must not pull the map to a fit.
+    suspendAutoFit(suspended) {
+        this.autoFitSuspended = !!suspended;
+    },
+
+    // The map has been placed on purpose, so the first-load fit must not run.
+    markInitialViewDone() {
+        this._isFirstLoad = false;
+    },
+
     setFilter(filter) {
         const next = filter === 'exiting' ? 'exiting' : 'boarding';
         if (next === this.filter && this.map) return;
