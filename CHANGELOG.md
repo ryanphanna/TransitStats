@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
+- **The empty dashboard now says "Import your trips"** instead of naming PRESTO only, to match the general import page.
 - **Recap and Wrapped are now one simple phone screen**: your ticket prints into view on its own, with Save image and Share underneath, instead of a side panel and a Print button.
 - **Going back to the dashboard opens the map where your trips are**, instead of flashing a zoomed-out view of the region first.
 - **Your name's "'s" on the dashboard and profile card is now as bold as the name.**
