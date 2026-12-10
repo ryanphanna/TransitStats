@@ -7,7 +7,7 @@ import { createMapSurface, DEFAULT_MAP_CENTER, DEFAULT_MAP_OVERVIEW_ZOOM } from 
 import { refreshIcons } from './shared/icons.js';
 import { getPublicProfileUrl } from './shared/function-urls.js';
 import {
-    formatAtlasNumber,
+    setAtlasStats,
     getAtlasPageTitle,
     renderAtlasCard,
     setAtlasDisplayName,
@@ -223,12 +223,14 @@ function renderPublicProfile(data) {
     document.title = getAtlasPageTitle(displayName);
 
     // Render the same dashboard facts as the signed-in card.
-    document.getElementById('stat-trips-lifetime').textContent = formatAtlasNumber(data.totalTrips ?? 0);
-    document.getElementById('stat-trips-month').textContent = formatAtlasNumber(data.thisMonth ?? 0);
-    document.getElementById('stat-trips-week').textContent = formatAtlasNumber(data.thisWeek ?? 0);
-    document.getElementById('stat-days-ridden').textContent = formatAtlasNumber(data.daysRidden ?? 0);
-    document.getElementById('stat-agencies-ridden').textContent = formatAtlasNumber(data.agencies ?? 0);
-    document.getElementById('stat-countries-ridden').textContent = formatAtlasNumber(data.countries ?? 0);
+    setAtlasStats({
+        lifetime: data.totalTrips ?? 0,
+        month: data.thisMonth ?? 0,
+        week: data.thisWeek ?? 0,
+        days: data.daysRidden ?? 0,
+        agencies: data.agencies ?? 0,
+        countries: data.countries ?? 0,
+    });
     const atlasCard = document.querySelector('[data-atlas-card]');
     atlasCard?.classList.remove('is-loading');
     atlasCard?.setAttribute('aria-busy', 'false');

@@ -14,6 +14,24 @@ export function formatAtlasNumber(value) {
         : value;
 }
 
+const STAT_IDS = {
+    lifetime: 'stat-trips-lifetime',
+    week: 'stat-trips-week',
+    month: 'stat-trips-month',
+    days: 'stat-days-ridden',
+    agencies: 'stat-agencies-ridden',
+    countries: 'stat-countries-ridden',
+};
+
+// Writes the card's headline numbers; omitted (undefined) stats are left alone.
+export function setAtlasStats(stats = {}) {
+    for (const [key, id] of Object.entries(STAT_IDS)) {
+        if (stats[key] === undefined) continue;
+        const el = document.getElementById(id);
+        if (el) el.textContent = formatAtlasNumber(stats[key]);
+    }
+}
+
 const atlasFacts = [
     ['week', 'stat-trips-week', ATLAS_COPY.weekLabel],
     ['month', 'stat-trips-month', ATLAS_COPY.monthLabel],

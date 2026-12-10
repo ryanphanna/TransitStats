@@ -1,4 +1,4 @@
-import { formatAtlasNumber } from '../shared/atlas-card.js';
+import { setAtlasStats } from '../shared/atlas-card.js';
 import { computeSummaryStats, countedRides } from '../shared/trip-stats.js';
 
 /**
@@ -10,16 +10,13 @@ export const TripStatsView = {
         // imported PRESTO activity, except rides already logged as trips.
         // Same calculation as the public profile and ASK; days use the viewer's local time.
         const stats = computeSummaryStats(countedRides(trips, prestoTrips));
-        this._updateBox('stat-trips-lifetime', stats.totalTrips);
-        this._updateBox('stat-trips-month', stats.thisMonth);
-        this._updateBox('stat-trips-week', stats.thisWeek);
-        this._updateBox('stat-days-ridden', stats.daysRidden);
-        this._updateBox('stat-agencies-ridden', stats.agencies);
-        this._updateBox('stat-countries-ridden', stats.countries);
-    },
-
-    _updateBox(id, val) {
-        const el = document.getElementById(id);
-        if (el) el.textContent = formatAtlasNumber(val);
+        setAtlasStats({
+            lifetime: stats.totalTrips,
+            month: stats.thisMonth,
+            week: stats.thisWeek,
+            days: stats.daysRidden,
+            agencies: stats.agencies,
+            countries: stats.countries,
+        });
     }
 };
