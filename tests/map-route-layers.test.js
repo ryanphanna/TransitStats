@@ -58,7 +58,7 @@ describe('parseMapView', () => {
 describe('describeMapView', () => {
     it('shows the Routes ridden count as a short pill once drawn', () => {
         const ready = describeMapView({ view: 'ridden', state: 'ready', agency: 'TTC', counts: { ridden: 41, total: 160 } });
-        expect(ready).toEqual({ count: { value: '41', label: '/ 160 TTC routes' }, status: '' });
+        expect(ready).toEqual({ count: { value: '41', label: '/ 160 TTC routes', short: '41/160' }, status: '' });
     });
 
     it('hides the pill while loading and shows failures instead of failing silently', () => {
@@ -72,7 +72,7 @@ describe('describeMapView', () => {
 
     it('shows Trip lines as a plain trip count, no key and no estimated-exit wording', () => {
         const caption = describeMapView({ view: 'trips', state: 'ready', counts: { complete: 1043, estimated: 17 } });
-        expect(caption).toEqual({ count: { value: '1,043', label: 'trips' }, status: '' });
+        expect(caption).toEqual({ count: { value: '1,043', label: 'trips', short: '1,043' }, status: '' });
         expect(describeMapView({ view: 'trips', state: 'ready', counts: { complete: 1 } }).count.label).toBe('trip');
     });
 
@@ -204,10 +204,10 @@ describe('MapRouteViews', () => {
         const tripsNow = trips;
 
         MapRouteViews.init({ isAdmin: true, getTrips: () => tripsNow, initialView: 'ridden' });
-        await vi.waitFor(() => expect(document.querySelector('.map-view-caption').classList.contains('hidden')).toBe(false));
+        await vi.waitFor(() => expect(document.querySelector('[data-map-view="ridden"] .map-view-option-count').classList.contains('hidden')).toBe(false));
         document.querySelector('[data-map-view="trips"]').click();
         await vi.waitFor(() => expect(atlasRoutes.loadAtlasRoutes).toHaveBeenCalled());
-        await vi.waitFor(() => expect(document.querySelector('.map-view-count strong').textContent).toBe('0'));
+        await vi.waitFor(() => expect(document.querySelector('[data-map-view="trips"] .map-view-option-count').textContent).toBe('0'));
 
         const work = () => [endpoints.mock.calls.length, L.geoJSON.mock.calls.length, atlasRoutes.loadAtlasRoutes.mock.calls.length, atlasRoutes.loadAgencyRouteShapes.mock.calls.length];
         const before = work();
@@ -218,7 +218,8 @@ describe('MapRouteViews', () => {
         expect(work()).toEqual(before);
         expect(MapEngine.map.setView).not.toHaveBeenCalled();
         expect(MapEngine.map.fitBounds).toHaveBeenCalledTimes(fits);
-        expect(document.querySelector('.map-view-count').textContent).toMatch(/\/ 1 TTC route/);
+        expect(document.querySelector('[data-map-view="ridden"]').getAttribute('aria-label')).toMatch(/\/ 1 TTC route/);
+        expect(document.querySelector('[data-map-view="trips"] .map-view-option-count').classList.contains('hidden')).toBe(true);
     });
 });
 

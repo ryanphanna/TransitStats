@@ -31,9 +31,10 @@ export function parseMapView(search = '') {
 }
 
 /**
- * Caption pill for a route view: `count` is a bold number plus a short label
- * once lines are drawn, and `status` is a short message for failure or
- * nothing to draw. While loading (and for Stops) there is no pill at all.
+ * What a route view says once its lines are drawn: `count` goes inside the
+ * selected Views button (`short`, with `value` + `label` as its spoken
+ * name), and `status` is a short message for failure or nothing to draw,
+ * shown in a pill above the switch. While loading (and for Stops) nothing.
  */
 export function describeMapView({ view, state = 'loading', agency = '', counts = null } = {}) {
     const none = { count: null, status: '' };
@@ -43,7 +44,7 @@ export function describeMapView({ view, state = 'loading', agency = '', counts =
         if (state === 'error') return { ...none, status: 'Route lines didn’t load. Tap Trips to retry.' };
         // Guessed exits (admin-only) stay dashed on the map but out of the count.
         const { complete = 0 } = counts || {};
-        return { ...none, count: { value: formatCount(complete), label: complete === 1 ? 'trip' : 'trips' } };
+        return { ...none, count: { value: formatCount(complete), label: complete === 1 ? 'trip' : 'trips', short: formatCount(complete) } };
     }
     if (view === 'ridden') {
         if (state === 'empty' || !agency) return { ...none, status: 'No trips yet, so no routes ridden' };
@@ -51,7 +52,7 @@ export function describeMapView({ view, state = 'loading', agency = '', counts =
         if (state === 'error') return { ...none, status: `${agency} routes didn’t load. Tap Routes to retry.` };
         const { ridden = 0, total = 0 } = counts || {};
         const label = `/ ${formatCount(total)} ${agency} ${total === 1 ? 'route' : 'routes'}`;
-        return { ...none, count: { value: formatCount(ridden), label } };
+        return { ...none, count: { value: formatCount(ridden), label, short: `${formatCount(ridden)}/${formatCount(total)}` } };
     }
     return none;
 }
@@ -117,7 +118,6 @@ export const MapRouteViews = {
     _getTrips: () => [],
     _control: null,
     _buttons: [],
-    _count: null,
     _status: null,
     _caption: null,
     // Each route view keeps its own drawn lines; switching only adds/removes them.
@@ -165,7 +165,6 @@ export const MapRouteViews = {
             const container = L.DomUtil.create('div', 'map-view-control');
             const caption = L.DomUtil.create('div', 'map-view-caption hidden', container);
             caption.setAttribute('aria-live', 'polite');
-            this._count = L.DomUtil.create('p', 'map-view-count', caption);
             this._status = L.DomUtil.create('p', 'map-view-status', caption);
             this._caption = caption;
 
@@ -176,7 +175,12 @@ export const MapRouteViews = {
                 const button = L.DomUtil.create('button', 'map-view-option', group);
                 button.type = 'button';
                 button.dataset.mapView = id;
-                button.textContent = label;
+                button.dataset.label = label;
+                const name = document.createElement('span');
+                name.textContent = label;
+                const count = document.createElement('span');
+                count.className = 'map-view-option-count hidden';
+                button.append(name, count);
                 L.DomEvent.on(button, 'click', event => {
                     L.DomEvent.stop(event);
                     this.setView(id);
@@ -278,18 +282,18 @@ export const MapRouteViews = {
         const { count = null, status = '' } = caption;
         if (this._captions[this.view]) this._captions[this.view] = caption;
         if (!this._caption) return;
-        this._count.replaceChildren();
-        if (count) {
-            const value = document.createElement('strong');
-            value.textContent = count.value;
-            const label = document.createElement('span');
-            label.textContent = count.label;
-            this._count.append(value, label);
-        }
-        this._count.classList.toggle('hidden', !count);
+        // Like Atlas's mode tabs: the count sits in the selected button.
+        this._buttons.forEach(button => {
+            const own = button.dataset.mapView === this.view ? count : null;
+            const badge = button.querySelector('.map-view-option-count');
+            badge.textContent = own?.short || '';
+            badge.classList.toggle('hidden', !own);
+            if (own) button.setAttribute('aria-label', `${button.dataset.label}, ${own.value} ${own.label}`);
+            else button.removeAttribute('aria-label');
+        });
         this._status.textContent = status;
         this._status.classList.toggle('hidden', !status);
-        this._caption.classList.toggle('hidden', !count && !status);
+        this._caption.classList.toggle('hidden', !status);
     },
 
     _renderTripLines() {

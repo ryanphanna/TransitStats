@@ -133,12 +133,13 @@ body.dark .dashboard-map-wash {
   pointer-events: auto;
 }
 
-/* Zoom: one horizontal "- | +" pill with the Views switch's chrome (height,
+/* Zoom: one upright "+ over -" pill with the Views switch's chrome (width,
    border, radius, background, shadow, inset and 2px gap); no active state. */
 .atlas-zoom-control {
   display: inline-flex;
+  flex-direction: column;
   box-sizing: border-box;
-  height: var(--control-height);
+  width: var(--control-height);
   gap: 2px;
   margin-right: 18px;
   margin-bottom: 18px;
@@ -152,7 +153,7 @@ body.dark .dashboard-map-wash {
 
 .atlas-zoom-button {
   display: grid;
-  width: 34px;
+  width: var(--control-height-sm);
   height: var(--control-height-sm);
   padding: 0;
   place-items: center;
@@ -233,6 +234,19 @@ body.dark .dashboard-map-wash {
   font-weight: var(--pill-font-weight);
   white-space: nowrap;
   transition: background 0.15s ease, color 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Count inside the selected button, lighter than the name (as in Atlas). */
+.map-view-option-count {
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.map-view-option-count.hidden {
+  display: none;
 }
 
 .map-view-option:hover {
@@ -261,21 +275,6 @@ body.dark .dashboard-map-wash {
   font-size: var(--pill-font-size);
   font-weight: var(--pill-font-weight);
   white-space: nowrap;
-}
-
-.map-view-count {
-  display: flex;
-  align-items: baseline;
-  gap: 4px;
-  margin: 0;
-}
-
-.map-view-count strong {
-  font-weight: 900;
-}
-
-.map-view-status {
-  margin: 0;
 }
 
 .map-view-status {
