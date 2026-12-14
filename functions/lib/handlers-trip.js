@@ -36,6 +36,7 @@ const { checkMlTasks } = require('./ml-tasks');
 const {
   getStopDisplay,
   getRouteDisplay,
+  getStopCandidateDirection,
   normalizeDirection,
   normalizeRoute,
   isValidRoute,
@@ -565,6 +566,26 @@ function endRouteMatches(activeRoute, typedRoute) {
   return /^\d+$/.test(typed) && PredictionEngineV3._baseRoute(active) === typed;
 }
 
+/**
+ * True when a stop found by code is known not to be on the active trip's route or is the other
+ * direction's platform (#448). A stop with no route information is given the benefit of the doubt.
+ */
+async function endStopOffTrip(stopData, route, direction, agency) {
+  if (!stopData || !route) return false;
+  const serves = list => list.some(r => endRouteMatches(route, r) || endRouteMatches(r, route));
+  let routes = Array.isArray(stopData.routes) ? stopData.routes : [];
+  if (routes.length === 0 && stopData.stopCode && agency) {
+    routes = (await getRoutesAtStop(stopData.stopCode, agency).catch(() => null)) || [];
+  }
+  if (routes.length > 0 && !serves(routes)) return true;
+  const stopDirection = getStopCandidateDirection(stopData);
+  if (stopDirection && direction) {
+    const bare = v => String(v).trim().toLowerCase().replace(/bound$/, '');
+    if (bare(stopDirection) !== bare(direction)) return true;
+  }
+  return false;
+}
+
 async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification = null, notes = null, traceId = null) {
   const activeTrip = await getActiveTrip(user.userId);
   const unconfirmed = !isPhoneConfirmed(user);
@@ -596,13 +617,21 @@ async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification 
 
   // Resolve numbered shortcut (admin only): END 1/2/3 → the stop list shown at boarding.
   // A habit trip listed the usual end stop first; getShownEndStopChoices rebuilds that exact list.
-  if (/^[123]$/.test((endStopInput || '').trim())) {
+  const bareChoiceNumber = /^[123]$/.test((endStopInput || '').trim());
+  let choiceResolved = false;
+  if (bareChoiceNumber) {
     const shown = getShownEndStopChoices(activeTrip.endStopPredictions, activeTrip.habitPrediction);
     if (endIsAdmin && shown?.length && !activeTrip.routeTypoQuestion && !activeTrip.stopTypoQuestion) {
       const idx = parseInt(endStopInput.trim(), 10) - 1;
       const predicted = shown[idx];
-      if (predicted) endStopInput = predicted.stop;
+      if (predicted) { endStopInput = predicted.stop; choiceResolved = true; }
     }
+  }
+  // A bare 1-3 is a choice number, never a stop code: if no numbered choices were offered for
+  // this trip (or the number is not one of them), ask instead of guessing a stop (#448).
+  if (bareChoiceNumber && !choiceResolved) {
+    await sendSmsReply(phoneNumber, text.endStopNotUnderstood(routeDisplay));
+    return;
   }
 
   const parsedEndStop = parseStopInput(endStopInput);
@@ -638,6 +667,12 @@ async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification 
   }
   if (!endStopData) {
     endStopData = await lookupStop(parsedEndStop.stopCode, parsedEndStop.stopName, agency, tripRoute, tripDirection);
+  }
+
+  // A stop typed as a code must be on this route, heading the same way; otherwise keep the trip open.
+  if (parsedEndStop.stopCode && endStopData && await endStopOffTrip(endStopData, tripRoute, tripDirection, agency)) {
+    await sendSmsReply(phoneNumber, text.endStopNotUnderstood(routeDisplay));
+    return;
   }
 
   const endStopCodeFinal = endStopData ? endStopData.stopCode : parsedEndStop.stopCode;

@@ -51,6 +51,7 @@ const SAMPLES = {
   mmsWhichRoute: [[['504', '510']]],
   mmsRouteReminder: [[2]],
   routeMismatch: [['501 Queen', '504']],
+  endStopNotUnderstood: [['1 Southbound']],
   tripEndedBasic: [['504 King', 'Union Station', 22]],
   tripEnded: [
     ['504 King', 'Union Station', '', 22, ''],

@@ -769,6 +769,82 @@ test('handleEndTrip: non-admin END 1 is not resolved from the habit', async () =
   assert.ok(!looked.includes('Spadina Station'));
 });
 
+async function endTrip(input, { trip, lookupStop, routesAtStop } = {}) {
+  const { handlers, calls, restore } = loadHandlers({
+    dbModule: {
+      isEmailAdmin: async () => true,
+      getActiveTrip: async () => trip,
+      lookupStop: lookupStop || (async () => null),
+      findMatchingStops: async () => [],
+      getRoutesAtStop: async () => routesAtStop ?? null,
+    },
+  });
+  try {
+    await handlers.handleEndTrip('+14165550032', { userId: 'u32' }, input);
+  } finally {
+    restore();
+  }
+  return calls;
+}
+
+const line1Trip = () => habitActiveTrip({
+  route: '1', direction: 'Southbound', habitPrediction: null, endStopPredictions: [],
+});
+
+test('handleEndTrip: bare number with no choices offered asks where they got off and keeps the trip open (#448)', async () => {
+  let looked = false;
+  const calls = await endTrip('1', {
+    trip: line1Trip(),
+    lookupStop: async () => { looked = true; return { id: 'bus', stopCode: '1', stopName: 'Some Bus Stop', routes: ['504'] }; },
+  });
+  assert.equal(looked, false, 'a bare 1 is not looked up as a stop code');
+  assert.equal(calls.docUpdates.length, 0, 'trip stays open');
+  assert.match(calls.sendSmsReply[0].message, /Where did you get off\?/);
+});
+
+test('handleEndTrip: a choice number past the offered list is not read as a stop code (#448)', async () => {
+  const calls = await endTrip('3', { trip: habitActiveTrip() }); // two choices shown
+  assert.equal(calls.docUpdates.length, 0);
+  assert.match(calls.sendSmsReply[0].message, /Where did you get off\?/);
+});
+
+test('handleEndTrip: a stop code on another route keeps the trip open (#448)', async () => {
+  const calls = await endTrip('14321', {
+    trip: line1Trip(),
+    lookupStop: async () => ({ id: 'bus', stopCode: '14321', stopName: 'Bay St at King St', routes: ['6', '504'] }),
+  });
+  assert.equal(calls.docUpdates.length, 0);
+  assert.match(calls.sendSmsReply[0].message, /Where did you get off\?/);
+});
+
+test('handleEndTrip: a stop code on the other direction keeps the trip open (#448)', async () => {
+  const calls = await endTrip('9001', {
+    trip: line1Trip(),
+    lookupStop: async () => ({ id: 'n', stopCode: '9001', stopName: 'College Station - Northbound Platform', routes: ['1'] }),
+  });
+  assert.equal(calls.docUpdates.length, 0);
+});
+
+test('handleEndTrip: a stop code on the route and direction still ends the trip (#448)', async () => {
+  const calls = await endTrip('9002', {
+    trip: line1Trip(),
+    lookupStop: async () => ({ id: 's', stopCode: '9002', stopName: 'College Station - Southbound Platform', routes: ['1'] }),
+  });
+  assert.equal(calls.docUpdates.length, 1);
+  assert.equal(calls.docUpdates[0].endStopName, 'College Station - Southbound Platform', 'saved name keeps the platform');
+  assert.match(calls.sendSmsReply[0].message, /^Ended 1 Southbound at (College Station|9002) \(/);
+});
+
+test('handleEndTrip: naming a valid stop still works (#448)', async () => {
+  const calls = await endTrip('Union Station', {
+    trip: line1Trip(),
+    lookupStop: async () => ({ id: 'u', stopCode: '9003', stopName: 'Union Station', routes: ['1'] }),
+  });
+  assert.equal(calls.docUpdates.length, 1);
+  assert.match(calls.sendSmsReply[0].message, /^Ended 1 Southbound at /);
+  assert.equal(calls.docUpdates[0].endStopName, 'Union Station');
+});
+
 test('handleTripLog: direction in a platform name resolves without prompting', async () => {
   const { handlers, calls, restore } = loadHandlers({
     dbModule: {
@@ -2037,10 +2113,9 @@ test('handleEndTrip: admin END 1 does not resolve a stored guess below 60', asyn
   } finally {
     restore();
   }
-  assert.ok(calls.docUpdates.length > 0, 'trip still ends');
-  // Same as a non-admin: "1" is parsed as typed input (a stop code), not the hidden guess.
-  assert.equal(calls.docUpdates[0].endStopCode, '1');
-  assert.notEqual(calls.docUpdates[0].endStopName, 'College Station');
+  // "1" is not an offered choice (#448): ask where they got off, trip stays open.
+  assert.equal(calls.docUpdates.length, 0, 'trip stays open');
+  assert.match(calls.sendSmsReply[0].message, /Where did you get off\?/);
 });
 
 test('handleEndTrip: END 1 after the route typo question never picks the unshown end-stop list', async () => {
@@ -2053,9 +2128,8 @@ test('handleEndTrip: END 1 after the route typo question never picks the unshown
   } finally {
     restore();
   }
-  assert.ok(calls.docUpdates.length > 0, 'trip still ends');
-  assert.equal(calls.docUpdates[0].endStopCode, '1');
-  assert.notEqual(calls.docUpdates[0].endStopName, 'College Station');
+  assert.equal(calls.docUpdates.length, 0, 'trip stays open (#448)');
+  assert.match(calls.sendSmsReply[0].message, /Where did you get off\?/);
 });
 
 test('handleTripLog: two texts handled at once each predict with their own stops library and network graph', async () => {
@@ -2310,7 +2384,7 @@ test('handleEndTrip: END 1 after a stop typo question at START never picks the u
   try {
     await handlers.handleEndTrip('+14165550015', { userId: 'u13' }, '1');
   } finally { restore(); }
-  assert.notEqual(calls.docUpdates[0].endStopName, 'College Station');
+  assert.equal(calls.docUpdates.length, 0, 'trip stays open (#448)');
 });
 
 /** A small Firestore stand-in holding one trip and its predictionStats. */

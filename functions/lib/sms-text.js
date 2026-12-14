@@ -329,6 +329,11 @@ function routeMismatch(activeRouteDisplay, route) {
     `not Route ${route}.`;
 }
 
+/** END with a number or stop code that is not a valid stop ahead on the trip: the trip stays open. */
+function endStopNotUnderstood(routeDisplay) {
+  return `Where did you get off? Reply END [stop name] to end your ${routeDisplay} trip. It is still open.`;
+}
+
 /** End reply for an unconfirmed number: just the facts of the trip. */
 function tripEndedBasic(routeDisplay, endStopDisplay, duration) {
   return `Ended ${routeDisplay} at ${endStopDisplay} (${duration} min trip).`;
@@ -508,6 +513,7 @@ module.exports = {
   NO_ACTIVE_TRIP_TO_END,
   END_TRIP_FAILED,
   routeMismatch,
+  endStopNotUnderstood,
   tripEndedBasic,
   tripEnded,
   journeyLinkedNote,
