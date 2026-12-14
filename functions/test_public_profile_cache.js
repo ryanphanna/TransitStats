@@ -194,7 +194,7 @@ test('publicProfile: the second view is served from the saved copy with the same
   assert.deepEqual(Object.keys(second.body), [
     'displayName', 'username', 'canonicalUsername', 'emoji', 'defaultAgency', 'mapStopMode',
     'totalTrips', 'totalHours', 'thisMonth', 'thisWeek', 'daysRidden', 'agencies', 'routes',
-    'countries', 'period', 'firstTripAt', 'lastTripAt', 'points',
+    'countries', 'period', 'periodLabel', 'firstTripAt', 'lastTripAt', 'points',
   ]);
   assert.equal(second.body.totalTrips, 2);
   assert.equal(second.body.thisWeek, 1);

@@ -382,6 +382,7 @@ test('publicProfile counts days in the trip timezone and agencies/routes like th
 test('picture period keeps only rides that started in the year or month', () => {
   const { publicProfileRides, periodRange } = require('./lib/public-profile');
   const now = Date.UTC(2026, 11, 14, 12);
+  const tz = 'America/Toronto';
   const trip = (iso, route) => ({
     startTime: new Date(iso), endTime: new Date(new Date(iso).getTime() + 600000),
     route, agency: 'TTC', startStopName: 'A', endStopName: 'B',
@@ -389,8 +390,33 @@ test('picture period keeps only rides that started in the year or month', () => 
   const trips = [trip('2025-06-01T12:00:00Z', '1'), trip('2026-03-01T12:00:00Z', '2'), trip('2026-12-02T12:00:00Z', '3')];
   assert.equal(periodRange('all', now), null);
   assert.equal(publicProfileRides(trips, [], { now }).stats.totalTrips, 3);
-  assert.equal(publicProfileRides(trips, [], { now, range: periodRange('year', now) }).stats.totalTrips, 2);
-  const month = publicProfileRides(trips, [], { now, range: periodRange('month', now) });
+  assert.equal(publicProfileRides(trips, [], { now, range: periodRange('year', now, tz) }).stats.totalTrips, 2);
+  const month = publicProfileRides(trips, [], { now, range: periodRange('month', now, tz) });
   assert.equal(month.stats.totalTrips, 1);
   assert.equal(month.lastTripAt, Date.UTC(2026, 11, 2));
+});
+
+test('picture periods bucket by the rider\'s timezone, not UTC', () => {
+  const { publicProfileRides, periodRange, validTimeZone } = require('./lib/public-profile');
+  const trip = iso => ({ startTime: new Date(iso), endTime: new Date(new Date(iso).getTime() + 600000), route: '1', agency: 'TTC', startStopName: 'A', endStopName: 'B' });
+  // 11:30 pm 31 Dec 2026 in Toronto (EST) is 04:30 UTC on 1 Jan 2027.
+  const lateNewYearsEve = trip('2027-01-01T04:30:00Z');
+  const earlyNewYear = trip('2026-01-01T04:30:00Z'); // 11:30 pm 31 Dec 2025 Toronto
+  const nowDec = Date.UTC(2026, 11, 20, 12);
+  const toronto = periodRange('year', nowDec, 'America/Toronto');
+  const utc = periodRange('year', nowDec, 'UTC');
+  const count = (trips, range) => publicProfileRides(trips, [], { now: nowDec, range }).stats.totalTrips;
+  assert.equal(toronto.year, 2026);
+  assert.equal(count([lateNewYearsEve], toronto), 1); // still 2026 on the rider's clock
+  assert.equal(count([lateNewYearsEve], utc), 0);     // UTC would call it 2027
+  assert.equal(count([earlyNewYear], toronto), 0);    // 31 Dec 2025 in Toronto
+  assert.equal(count([earlyNewYear], utc), 1);
+  assert.equal(toronto.since, Date.UTC(2026, 0, 1, 5)); // local midnight Toronto
+  // Month boundary across daylight saving.
+  const march = periodRange('month', Date.UTC(2026, 2, 20), 'America/Toronto');
+  assert.equal(march.since, Date.UTC(2026, 2, 1, 5));
+  assert.equal(march.until, Date.UTC(2026, 3, 1, 4));
+  assert.equal(validTimeZone('Not/AZone'), 'America/Toronto');
+  assert.equal(validTimeZone('Europe/Paris'), 'Europe/Paris');
+  assert.equal(validTimeZone(undefined), 'America/Toronto');
 });

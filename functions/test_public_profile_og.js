@@ -41,11 +41,10 @@ test('buildSvg shows the rider\'s own profile address and date range', async () 
 });
 
 test('dateRangeText follows the chosen period', () => {
-  const now = Date.UTC(2026, 11, 14);
-  assert.equal(dateRangeText({ period: 'year' }, now), '2026');
-  assert.equal(dateRangeText({ period: 'month' }, now), 'December 2026');
-  assert.equal(dateRangeText({ period: 'all' }, now), '');
-  assert.equal(dateRangeText({ period: 'all', firstTripAt: Date.UTC(2026, 0, 2), lastTripAt: Date.UTC(2026, 0, 20) }, now), 'Jan 2026');
+  assert.equal(dateRangeText({ period: 'year', periodLabel: '2026' }), '2026');
+  assert.equal(dateRangeText({ period: 'month', periodLabel: 'December 2026' }), 'December 2026');
+  assert.equal(dateRangeText({ period: 'all' }), '');
+  assert.equal(dateRangeText({ period: 'all', firstTripAt: Date.UTC(2026, 0, 2), lastTripAt: Date.UTC(2026, 0, 20) }), 'Jan 2026');
 });
 
 const toronto = [

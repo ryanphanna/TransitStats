@@ -1,6 +1,6 @@
 const { onRequest } = require('firebase-functions/v2/https');
 const sharp = require('sharp');
-const { getPublicProfilePayload, periodRange } = require('./public-profile');
+const { getPublicProfilePayload, validTimeZone } = require('./public-profile');
 
 const WIDTH = 1200;
 const HEIGHT = 630;
@@ -220,12 +220,8 @@ function monthYear(ms) {
 }
 
 /** The date line under the title: the chosen period, or the first-to-last ride span. */
-function dateRangeText(data, now = Date.now()) {
-  const range = periodRange(data.period, now);
-  if (range) {
-    const d = new Date(range.since);
-    return data.period === 'year' ? String(d.getUTCFullYear()) : `${FULL_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-  }
+function dateRangeText(data) {
+  if (data.period && data.period !== 'all') return data.periodLabel || '';
   const first = Number(data.firstTripAt);
   const last = Number(data.lastTripAt);
   if (!Number.isFinite(first) || !Number.isFinite(last)) return '';
@@ -248,7 +244,7 @@ function statBlock(x, y, value, label) {
     <text x="${x}" y="${y + 28}" fill="#6b7a89" font-family="Arial, Helvetica, sans-serif" font-size="18" letter-spacing="2">${escapeXml(label)}</text>`;
 }
 
-async function buildSvg(data, { fetchTile = defaultFetchTile, now = Date.now() } = {}) {
+async function buildSvg(data, { fetchTile = defaultFetchTile } = {}) {
   const validPoints = (data.points || []).filter(point => isValidLatLng(Number(point.lat), Number(point.lng)))
     .map(point => ({ ...point, lat: Number(point.lat), lng: Number(point.lng) }));
   const framed = homeAreaPoints(validPoints);
@@ -269,7 +265,7 @@ async function buildSvg(data, { fetchTile = defaultFetchTile, now = Date.now() }
 
   const firstName = String(data.displayName || '').trim().split(/\s+/)[0];
   const title = firstName ? `${truncate(firstName, 22)} on TransitStats` : 'TransitStats';
-  const dates = dateRangeText(data, now);
+  const dates = dateRangeText(data);
   const num = value => Number(value || 0).toLocaleString('en-US');
   const sideX = m.left + m.width + 36;
   const footerY = CARD.top + CARD.height - 22;
@@ -306,6 +302,7 @@ async function handlePublicProfileOg(req, res) {
     includePoints: true,
     resolveStops: true,
     period,
+    timeZone: validTimeZone(req.query.tz),
   });
   if (result.statusCode !== 200) {
     res.status(result.statusCode).send(result.body?.error || 'Profile unavailable');

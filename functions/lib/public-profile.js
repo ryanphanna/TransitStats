@@ -135,20 +135,61 @@ function resolveTripLocation(location, stopName, agency, stopIndex) {
 }
 
 const PERIODS = ['all', 'year', 'month'];
+const FULL_MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** "2026" or "December 2026" for a periodRange, else null. */
+function periodLabel(range) {
+  if (!range) return null;
+  return range.month ? `${FULL_MONTH_NAMES[range.month - 1]} ${range.year}` : String(range.year);
+}
+const DEFAULT_PERIOD_TIME_ZONE = 'America/Toronto';
+
+/** The requested IANA timezone when it is real, else Toronto. */
+function validTimeZone(value) {
+  if (typeof value !== 'string' || !value || value.length > 64) return DEFAULT_PERIOD_TIME_ZONE;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: value }).format(0);
+    return value;
+  } catch {
+    return DEFAULT_PERIOD_TIME_ZONE;
+  }
+}
+
+function zonedYearMonth(ms, timeZone) {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: 'numeric' }).formatToParts(ms);
+  return {
+    year: Number(parts.find(p => p.type === 'year').value),
+    month: Number(parts.find(p => p.type === 'month').value),
+  };
+}
+
+/** The instant of local midnight on the 1st of year/month (month 1-12) in timeZone. */
+function zonedMonthStart(year, month, timeZone) {
+  const wallAsUtc = Date.UTC(year, month - 1, 1);
+  let instant = wallAsUtc;
+  // Two passes settle the offset even when it changes (daylight saving) near the boundary.
+  for (let n = 0; n < 2; n += 1) {
+    const local = new Date(instant).toLocaleString('sv-SE', { timeZone, hour12: false }).replace(' ', 'T') + 'Z';
+    instant -= Date.parse(local) - wallAsUtc;
+  }
+  return instant;
+}
 
 /**
- * The time window for a picture period: all (no window), the current calendar
- * year, or the current calendar month, in UTC. Anything else counts as all.
+ * The time window for a picture period: all (null, no window), the current
+ * calendar year, or the current calendar month, bucketed in the rider's
+ * timezone (a ride at 11:30 pm on 31 December is that year's, not the next).
  */
-function periodRange(period, now = Date.now()) {
-  const d = new Date(now);
+function periodRange(period, now = Date.now(), timeZone = DEFAULT_PERIOD_TIME_ZONE) {
+  if (period !== 'year' && period !== 'month') return null;
+  const zone = validTimeZone(timeZone);
+  const { year, month } = zonedYearMonth(now, zone);
   if (period === 'year') {
-    return { period, since: Date.UTC(d.getUTCFullYear(), 0, 1), until: Date.UTC(d.getUTCFullYear() + 1, 0, 1) };
+    return { period, year, month: null, since: zonedMonthStart(year, 1, zone), until: zonedMonthStart(year + 1, 1, zone) };
   }
-  if (period === 'month') {
-    return { period, since: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), until: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) };
-  }
-  return null;
+  const nextYear = month === 12 ? year + 1 : year;
+  const nextMonth = month === 12 ? 1 : month + 1;
+  return { period, year, month, since: zonedMonthStart(year, month, zone), until: zonedMonthStart(nextYear, nextMonth, zone) };
 }
 
 /**
@@ -375,6 +416,7 @@ async function handlePublicProfile(req, res) {
   const includePoints = String(req.query.includePoints || '1') !== '0';
   const resolveStops = String(req.query.resolveStops || '1') !== '0';
   const period = PERIODS.includes(req.query.period) ? req.query.period : 'all';
+  const timeZone = validTimeZone(req.query.tz);
   if (!requestedUsername) {
     res.status(400).json({ error: 'Missing user parameter' });
     return;
@@ -412,7 +454,7 @@ async function handlePublicProfile(req, res) {
       if (claimedDoc.exists && claimedDoc.data()?.uid === userId) trustedUsername = claimed;
     }
 
-    const data = await loadPublicProfileData(userId, { resolveStops, range: periodRange(period) });
+    const data = await loadPublicProfileData(userId, { resolveStops, range: periodRange(period, Date.now(), timeZone) });
     // The 7- and 30-day counts are recounted against now, so a saved copy
     // never shows last week's numbers.
     const recent = recentWindowCounts((data.recentStarts || []).map(ms => new Date(ms)), new Date());
@@ -437,6 +479,7 @@ async function handlePublicProfile(req, res) {
       routes: data.routes,
       countries: data.countries,
       period,
+      periodLabel: periodLabel(periodRange(period, Date.now(), timeZone)),
       firstTripAt: data.firstTripAt ?? null,
       lastTripAt: data.lastTripAt ?? null,
       points: includePoints ? data.points : [],
@@ -451,6 +494,7 @@ async function getPublicProfilePayload(username, {
   includePoints = true,
   resolveStops = true,
   period = 'all',
+  timeZone = DEFAULT_PERIOD_TIME_ZONE,
 } = {}) {
   const result = { statusCode: 200, body: null };
   const response = {
@@ -474,7 +518,7 @@ async function getPublicProfilePayload(username, {
       user: username,
       ...(includePoints ? {} : { includePoints: '0' }),
       ...(resolveStops ? {} : { resolveStops: '0' }),
-      ...(period === 'all' ? {} : { period }),
+      ...(period === 'all' ? {} : { period, tz: timeZone }),
     },
   }, response);
   return result;
@@ -484,5 +528,6 @@ exports.publicProfile = onRequest({ concurrency: 80, maxInstances: 10 }, handleP
 exports.getPublicProfilePayload = getPublicProfilePayload;
 exports.publicProfileRides = publicProfileRides;
 exports.periodRange = periodRange;
+exports.validTimeZone = validTimeZone;
 exports.computePublicProfileData = computePublicProfileData;
 exports.rebuildPublicProfileCache = rebuildPublicProfileCache;

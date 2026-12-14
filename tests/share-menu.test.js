@@ -12,7 +12,7 @@ describe('share menu logic', () => {
 
     it('builds the picture URL; all time sends no period', () => {
         expect(getProfilePictureUrl('https://transitstats.fyi', 'Sam')).toBe('https://transitstats.fyi/public-profile-og-v12?user=sam&download=1');
-        expect(getProfilePictureUrl('https://x', 'sam', 'year')).toContain('period=year');
+        expect(getProfilePictureUrl('https://x', 'sam', 'year', 'America/Toronto')).toContain('period=year&tz=America%2FToronto');
         expect(getProfilePictureUrl('https://x', 'sam', 'bogus')).not.toContain('period');
         expect(pictureFilename('Sa m!')).toBe('transitstats-sam.png');
     });

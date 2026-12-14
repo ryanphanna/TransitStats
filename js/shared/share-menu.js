@@ -10,10 +10,17 @@ export const PERIOD_CHOICES = [
     { id: 'month', label: 'This month' },
 ];
 
+function browserTimeZone() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; }
+}
+
 /** The picture URL for a public profile. period is all (default), year or month. */
-export function getProfilePictureUrl(origin, username, period = 'all') {
+export function getProfilePictureUrl(origin, username, period = 'all', timeZone = browserTimeZone()) {
     const params = new URLSearchParams({ user: String(username || '').trim().toLowerCase(), download: '1' });
-    if (PERIODS.includes(period) && period !== 'all') params.set('period', period);
+    if (PERIODS.includes(period) && period !== 'all') {
+        params.set('period', period);
+        if (timeZone) params.set('tz', timeZone); // calendar year/month in the rider's own timezone
+    }
     return `${origin}/public-profile-og-v12?${params}`;
 }
 
