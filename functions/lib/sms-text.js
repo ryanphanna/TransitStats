@@ -8,6 +8,17 @@
  * test_sms_text.js also fails if a handler sends an inline string literal.
  */
 
+const { stationBaseName } = require('./utils');
+
+/**
+ * A stop name as a rider reads it in a text: the station, without a platform or direction suffix
+ * ("Queen's Park Station - Northbound Platform" -> "Queen's Park Station"). Display only; the saved
+ * trip keeps the exact platform. Every reply that shows a stop name goes through this (#449).
+ */
+function shown(name) {
+  return typeof name === 'string' ? stationBaseName(name) : name;
+}
+
 // --- Help and status ---
 
 const HELP_COMMANDS = [
@@ -42,6 +53,7 @@ ${commands.join('\n')}`;
 }
 
 function activeTripStatus(routeDisplay, startStopDisplay, timeStr, elapsedMin) {
+  startStopDisplay = shown(startStopDisplay);
   return `Active trip:
 ${routeDisplay} from ${startStopDisplay}
 Started ${timeStr} (${elapsedMin} min ago)
@@ -170,15 +182,19 @@ function viaAgency(agency) {
 }
 
 function tripStarted(routeDisplay, stopDisplay, agencySuffix) {
+  stopDisplay = shown(stopDisplay);
   return `Started ${routeDisplay} from ${stopDisplay}${agencySuffix}.`;
 }
 
 function startedAfterIncomplete(oldRouteDisplay, routeDisplay, stopDisplay, agencySuffix) {
+  stopDisplay = shown(stopDisplay);
   return `${oldRouteDisplay} marked as incomplete.\n\nStarted ${routeDisplay} from ${stopDisplay}${agencySuffix}.`;
 }
 
 /** A new trip arrived while another is still active. */
 function activeTripConflict(stale, activeRouteDisplay, activeStopDisplay, elapsedMin, newRouteDisplay, newStopDisplay) {
+  activeStopDisplay = shown(activeStopDisplay);
+  newStopDisplay = shown(newStopDisplay);
   const timePhrase = `${elapsedMin} min ago`;
   const promptPrefix = stale
     ? `${activeRouteDisplay} from ${activeStopDisplay} looks like it ended (started ${timePhrase}).`
@@ -193,7 +209,7 @@ FORGOT to save as incomplete. DISCARD to cancel new trip.`;
 
 /** End-of-reply prompt after a trip start, listing up to three likely end stops. */
 function endStopPrompt(stops) {
-  stops = stops || [];
+  stops = (stops || []).map(shown);
   if (stops.length === 0) {
     return '\n\nEND [stop] to finish. FORGOT if forgot to end.';
   }
@@ -233,6 +249,7 @@ const AGENCY_CHOICE_REMINDER = 'Reply 1 or 2 to select an agency, SKIP for defau
 const STOP_SKIPPED = 'No problem — trip continues.\n\nEND [stop] to finish.';
 
 function agencyChoicePrompt(stopDisplay, lastAgency, defaultAgency) {
+  stopDisplay = shown(stopDisplay);
   return `Which ${stopDisplay}?
 1. ${lastAgency}
 2. ${defaultAgency}
@@ -242,13 +259,18 @@ Reply 1, 2, or SKIP to use default.`;
 
 /** candidates: [{ name, code }] in the order they are numbered. */
 function stopMatchesMultiple(routeDisplay, stopDisplay, candidates) {
+  stopDisplay = shown(stopDisplay);
+  // Directional platforms of one station keep their full names, or the lines would look identical.
+  const stripped = candidates.map(candidate => shown(candidate.name));
+  const distinct = new Set(stripped.map(n => String(n).toLowerCase())).size === stripped.length;
   const candidateList = candidates
-    .map((candidate, index) => `${index + 1}. ${candidate.name}${candidate.code ? ` (${candidate.code})` : ''}`)
+    .map((candidate, index) => `${index + 1}. ${distinct ? stripped[index] : candidate.name}${candidate.code ? ` (${candidate.code})` : ''}`)
     .join('\n');
   return `${routeDisplay} started from ${stopDisplay}, which matches more than one stop:\n${candidateList}\nReply with a number to set the stop, SKIP to leave it unverified, or DISCARD to cancel the trip.`;
 }
 
 function stopSet(stopName) {
+  stopName = shown(stopName);
   return `Stop set to ${stopName}.\n\nEND [stop] to finish. FORGOT if you forgot to end.`;
 }
 
@@ -257,6 +279,7 @@ function stopSet(stopName) {
  * options: [suggestedRoute, textedRoute], in the order they are numbered.
  */
 function routeTypoPrompt(routeDisplay, stopDisplay, agencySuffix, options) {
+  stopDisplay = shown(stopDisplay);
   const list = options.map((route, i) => `${i + 1}. Route ${route}`).join('\n');
   return `${tripStarted(routeDisplay, stopDisplay, agencySuffix)}\n\nDid you mean ${options[0]}?\n${list}\nReply with a number to set the route, or ignore to keep ${options[options.length - 1]}.`;
 }
@@ -267,10 +290,12 @@ function routeSet(routeDisplay) {
 
 /** Added to a start or end reply when the typed stop matched nothing but one on the route is close. */
 function stopTypoQuestion(stopName) {
+  stopName = shown(stopName);
   return `\n\nDid you mean ${stopName}? Reply 1 to use it.`;
 }
 
 function endStopSet(stopName) {
+  stopName = shown(stopName);
   return `End stop set to ${stopName}.`;
 }
 
@@ -281,11 +306,13 @@ const CHOICE_EXPIRED = 'That choice expired, so there is nothing to select. Text
 const NOT_UNDERSTOOD = 'Could not understand. Try:\n[Route]\n[Stop]';
 
 function newTripCancelled(activeRouteDisplay, activeStopDisplay) {
+  activeStopDisplay = shown(activeStopDisplay);
   return `New trip cancelled. ${activeRouteDisplay} from ${activeStopDisplay} still active.\n\n` +
     'END [stop] to finish. FORGOT if you forgot to end.';
 }
 
 function activeSavedNewCancelled(activeRouteDisplay, activeStopDisplay) {
+  activeStopDisplay = shown(activeStopDisplay);
   return `${activeRouteDisplay} from ${activeStopDisplay} saved as incomplete. New trip cancelled.`;
 }
 
@@ -336,11 +363,13 @@ function endStopNotUnderstood(routeDisplay) {
 
 /** End reply for an unconfirmed number: just the facts of the trip. */
 function tripEndedBasic(routeDisplay, endStopDisplay, duration) {
+  endStopDisplay = shown(endStopDisplay);
   return `Ended ${routeDisplay} at ${endStopDisplay} (${duration} min trip).`;
 }
 
 /** notes: the journey, anomaly and next-leg notes joined (each starts with \n\n, or is ''). */
 function tripEnded(routeDisplay, endStopDisplay, agencySuffix, duration, notes) {
+  endStopDisplay = shown(endStopDisplay);
   return `Ended ${routeDisplay} at ${endStopDisplay}${agencySuffix} (${duration} min trip)` +
     `${notes}\n\nReply NOTES (your note) to add a note.`;
 }

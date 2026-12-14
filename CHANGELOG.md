@@ -54,6 +54,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Texting
 
+- **Texts show the station name, not the platform.** Trip-end confirmations (and starts, status and stop choices) said "Queen's Park Station - Northbound Platform"; they now say "Queen's Park Station". Your saved trip keeps the exact platform.
 - **"END 1" no longer ends your trip at a random stop.** A bare number now only picks a destination when numbered choices were shown, and a stop code that isn't on your route and direction asks where you got off and keeps the trip open.
 - **Stops typed with the streets the other way round, like "King / Yonge", now match.** Where a corner has a separate stop for each direction, your route and direction pick the right one, including when you end a trip; if that still leaves more than one, you're asked as before.
 - **Fixing a stop by text keeps what you typed.** Replying 1 to a stop suggestion, or picking a stop from a list, now links the stop you meant to the trip instead of replacing your wording with the stop's official name.

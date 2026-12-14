@@ -167,3 +167,37 @@ test('handlers send reply texts from sms-text.js, not inline string literals', (
   }
   assert.deepEqual(found, [], 'Move these reply texts into lib/sms-text.js');
 });
+
+test('replies that show a stop name drop platform suffixes (#449)', () => {
+  const full = "Queen's Park Station - Northbound Platform";
+  const replies = [
+    smsText.activeTripStatus('1 Northbound', full, '8:05 AM', 12),
+    smsText.tripStarted('1 Northbound', full, ''),
+    smsText.startedAfterIncomplete('504 King', '1 Northbound', full, ''),
+    smsText.activeTripConflict(false, '1 Northbound', full, 30, '504 King', full),
+    smsText.stopMatchesMultiple('1 Northbound', full, [{ name: full, code: '1' }, { name: 'Queen\'s Park', code: '2' }]),
+    smsText.stopSet(full),
+    smsText.routeTypoPrompt('1 Northbound', full, '', ['1', '501']),
+    smsText.stopTypoQuestion(full),
+    smsText.endStopSet(full),
+    smsText.newTripCancelled('1 Northbound', full),
+    smsText.activeSavedNewCancelled('1 Northbound', full),
+    smsText.tripEndedBasic('1 Northbound', full, 5),
+    smsText.tripEnded('1 Northbound', full, '', 5, ''),
+    smsText.endStopPrompt([full, 'Bloor-Yonge Station - Southbound Platform']),
+  ];
+  for (const reply of replies) {
+    assert.doesNotMatch(reply, /Platform/i, reply);
+    assert.match(reply, /Queen's Park/);
+  }
+  assert.match(smsText.tripEnded('1 Northbound', full, '', 5, ''), /^Ended 1 Northbound at Queen's Park Station \(5 min trip\)/);
+  // Ordinary stop names are untouched.
+  assert.match(smsText.tripStarted('504 King', 'King St West at Bay St', ''), /from King St West at Bay St\./);
+});
+
+test('a choice list keeps full names when stripping would make two lines identical', () => {
+  const reply = smsText.stopMatchesMultiple('1', 'College Station', [
+    { name: 'College Station - Northbound Platform' }, { name: 'College Station - Southbound Platform' },
+  ]);
+  assert.match(reply, /1\. College Station - Northbound Platform\n2\. College Station - Southbound Platform/);
+});
