@@ -13,7 +13,7 @@ const { onRequest } = require('firebase-functions/v2/https');
 const { db, getUserProfile, getStopsLibrary } = require('./db');
 const logger = require('./logger');
 const { getMapStopMode } = require('./profile-fields');
-const { unmatchedImportedRides, projectPrestoTripsForStats } = require('./ride-merge');
+const { unmatchedImportedRides, projectPrestoTripsForStats, importedRideTime } = require('./ride-merge');
 const { buildPrestoTrips } = require('./presto-trips');
 const {
   ACTIVE_TRIP_WINDOW_MS,
@@ -134,6 +134,23 @@ function resolveTripLocation(location, stopName, agency, stopIndex) {
     || null;
 }
 
+const PERIODS = ['all', 'year', 'month'];
+
+/**
+ * The time window for a picture period: all (no window), the current calendar
+ * year, or the current calendar month, in UTC. Anything else counts as all.
+ */
+function periodRange(period, now = Date.now()) {
+  const d = new Date(now);
+  if (period === 'year') {
+    return { period, since: Date.UTC(d.getUTCFullYear(), 0, 1), until: Date.UTC(d.getUTCFullYear() + 1, 0, 1) };
+  }
+  if (period === 'month') {
+    return { period, since: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1), until: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) };
+  }
+  return null;
+}
+
 /**
  * The rides a public profile counts and its totals. The same list as the
  * dashboard and ASK (countedRides in trip-stats), with the merge run once:
@@ -144,10 +161,14 @@ function resolveTripLocation(location, stopName, agency, stopIndex) {
  * 7- and 30-day counts can be recounted at view time) and validUntil (when an
  * unfinished trip turns six hours old and starts counting, or null).
  */
-function publicProfileRides(tripDocs, prestoRecords, { now = Date.now(), countUnreadableTexts } = {}) {
-  const historyTrips = countedTrips(tripDocs, now, countUnreadableTexts);
+function publicProfileRides(tripDocs, prestoRecords, { now = Date.now(), countUnreadableTexts, range = null } = {}) {
+  const allHistory = countedTrips(tripDocs, now, countUnreadableTexts);
   // Rides the user also logged as trips are already counted and mapped.
-  const prestoTrips = unmatchedImportedRides(historyTrips, buildPrestoTrips(prestoRecords));
+  const allPresto = unmatchedImportedRides(allHistory, buildPrestoTrips(prestoRecords));
+  // A period (picture for one year or month) keeps only rides that started in it.
+  const inRange = ms => !range || (Number.isFinite(ms) && ms >= range.since && ms < range.until);
+  const historyTrips = range ? allHistory.filter(trip => inRange(tripStartDate(trip)?.getTime())) : allHistory;
+  const prestoTrips = range ? allPresto.filter(trip => inRange(importedRideTime(trip))) : allPresto;
   const statTrips = [...historyTrips, ...projectPrestoTripsForStats(prestoTrips)];
   // Days are counted in each trip's stored timezone (Toronto when it has
   // none), never the server clock.
@@ -155,6 +176,9 @@ function publicProfileRides(tripDocs, prestoRecords, { now = Date.now(), countUn
     now: new Date(now),
     timeZoneFor: storedTripTimeZone,
   });
+  const startTimes = statTrips
+    .map(trip => tripStartDate(trip)?.getTime())
+    .filter(Number.isFinite);
   const recentCutoff = now - RECENT_WINDOW_MS;
   const recentStarts = statTrips
     .map(trip => tripStartDate(trip)?.getTime())
@@ -168,14 +192,18 @@ function publicProfileRides(tripDocs, prestoRecords, { now = Date.now(), countUn
     const countsFrom = startMs + ACTIVE_TRIP_WINDOW_MS;
     if (validUntil === null || countsFrom < validUntil) validUntil = countsFrom;
   }
-  return { historyTrips, prestoTrips, stats, recentStarts, validUntil };
+  // First and last ride as whole days (not exact times) for the picture's date range.
+  const dayMs = 24 * 60 * 60 * 1000;
+  const firstTripAt = startTimes.length ? Math.floor(Math.min(...startTimes) / dayMs) * dayMs : null;
+  const lastTripAt = startTimes.length ? Math.floor(Math.max(...startTimes) / dayMs) * dayMs : null;
+  return { historyTrips, prestoTrips, stats, recentStarts, validUntil, firstTripAt, lastTripAt };
 }
 
 /**
  * Reads a rider's trips, PRESTO rows and stops and computes everything the
  * profile shows that comes from their rides (not from the profile doc).
  */
-async function computePublicProfileData(userId, { resolveStops = true, now = Date.now() } = {}) {
+async function computePublicProfileData(userId, { resolveStops = true, now = Date.now(), range = null } = {}) {
   // The public profile switch is the permission boundary. Once the profile
   // is public, expose the same history as the signed-in map through the
   // aggregate-only response. Individual trip documents remain private.
@@ -190,8 +218,8 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
     .map(doc => doc.data())
     .filter(record => record.type === 'fare_payment');
   const stops = stopsSnap.docs.map(doc => doc.data());
-  const { historyTrips, prestoTrips, stats, recentStarts, validUntil } =
-    publicProfileRides(tripDocs, prestoRecords, { now });
+  const { historyTrips, prestoTrips, stats, recentStarts, validUntil, firstTripAt, lastTripAt } =
+    publicProfileRides(tripDocs, prestoRecords, { now, range });
 
   const pointsByStop = new Map();
   let stopIndex = null;
@@ -280,6 +308,8 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
       agencies: stats.agencies,
       routes: stats.routes,
       countries: stats.countries,
+      firstTripAt,
+      lastTripAt,
       recentStarts,
       points: [...pointsByStop.values()],
     },
@@ -291,7 +321,9 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
  * The ride data for a public profile: the saved copy when it is still good,
  * otherwise computed now and saved. A failed save never fails the request.
  */
-async function loadPublicProfileData(userId, { resolveStops = true } = {}) {
+async function loadPublicProfileData(userId, { resolveStops = true, range = null } = {}) {
+  // A period is computed on demand and never saved (only the all-time copy is).
+  if (range) return (await computePublicProfileData(userId, { resolveStops, range })).data;
   // Only the default (stop-resolving) form is saved; the other is a debug view.
   if (!resolveStops) return (await computePublicProfileData(userId, { resolveStops })).data;
   try {
@@ -342,6 +374,7 @@ async function handlePublicProfile(req, res) {
   const requestedUsername = String(req.query.user || '').trim().toLowerCase();
   const includePoints = String(req.query.includePoints || '1') !== '0';
   const resolveStops = String(req.query.resolveStops || '1') !== '0';
+  const period = PERIODS.includes(req.query.period) ? req.query.period : 'all';
   if (!requestedUsername) {
     res.status(400).json({ error: 'Missing user parameter' });
     return;
@@ -379,7 +412,7 @@ async function handlePublicProfile(req, res) {
       if (claimedDoc.exists && claimedDoc.data()?.uid === userId) trustedUsername = claimed;
     }
 
-    const data = await loadPublicProfileData(userId, { resolveStops });
+    const data = await loadPublicProfileData(userId, { resolveStops, range: periodRange(period) });
     // The 7- and 30-day counts are recounted against now, so a saved copy
     // never shows last week's numbers.
     const recent = recentWindowCounts((data.recentStarts || []).map(ms => new Date(ms)), new Date());
@@ -403,6 +436,9 @@ async function handlePublicProfile(req, res) {
       agencies: data.agencies,
       routes: data.routes,
       countries: data.countries,
+      period,
+      firstTripAt: data.firstTripAt ?? null,
+      lastTripAt: data.lastTripAt ?? null,
       points: includePoints ? data.points : [],
     });
   } catch (err) {
@@ -414,6 +450,7 @@ async function handlePublicProfile(req, res) {
 async function getPublicProfilePayload(username, {
   includePoints = true,
   resolveStops = true,
+  period = 'all',
 } = {}) {
   const result = { statusCode: 200, body: null };
   const response = {
@@ -437,6 +474,7 @@ async function getPublicProfilePayload(username, {
       user: username,
       ...(includePoints ? {} : { includePoints: '0' }),
       ...(resolveStops ? {} : { resolveStops: '0' }),
+      ...(period === 'all' ? {} : { period }),
     },
   }, response);
   return result;
@@ -445,5 +483,6 @@ async function getPublicProfilePayload(username, {
 exports.publicProfile = onRequest({ concurrency: 80, maxInstances: 10 }, handlePublicProfile);
 exports.getPublicProfilePayload = getPublicProfilePayload;
 exports.publicProfileRides = publicProfileRides;
+exports.periodRange = periodRange;
 exports.computePublicProfileData = computePublicProfileData;
 exports.rebuildPublicProfileCache = rebuildPublicProfileCache;

@@ -378,3 +378,19 @@ test('publicProfile counts days in the trip timezone and agencies/routes like th
   assert.equal(res.body.countries, 1);
   assert.equal(res.body.totalHours, 1.5);
 });
+
+test('picture period keeps only rides that started in the year or month', () => {
+  const { publicProfileRides, periodRange } = require('./lib/public-profile');
+  const now = Date.UTC(2026, 11, 14, 12);
+  const trip = (iso, route) => ({
+    startTime: new Date(iso), endTime: new Date(new Date(iso).getTime() + 600000),
+    route, agency: 'TTC', startStopName: 'A', endStopName: 'B',
+  });
+  const trips = [trip('2025-06-01T12:00:00Z', '1'), trip('2026-03-01T12:00:00Z', '2'), trip('2026-12-02T12:00:00Z', '3')];
+  assert.equal(periodRange('all', now), null);
+  assert.equal(publicProfileRides(trips, [], { now }).stats.totalTrips, 3);
+  assert.equal(publicProfileRides(trips, [], { now, range: periodRange('year', now) }).stats.totalTrips, 2);
+  const month = publicProfileRides(trips, [], { now, range: periodRange('month', now) });
+  assert.equal(month.stats.totalTrips, 1);
+  assert.equal(month.lastTripAt, Date.UTC(2026, 11, 2));
+});

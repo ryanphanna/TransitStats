@@ -2,6 +2,7 @@
 // the admin-only custom link.
 import { checkFirstName, NAME_MAX_LENGTH } from '../shared/name-filter.js';
 import { UI } from '../ui-utils.js';
+import { openShareMenu } from '../shared/share-menu.js';
 import { Identity } from '../identity.js';
 import { reserveCustomUsername, reserveUsername, syncIdentityPicker } from './identity-picker.js';
 import { db, auth } from '../firebase.js';
@@ -213,30 +214,18 @@ export function syncProfileLinks(profile) {
 
         const shareButton = document.createElement('button');
         shareButton.className = 'btn btn-link settings-text-action';
-        shareButton.textContent = navigator.share ? 'Share' : 'Copy';
+        shareButton.type = 'button';
+        shareButton.textContent = 'Share';
         linkBox.append(link, shareButton);
         container.append(linkBox);
 
-        shareButton.addEventListener('click', async () => {
-            if (navigator.share) {
-                try {
-                    await navigator.share({
-                        title: `${profile.getDisplayName() || 'My'} TransitStats`,
-                        url,
-                    });
-                    return;
-                } catch (error) {
-                    if (error?.name === 'AbortError') return;
-                }
-            }
-
-            try {
-                if (!navigator.clipboard?.writeText) return;
-                await navigator.clipboard.writeText(url);
-                UI.showNotification('Link copied.', 'success');
-            } catch {
-                // Sharing is optional; avoid surfacing a generic failure toast.
-            }
+        shareButton.addEventListener('click', () => {
+            openShareMenu(shareButton, {
+                username: value,
+                url,
+                title: `${profile.getDisplayName() || 'My'} TransitStats`,
+                origin: baseUrl,
+            });
         });
     };
     renderProfileLink(customLinkEl, customUsername);

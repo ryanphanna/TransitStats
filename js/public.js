@@ -6,6 +6,7 @@ import {
 import { createMapSurface, DEFAULT_MAP_CENTER, DEFAULT_MAP_OVERVIEW_ZOOM } from './map-surface.js';
 import { refreshIcons } from './shared/icons.js';
 import { getPublicProfileUrl } from './shared/function-urls.js';
+import { openShareMenu } from './shared/share-menu.js';
 import {
     setAtlasStats,
     getAtlasPageTitle,
@@ -19,22 +20,18 @@ let publicMapState = null;
 let publicMapRefitFrame = null;
 let publicHeaderRendered = false;
 
-async function shareCurrentPage() {
-    const url = window.location.href;
-    if (navigator.share) {
-        try {
-            await navigator.share({ title: document.title, url });
-            return;
-        } catch (error) {
-            if (error?.name === 'AbortError') return;
-        }
-    }
-    try {
-        if (!navigator.clipboard?.writeText) return;
-        await navigator.clipboard.writeText(url);
-    } catch {
-        // Sharing is optional; avoid surfacing a generic failure toast.
-    }
+function shareCurrentPage(event) {
+    const pathMatch = window.location.pathname.match(/^\/user\/([^/]+)\/?$/i);
+    const username = pathMatch
+        ? decodeURIComponent(pathMatch[1])
+        : new URLSearchParams(window.location.search).get('user');
+    const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    openShareMenu(event.currentTarget, {
+        username,
+        url: window.location.href,
+        title: document.title,
+        origin: isLocal ? 'https://transitstats.fyi' : window.location.origin,
+    });
 }
 
 function updatePublicNavigation(user) {

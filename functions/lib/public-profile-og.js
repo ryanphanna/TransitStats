@@ -1,10 +1,17 @@
 const { onRequest } = require('firebase-functions/v2/https');
 const sharp = require('sharp');
-const { getPublicProfilePayload } = require('./public-profile');
+const { getPublicProfilePayload, periodRange } = require('./public-profile');
 
 const WIDTH = 1200;
 const HEIGHT = 630;
-const MAP_AREA = { left: 50, top: 55, width: 1100, height: 520 };
+// A framed card on a soft background: header, map (left), stats (right), credit footer.
+const CARD = { left: 28, top: 28, width: 1144, height: 574 };
+const MAP_AREA = { left: 52, top: 122, width: 770, height: 412 };
+const MAP_PADDING = 36;
+const PUBLIC_HOST = 'transitstats.fyi';
+// Rides farther than this from the home city are left out of the frame (PLA-607).
+const HOME_CLUSTER_KM = 50;
+const HOME_FRAME_KM = 100;
 const TILE_SIZE = 256;
 const MAX_TILE_ZOOM = 14;
 const MIN_TILE_ZOOM = 3;
@@ -36,6 +43,35 @@ function lngLatToWorldPixel(lng, lat, zoom) {
   return { x, y };
 }
 
+function distanceKm(a, b) {
+  // Equirectangular approximation: plenty accurate at city scale, and cheap for thousands of points.
+  const kmPerDeg = 111.32;
+  const dy = (a.lat - b.lat) * kmPerDeg;
+  const dx = (a.lng - b.lng) * kmPerDeg * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180);
+  return Math.hypot(dx, dy);
+}
+
+/**
+ * The points to frame the picture on: the rider's home area. The densest stop
+ * (most rides within HOME_CLUSTER_KM) is the centre; stops farther than
+ * HOME_FRAME_KM from it are dropped, so a trip to Europe no longer zooms the
+ * whole map out. A rider who stays in one region keeps every point.
+ */
+function homeAreaPoints(points) {
+  if (points.length <= 1) return points;
+  const weight = point => Math.max(1, Number(point.usage) || 1);
+  let best = null;
+  let bestWeight = -1;
+  for (const candidate of points) {
+    let total = 0;
+    for (const other of points) {
+      if (distanceKm(candidate, other) <= HOME_CLUSTER_KM) total += weight(other);
+    }
+    if (total > bestWeight) { best = candidate; bestWeight = total; }
+  }
+  return points.filter(point => distanceKm(best, point) <= HOME_FRAME_KM);
+}
+
 function boundsFromCoords(coords) {
   if (coords.length === 0) return null;
   const lats = coords.map(([lat]) => lat);
@@ -51,6 +87,8 @@ function boundsFromCoords(coords) {
 // Picks the highest zoom whose bounding box still fits inside the map viewport,
 // so the basemap and the projected geometry share one zoom/origin pair.
 function chooseZoom(bounds, viewportWidth, viewportHeight) {
+  viewportWidth -= MAP_PADDING * 2;
+  viewportHeight -= MAP_PADDING * 2;
   for (let zoom = MAX_TILE_ZOOM; zoom >= MIN_TILE_ZOOM; zoom -= 1) {
     const topLeft = lngLatToWorldPixel(bounds.minLng, bounds.maxLat, zoom);
     const bottomRight = lngLatToWorldPixel(bounds.maxLng, bounds.minLat, zoom);
@@ -173,27 +211,85 @@ const FALLBACK_BACKDROP = `
     <path d="M 0 180 C 230 240 320 120 540 190 S 900 260 1200 150" fill="none" stroke="#d5e4df" stroke-width="3"/>
     <path d="M 80 0 C 190 130 170 270 280 360 S 390 520 430 630" fill="none" stroke="#d5e4df" stroke-width="3"/>`;
 
-async function buildSvg(data, { fetchTile = defaultFetchTile } = {}) {
-  const bounds = boundsFromCoords((data.points || [])
-    .filter(point => isValidLatLng(Number(point.lat), Number(point.lng)))
-    .map(point => [Number(point.lat), Number(point.lng)]));
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+function monthYear(ms) {
+  const d = new Date(ms);
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+/** The date line under the title: the chosen period, or the first-to-last ride span. */
+function dateRangeText(data, now = Date.now()) {
+  const range = periodRange(data.period, now);
+  if (range) {
+    const d = new Date(range.since);
+    return data.period === 'year' ? String(d.getUTCFullYear()) : `${FULL_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  }
+  const first = Number(data.firstTripAt);
+  const last = Number(data.lastTripAt);
+  if (!Number.isFinite(first) || !Number.isFinite(last)) return '';
+  const a = monthYear(first);
+  const b = monthYear(last);
+  return a === b ? a : `${a} \u2013 ${b}`;
+}
+
+function truncate(text, max) {
+  return text.length > max ? `${text.slice(0, max - 1).trimEnd()}\u2026` : text;
+}
+
+function profileUrlText(data) {
+  const name = String(data.canonicalUsername || '').trim();
+  return name ? `${PUBLIC_HOST}/user/${name}` : PUBLIC_HOST;
+}
+
+function statBlock(x, y, value, label) {
+  return `<text x="${x}" y="${y}" fill="#1f2d3d" font-family="Arial, Helvetica, sans-serif" font-size="54" font-weight="700">${escapeXml(value)}</text>
+    <text x="${x}" y="${y + 28}" fill="#6b7a89" font-family="Arial, Helvetica, sans-serif" font-size="18" letter-spacing="2">${escapeXml(label)}</text>`;
+}
+
+async function buildSvg(data, { fetchTile = defaultFetchTile, now = Date.now() } = {}) {
+  const validPoints = (data.points || []).filter(point => isValidLatLng(Number(point.lat), Number(point.lng)))
+    .map(point => ({ ...point, lat: Number(point.lat), lng: Number(point.lng) }));
+  const framed = homeAreaPoints(validPoints);
+  const bounds = boundsFromCoords(framed.map(point => [point.lat, point.lng]));
   const projection = bounds ? buildProjection(bounds) : null;
   const project = projection ? projection.project : () => ({ x: 0, y: 0 });
 
-  const { svg: pointDots } = projectPoints(data.points || [], project);
+  const { svg: pointDots } = projectPoints(framed, project);
   const mapContent = pointDots.length
     ? pointDots.join('')
-    : '<text x="455" y="310" text-anchor="middle" fill="#aaa6c4" font-family="Arial, sans-serif" font-size="20">No matched route segments yet</text>';
+    : `<text x="${MAP_AREA.left + MAP_AREA.width / 2}" y="${MAP_AREA.top + MAP_AREA.height / 2}" text-anchor="middle" fill="#8a96a3" font-family="Arial, sans-serif" font-size="22">No matched route segments yet</text>`;
 
   const basemap = projection ? await buildBasemapImage(projection, fetchTile) : null;
+  const m = MAP_AREA;
   const backdrop = basemap
-    ? `<image x="${MAP_AREA.left}" y="${MAP_AREA.top}" width="${MAP_AREA.width}" height="${MAP_AREA.height}" href="data:image/png;base64,${basemap}" opacity="0.6"/>`
-    : FALLBACK_BACKDROP;
+    ? `<image x="${m.left}" y="${m.top}" width="${m.width}" height="${m.height}" href="data:image/png;base64,${basemap}" opacity="0.6"/>`
+    : `<g transform="translate(${m.left - 0} ${m.top - 55})">${FALLBACK_BACKDROP}</g>`;
+
+  const firstName = String(data.displayName || '').trim().split(/\s+/)[0];
+  const title = firstName ? `${truncate(firstName, 22)} on TransitStats` : 'TransitStats';
+  const dates = dateRangeText(data, now);
+  const num = value => Number(value || 0).toLocaleString('en-US');
+  const sideX = m.left + m.width + 36;
+  const footerY = CARD.top + CARD.height - 22;
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 ${WIDTH} ${HEIGHT}">
-    <rect width="1200" height="630" fill="#eef4f1"/>
-    ${backdrop}
-    <g>${mapContent}</g>
+    <defs>
+      <clipPath id="map-clip"><rect x="${m.left}" y="${m.top}" width="${m.width}" height="${m.height}" rx="14"/></clipPath>
+    </defs>
+    <rect width="${WIDTH}" height="${HEIGHT}" fill="#dfe8e4"/>
+    <rect x="${CARD.left}" y="${CARD.top}" width="${CARD.width}" height="${CARD.height}" rx="24" fill="#ffffff" stroke="#c9d6d0" stroke-width="2"/>
+    <text x="${m.left}" y="76" fill="#1f2d3d" font-family="Arial, Helvetica, sans-serif" font-size="38" font-weight="700">${escapeXml(title)}</text>
+    ${dates ? `<text x="${m.left}" y="106" fill="#6b7a89" font-family="Arial, Helvetica, sans-serif" font-size="20">${escapeXml(dates)}</text>` : ''}
+    <rect x="${m.left}" y="${m.top}" width="${m.width}" height="${m.height}" rx="14" fill="#eef4f1"/>
+    <g clip-path="url(#map-clip)">${backdrop}<g>${mapContent}</g></g>
+    <rect x="${m.left}" y="${m.top}" width="${m.width}" height="${m.height}" rx="14" fill="none" stroke="#c9d6d0" stroke-width="2"/>
+    ${statBlock(sideX, m.top + 62, num(data.totalTrips), 'TRIPS')}
+    ${statBlock(sideX, m.top + 62 + 128, num(data.routes), 'ROUTES')}
+    ${statBlock(sideX, m.top + 62 + 256, num(data.agencies), 'AGENCIES')}
+    <text x="${m.left}" y="${footerY}" fill="#8a96a3" font-family="Arial, Helvetica, sans-serif" font-size="14">\u00a9 OpenStreetMap contributors</text>
+    <text x="${m.left + m.width + 296}" y="${footerY}" text-anchor="end" fill="#39a982" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="700">${escapeXml(profileUrlText(data))}</text>
   </svg>`;
 }
 
@@ -205,18 +301,28 @@ async function handlePublicProfileOg(req, res) {
   }
   // Match the interactive profile's coordinate resolution so the share image
   // contains all known stops, while caching the rendered PNG for crawlers.
+  const period = ['year', 'month'].includes(req.query.period) ? req.query.period : 'all';
   const result = await getPublicProfilePayload(username, {
     includePoints: true,
     resolveStops: true,
+    period,
   });
   if (result.statusCode !== 200) {
     res.status(result.statusCode).send(result.body?.error || 'Profile unavailable');
     return;
   }
+  // A period with no rides gets no picture (the client says so) instead of an empty map.
+  if (period !== 'all' && !(Number(result.body?.totalTrips) > 0)) {
+    res.set('Access-Control-Allow-Origin', '*');
+    res.status(404).send('No trips in this period');
+    return;
+  }
   try {
     const image = await sharp(Buffer.from(await buildSvg(result.body))).png().toBuffer();
     res.set('Content-Type', 'image/png');
+    res.set('Access-Control-Allow-Origin', '*'); // public data; lets Save picture work from any page origin
     res.set('Cache-Control', 'public, max-age=60, s-maxage=60');
+    if (req.query.download) res.set('Content-Disposition', `attachment; filename="transitstats-${username.replace(/[^a-z0-9_-]/g, '')}.png"`);
     res.status(200).send(image);
   } catch (error) {
     console.error('Public profile OG image failed:', error.message);
@@ -226,3 +332,5 @@ async function handlePublicProfileOg(req, res) {
 
 exports.publicProfileOg = onRequest({ memory: '512MiB', concurrency: 8, maxInstances: 4 }, handlePublicProfileOg);
 exports.buildSvg = buildSvg;
+exports.homeAreaPoints = homeAreaPoints;
+exports.dateRangeText = dateRangeText;

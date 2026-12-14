@@ -206,3 +206,61 @@ body.dark .public-branding {
     border-color: rgb(255 255 255 / 14%);
     background: rgb(23 43 42 / 84%);
 }
+
+.share-menu {
+    position: absolute;
+    z-index: 1500;
+    display: flex;
+    flex-direction: column;
+    min-width: 270px;
+    padding: 6px;
+    border: 1px solid rgb(255 255 255 / 88%);
+    border-radius: 16px;
+    background: rgb(255 255 255 / 88%);
+    box-shadow: var(--control-shadow);
+    backdrop-filter: blur(14px);
+}
+
+.share-menu-item {
+    padding: 10px 14px;
+    border: 0;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-primary);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+.share-menu-item:hover,
+.share-menu-item:focus-visible {
+    background: rgb(0 0 0 / 6%);
+    outline: none;
+}
+
+.share-menu-periods {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 6px 8px 2px;
+    margin-top: 4px;
+    border-top: 1px solid rgb(0 0 0 / 8%);
+}
+
+.share-menu-chip {
+    padding: 5px 9px;
+    border: 1px solid rgb(0 0 0 / 12%);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 0.8rem;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.share-menu-chip[aria-pressed="true"] {
+    border-color: transparent;
+    background: var(--text-primary);
+    color: #fff;
+}
