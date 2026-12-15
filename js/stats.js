@@ -253,6 +253,5 @@ export const Stats = {
      * Compute trips per day for the last N days.
      */
 init() {
-        console.log("Stats module initialized.");
     }
 };

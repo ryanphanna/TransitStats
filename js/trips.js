@@ -93,7 +93,6 @@ export const Trips = {
             if (cached) {
                 const { data, timestamp } = JSON.parse(cached);
                 if (Date.now() - timestamp < CACHE_TTL) {
-                    console.log(`Loaded ${data.length} stops from cache`);
                     PredictionEngine.stopsLibrary = data;
                     MapEngine.setStopSources({ firestoreStops: data });
                     this.sync(TripController.allTrips, TripController.activeTrip);
@@ -103,7 +102,6 @@ export const Trips = {
             }
 
             // 2. Fallback to Network
-            console.log("Fetching stops library from Firestore...");
             const snap = await db.collection('stops').get();
             const data = snap.docs.map(doc => doc.data());
             

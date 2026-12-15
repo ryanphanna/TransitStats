@@ -1,3 +1,4 @@
+const logger = require('./logger');
 const twilio = require('twilio');
 const { defineSecret } = require('firebase-functions/params');
 const { escapeXml } = require('./utils');
@@ -74,7 +75,7 @@ async function sendSmsReply(to, message, { endButtons = 0 } = {}) {
   const apiContext = apiContextStorage.getStore();
   if (apiContext && apiContext.isApiRequest) {
     apiContext.replies.push(message);
-    console.log(`[API Request] Intercepted SMS to ${to}: ${message}`);
+    logger.info('[API Request] Intercepted SMS reply', { to: logger.maskPhone(to), length: String(message ?? '').length });
     return true;
   }
 
@@ -113,7 +114,7 @@ async function sendSmsReply(to, message, { endButtons = 0 } = {}) {
     await logOutboundMessage(message);
     return true;
   } catch (error) {
-    console.error('Error sending message:', error);
+    logger.error('Error sending message', { error: error?.message, code: error?.code ?? null });
     // 21610: the recipient replied STOP. Remember it so we never text them again.
     if (error?.code === 21610) await recordOptOut(to);
     return false;

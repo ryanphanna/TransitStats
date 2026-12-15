@@ -97,7 +97,6 @@ export const Profile = {
 
         try {
             await db.collection('profiles').doc(user.uid).set(defaultData, { merge: true });
-            console.log('Profile initialized for', user.uid);
             return defaultData;
         } catch (err) {
             console.error('Failed to initialize profile:', err);

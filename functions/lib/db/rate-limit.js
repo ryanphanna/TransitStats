@@ -34,7 +34,7 @@ async function isRateLimited(phoneNumber) {
   }
 
   if (data.count >= maxRequests) {
-    console.log(`Rate limit exceeded for ${phoneNumber}: ${data.count} requests within 1 minute.`);
+    logger.warn('Rate limit exceeded: too many requests within 1 minute', { phoneNumber, count: data.count });
     return true;
   }
 

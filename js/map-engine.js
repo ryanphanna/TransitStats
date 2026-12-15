@@ -89,11 +89,9 @@ export const MapEngine = {
     _showEstimatedExits: false,
 
     init(initialTrips = [], initialCenter = null, { deferInitialView = false } = {}) {
-        console.log("MapEngine.init: Started", { tripsCount: initialTrips.length });
         this.trips = initialTrips;
         this._deferInitialView = deferInitialView;
         if (this.map) {
-            console.log("MapEngine.init: Map already exists");
             return;
         }
 
@@ -109,7 +107,6 @@ export const MapEngine = {
             return;
         }
 
-        console.log("MapEngine: Initializing Leaflet map instance...");
 
         // Reopen where the map last settled on the rider's trips, so coming
         // back to the dashboard doesn't flash a zoomed-out region first.
@@ -144,10 +141,8 @@ export const MapEngine = {
                 this._renderQueued = false;
                 this.renderMarkers();
             });
-            console.log("MapEngine: Leaflet map instance created");
             this.renderMarkers();
             this._loadCachedPoints();
-            console.log("MapEngine: Setup complete");
         } catch (err) {
             console.error("MapEngine: Failed to initialize Leaflet:", err);
         }
@@ -220,7 +215,6 @@ export const MapEngine = {
                 getLabel: point => point.label,
                 baseRadius: 4.5,
             });
-            console.log(`MapEngine: Loaded ${cached.points.length} cached markers`);
             return true;
         } catch (error) {
             console.warn('MapEngine: Cached markers unavailable', error);
@@ -342,8 +336,6 @@ export const MapEngine = {
         const lib = PredictionEngine.stopsLibrary;
         if (!lib || lib.length === 0) return;
         
-        console.log(`MapEngine: Reindexing ${lib.length} stops...`);
-        const start = performance.now();
         this._stopLookup.clear();
         
         lib.forEach(stop => {
@@ -373,7 +365,6 @@ export const MapEngine = {
 
         this._hasIndexedStops = true;
         this._lastLibSize = lib.length;
-        console.log(`MapEngine: Reindex complete in ${Math.round(performance.now() - start)}ms`);
     },
 
     _getStopLocation(stopName, agency = null) {
@@ -472,7 +463,6 @@ export const MapEngine = {
     async _renderMarkersAsync(renderId) {
         if (renderId !== this._renderGeneration || !this.map || !this.layers.markers) return;
 
-        const start = performance.now();
         // Always check if we need to rebuild the index (e.g. library finished loading)
         const currentLibSize = PredictionEngine.stopsLibrary?.length || 0;
         if (currentLibSize > 0 && (!this._hasIndexedStops || this._lastLibSize !== currentLibSize)) {
@@ -572,7 +562,6 @@ export const MapEngine = {
                 console.warn("MapEngine: Fit bounds failed", err);
             }
         }
-        console.log(`MapEngine: Rendered ${points.length} markers in ${Math.round(performance.now() - start)}ms`);
     },
 
 };

@@ -205,7 +205,8 @@ exports.onInvitePhoneWritten = onDocumentWritten({
       before: event.data?.before?.data(),
       after: event.data?.after?.data(),
     });
-    console.log(`onInvitePhoneWritten ${event.params.email}: ${outcome}`);
+    const { info, maskEmail } = require('./lib/logger');
+    info(`onInvitePhoneWritten ${maskEmail(event.params.email)}: ${outcome}`);
   } catch (error) {
     console.error('onInvitePhoneWritten failed', error.message);
   }

@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Reliability
 
+- **Server logs no longer contain riders' phone numbers, emails or the text of replies.** A few log lines printed them in full; they now go through the masking logger, which also masks numbers and emails quoted inside error messages, and a test blocks new ones.
 - **Website crashes and server errors are now reported to us** (Google Cloud Error Reporting, with an hourly-capped email alert), so bugs surface before riders mention them. Reports carry no emails, phone numbers or URL query strings. The saved sign-out breadcrumb is uploaded too, so a session-loss bug can be diagnosed without reproducing it.
 
 ### Website

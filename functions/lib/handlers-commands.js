@@ -1,6 +1,7 @@
 /**
  * Simple SMS command handlers.
  */
+const logger = require('./logger');
 const {
   sendSmsReply,
 } = require('./twilio');
@@ -255,7 +256,7 @@ async function handleRegister(phoneNumber, email, traceId = null) {
       message: text.registerCodeEmail(code),
     });
   } catch (error) {
-    console.error('Error queuing verification email:', error);
+    logger.error('Error queuing verification email', { error: error?.message });
   }
 
   await sendSmsReply(phoneNumber, text.registerCodeSent(email));

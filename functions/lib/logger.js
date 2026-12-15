@@ -43,6 +43,22 @@ function maskEmail(email) {
   return email.charAt(0) + '***' + email.substring(at);
 }
 
+// Phone numbers in E.164 (+16471234567) or North American (647-123-4567) form,
+// and email addresses. Dates and times don't match: E.164 needs the leading +.
+const PHONE_IN_TEXT = /\+\d{10,15}\b|\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/g;
+const EMAIL_IN_TEXT = /[^\s@"'<>()[\]]+@[^\s@"'<>()[\]]+\.[a-z]{2,}/gi;
+
+/**
+ * Replace phone numbers and emails inside free text (error messages, stacks) with
+ * their masked forms, so a Twilio "invalid To number +1647..." message can't leak.
+ * @param {string} text
+ * @returns {string}
+ */
+function maskText(text) {
+  if (typeof text !== 'string') return text;
+  return text.replace(EMAIL_IN_TEXT, maskEmail).replace(PHONE_IN_TEXT, m => maskPhone(m.replace(/[^\d+]/g, '')));
+}
+
 /**
  * Summarize a request body for error logs without its contents: only the
  * field names, so From/Body/email values never reach the logs.
@@ -75,6 +91,11 @@ function normalizeLogData(data = {}) {
   if (logData.From) logData.From = maskPhone(logData.From);
   if (logData.email) logData.email = maskEmail(logData.email);
   if (logData.Email) logData.Email = maskEmail(logData.Email);
+
+  // Error text can quote a phone or email (Twilio and mail errors do).
+  for (const key of ['error', 'reason', 'stack', 'details']) {
+    if (typeof logData[key] === 'string') logData[key] = maskText(logData[key]);
+  }
 
   // Redact message body/content if it might contain private info
   if (logData.body) logData.body = `[REDACTED (Length: ${logData.body.length})]`;
@@ -210,6 +231,7 @@ module.exports = {
   warn,
   maskPhone,
   maskEmail,
+  maskText,
   describeRequest,
   generateTraceId,
 };

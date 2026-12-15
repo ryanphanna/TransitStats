@@ -125,3 +125,21 @@ test('crash handlers in api.js and sms.js do not log the raw request body', () =
     assert.ok(/request:\s*logger\.describeRequest\(req\.body\)/.test(src), `${f} should log describeRequest(req.body)`);
   }
 });
+
+test('maskText masks phones and emails inside error text, but leaves dates and times alone', () => {
+  const out = logger.maskText('The \'To\' number +16471234567 is not valid; mail to rider@example.com failed; call 647-555-0123 at 2026-12-15 10:00');
+  assert.ok(!out.includes('6471234567'));
+  assert.ok(!out.includes('rider@'));
+  assert.ok(!out.includes('555-0123'));
+  assert.ok(out.includes('+1647***4567'));
+  assert.ok(out.includes('r***@example.com'));
+  assert.ok(out.includes('2026-12-15 10:00'));
+  assert.strictEqual(logger.maskText(undefined), undefined);
+});
+
+test('error and warn mask phones quoted inside error strings', () => {
+  const [e] = capture('error', () => logger.error('Error sending message', { error: 'Invalid To +16471234567', code: 21211 }));
+  assert.ok(!e[0].includes('6471234567'));
+  const [w] = capture('warn', () => logger.warn('m', { reason: 'bounced rider@example.com' }));
+  assert.strictEqual(w[1].reason, 'bounced r***@example.com');
+});
