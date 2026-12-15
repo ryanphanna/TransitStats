@@ -2,6 +2,14 @@
 
 This document tracks historical security and data-integrity incidents and the remediation steps taken to resolve them.
 
+## How we notice (monitoring)
+
+Set up in Google Cloud (project `transitstats-21ba4`), not in this repo. Both alerts email the project's notification channel.
+
+- **Error Reporting** (console.cloud.google.com/errors): every `logger.error` in `functions/` logs one JSON line with the `ReportedErrorEvent` type, so it is grouped there with its stack trace. Browser errors arrive the same way: `js/shared/error-report.js` (imported first by every page) sends uncaught errors and the saved auth-loss breadcrumb to the `api` function (`action: "client_error"`, `functions/lib/client-error.js`), logged as `CLIENT ERROR` / `CLIENT AUTH BREADCRUMB`.
+- **Alert "TransitStats error reported (server or browser)"**: log-match on that type, at most one email an hour.
+- **Alert "TransitStats texting outage: sms function 5xx"**: any 5xx from the `sms` function in 5 minutes.
+
 ---
 
 ## Credential Exposure Incident (March 2026)

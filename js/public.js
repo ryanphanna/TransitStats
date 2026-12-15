@@ -1,3 +1,4 @@
+import './shared/error-report.js';
 import {
     addMapPointMarkers,
     fitMapToDensePoints,

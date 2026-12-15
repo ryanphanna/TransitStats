@@ -8,6 +8,10 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ## [Unreleased]
 
+### Reliability
+
+- **Website crashes and server errors are now reported to us** (Google Cloud Error Reporting, with an hourly-capped email alert), so bugs surface before riders mention them. Reports carry no emails, phone numbers or URL query strings. The saved sign-out breadcrumb is uploaded too, so a session-loss bug can be diagnosed without reproducing it.
+
 ### Website
 
 - **Share on a profile now offers Copy link or Save picture.** The picture is a framed card of your map with your name, dates, trips, routes and agencies; pick All time, This year or This month first (by your own timezone). The link preview uses the same card. It centres on your home city, so a trip to Europe no longer zooms the map out to the Atlantic.

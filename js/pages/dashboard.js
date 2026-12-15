@@ -1,3 +1,4 @@
+import '../shared/error-report.js';
 import { requireAuth } from '../shared/auth-guard.js';
 import { initHeader } from '../shared/header.js';
 import { refreshIcons } from '../shared/icons.js';

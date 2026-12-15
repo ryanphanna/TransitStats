@@ -1,3 +1,4 @@
+import '../shared/error-report.js';
 import { safeReturnPath } from '../shared/return-path.js';
 import { auth } from '../firebase.js';
 import { Auth } from '../auth.js';

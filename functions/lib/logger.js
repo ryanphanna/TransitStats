@@ -138,7 +138,47 @@ function error(message, err = {}, traceId = null) {
   }
 
   const prefix = formatPrefix('ERROR', finalTrace);
-  console.error(`${prefix} ${message}`, errorPayload);
+  console.error(toErrorReportLine(`${prefix} ${message}`, errorPayload));
+}
+
+// Google Cloud Error Reporting picks up a one-line JSON log carrying this @type,
+// groups it by its stack trace (or by message when there is none) and emails on
+// new kinds of error. Cloud Logging shows `message` as the entry's summary.
+const ERROR_REPORT_TYPE = 'type.googleapis.com/google.devtools.clouderrorreporting.v1beta1.ReportedErrorEvent';
+
+/**
+ * Build the single JSON line an error is logged as.
+ * @param {string} event - prefixed event text, e.g. "[ERROR][t:abc] CRITICAL SMS DISPATCH ERROR"
+ * @param {Error|object} payload - already PII-masked plain object, or an Error
+ * @returns {string}
+ */
+function toErrorReportLine(event, payload) {
+  const details = payload instanceof Error
+    ? { error: payload.message, stack: payload.stack }
+    : { ...(payload && typeof payload === 'object' ? payload : {}) };
+  // An Error nested as a field would serialize to {}: keep its message, and its stack if none yet.
+  for (const [key, value] of Object.entries(details)) {
+    if (value instanceof Error) {
+      details[key] = value.message;
+      if (!details.stack) details.stack = value.stack;
+    }
+  }
+  const stack = typeof details.stack === 'string' && details.stack ? details.stack : null;
+  delete details.stack;
+  const entry = {
+    ...details,
+    severity: 'ERROR',
+    '@type': ERROR_REPORT_TYPE,
+    // A stack must lead the message for Error Reporting to group by where it was thrown.
+    message: stack ? `${stack}\n(${event})` : event,
+    event,
+  };
+  try {
+    return JSON.stringify(entry);
+  } catch {
+    // Circular or otherwise unserializable details: keep the report, drop the details.
+    return JSON.stringify({ severity: 'ERROR', '@type': ERROR_REPORT_TYPE, message: entry.message, event });
+  }
 }
 
 /**

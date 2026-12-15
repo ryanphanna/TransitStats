@@ -14,6 +14,7 @@ const { verifyTurnstile, turnstileSecretKey, createTurnstileModeReader } = requi
 const { createCommandHandler } = require('./lib/api-command');
 const { createPhoneLinkHandlers } = require('./lib/phone-link');
 const logger = require('./lib/logger');
+const { createClientErrorHandler } = require('./lib/client-error');
 
 if (getApps().length === 0) {
   initializeApp({
@@ -50,6 +51,8 @@ const handleAuthenticatedCommand = createCommandHandler({
   generateTraceId,
 });
 
+const handleClientError = createClientErrorHandler({ logger });
+
 const phoneLink = createPhoneLinkHandlers({ db, passesTurnstile, sendLimitedCode, logger });
 
 // Settings → Account phone actions. Each acts only on the caller's own uid, taken
@@ -83,6 +86,11 @@ async function handleApiRequest(req, res) {
     }
     if (action === 'verify_otp') {
       await handleVerifyOtp(req, res, traceId);
+      return;
+    }
+    // Browser error reports: no sign-in, so the public profile page can report too.
+    if (action === 'client_error') {
+      handleClientError(req, res, traceId);
       return;
     }
 

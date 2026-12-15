@@ -1,3 +1,4 @@
+import '../shared/error-report.js';
 import { auth } from '../firebase.js';
 import { Auth } from '../auth.js';
 import { initPrestoImporter } from '../presto-importer.js';

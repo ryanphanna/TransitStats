@@ -1,3 +1,4 @@
+import '../shared/error-report.js';
 import { Stats } from '../stats.js';
 import { initTicketPage } from '../wrapped/ticket-page.js';
 

@@ -41,12 +41,46 @@ test('warn with no data logs just the message', () => {
   assert.deepStrictEqual(n, ['[WARN] plain', '']);
 });
 
-test('error masks phone numbers even without a traceId, and keeps Error objects intact', () => {
+test('error masks phone numbers even without a traceId', () => {
   const [a] = capture('error', () => logger.error('boom', { phoneNumber: '+16471234567' }));
-  assert.strictEqual(a[1].phoneNumber, '+1647***4567');
+  const entry = JSON.parse(a[0]);
+  assert.strictEqual(entry.phoneNumber, '+1647***4567');
+  assert.ok(!a[0].includes('6471234567'));
+});
+
+test('error logs one Error Reporting line: severity, @type, stack-led message, event', () => {
   const err = new Error('bad');
-  const [b] = capture('error', () => logger.error('boom', err));
-  assert.strictEqual(b[1], err);
+  const [b] = capture('error', () => logger.error('boom', err, 'trace123'));
+  assert.strictEqual(b.length, 1);
+  const entry = JSON.parse(b[0]);
+  assert.strictEqual(entry.severity, 'ERROR');
+  assert.match(entry['@type'], /ReportedErrorEvent$/);
+  assert.ok(entry.message.startsWith('Error: bad\n    at '));
+  assert.strictEqual(entry.event, '[ERROR][t:trace123] boom');
+  assert.strictEqual(entry.error, 'bad');
+  assert.strictEqual(entry.stack, undefined);
+});
+
+test('error with a stack field or nested Error leads with that stack; without one, the event is the message', () => {
+  const err = new Error('nested');
+  const [a] = capture('error', () => logger.error('CRITICAL SMS DISPATCH ERROR', { error: err.message, stack: err.stack, traceId: 't1' }));
+  assert.ok(JSON.parse(a[0]).message.startsWith('Error: nested'));
+  const [b] = capture('error', () => logger.error('wrapped', { cause: new Error('inner') }));
+  const nb = JSON.parse(b[0]);
+  assert.strictEqual(nb.cause, 'inner');
+  assert.ok(nb.message.startsWith('Error: inner'));
+  const [c] = capture('error', () => logger.error('no stack', { k: 1 }));
+  assert.strictEqual(JSON.parse(c[0]).message, '[ERROR] no stack');
+});
+
+test('error details cannot overwrite the report fields, and circular details still log', () => {
+  const [a] = capture('error', () => logger.error('m', { severity: 'DEBUG', message: 'x', event: 'y' }));
+  const e = JSON.parse(a[0]);
+  assert.strictEqual(e.severity, 'ERROR');
+  assert.strictEqual(e.event, '[ERROR] m');
+  const loop = { k: 1 }; loop.self = loop;
+  const [b] = capture('error', () => logger.error('circ', loop));
+  assert.strictEqual(JSON.parse(b[0]).event, '[ERROR] circ');
 });
 
 test('info still logs data and masks phones', () => {
@@ -59,10 +93,12 @@ test('emails are masked at every level', () => {
   const [w] = capture('warn', () => logger.warn('m', data()));
   const [i] = capture('log', () => logger.info('m', data()));
   const [e] = capture('error', () => logger.error('m', data()));
-  for (const call of [w, i, e]) {
+  for (const call of [w, i]) {
     assert.deepStrictEqual(call[1], { email: 'r***@example.com', k: 1 });
     assert.ok(!JSON.stringify(call).includes('ryan@'));
   }
+  assert.strictEqual(JSON.parse(e[0]).email, 'r***@example.com');
+  assert.ok(!e[0].includes('ryan@'));
 });
 
 test('maskEmail handles odd input', () => {
