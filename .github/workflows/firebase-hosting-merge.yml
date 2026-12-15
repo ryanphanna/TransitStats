@@ -1,8 +1,12 @@
 name: Deploy to Firebase on merge
+# Gated on the Test workflow (PLA-615): this runs only after Test completes
+# successfully on main, and deploys github.event.workflow_run.head_sha —
+# the exact commit that was tested. Do not add a push trigger back.
 on:
-  push:
-    branches:
-      - main
+  workflow_run:
+    workflows: ["Test"]
+    types: [completed]
+    branches: [main]
 permissions:
   contents: read
 
@@ -11,9 +15,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build_and_deploy:
+    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
@@ -26,7 +33,7 @@ jobs:
           VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
-          VITE_BUILD_SHA: ${{ github.sha }}
+          VITE_BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
       - name: Deploy Functions
         # NOTE: The service account in FIREBASE_SERVICE_ACCOUNT_TRANSITSTATS_21BA4
         # must have at minimum the following IAM roles on the project:
@@ -82,7 +89,7 @@ jobs:
           VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.VITE_FIREBASE_STORAGE_BUCKET }}
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
-          VITE_BUILD_SHA: ${{ github.sha }}
+          VITE_BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
           FIREBASE_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_TRANSITSTATS_21BA4 }}
         run: |
           printf '%s' "$FIREBASE_KEY" > "$RUNNER_TEMP/sa.json"
@@ -95,7 +102,7 @@ jobs:
           exit $EXIT
       - name: Verify deployed build
         env:
-          EXPECTED_BUILD: ${{ github.sha }}
+          EXPECTED_BUILD: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -uo pipefail
           URL="https://transitstats.fyi/?build=$EXPECTED_BUILD"
@@ -116,9 +123,12 @@ jobs:
   # Separate job so a rules problem never blocks the functions/hosting deploy,
   # and rules only ship after the rules tests pass.
   deploy_firestore:
+    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
