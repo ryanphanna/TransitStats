@@ -5,6 +5,7 @@
 
 const KEPT_PROPERTIES = ['routeShortName', 'routeId', 'directionId', 'routeColor'];
 
+// routeSet null keeps every route (used to cache one trimmed copy per agency).
 function leanRouteShapes(features = [], routeSet = new Set()) {
   const seen = new Set();
   const lean = [];
@@ -15,7 +16,7 @@ function leanRouteShapes(features = [], routeSet = new Set()) {
     const properties = feature.properties || {};
     const shortName = String(properties.routeShortName || '').trim();
     const routeId = String(properties.routeId || '').trim();
-    if (!routeSet.has(shortName) && !routeSet.has(routeId)) continue;
+    if (routeSet && !routeSet.has(shortName) && !routeSet.has(routeId)) continue;
 
     const coordinates = JSON.stringify(geometry.coordinates);
     const key = `${shortName}|${routeId}|${properties.directionId ?? ''}|${coordinates}`;
@@ -31,4 +32,22 @@ function leanRouteShapes(features = [], routeSet = new Set()) {
   return lean;
 }
 
-module.exports = { leanRouteShapes };
+// Route list for the "all routes" metadata request: one entry per short name.
+function routeMetadata(features = []) {
+  const routes = new Map();
+  for (const feature of features) {
+    const properties = feature?.properties || {};
+    const routeShortName = String(properties.routeShortName || '').trim();
+    if (!routeShortName || routes.has(routeShortName)) continue;
+    routes.set(routeShortName, { routeShortName, routeLongName: String(properties.routeLongName || '').trim() });
+  }
+  return [...routes.values()];
+}
+
+// The routes a request asked for, from an already-trimmed feature list.
+function pickRoutes(leanFeatures = [], routeSet = new Set()) {
+  return leanFeatures.filter(f => routeSet.has(String(f.properties?.routeShortName || '').trim())
+    || routeSet.has(String(f.properties?.routeId || '').trim()));
+}
+
+module.exports = { leanRouteShapes, routeMetadata, pickRoutes };
