@@ -1,16 +1,20 @@
 // @vitest-environment jsdom
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../js/firebase.js', () => ({ db: {}, firestorePersistenceReady: Promise.resolve() }));
-vi.mock('../js/trips/TripController.js', () => ({ TripController: { allTrips: [], activeTrip: null } }));
+vi.mock('../js/firebase.js', () => ({
+    db: { collection: () => ({ where: () => ({ onSnapshot: onPresto => onPresto({ docs: [] }) }) }) },
+    firestorePersistenceReady: Promise.resolve(),
+}));
+vi.mock('../js/trips/TripController.js', () => ({ TripController: { allTrips: [], activeTrip: null, fromCache: true, listen: vi.fn() } }));
 vi.mock('../js/trips/TripStatsView.js', () => ({ TripStatsView: { render: vi.fn() } }));
-vi.mock('../js/map-engine.js', () => ({ MapEngine: { updateTrips: vi.fn() } }));
+vi.mock('../js/map-engine.js', () => ({ MapEngine: { updateTrips: vi.fn(), updatePrestoTrips: vi.fn() } }));
 vi.mock('../js/predict.js', () => ({ PredictionEngine: {} }));
 vi.mock('../js/presto-stop-matcher.js', () => ({ buildPrestoTrips: () => [] }));
 vi.mock('../js/presto/rematch.js', () => ({ rematchUnmatchedPresto: vi.fn() }));
 
 const { Trips } = await import('../js/trips.js');
+const { TripController } = await import('../js/trips/TripController.js');
 const { renderAtlasCard } = await import('../js/shared/atlas-card.js');
 
 const card = () => document.querySelector('[data-atlas-card]');
@@ -44,6 +48,49 @@ describe('dashboard card while trips load', () => {
         Trips.sync([{ id: 'a' }], null);
         expect(card().classList.contains('is-loading')).toBe(false);
         expect(emptyShown()).toBe(false);
+    });
+
+    describe('with trips saved in this browser', () => {
+        const DAY = 24 * 60 * 60 * 1000;
+        let arrive;
+        beforeEach(async () => {
+            vi.useFakeTimers();
+            localStorage.clear();
+            window.currentUser = { uid: 'rider' };
+            Trips.loadStopsLibrary = vi.fn();
+            TripController.listen = vi.fn((uid, onUpdate) => {
+                arrive = fromCache => {
+                    Object.assign(TripController, { allTrips: [{ id: 'a' }], fromCache });
+                    onUpdate(TripController.allTrips, null);
+                };
+            });
+            await Trips.init();
+        });
+        afterEach(() => vi.useRealTimers());
+        const loading = () => card().classList.contains('is-loading');
+
+        it('shows a copy from today right away', () => {
+            localStorage.setItem('ts_trips_synced_rider', String(Date.now() - DAY / 2));
+            arrive(true);
+            expect(loading()).toBe(false);
+        });
+
+        it('keeps loading on an old copy until the server answers, then remembers', () => {
+            localStorage.setItem('ts_trips_synced_rider', String(Date.now() - 90 * DAY));
+            arrive(true);
+            expect(loading()).toBe(true);
+            arrive(false);
+            expect(loading()).toBe(false);
+            expect(Number(localStorage.getItem('ts_trips_synced_rider'))).toBe(Date.now());
+        });
+
+        it('shows the old copy after a while if the server never answers', () => {
+            arrive(true);
+            vi.advanceTimersByTime(14000);
+            expect(loading()).toBe(true);
+            vi.advanceTimersByTime(2000);
+            expect(loading()).toBe(false);
+        });
     });
 
     it('keeps the signed-in name ready under the loading look', () => {

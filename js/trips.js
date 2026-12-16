@@ -7,6 +7,25 @@ import { buildPrestoTrips } from './presto-stop-matcher.js';
 import { rematchUnmatchedPresto } from './presto/rematch.js';
 import { setAtlasCardEmptyState, setAtlasCardLoaded } from './shared/atlas-card.js';
 
+// A saved copy this recent is shown right away; an older one (back after weeks away) would show
+// old totals and "0 in the last 7 days", so the card keeps its loading look until the server answers.
+const SAVED_COPY_FRESH_MS = 24 * 60 * 60 * 1000;
+// With no answer by then (offline, slow network), the saved copy is better than nothing.
+const SAVED_COPY_WAIT_MS = 15000;
+const syncedKey = userId => `ts_trips_synced_${userId}`;
+
+export function isSavedCopyFresh(userId, now = Date.now()) {
+    try {
+        return now - Number(localStorage.getItem(syncedKey(userId)) || 0) < SAVED_COPY_FRESH_MS;
+    } catch {
+        return false;
+    }
+}
+
+function markSynced(userId) {
+    try { localStorage.setItem(syncedKey(userId), String(Date.now())); } catch { /* storage blocked */ }
+}
+
 /**
  * TransitStats Trips Orchestrator
  */
@@ -28,11 +47,18 @@ export const Trips = {
         
         // Connect to Firestore
         if (window.currentUser) {
+            const userId = window.currentUser.uid;
+            setTimeout(() => {
+                if (this._tripsLoaded || !TripController.allTrips.length) return;
+                this._tripsLoaded = true;
+                this.sync(TripController.allTrips, TripController.activeTrip);
+            }, SAVED_COPY_WAIT_MS);
             TripController.listen(
-                window.currentUser.uid,
+                userId,
                 (trips, active) => {
                     this.loadError = false;
-                    this._tripsLoaded = true;
+                    if (!TripController.fromCache) markSynced(userId);
+                    if (!TripController.fromCache || isSavedCopyFresh(userId)) this._tripsLoaded = true;
                     this.sync(trips, active);
                     if (this._resolveReady) {
                         this._resolveReady();

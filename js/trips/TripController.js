@@ -8,6 +8,8 @@ export const TripController = {
     allTrips: [],
     activeTrip: null,
     unsubscribe: null,
+    // True while the trips shown are this browser's saved copy, not yet confirmed by the server.
+    fromCache: true,
 
     listen(userId, onUpdate, onError) {
         if (!userId) return;
@@ -18,6 +20,7 @@ export const TripController = {
             .orderBy('startTime', 'desc')
             .onSnapshot({ includeMetadataChanges: true }, snap => {
                 const now = Date.now();
+                this.fromCache = snap.metadata?.fromCache === true;
                 const docs = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
                 // Active is < 6h old and has no end time; history is finished,
