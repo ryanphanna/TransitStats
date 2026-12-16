@@ -3,6 +3,7 @@ import { defineConfig, loadEnv } from 'vite';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { syncPublicProfileTemplate } from './scripts/sync-public-profile-template.mjs';
+import { devSignIn } from './scripts/dev-sign-in.mjs';
 
 const requireFunctions = createRequire(import.meta.url);
 const { leanRouteShapes } = requireFunctions('./functions/lib/atlas-route-shapes.js');
@@ -66,6 +67,8 @@ export default defineConfig(({ mode, command }) => {
             open: false,
         },
         plugins: [
+            // `npm run dev:me`: localhost signed in to the account named in .env.local.
+            ...(command === 'serve' && mode === 'me' ? [devSignIn({ uid: env.DEV_SIGN_IN_UID, keyPath: env.DEV_SIGN_IN_KEY })] : []),
             {
                 // /user/** is served by the publicProfilePage function from a copy of the built
                 // public page; keep that copy identical to dist/public.html after every build.
