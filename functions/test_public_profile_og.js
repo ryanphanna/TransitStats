@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const sharp = require('sharp');
-const { buildSvg, homeAreaPoints, dateRangeText } = require('./lib/public-profile-og');
+const { buildSvg, renderProfilePicture, homeAreaPoints, frameMap, dateRangeText } = require('./lib/profile-picture');
 
 const noopFetchTile = { fetchTile: async () => null };
 
@@ -14,11 +14,11 @@ test('buildSvg includes map geometry, title, stats and credit line', async () =>
     points: [{ lat: 43.7, lng: -79.4, usage: 4 }, { lat: 43.65, lng: -79.38, usage: 1 }],
   }, noopFetchTile);
   assert.match(svg, /<circle /);
-  assert.match(svg, /Test on TransitStats/);
-  assert.match(svg, />12<\/text>/);
-  assert.match(svg, /TRIPS/);
+  assert.match(svg, /"Test’s TransitStats"/);
+  assert.match(svg, /"12"/);
+  assert.match(svg, /"rides"/);
   assert.match(svg, /OpenStreetMap contributors/);
-  assert.match(svg, />transitstats\.fyi<\/text>/); // no public username: just the site
+  assert.match(svg, /"transitstats\.fyi"/); // no public username: just the site
 
   const image = await sharp(Buffer.from(svg)).png().toBuffer();
   assert.equal(image.slice(0, 8).toString('hex'), '89504e470d0a1a0a');
@@ -26,7 +26,7 @@ test('buildSvg includes map geometry, title, stats and credit line', async () =>
 
 test('buildSvg renders a useful empty state without route geometry', async () => {
   const svg = await buildSvg({ displayName: 'Traveler', totalTrips: 0, routes: 0, agencies: 0, points: [] }, noopFetchTile);
-  assert.match(svg, /No matched route segments yet/);
+  assert.match(svg, /No stops to show yet/);
 });
 
 test('buildSvg shows the rider\'s own profile address and date range', async () => {
@@ -37,7 +37,7 @@ test('buildSvg shows the rider\'s own profile address and date range', async () 
   }, noopFetchTile);
   assert.match(svg, /transitstats\.fyi\/user\/sam/);
   assert.match(svg, /Mar 2023 \u2013 Dec 2026/);
-  assert.match(svg, />1,234<\/text>/);
+  assert.match(svg, /"1,234"/);
 });
 
 test('dateRangeText follows the chosen period', () => {
@@ -69,4 +69,42 @@ test('framing: far-away trips are left out of the home frame', () => {
 test('framing: the busier city wins even when listed second', () => {
   const paris = [{ lat: 48.85, lng: 2.35, usage: 1 }, { lat: 48.87, lng: 2.33, usage: 1 }];
   assert.deepEqual(homeAreaPoints([...paris, ...toronto]), toronto);
+});
+
+test('framing: the map fits where most rides are, not the farthest stop', () => {
+  const map = { width: 1120, height: 444 };
+  const regular = toronto.map(point => ({ ...point, usage: point.usage * 10 }));
+  const withOutlier = frameMap([...regular, { lat: 43.25, lng: -79.87, usage: 1 }], map);
+  assert.ok(Math.abs(withOutlier.zoom - frameMap(regular, map).zoom) < 0.01);
+  assert.ok(frameMap([toronto[0]], map).zoom <= 14); // one stop: no endless zoom
+});
+
+test('a long name shrinks instead of running into the totals, and any script still draws', async () => {
+  const data = { totalTrips: 12345, routes: 999, agencies: 100, points: [] };
+  for (const displayName of ['Wolfeschlegelsteinhausen', '\u5c71\u7530', 'Zo\u00eb']) {
+    const svg = await buildSvg({ ...data, displayName }, noopFetchTile);
+    assert.match(svg, /TransitStats"/);
+    assert.doesNotMatch(svg, /NaN/);
+  }
+});
+
+test('both shapes render at double size: wide for link previews, tall for Save picture', async () => {
+  const data = { displayName: 'Sam', totalTrips: 1, routes: 1, agencies: 1, points: toronto };
+  const size = async (shape) => {
+    const { width, height } = await sharp(await renderProfilePicture(data, { shape, ...noopFetchTile })).metadata();
+    return [width, height];
+  };
+  assert.deepEqual(await size('wide'), [2400, 1260]);
+  assert.deepEqual(await size('tall'), [2400, 2000]);
+});
+
+test('the map shows the same stops as the live profile: boardings, or exits if chosen', async () => {
+  const points = [
+    { lat: 43.65, lng: -79.38, usage: 5, type: 'start' },
+    { lat: 43.66, lng: -79.39, usage: 5, type: 'start' },
+    { lat: 43.67, lng: -79.40, usage: 5, type: 'end' },
+  ];
+  const dots = async mapStopMode => (await buildSvg({ points, mapStopMode }, noopFetchTile)).match(/<circle /g).length;
+  assert.equal(await dots('boarding'), 2);
+  assert.equal(await dots('exiting'), 1);
 });

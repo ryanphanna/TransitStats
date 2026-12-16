@@ -67,7 +67,7 @@ async function handlePublicProfilePage(req, res) {
   const imageAlt = `${displayName}’s ride map`;
   // Use a versioned path because X can cache or mishandle query-string image
   // URLs independently from the profile URL.
-  const imageUrl = `${PUBLIC_ORIGIN}/public-profile-og-v12?user=${encodeURIComponent(data.canonicalUsername || decodedUsername)}`;
+  const imageUrl = `${PUBLIC_ORIGIN}/public-profile-og-v13?user=${encodeURIComponent(data.canonicalUsername || decodedUsername)}`;
   const metadata = `
     <meta name="description" content="${escapeHtml(description)}">
     <meta property="og:type" content="profile">

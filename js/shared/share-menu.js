@@ -1,5 +1,5 @@
 // Share menu for the dashboard and public profiles: "Copy link" and "Save picture".
-// The picture is the same image the link preview uses (served by publicProfileOg).
+// The picture is a taller version of the link preview (both served by publicProfileOg).
 import { UI } from '../ui-utils.js';
 
 const PUBLIC_ORIGIN = 'https://transitstats.fyi';
@@ -40,7 +40,7 @@ export function getProfilePictureUrl(origin, username, period = 'all', timeZone 
         params.set('period', period);
         if (timeZone) params.set('tz', timeZone); // calendar year/month in the rider's own timezone
     }
-    return `${origin}/public-profile-og-v12?${params}`;
+    return `${origin}/public-profile-og-v13?${params}`;
 }
 
 export function pictureFilename(username) {

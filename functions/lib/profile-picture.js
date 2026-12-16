@@ -1,0 +1,347 @@
+/**
+ * Draws a rider's map picture: a poster with the title and totals on top and the map at full width below.
+ * Two shapes: "wide" is the link preview, "tall" is what Save picture gives you.
+ * To see it on localhost while you work: node scripts/preview-profile-picture.mjs <username>
+ */
+const fs = require('fs');
+const sharp = require('sharp');
+const opentype = require('opentype.js');
+const { getUsageMarkerStyle } = require('./map-dots');
+
+const PUBLIC_HOST = 'transitstats.fyi';
+const WIDTH = 1200;
+const MARGIN = 40;
+const DOT_RADIUS = 5.5;
+const PIXEL_RATIO = 2; // drawn at twice the layout size so it stays sharp on phones
+const SHAPES = {
+  wide: { height: 630, mapTop: 160, mapBottom: 58, budgetMs: 2500 },
+  tall: { height: 1000, mapTop: 206, mapBottom: 66, budgetMs: 5000 },
+};
+const COLORS = {
+  background: '#fafbf9', map: '#f1f1f1', ink: '#102a2a', muted: '#4d6361', faint: '#6f807d', accent: '#087a54', line: '#102a2a',
+};
+
+// Rides farther than this from the home city are left out of the frame (PLA-607).
+const HOME_CLUSTER_KM = 50;
+const HOME_FRAME_KM = 100;
+// The frame fits the middle of the rides on each axis; the rest still draw if they land inside it.
+const FRAME_TRIM = 0.07;
+const MAX_ZOOM = 14;
+const MIN_ZOOM = 3;
+const TILE_SIZE = 256;
+const MERCATOR_LAT_LIMIT = 85.05112878;
+const TILE_USER_AGENT = 'TransitStats/1.0 (+https://transitstats.fyi; social preview image)';
+
+// Text is drawn as outlines, so the picture doesn't depend on the fonts installed on the server.
+const fonts = new Map();
+function font(weight) {
+  if (!fonts.has(weight)) {
+    const file = fs.readFileSync(require.resolve(`@fontsource/inter/files/inter-latin-${weight}-normal.woff`));
+    fonts.set(weight, opentype.parse(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength)));
+  }
+  return fonts.get(weight);
+}
+
+function escapeXml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+// Inter's Latin file has no glyphs for e.g. Greek or Japanese names; those use a system font instead.
+function hasGlyphs(text, weight) {
+  return [...text].every(char => font(weight).charToGlyphIndex(char) > 0);
+}
+
+function textWidth(text, { weight, size, spacing = 0 }) {
+  if (!hasGlyphs(text, weight)) return [...text].length * size * 0.8;
+  return font(weight).getAdvanceWidth(text, size, { letterSpacing: spacing });
+}
+
+function drawText(text, x, y, { weight, size, fill, spacing = 0, anchor = 'start' }) {
+  if (!text) return '';
+  const label = `aria-label="${escapeXml(text)}"`;
+  if (!hasGlyphs(text, weight)) {
+    return `<text ${label} x="${x}" y="${y}" text-anchor="${anchor}" fill="${fill}" font-family="sans-serif" font-size="${size}" font-weight="${weight}">${escapeXml(text)}</text>`;
+  }
+  const left = anchor === 'end' ? x - textWidth(text, { weight, size, spacing }) : x;
+  return `<path ${label} d="${font(weight).getPath(text, left, y, size, { letterSpacing: spacing }).toPathData(2)}" fill="${fill}"/>`;
+}
+
+function distanceKm(a, b) {
+  // Equirectangular approximation: plenty accurate at city scale, and cheap for thousands of points.
+  const kmPerDeg = 111.32;
+  const dy = (a.lat - b.lat) * kmPerDeg;
+  const dx = (a.lng - b.lng) * kmPerDeg * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180);
+  return Math.hypot(dx, dy);
+}
+
+const weightOf = point => Math.max(1, Number(point.usage) || 1);
+
+/**
+ * The rider's home area. The densest stop (most rides within HOME_CLUSTER_KM) is the centre;
+ * stops farther than HOME_FRAME_KM from it are dropped, so a trip to Europe doesn't zoom the
+ * whole map out.
+ */
+function homeAreaPoints(points) {
+  if (points.length <= 1) return points;
+  let best = null;
+  let bestWeight = -1;
+  for (const candidate of points) {
+    let total = 0;
+    for (const other of points) {
+      if (distanceKm(candidate, other) <= HOME_CLUSTER_KM) total += weightOf(other);
+    }
+    if (total > bestWeight) { best = candidate; bestWeight = total; }
+  }
+  return points.filter(point => distanceKm(best, point) <= HOME_FRAME_KM);
+}
+
+// Web Mercator as a 0-1 square, the same grid the OpenStreetMap tiles use.
+function toWorld({ lat, lng }) {
+  const sin = Math.sin((Math.max(-MERCATOR_LAT_LIMIT, Math.min(MERCATOR_LAT_LIMIT, lat)) * Math.PI) / 180);
+  return { x: (lng + 180) / 360, y: 0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI) };
+}
+
+/** The value below which `fraction` of the rides fall, on one axis. */
+function weightedQuantile(entries, fraction) {
+  const sorted = [...entries].sort((a, b) => a.value - b.value);
+  const target = sorted.reduce((sum, entry) => sum + entry.weight, 0) * fraction;
+  let seen = 0;
+  for (const entry of sorted) {
+    seen += entry.weight;
+    if (seen >= target) return entry.value;
+  }
+  return sorted[sorted.length - 1].value;
+}
+
+/** Where the map looks: centre, zoom, and the offset from world pixels to picture pixels. */
+function frameMap(points, map) {
+  const home = homeAreaPoints(points).map(point => ({ ...toWorld(point), weight: weightOf(point) }));
+  const span = axis => {
+    const entries = home.map(point => ({ value: point[axis], weight: point.weight }));
+    return [weightedQuantile(entries, FRAME_TRIM), weightedQuantile(entries, 1 - FRAME_TRIM)];
+  };
+  const [left, right] = span('x');
+  const [top, bottom] = span('y');
+  const scale = Math.min((map.width - 90) / Math.max(right - left, 1e-9), (map.height - 70) / Math.max(bottom - top, 1e-9));
+  const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.log2(scale / TILE_SIZE)));
+  const worldSize = TILE_SIZE * 2 ** zoom;
+  return {
+    zoom,
+    worldSize,
+    originX: ((left + right) / 2) * worldSize - map.width / 2,
+    originY: ((top + bottom) / 2) * worldSize - map.height / 2,
+  };
+}
+
+async function defaultFetchTile(zoom, x, y, timeoutMs) {
+  try {
+    const response = await fetch(`https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`, {
+      headers: { 'User-Agent': TILE_USER_AGENT },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    return response.ok ? Buffer.from(await response.arrayBuffer()) : null;
+  } catch {
+    return null; // Slow or unreachable tile server: the picture goes out without this tile.
+  }
+}
+
+/** The softened street map behind the dots, or null when no tile arrived in time. */
+async function buildBasemap(frame, map, { fetchTile, budgetMs }) {
+  // Tiles from the next zoom level up, shrunk: sharp at double resolution, with readable labels.
+  const tileZoom = Math.round(frame.zoom + 0.6);
+  const tileSpan = TILE_SIZE * 2 ** (frame.zoom - tileZoom);
+  const count = 2 ** tileZoom;
+  const firstX = Math.floor(frame.originX / tileSpan);
+  const lastX = Math.floor((frame.originX + map.width) / tileSpan);
+  const firstY = Math.floor(frame.originY / tileSpan);
+  const lastY = Math.floor((frame.originY + map.height) / tileSpan);
+
+  const tiles = [];
+  const jobs = [];
+  for (let x = firstX; x <= lastX; x += 1) {
+    for (let y = firstY; y <= lastY; y += 1) {
+      if (y < 0 || y >= count) continue;
+      jobs.push(Promise.resolve(fetchTile(tileZoom, ((x % count) + count) % count, y, budgetMs)).then((input) => {
+        if (input) tiles.push({ input, left: (x - firstX) * TILE_SIZE, top: (y - firstY) * TILE_SIZE });
+      }).catch(() => {}));
+    }
+  }
+  let timer;
+  await Promise.race([Promise.all(jobs), new Promise((resolve) => { timer = setTimeout(resolve, budgetMs); })]);
+  clearTimeout(timer);
+  if (tiles.length === 0) return null;
+
+  const stitched = await sharp({
+    create: {
+      width: (lastX - firstX + 1) * TILE_SIZE, height: (lastY - firstY + 1) * TILE_SIZE, channels: 3, background: '#e4e4e4',
+    },
+  }).composite([...tiles]).png().toBuffer();
+
+  const ratio = TILE_SIZE / tileSpan;
+  const image = await sharp(stitched)
+    .extract({
+      left: Math.round((frame.originX - firstX * tileSpan) * ratio),
+      top: Math.round((frame.originY - firstY * tileSpan) * ratio),
+      width: Math.floor(map.width * ratio),
+      height: Math.floor(map.height * ratio),
+    })
+    .resize(map.width * PIXEL_RATIO, map.height * PIXEL_RATIO, { fit: 'fill' })
+    .modulate({ saturation: 0.14 })
+    .linear(0.42, 147)
+    .png()
+    .toBuffer();
+  return image.toString('base64');
+}
+
+function validPoints(points) {
+  return (points || [])
+    .map(point => ({ lat: Number(point.lat), lng: Number(point.lng), usage: Number(point.usage) || 1 }))
+    .filter(({ lat, lng }) => Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180);
+}
+
+/** The stops the rider's live profile map shows: where they got on, or where they got off if they chose that. */
+function mapStops(data) {
+  const type = data.mapStopMode === 'exiting' ? 'end' : 'start';
+  return (data.points || []).filter(point => !point.type || point.type === type);
+}
+
+/** Dots in the live map's own style. Quiet stops first, so the busiest are never covered. */
+function drawDots(points, frame, map) {
+  const maxUsage = Math.max(1, ...points.map(point => point.usage));
+  return [...points]
+    .sort((a, b) => a.usage - b.usage)
+    .map((point) => {
+      const world = toWorld(point);
+      const x = map.left + world.x * frame.worldSize - frame.originX;
+      const y = map.top + world.y * frame.worldSize - frame.originY;
+      const dot = getUsageMarkerStyle(point, maxUsage, { baseRadius: DOT_RADIUS });
+      if (x < map.left - dot.radius || x > map.left + map.width + dot.radius) return '';
+      if (y < map.top - dot.radius || y > map.top + map.height + dot.radius) return '';
+      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${dot.radius}" fill="${dot.fillColor}" fill-opacity="${dot.fillOpacity.toFixed(2)}" stroke="${dot.color}" stroke-width="${dot.weight}" stroke-opacity="${dot.opacity.toFixed(2)}"/>`;
+    })
+    .join('');
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function monthYear(ms) {
+  const date = new Date(ms);
+  return `${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+}
+
+/** The date line under the title: the chosen period, or the first-to-last ride span. */
+function dateRangeText(data) {
+  if (data.period && data.period !== 'all') return data.periodLabel || '';
+  const first = Number(data.firstTripAt);
+  const last = Number(data.lastTripAt);
+  if (!Number.isFinite(first) || !Number.isFinite(last)) return '';
+  const a = monthYear(first);
+  const b = monthYear(last);
+  return a === b ? a : `${a} – ${b}`;
+}
+
+function truncate(text, max) {
+  return [...text].length > max ? `${[...text].slice(0, max - 1).join('').trimEnd()}…` : text;
+}
+
+// The header is one left-aligned stack: dates, title, totals. Only the title is big.
+const HEADER = {
+  wide: { dates: { y: 44, size: 16 }, title: { y: 98, size: 50 }, totals: { y: 134, size: 20 } },
+  tall: { dates: { y: 56, size: 20 }, title: { y: 126, size: 66 }, totals: { y: 173, size: 26 } },
+};
+
+/** "Ryan's TransitStats", shrunk to fit long names. */
+function drawTitle(data, { y, size }) {
+  const name = truncate(String(data.displayName || '').trim().split(/\s+/)[0], 22);
+  const title = name ? `${name}${/s$/i.test(name) ? '\u2019' : '\u2019s'} TransitStats` : 'TransitStats';
+  const style = { weight: 800, spacing: -0.028 };
+  const fitted = Math.min(size, size * ((WIDTH - MARGIN * 2) / textWidth(title, { ...style, size })));
+  // Big letters carry built-in space on their left; pull back so the title lines up with the map edge.
+  return drawText(title, MARGIN - fitted * 0.04, y, { ...style, size: fitted, fill: COLORS.ink });
+}
+
+/** "4,014 rides  298 routes  62 agencies" on one line, numbers stronger than words. */
+function drawTotals(data, { y, size }) {
+  const totals = [
+    [data.totalTrips, 'ride', 'rides'],
+    [data.routes, 'route', 'routes'],
+    [data.agencies, 'agency', 'agencies'],
+  ];
+  const strong = { weight: 600, size, spacing: -0.01 };
+  const plain = { weight: 500, size, spacing: -0.01 };
+  let x = MARGIN;
+  return totals.map(([value, one, many]) => {
+    const number = Number(value || 0).toLocaleString('en-US');
+    const word = Number(value) === 1 ? one : many;
+    const wordX = x + textWidth(number, strong) + size * 0.3;
+    const svg = drawText(number, x, y, { ...strong, fill: COLORS.ink }) + drawText(word, wordX, y, { ...plain, fill: COLORS.muted });
+    x = wordX + textWidth(word, plain) + size * 1.2;
+    return svg;
+  }).join('');
+}
+
+function drawHeader(data, shape) {
+  const { dates, title, totals } = HEADER[shape];
+  return drawText(dateRangeText(data), MARGIN, dates.y, { weight: 600, size: dates.size, fill: COLORS.accent })
+    + drawTitle(data, title) + drawTotals(data, totals);
+}
+
+// The site's logo: a lightning bolt (Lucide "zap") on a green tile.
+const BOLT = 'M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z';
+
+/** The footer's right side: the logo and the profile's address, ending at the map's edge. */
+function drawAddress(address, baseline) {
+  const style = { weight: 600, size: 17, spacing: -0.01 };
+  const tile = 26;
+  const left = WIDTH - MARGIN - textWidth(address, style) - 9 - tile;
+  const top = baseline - 19;
+  return `<rect x="${left}" y="${top}" width="${tile}" height="${tile}" rx="7" fill="${COLORS.accent}"/>
+    <path d="${BOLT}" transform="translate(${left + 5.5} ${top + 5.5}) scale(0.625)" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    ${drawText(address, WIDTH - MARGIN, baseline, { ...style, fill: COLORS.ink, anchor: 'end' })}`;
+}
+
+/** The picture as SVG. `data` is a public profile payload with its points. */
+async function buildSvg(data, { shape = 'wide', fetchTile = defaultFetchTile } = {}) {
+  const { height, mapTop, mapBottom, budgetMs } = SHAPES[shape];
+  const map = { left: MARGIN, top: mapTop, width: WIDTH - MARGIN * 2, height: height - mapTop - mapBottom };
+  const points = validPoints(mapStops(data));
+
+  let mapContent = drawText('No stops to show yet', WIDTH / 2 - 105, map.top + map.height / 2, { weight: 500, size: 22, fill: COLORS.faint });
+  if (points.length) {
+    const frame = frameMap(points, map);
+    const basemap = await buildBasemap(frame, map, { fetchTile, budgetMs });
+    const image = basemap
+      ? `<image x="${map.left}" y="${map.top}" width="${map.width}" height="${map.height}" href="data:image/png;base64,${basemap}"/>`
+      : '';
+    mapContent = image + drawDots(points, frame, map);
+  }
+
+  const frameRect = `x="${map.left}" y="${map.top}" width="${map.width}" height="${map.height}" rx="14"`;
+  const username = String(data.canonicalUsername || '').trim();
+  const address = username ? `${PUBLIC_HOST}/user/${username}` : PUBLIC_HOST;
+  const footerY = height - (shape === 'tall' ? 26 : 22);
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH * PIXEL_RATIO}" height="${height * PIXEL_RATIO}" viewBox="0 0 ${WIDTH} ${height}">
+    <defs><clipPath id="map-clip"><rect ${frameRect}/></clipPath></defs>
+    <rect width="${WIDTH}" height="${height}" fill="${COLORS.background}"/>
+    ${drawHeader(data, shape)}
+    <rect ${frameRect} fill="${COLORS.map}"/>
+    <g clip-path="url(#map-clip)">${mapContent}</g>
+    <rect ${frameRect} fill="none" stroke="${COLORS.line}" stroke-opacity="0.14"/>
+    ${drawText('© OpenStreetMap contributors', MARGIN, footerY, { weight: 500, size: 14, fill: COLORS.faint })}
+    ${drawAddress(address, footerY)}
+  </svg>`;
+}
+
+/** The finished PNG. Link previews use a 256-colour palette, to stay small enough for chat apps. */
+async function renderProfilePicture(data, options = {}) {
+  const svg = await buildSvg(data, options);
+  return sharp(Buffer.from(svg), { unlimited: true }).png(options.shape === 'tall' ? {} : { palette: true, quality: 90 }).toBuffer();
+}
+
+module.exports = { renderProfilePicture, buildSvg, homeAreaPoints, frameMap, dateRangeText };

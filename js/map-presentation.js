@@ -1,10 +1,10 @@
 import { Utils } from './utils.js';
+import { getUsageMarkerStyle } from './shared/map-dots.js';
+
+export { getUsageMarkerStyle };
 
 // At 14, one stop is readable without opening labels over the city overview.
 const STOP_POPUP_MIN_ZOOM = 14;
-
-const MAP_PIN_COLOR = '#066b4b';
-const MAP_PIN_MIN_COLOR = '#78b99d';
 
 export function addMapZoomControl(map) {
     const control = L.control({ position: 'bottomright' });
@@ -37,20 +37,6 @@ export function addMapZoomControl(map) {
 
 function normalizeType(type) {
     return type === 'end' || type === 'exiting' ? 'exiting' : 'boarding';
-}
-
-function hexToRgb(hex) {
-    return hex.match(/[\da-f]{2}/gi).map(value => parseInt(value, 16));
-}
-
-function rgbToHex(rgb) {
-    return `#${rgb.map(value => value.toString(16).padStart(2, '0')).join('')}`;
-}
-
-function blend(from, to, amount) {
-    const start = hexToRgb(from);
-    const end = hexToRgb(to);
-    return rgbToHex(start.map((value, index) => Math.round(value + ((end[index] - value) * amount))));
 }
 
 function prioritizeVisiblePoints(points, map) {
@@ -160,38 +146,6 @@ export function clusterMapPoints(points = [], map, { zoom = map?.getZoom?.() } =
         lat: cluster.lat / cluster.usage,
         lng: cluster.lng / cluster.usage,
     }));
-}
-
-export function getUsageMarkerStyle(point, maxUsage, { baseRadius = 4 } = {}) {
-    const intensityUsage = Math.max(1, Number(point.intensityUsage ?? point.usage) || 1);
-    const usageRatio = maxUsage <= 1
-        ? 0
-        : Math.log(intensityUsage) / Math.log(maxUsage);
-    const usageIntensity = Math.pow(Math.max(0, Math.min(1, usageRatio)), 0.65);
-    const baseColor = MAP_PIN_COLOR;
-
-    if (point.estimated) {
-        // A guessed exit is an outline only: dashed ring, faint fill, so it
-        // never reads as a stop the rider actually exited at.
-        return {
-            radius: baseRadius,
-            fillColor: '#ffffff',
-            color: MAP_PIN_COLOR,
-            weight: 1.5,
-            opacity: 0.9,
-            fillOpacity: 0.35,
-            dashArray: '2 3',
-        };
-    }
-
-    return {
-        radius: baseRadius,
-        fillColor: blend(MAP_PIN_MIN_COLOR, baseColor, 0.2 + (usageIntensity * 0.8)),
-        color: '#eaf8f2',
-        weight: 1.25,
-        opacity: 0.78 + (usageIntensity * 0.22),
-        fillOpacity: 0.64 + (usageIntensity * 0.28),
-    };
 }
 
 export function formatStopPopup(value, point = {}) {

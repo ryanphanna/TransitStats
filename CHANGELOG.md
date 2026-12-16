@@ -23,6 +23,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 ### Website
 
 - **Share on a profile now offers Copy link or Save picture.** The picture is a framed card of your map with your name, dates, trips, routes and agencies; pick All time, This year or This month first (by your own timezone). The link preview uses the same card. It centres on your home city, so a trip to Europe no longer zooms the map out to the Atlantic.
+- **The picture you share looks like a poster now.** The map fills the width and zooms in on where you ride most, with your dates, name and totals stacked above it, and the dots match your live map. Save picture gives a taller version that shows up bigger in a text.
 - **Save picture now works from Share your map on the dashboard too**, and the Share menu no longer opens partly off the screen. On a computer, Copy link copies and Save picture downloads, instead of opening the Mac's share pop-up.
 - **The empty dashboard now says "Import your trips"** instead of naming PRESTO only, to match the general import page.
 - **Recap and Wrapped are now one simple phone screen**: your ticket prints into view on its own, with Save image and Share underneath, instead of a side panel and a Print button.
