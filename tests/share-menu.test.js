@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
 import {
-    copyLink, getProfilePictureUrl, getShareChoices, openShareMenu, pictureFilename, savePicture,
+    copyLink, getProfilePictureUrl, getShareChoices, openShareMenu, menuPosition, pictureFilename, savePicture,
 } from '../js/shared/share-menu.js';
 
 describe('share menu logic', () => {
@@ -17,29 +17,31 @@ describe('share menu logic', () => {
         expect(pictureFilename('Sa m!')).toBe('transitstats-sam.png');
     });
 
-    it('Copy link uses navigator.share, else the clipboard', async () => {
+    it('Copy link shares on a phone; on a computer it copies, even where sharing exists', async () => {
         const share = vi.fn().mockResolvedValue();
-        expect(await copyLink({ url: 'u', title: 't', nav: { share } })).toBe('shared');
+        expect(await copyLink({ url: 'u', title: 't', nav: { share }, shareSheet: true })).toBe('shared');
         const writeText = vi.fn().mockResolvedValue();
         const notify = vi.fn();
-        expect(await copyLink({ url: 'u', title: 't', nav: { clipboard: { writeText } }, notify })).toBe('copied');
+        expect(await copyLink({ url: 'u', title: 't', nav: { share, clipboard: { writeText } }, notify, shareSheet: false })).toBe('copied');
         expect(writeText).toHaveBeenCalledWith('u');
+        expect(share).toHaveBeenCalledTimes(1);
         expect(notify).toHaveBeenCalledWith('Link copied.', 'success');
     });
 
     const okFetch = async () => ({ ok: true, status: 200, blob: async () => new Blob(['x'], { type: 'image/png' }) });
 
-    it('Save picture shares the file where the phone can, else downloads', async () => {
+    it('Save picture shares the file on a phone; on a computer it downloads, even where sharing exists', async () => {
         const share = vi.fn().mockResolvedValue();
-        const shared = await savePicture({ pictureUrl: 'https://x/p', filename: 'a.png', nav: { canShare: () => true, share }, fetchImpl: okFetch });
+        const shared = await savePicture({ pictureUrl: 'https://x/p', filename: 'a.png', nav: { canShare: () => true, share }, fetchImpl: okFetch, shareSheet: true });
         expect(shared).toBe('shared');
         expect(share.mock.calls[0][0].files[0].name).toBe('a.png');
 
         const urlApi = { createObjectURL: () => 'blob:1', revokeObjectURL: vi.fn() };
         const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-        const done = await savePicture({ pictureUrl: 'https://x/p', filename: 'a.png', nav: {}, fetchImpl: okFetch, urlApi });
+        const done = await savePicture({ pictureUrl: 'https://x/p', filename: 'a.png', nav: { canShare: () => true, share }, fetchImpl: okFetch, urlApi, shareSheet: false });
         expect(done).toBe('downloaded');
         expect(click).toHaveBeenCalled();
+        expect(share).toHaveBeenCalledTimes(1);
     });
 
     it('says so instead of saving an empty picture', async () => {
@@ -52,6 +54,15 @@ describe('share menu logic', () => {
         expect(notify.mock.calls[0][0]).toMatch(/No trips in that period/);
         const failed = await savePicture({ pictureUrl: 'https://x/p', filename: 'a.png', nav: {}, notify, fetchImpl: async () => ({ ok: false, status: 403 }) });
         expect(failed).toBe('failed');
+    });
+
+    it('keeps the menu inside the window', () => {
+        const menu = { width: 270, height: 146 };
+        const viewport = { width: 1440, height: 722 };
+        // Header button, top right: under it, right edges lined up.
+        expect(menuPosition({ anchor: { top: 28, bottom: 54, right: 1275 }, menu, viewport })).toEqual({ left: 1005, top: 62 });
+        // Card button, bottom left: above it, not off the left edge.
+        expect(menuPosition({ anchor: { top: 580, bottom: 602, right: 170 }, menu, viewport })).toEqual({ left: 8, top: 426 });
     });
 
     it('the menu shows period chips, All time selected, and closes on Escape', () => {

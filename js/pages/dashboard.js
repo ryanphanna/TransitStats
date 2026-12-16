@@ -14,6 +14,7 @@ import { MapEngine } from '../map-engine.js';
 import { TripController } from '../trips/TripController.js';
 import { loadAtlasStops } from '../atlas-stops.js';
 import { renderAtlasCard } from '../shared/atlas-card.js';
+import { openShareMenu } from '../shared/share-menu.js';
 import { openSettingsPanel } from '../settings/panel.js';
 import { MapRouteViews, parseMapView } from '../map-route-layers.js';
 
@@ -25,7 +26,7 @@ function setupShareMap() {
     const shareButton = document.getElementById('atlas-share-map');
     if (!shareButton) return;
 
-    shareButton.addEventListener('click', async () => {
+    shareButton.addEventListener('click', () => {
         const username = Profile.data?.username;
         if (!username || !Profile.data?.isPublic) {
             UI.showNotification(username ? 'Turn on your public profile first.' : 'Set up your public identity first.');
@@ -33,26 +34,11 @@ function setupShareMap() {
             return;
         }
 
-        const url = `${window.location.origin}/user/${encodeURIComponent(username)}`;
-        if (navigator.share) {
-            try {
-                await navigator.share({
-                    title: `${Profile.getDisplayName() || 'My'} TransitStats map`,
-                    url,
-                });
-                return;
-            } catch (error) {
-                if (error?.name === 'AbortError') return;
-            }
-        }
-
-        try {
-            if (!navigator.clipboard?.writeText) return;
-            await navigator.clipboard.writeText(url);
-            UI.showNotification('Map link copied to clipboard.', 'success');
-        } catch {
-            // Sharing is optional; avoid surfacing a generic failure toast.
-        }
+        openShareMenu(shareButton, {
+            username,
+            url: `${window.location.origin}/user/${encodeURIComponent(username)}`,
+            title: `${Profile.getDisplayName() || 'My'} TransitStats map`,
+        });
     });
 }
 

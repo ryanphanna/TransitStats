@@ -1,4 +1,4 @@
-// Share menu for a public profile: "Copy link" and "Save picture".
+// Share menu for the dashboard and public profiles: "Copy link" and "Save picture".
 // The picture is the same image the link preview uses (served by publicProfileOg).
 import { UI } from '../ui-utils.js';
 
@@ -12,6 +12,25 @@ export const PERIOD_CHOICES = [
 
 function browserTimeZone() {
     try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; }
+}
+
+/**
+ * Phones and tablets open the system share sheet. Computers can have one too
+ * (Safari and Chrome on a Mac), but there the labels mean what they say: copy and save.
+ */
+function prefersShareSheet() {
+    return Boolean(globalThis.matchMedia?.('(pointer: coarse)').matches);
+}
+
+/** Where the menu goes: under the button, or above it when there's no room, always inside the window. */
+export function menuPosition({ anchor, menu, viewport, gap = 8 }) {
+    const clamp = (value, max) => Math.max(gap, Math.min(value, max - gap));
+    const below = anchor.bottom + gap;
+    const fitsBelow = below + menu.height + gap <= viewport.height;
+    return {
+        left: clamp(anchor.right - menu.width, viewport.width - menu.width),
+        top: fitsBelow ? below : clamp(anchor.top - gap - menu.height, viewport.height - menu.height),
+    };
 }
 
 /** The picture URL for a public profile. period is all (default), year or month. */
@@ -36,8 +55,10 @@ export function getShareChoices({ username }) {
     return choices;
 }
 
-export async function copyLink({ url, title, nav = navigator, notify = UI.showNotification }) {
-    if (nav.share) {
+export async function copyLink({
+    url, title, nav = navigator, notify = UI.showNotification, shareSheet = prefersShareSheet(),
+}) {
+    if (shareSheet && nav.share) {
         try {
             await nav.share({ title, url });
             return 'shared';
@@ -59,6 +80,7 @@ export async function copyLink({ url, title, nav = navigator, notify = UI.showNo
 export async function savePicture({
     pictureUrl, filename, title, nav = navigator, doc = document,
     fetchImpl = fetch, notify = UI.showNotification, urlApi = URL,
+    shareSheet = prefersShareSheet(),
 }) {
     let blob;
     try {
@@ -74,7 +96,7 @@ export async function savePicture({
         return 'failed';
     }
     const file = new File([blob], filename, { type: 'image/png' });
-    if (nav.canShare?.({ files: [file] })) {
+    if (shareSheet && nav.canShare?.({ files: [file] })) {
         try {
             await nav.share({ files: [file], title });
             return 'shared';
@@ -145,10 +167,7 @@ export function openShareMenu(anchor, { username, url, title, origin = PUBLIC_OR
         menu.append(group);
         addItem(pictureChoice, () => { close(); void run.picture(); });
     }
-    const rect = anchor.getBoundingClientRect();
-    menu.style.top = `${rect.bottom + window.scrollY + 8}px`;
-    menu.style.right = `${Math.max(8, document.documentElement.clientWidth - rect.right)}px`;
-    const onDocClick = event => { if (!menu.contains(event.target) && event.target !== anchor) close(); };
+    const onDocClick = event => { if (!menu.contains(event.target) && !anchor.contains(event.target)) close(); };
     const onKey = event => { if (event.key === 'Escape') close(); };
     function close() {
         menu.remove();
@@ -158,6 +177,13 @@ export function openShareMenu(anchor, { username, url, title, origin = PUBLIC_OR
     }
     closeOpenMenu = close;
     document.body.append(menu);
+    const { left, top } = menuPosition({
+        anchor: anchor.getBoundingClientRect(),
+        menu: menu.getBoundingClientRect(),
+        viewport: { width: document.documentElement.clientWidth, height: window.innerHeight },
+    });
+    menu.style.left = `${left + window.scrollX}px`;
+    menu.style.top = `${top + window.scrollY}px`;
     document.addEventListener('click', onDocClick, true);
     document.addEventListener('keydown', onKey);
     menu.querySelector('button')?.focus();
