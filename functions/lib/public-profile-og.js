@@ -30,10 +30,10 @@ async function handlePublicProfileOg(req, res) {
   }
   try {
     const image = await renderProfilePicture(result.body, { shape: req.query.download ? 'tall' : 'wide' });
-    res.set('Content-Type', req.query.download ? 'image/png' : 'image/jpeg');
+    res.set('Content-Type', 'image/jpeg');
     res.set('Access-Control-Allow-Origin', '*'); // public data; lets Save picture work from any page origin
     res.set('Cache-Control', 'public, max-age=60, s-maxage=60');
-    if (req.query.download) res.set('Content-Disposition', `attachment; filename="transitstats-${username.replace(/[^a-z0-9_-]/g, '')}.png"`);
+    if (req.query.download) res.set('Content-Disposition', `attachment; filename="transitstats-${username.replace(/[^a-z0-9_-]/g, '')}.jpg"`);
     res.status(200).send(image);
   } catch (error) {
     console.error('Public profile OG image failed:', error.message);

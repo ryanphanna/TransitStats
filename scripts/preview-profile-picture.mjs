@@ -72,7 +72,7 @@ async function check() {
         const now = await (await fetch('/version')).text();
         if (now === shown) return;
         shown = now;
-        for (const img of document.images) img.src = '/' + img.dataset.shape + '.png?' + new URLSearchParams({ period, v: now });
+        for (const img of document.images) img.src = '/' + img.dataset.shape + '.jpg?' + new URLSearchParams({ period, v: now });
     } catch { /* the preview server was stopped */ }
 }
 check();
@@ -81,12 +81,12 @@ setInterval(check, 1000);
 
 http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
-    const shape = url.pathname.match(/^\/(wide|tall)\.png$/)?.[1];
+    const shape = url.pathname.match(/^\/(wide|tall)\.jpg$/)?.[1];
     const period = PERIODS.includes(url.searchParams.get('period')) ? url.searchParams.get('period') : 'all';
     try {
         if (shape) {
             const image = await draw(shape, period);
-            res.writeHead(200, { 'Content-Type': shape === 'tall' ? 'image/png' : 'image/jpeg', 'Cache-Control': 'no-store' }).end(image);
+            res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store' }).end(image);
         } else if (url.pathname === '/version') {
             res.writeHead(200, { 'Content-Type': 'text/plain' }).end(version());
         } else if (url.pathname === '/') {

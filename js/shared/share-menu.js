@@ -45,7 +45,7 @@ export function getProfilePictureUrl(origin, username, period = 'all', timeZone 
 
 export function pictureFilename(username) {
     const safe = String(username || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
-    return `transitstats-${safe || 'map'}.png`;
+    return `transitstats-${safe || 'map'}.jpg`;
 }
 
 /** The choices the menu offers. Copy link is always there; Save picture needs a username. */
@@ -76,12 +76,13 @@ export async function copyLink({
     }
 }
 
-/** Phones share the PNG file; everything else downloads it. */
+/** Phones share the picture file; everything else downloads it. */
 export async function savePicture({
     pictureUrl, filename, title, nav = navigator, doc = document,
     fetchImpl = fetch, notify = UI.showNotification, urlApi = URL,
     shareSheet = prefersShareSheet(),
 }) {
+    notify('Making your picture…', 'info'); // it takes a few seconds
     let blob;
     try {
         const response = await fetchImpl(pictureUrl);
@@ -95,7 +96,7 @@ export async function savePicture({
         notify('Could not make the picture. Make sure your profile is public, then try again.');
         return 'failed';
     }
-    const file = new File([blob], filename, { type: 'image/png' });
+    const file = new File([blob], filename, { type: 'image/jpeg' });
     if (shareSheet && nav.canShare?.({ files: [file] })) {
         try {
             await nav.share({ files: [file], title });

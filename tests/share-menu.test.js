@@ -14,7 +14,7 @@ describe('share menu logic', () => {
         expect(getProfilePictureUrl('https://transitstats.fyi', 'Sam')).toBe('https://transitstats.fyi/public-profile-og-v14?user=sam&download=1');
         expect(getProfilePictureUrl('https://x', 'sam', 'year', 'America/Toronto')).toContain('period=year&tz=America%2FToronto');
         expect(getProfilePictureUrl('https://x', 'sam', 'bogus')).not.toContain('period');
-        expect(pictureFilename('Sa m!')).toBe('transitstats-sam.png');
+        expect(pictureFilename('Sa m!')).toBe('transitstats-sam.jpg');
     });
 
     it('Copy link shares on a phone; on a computer it copies, even where sharing exists', async () => {
@@ -51,7 +51,8 @@ describe('share menu logic', () => {
             fetchImpl: async () => ({ ok: false, status: 404 }),
         });
         expect(result).toBe('empty');
-        expect(notify.mock.calls[0][0]).toMatch(/No trips in that period/);
+        expect(notify.mock.calls[0][0]).toMatch(/Making your picture/);
+        expect(notify.mock.calls[1][0]).toMatch(/No trips in that period/);
         const failed = await savePicture({ pictureUrl: 'https://x/p', filename: 'a.png', nav: {}, notify, fetchImpl: async () => ({ ok: false, status: 403 }) });
         expect(failed).toBe('failed');
     });

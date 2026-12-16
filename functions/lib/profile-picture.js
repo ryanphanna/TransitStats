@@ -152,6 +152,11 @@ async function defaultFetchTile(zoom, x, y, timeoutMs) {
   }
 }
 
+// Fades the street map: 14% of its colour and 42% of its contrast. One matrix is far quicker than sharp's
+// modulate(), which converts every pixel to another colour space and back.
+const LUMA = [0.2126, 0.7152, 0.0722];
+const SOFTEN = LUMA.map((_, row) => LUMA.map((share, column) => 0.42 * ((row === column ? 0.14 : 0) + 0.86 * share)));
+
 /** The softened street map behind the dots, or null when no tile arrived in time. */
 async function buildBasemap(frame, map, { fetchTile, budgetMs }) {
   // Tiles from the next zoom level up, shrunk: sharp at double resolution, with readable labels.
@@ -182,10 +187,10 @@ async function buildBasemap(frame, map, { fetchTile, budgetMs }) {
     create: {
       width: (lastX - firstX + 1) * TILE_SIZE, height: (lastY - firstY + 1) * TILE_SIZE, channels: 3, background: '#e4e4e4',
     },
-  }).composite([...tiles]).png().toBuffer();
+  }).composite([...tiles]).raw().toBuffer({ resolveWithObject: true });
 
   const ratio = TILE_SIZE / tileSpan;
-  const image = await sharp(stitched)
+  const image = await sharp(stitched.data, { raw: stitched.info })
     .extract({
       left: Math.round((frame.originX - firstX * tileSpan) * ratio),
       top: Math.round((frame.originY - firstY * tileSpan) * ratio),
@@ -193,9 +198,9 @@ async function buildBasemap(frame, map, { fetchTile, budgetMs }) {
       height: Math.floor(map.height * ratio),
     })
     .resize(map.width * PIXEL_RATIO, map.height * PIXEL_RATIO, { fit: 'fill' })
-    .modulate({ saturation: 0.14 })
-    .linear(0.42, 147)
-    .png()
+    .recomb(SOFTEN)
+    .linear(1, 147)
+    .jpeg({ quality: 92 })
     .toBuffer();
   return image.toString('base64');
 }
@@ -330,7 +335,7 @@ async function buildSvg(data, { shape = 'wide', fetchTile = defaultFetchTile } =
   if (points.length) {
     const frame = frameMap(points, map);
     const basemap = await buildBasemap(frame, map, { fetchTile, budgetMs });
-    const image = basemap ? `<image width="${WIDTH}" height="${height}" href="data:image/png;base64,${basemap}"/>` : '';
+    const image = basemap ? `<image width="${WIDTH}" height="${height}" href="data:image/jpeg;base64,${basemap}"/>` : '';
     mapContent = image + drawDots(points, frame, map);
   }
 
@@ -348,10 +353,10 @@ async function buildSvg(data, { shape = 'wide', fetchTile = defaultFetchTile } =
   </svg>`;
 }
 
-/** The finished image: PNG to save, JPEG for link previews (chat apps skip large ones). */
+/** The finished JPEG: quick to make, and small enough for chat apps (a PNG is five times the size). */
 async function renderProfilePicture(data, options = {}) {
-  const image = sharp(Buffer.from(await buildSvg(data, options)), { unlimited: true });
-  return options.shape === 'tall' ? image.png().toBuffer() : image.jpeg({ quality: 86, mozjpeg: true }).toBuffer();
+  const svg = await buildSvg(data, options);
+  return sharp(Buffer.from(svg), { unlimited: true }).jpeg({ quality: 84, chromaSubsampling: '4:4:4' }).toBuffer();
 }
 
 module.exports = { renderProfilePicture, buildSvg, homeAreaPoints, frameMap, dateRangeText };
