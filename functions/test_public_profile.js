@@ -18,18 +18,18 @@ function loadPublicProfile(overrides = {}) {
           get: async () => (overrides.docs?.[name]?.[id] ?? { exists: false }),
         }),
         where: () => {
-          const fields = [];
-          const query = {
-            where: (field) => { fields.push(field); return query; },
-            limit: () => query,
+          // Like the real one, each where() returns a new query and leaves the old one alone.
+          const makeQuery = (fields) => ({
+            where: field => makeQuery([...fields, field]),
+            limit: () => makeQuery(fields),
             get: async () => {
               overrides.onRead?.(name, fields);
               if (overrides[`${name}Snap`]) return overrides[`${name}Snap`];
               if (name === 'trips') return overrides.tripsSnap ?? { size: 0, forEach: () => {}, docs: [] };
               return { size: 0, docs: [] };
             },
-          };
-          return query;
+          });
+          return makeQuery([]);
         },
         get: async () => (overrides.stopsSnap ?? { size: 0, docs: [] }),
       }),
