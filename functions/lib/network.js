@@ -21,6 +21,28 @@
 
 const { tripStartHour } = require('./trip-hour');
 
+// Firestore occasionally rejects a whole transaction as "expired or no longer
+// valid" (INVALID_ARGUMENT) or gives up after contention (ABORTED); the SDK does
+// not retry those, and nothing was written. Start over with a fresh transaction,
+// which re-reads the document, so a retry never double-counts.
+const RETRYABLE_TX = /expired or is no longer valid|ABORTED|too much contention/i;
+
+async function runFreshTransaction(db, label, update, { attempts = 3, waitMs = 300 } = {}) {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await db.runTransaction(update);
+    } catch (error) {
+      // Only the expired case of INVALID_ARGUMENT: a real bad write must fail at once.
+      const retryable = error?.code === 10 || RETRYABLE_TX.test(error?.message || '');
+      if (!retryable || attempt >= attempts) {
+        error.message = `${label}: ${error.message}`;
+        throw error;
+      }
+      await new Promise(resolve => setTimeout(resolve, waitMs * attempt));
+    }
+  }
+}
+
 const NetworkEngine = {
   VERSION: '2.1.0',
 
@@ -53,7 +75,7 @@ const NetworkEngine = {
     const hourKey = tripStartHour(trip.startTime, { timezone: trip.timezone, agency }).toString();
 
     const writeGraph = async (docRef, baseData) => {
-      await db.runTransaction(async tx => {
+      await runFreshTransaction(db, docRef.path, async tx => {
         const doc = await tx.get(docRef);
         const data = doc.exists ? doc.data() : { ...baseData, edges: {} };
 
@@ -573,7 +595,7 @@ const NetworkEngine = {
     const key = `${this._key(agency)}_${this._key(stopName)}`;
     const routeKey = this._key(route);
     const ref = db.collection('routeStopIndex').doc(key);
-    await db.runTransaction(async tx => {
+    await runFreshTransaction(db, ref.path, async tx => {
       const doc = await tx.get(ref);
       const data = doc.exists ? doc.data() : { agency, stop: stopName, routes: {} };
       data.routes[routeKey] = (data.routes[routeKey] || 0) + 1;
@@ -587,7 +609,7 @@ const NetworkEngine = {
     const key = `${this._key(agency)}_${this._key(stopName)}`;
     const connKey = `${this._key(fromRoute)}_to_${this._key(toRoute)}`;
     const ref = db.collection('transferIndex').doc(key);
-    await db.runTransaction(async tx => {
+    await runFreshTransaction(db, ref.path, async tx => {
       const doc = await tx.get(ref);
       const data = doc.exists ? doc.data() : { agency, stop: stopName, connections: {}, toLabels: {} };
       data.connections[connKey] = (data.connections[connKey] || 0) + 1;
@@ -666,4 +688,4 @@ const NetworkEngine = {
   },
 };
 
-module.exports = { NetworkEngine };
+module.exports = { NetworkEngine, runFreshTransaction };
