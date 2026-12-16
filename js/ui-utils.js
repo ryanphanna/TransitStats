@@ -27,7 +27,7 @@ export const UI = {
     /**
      * Unified error reporting
      */
-    showNotification: function (message, type = 'error') {
+    showNotification: function (message, type = 'error', { sticky = false } = {}) {
         const notification = document.createElement('div');
         const bgColor = type === 'error'
             ? 'var(--danger)'
@@ -54,12 +54,15 @@ export const UI = {
         notification.textContent = message;
         document.body.appendChild(notification);
 
-        setTimeout(() => {
+        const dismiss = () => {
             notification.style.opacity = '0';
             notification.style.transform = 'translate(-50%, 10px)';
             notification.style.transition = 'all 0.3s ease';
             setTimeout(() => notification.remove(), 300);
-        }, 4000);
+        };
+        // A sticky message stays until the caller dismisses it (work of unknown length).
+        if (!sticky) setTimeout(dismiss, 4000);
+        return dismiss;
     },
 
     /**

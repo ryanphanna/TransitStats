@@ -240,6 +240,29 @@ function publicProfileRides(tripDocs, prestoRecords, { now = Date.now(), countUn
   return { historyTrips, prestoTrips, stats, recentStarts, validUntil, firstTripAt, lastTripAt };
 }
 
+// Read a little past each end of a period, so a ride logged and imported a few minutes
+// apart across the edge is still matched, and PRESTO times (local wall clock) are covered.
+const RANGE_MARGIN_MS = 2 * 24 * 60 * 60 * 1000;
+
+/**
+ * One rider's docs from a collection; with a range, only those near it by timeField (toValue
+ * turns a time in ms into the field's type). Falls back to reading all of them while the
+ * database index for the narrow read is still being built: the caller filters by range anyway.
+ */
+async function readRides(collection, userId, range, timeField, toValue) {
+  const all = db.collection(collection).where('userId', '==', userId);
+  if (!range) return all.get();
+  try {
+    return await all
+      .where(timeField, '>=', toValue(range.since - RANGE_MARGIN_MS))
+      .where(timeField, '<', toValue(range.until + RANGE_MARGIN_MS))
+      .get();
+  } catch (err) {
+    logger.warn('Narrow ride read failed; reading all rides', { collection, error: err.message });
+    return all.get();
+  }
+}
+
 /**
  * Reads a rider's trips, PRESTO rows and stops and computes everything the
  * profile shows that comes from their rides (not from the profile doc).
@@ -249,8 +272,8 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
   // is public, expose the same history as the signed-in map through the
   // aggregate-only response. Individual trip documents remain private.
   const [tripsSnap, prestoSnap, stopsSnap] = await Promise.all([
-    db.collection('trips').where('userId', '==', userId).get(),
-    db.collection('prestoTransactions').where('userId', '==', userId).get(),
+    readRides('trips', userId, range, 'startTime', ms => new Date(ms)),
+    readRides('prestoTransactions', userId, range, 'occurredAtSortKey', ms => ms),
     db.collection('stops').get(),
   ]);
   const tripDocs = [];

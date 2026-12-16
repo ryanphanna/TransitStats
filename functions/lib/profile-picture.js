@@ -140,13 +140,24 @@ function frameMap(points, map) {
   };
 }
 
+// Recent tiles, kept while this server stays up: one rider's pictures mostly share them.
+const TILE_CACHE_LIMIT = 400;
+const tileCache = new Map();
+
 async function defaultFetchTile(zoom, x, y, timeoutMs) {
+  const key = `${zoom}/${x}/${y}`;
+  const saved = tileCache.get(key);
+  if (saved) return saved;
   try {
-    const response = await fetch(`https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`, {
+    const response = await fetch(`https://tile.openstreetmap.org/${key}.png`, {
       headers: { 'User-Agent': TILE_USER_AGENT },
       signal: AbortSignal.timeout(timeoutMs),
     });
-    return response.ok ? Buffer.from(await response.arrayBuffer()) : null;
+    if (!response.ok) return null;
+    const tile = Buffer.from(await response.arrayBuffer());
+    if (tileCache.size >= TILE_CACHE_LIMIT) tileCache.delete(tileCache.keys().next().value);
+    tileCache.set(key, tile);
+    return tile;
   } catch {
     return null; // Slow or unreachable tile server: the picture goes out without this tile.
   }

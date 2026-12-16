@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     copyLink, getProfilePictureUrl, getShareChoices, openShareMenu, menuPosition, pictureFilename, savePicture,
 } from '../js/shared/share-menu.js';
 
 describe('share menu logic', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
     it('offers Copy link always and Save picture only with a username', () => {
         expect(getShareChoices({ username: 'sam' }).map(c => c.id)).toEqual(['link', 'picture']);
         expect(getShareChoices({ username: '' }).map(c => c.id)).toEqual(['link']);
@@ -44,6 +46,37 @@ describe('share menu logic', () => {
         expect(share).toHaveBeenCalledTimes(1);
     });
 
+    it('starts each picture before Save is tapped, once per period', async () => {
+        const fetchImpl = vi.fn(async () => new Response('x'));
+        vi.stubGlobal('fetch', fetchImpl);
+        vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:1', revokeObjectURL: () => {} }));
+        vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+        const anchor = document.createElement('button');
+        document.body.append(anchor);
+        openShareMenu(anchor, { username: 'sam', url: 'u', title: 't' });
+        expect(fetchImpl).toHaveBeenCalledTimes(1);
+        document.querySelectorAll('.share-menu-chip')[1].click();
+        expect(fetchImpl).toHaveBeenCalledTimes(2);
+        expect(fetchImpl.mock.calls[1][0]).toContain('period=year');
+        [...document.querySelectorAll('.share-menu-item')].at(-1).click();
+        await vi.waitFor(() => expect(HTMLAnchorElement.prototype.click).toHaveBeenCalled());
+        expect(fetchImpl).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the message up until the picture is ready', async () => {
+        const dismiss = vi.fn();
+        const notify = vi.fn(() => dismiss);
+        let finish;
+        const picture = new Promise((resolve) => { finish = resolve; });
+        const saving = savePicture({ pictureUrl: 'https://x/p', picture, filename: 'a.jpg', nav: {}, notify, urlApi: { createObjectURL: () => 'blob:1', revokeObjectURL: () => {} } });
+        await Promise.resolve();
+        expect(notify).toHaveBeenCalledWith('Making your picture…', 'info', { sticky: true });
+        expect(dismiss).not.toHaveBeenCalled();
+        finish({ blob: new Blob(['x']) });
+        await saving;
+        expect(dismiss).toHaveBeenCalled();
+    });
+
     it('says so instead of saving an empty picture', async () => {
         const notify = vi.fn();
         const result = await savePicture({
@@ -67,6 +100,7 @@ describe('share menu logic', () => {
     });
 
     it('the menu shows period chips, All time selected, and closes on Escape', () => {
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('x')));
         const anchor = document.createElement('button');
         document.body.append(anchor);
         openShareMenu(anchor, { username: 'sam', url: 'u', title: 't' });

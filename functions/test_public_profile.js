@@ -18,10 +18,12 @@ function loadPublicProfile(overrides = {}) {
           get: async () => (overrides.docs?.[name]?.[id] ?? { exists: false }),
         }),
         where: () => {
+          const fields = [];
           const query = {
-            where: () => query,
+            where: (field) => { fields.push(field); return query; },
             limit: () => query,
             get: async () => {
+              overrides.onRead?.(name, fields);
               if (overrides[`${name}Snap`]) return overrides[`${name}Snap`];
               if (name === 'trips') return overrides.tripsSnap ?? { size: 0, forEach: () => {}, docs: [] };
               return { size: 0, docs: [] };
@@ -419,4 +421,25 @@ test('picture periods bucket by the rider\'s timezone, not UTC', () => {
   assert.equal(validTimeZone('Not/AZone'), 'America/Toronto');
   assert.equal(validTimeZone('Europe/Paris'), 'Europe/Paris');
   assert.equal(validTimeZone(undefined), 'America/Toronto');
+});
+
+test('a period picture reads only the rides near it, and still works while the index is being built', async () => {
+  for (const indexReady of [true, false]) {
+    const reads = [];
+    const handler = loadPublicProfile({
+      profile: { isPublic: true, username: 'sam' },
+      docs: { usernames: { sam: { exists: true, data: () => ({ uid: 'u1' }) } } },
+      onRead: (name, fields) => {
+        reads.push([name, ...fields]);
+        if (!indexReady && fields.length) throw new Error('The query requires an index');
+      },
+    });
+    let status = null;
+    const res = { set() { return this; }, status(code) { status = code; return this; }, json() {}, send() {} };
+    await handler({ method: 'GET', query: { user: 'sam', period: 'month' } }, res);
+    assert.equal(status, 200);
+    assert.ok(reads.some(([name, field]) => name === 'trips' && field === 'startTime'));
+    assert.ok(reads.some(([name, field]) => name === 'prestoTransactions' && field === 'occurredAtSortKey'));
+    assert.equal(reads.some(([name, field]) => name === 'trips' && !field), !indexReady);
+  }
 });

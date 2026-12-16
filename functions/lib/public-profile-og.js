@@ -41,4 +41,4 @@ async function handlePublicProfileOg(req, res) {
   }
 }
 
-exports.publicProfileOg = onRequest({ memory: '1GiB', concurrency: 4, maxInstances: 4 }, handlePublicProfileOg);
+exports.publicProfileOg = onRequest({ memory: '2GiB', cpu: 2, concurrency: 4, maxInstances: 4 }, handlePublicProfileOg);

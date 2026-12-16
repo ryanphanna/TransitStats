@@ -76,23 +76,30 @@ export async function copyLink({
     }
 }
 
+/** Fetches one picture: { blob } when it worked, else { status } (0 for a network error). Never rejects. */
+async function fetchPicture(pictureUrl, fetchImpl = fetch) {
+    try {
+        const response = await fetchImpl(pictureUrl);
+        return response.ok ? { blob: await response.blob() } : { status: response.status };
+    } catch {
+        return { status: 0 };
+    }
+}
+
 /** Phones share the picture file; everything else downloads it. */
 export async function savePicture({
-    pictureUrl, filename, title, nav = navigator, doc = document,
+    pictureUrl, picture, filename, title, nav = navigator, doc = document,
     fetchImpl = fetch, notify = UI.showNotification, urlApi = URL,
     shareSheet = prefersShareSheet(),
 }) {
-    notify('Making your picture…', 'info'); // it takes a few seconds
-    let blob;
-    try {
-        const response = await fetchImpl(pictureUrl);
-        if (response.status === 404 && pictureUrl.includes('period=')) {
-            notify('No trips in that period yet. Try All time.');
-            return 'empty';
-        }
-        if (!response.ok) throw new Error(String(response.status));
-        blob = await response.blob();
-    } catch {
+    const dismiss = notify('Making your picture…', 'info', { sticky: true }); // it can take a few seconds
+    const { blob, status } = await (picture || fetchPicture(pictureUrl, fetchImpl));
+    dismiss?.();
+    if (status === 404 && pictureUrl.includes('period=')) {
+        notify('No trips in that period yet. Try All time.');
+        return 'empty';
+    }
+    if (!blob) {
         notify('Could not make the picture. Make sure your profile is public, then try again.');
         return 'failed';
     }
@@ -127,10 +134,20 @@ export function openShareMenu(anchor, { username, url, title, origin = PUBLIC_OR
     const menu = document.createElement('div');
     menu.className = 'share-menu';
     menu.setAttribute('role', 'menu');
+    // The picture is started when the menu opens or a period is picked, not on Save: it takes
+    // seconds, and a phone only opens its share sheet soon after a tap.
+    const pictures = new Map();
+    const getPicture = (id) => {
+        if (!pictures.has(id)) {
+            const pictureUrl = getProfilePictureUrl(origin, username, id);
+            pictures.set(id, { pictureUrl, picture: fetchPicture(pictureUrl) });
+        }
+        return pictures.get(id);
+    };
     const run = {
         link: () => copyLink({ url, title }),
         picture: () => savePicture({
-            pictureUrl: getProfilePictureUrl(origin, username, period),
+            ...getPicture(period),
             filename: pictureFilename(username),
             title,
         }),
@@ -159,6 +176,7 @@ export function openShareMenu(anchor, { username, url, title, origin = PUBLIC_OR
             chip.textContent = choice.label;
             chip.addEventListener('click', () => {
                 period = choice.id;
+                getPicture(period);
                 chips.forEach((c, n) => c.setAttribute('aria-pressed', String(PERIOD_CHOICES[n].id === period)));
             });
             return chip;
@@ -177,6 +195,7 @@ export function openShareMenu(anchor, { username, url, title, origin = PUBLIC_OR
         closeOpenMenu = null;
     }
     closeOpenMenu = close;
+    if (pictureChoice) getPicture(period);
     document.body.append(menu);
     const { left, top } = menuPosition({
         anchor: anchor.getBoundingClientRect(),
