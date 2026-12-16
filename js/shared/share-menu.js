@@ -40,7 +40,7 @@ export function getProfilePictureUrl(origin, username, period = 'all', timeZone 
         params.set('period', period);
         if (timeZone) params.set('tz', timeZone); // calendar year/month in the rider's own timezone
     }
-    return `${origin}/public-profile-og-v13?${params}`;
+    return `${origin}/public-profile-og-v14?${params}`;
 }
 
 export function pictureFilename(username) {

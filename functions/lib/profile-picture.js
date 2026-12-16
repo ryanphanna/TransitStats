@@ -1,5 +1,5 @@
 /**
- * Draws a rider's map picture: a poster with the title and totals on top and the map at full width below.
+ * Draws a rider's map picture: their map edge to edge, with the title and totals over a soft fade.
  * Two shapes: "wide" is the link preview, "tall" is what Save picture gives you.
  * To see it on localhost while you work: node scripts/preview-profile-picture.mjs <username>
  */
@@ -13,12 +13,13 @@ const WIDTH = 1200;
 const MARGIN = 40;
 const DOT_RADIUS = 5.5;
 const PIXEL_RATIO = 2; // drawn at twice the layout size so it stays sharp on phones
+// clearTop/clearBottom: the space the text takes. The map runs under it, but rides are framed between.
 const SHAPES = {
-  wide: { height: 630, mapTop: 160, mapBottom: 58, budgetMs: 2500 },
-  tall: { height: 1000, mapTop: 206, mapBottom: 66, budgetMs: 5000 },
+  wide: { height: 630, clearTop: 160, clearBottom: 58, fade: 220, budgetMs: 2500 },
+  tall: { height: 1000, clearTop: 216, clearBottom: 66, fade: 296, budgetMs: 5000 },
 };
 const COLORS = {
-  background: '#fafbf9', map: '#f1f1f1', ink: '#102a2a', muted: '#4d6361', faint: '#6f807d', accent: '#087a54', line: '#102a2a',
+  background: '#fafbf9', map: '#f1f1f1', ink: '#102a2a', muted: '#4d6361', faint: '#6f807d', accent: '#087a54',
 };
 
 // Rides farther than this from the home city are left out of the frame (PLA-607).
@@ -127,14 +128,15 @@ function frameMap(points, map) {
   };
   const [left, right] = span('x');
   const [top, bottom] = span('y');
-  const scale = Math.min((map.width - 90) / Math.max(right - left, 1e-9), (map.height - 70) / Math.max(bottom - top, 1e-9));
+  const clearHeight = map.height - map.clearTop - map.clearBottom;
+  const scale = Math.min((map.width - 120) / Math.max(right - left, 1e-9), (clearHeight - 40) / Math.max(bottom - top, 1e-9));
   const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.log2(scale / TILE_SIZE)));
   const worldSize = TILE_SIZE * 2 ** zoom;
   return {
     zoom,
     worldSize,
     originX: ((left + right) / 2) * worldSize - map.width / 2,
-    originY: ((top + bottom) / 2) * worldSize - map.height / 2,
+    originY: ((top + bottom) / 2) * worldSize - (map.clearTop + clearHeight / 2),
   };
 }
 
@@ -217,11 +219,11 @@ function drawDots(points, frame, map) {
     .sort((a, b) => a.usage - b.usage)
     .map((point) => {
       const world = toWorld(point);
-      const x = map.left + world.x * frame.worldSize - frame.originX;
-      const y = map.top + world.y * frame.worldSize - frame.originY;
+      const x = world.x * frame.worldSize - frame.originX;
+      const y = world.y * frame.worldSize - frame.originY;
       const dot = getUsageMarkerStyle(point, maxUsage, { baseRadius: DOT_RADIUS });
-      if (x < map.left - dot.radius || x > map.left + map.width + dot.radius) return '';
-      if (y < map.top - dot.radius || y > map.top + map.height + dot.radius) return '';
+      if (x < -dot.radius || x > map.width + dot.radius) return '';
+      if (y < -dot.radius || y > map.height + dot.radius) return '';
       return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${dot.radius}" fill="${dot.fillColor}" fill-opacity="${dot.fillOpacity.toFixed(2)}" stroke="${dot.color}" stroke-width="${dot.weight}" stroke-opacity="${dot.opacity.toFixed(2)}"/>`;
     })
     .join('');
@@ -261,7 +263,7 @@ function drawTitle(data, { y, size }) {
   const title = name ? `${name}${/s$/i.test(name) ? '\u2019' : '\u2019s'} TransitStats` : 'TransitStats';
   const style = { weight: 800, spacing: -0.028 };
   const fitted = Math.min(size, size * ((WIDTH - MARGIN * 2) / textWidth(title, { ...style, size })));
-  // Big letters carry built-in space on their left; pull back so the title lines up with the map edge.
+  // Big letters carry built-in space on their left; pull back so the title lines up with the text around it.
   return drawText(title, MARGIN - fitted * 0.04, y, { ...style, size: fitted, fill: COLORS.ink });
 }
 
@@ -294,7 +296,7 @@ function drawHeader(data, shape) {
 // The site's logo: a lightning bolt (Lucide "zap") on a green tile.
 const BOLT = 'M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z';
 
-/** The footer's right side: the logo and the profile's address, ending at the map's edge. */
+/** The footer's right side: the logo and the profile's address. */
 function drawAddress(address, baseline) {
   const style = { weight: 600, size: 17, spacing: -0.01 };
   const tile = 26;
@@ -305,43 +307,51 @@ function drawAddress(address, baseline) {
     ${drawText(address, WIDTH - MARGIN, baseline, { ...style, fill: COLORS.ink, anchor: 'end' })}`;
 }
 
+/** Soft washes of the background colour behind the text: strongest top left, thinning to the right. */
+function drawFades(height, fade) {
+  const stops = list => list.map(([offset, opacity]) => `<stop offset="${offset}" stop-color="${COLORS.background}" stop-opacity="${opacity}"/>`).join('');
+  return `<defs>
+      <linearGradient id="fade-top" x2="0" y2="1">${stops([[0, 0.97], [0.64, 0.95], [0.82, 0.5], [1, 0]])}</linearGradient>
+      <linearGradient id="fade-bottom" y1="1" x2="0" y2="0">${stops([[0, 0.95], [0.5, 0.75], [1, 0]])}</linearGradient>
+      <linearGradient id="fade-side" x2="1" y2="0"><stop offset="0.42" stop-color="#fff"/><stop offset="0.85" stop-color="#fff" stop-opacity="0.25"/><stop offset="1" stop-color="#fff" stop-opacity="0.12"/></linearGradient>
+      <mask id="fade-left"><rect width="${WIDTH}" height="${fade}" fill="url(#fade-side)"/></mask>
+    </defs>
+    <rect width="${WIDTH}" height="${fade}" fill="url(#fade-top)" mask="url(#fade-left)"/>
+    <rect y="${height - 90}" width="${WIDTH}" height="90" fill="url(#fade-bottom)"/>`;
+}
+
 /** The picture as SVG. `data` is a public profile payload with its points. */
 async function buildSvg(data, { shape = 'wide', fetchTile = defaultFetchTile } = {}) {
-  const { height, mapTop, mapBottom, budgetMs } = SHAPES[shape];
-  const map = { left: MARGIN, top: mapTop, width: WIDTH - MARGIN * 2, height: height - mapTop - mapBottom };
+  const { height, clearTop, clearBottom, fade, budgetMs } = SHAPES[shape];
+  const map = { width: WIDTH, height, clearTop, clearBottom };
   const points = validPoints(mapStops(data));
 
-  let mapContent = drawText('No stops to show yet', WIDTH / 2 - 105, map.top + map.height / 2, { weight: 500, size: 22, fill: COLORS.faint });
+  let mapContent = drawText('No stops to show yet', WIDTH / 2 - 105, (clearTop + height - clearBottom) / 2, { weight: 500, size: 22, fill: COLORS.faint });
   if (points.length) {
     const frame = frameMap(points, map);
     const basemap = await buildBasemap(frame, map, { fetchTile, budgetMs });
-    const image = basemap
-      ? `<image x="${map.left}" y="${map.top}" width="${map.width}" height="${map.height}" href="data:image/png;base64,${basemap}"/>`
-      : '';
+    const image = basemap ? `<image width="${WIDTH}" height="${height}" href="data:image/png;base64,${basemap}"/>` : '';
     mapContent = image + drawDots(points, frame, map);
   }
 
-  const frameRect = `x="${map.left}" y="${map.top}" width="${map.width}" height="${map.height}" rx="14"`;
   const username = String(data.canonicalUsername || '').trim();
   const address = username ? `${PUBLIC_HOST}/user/${username}` : PUBLIC_HOST;
   const footerY = height - (shape === 'tall' ? 26 : 22);
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH * PIXEL_RATIO}" height="${height * PIXEL_RATIO}" viewBox="0 0 ${WIDTH} ${height}">
-    <defs><clipPath id="map-clip"><rect ${frameRect}/></clipPath></defs>
-    <rect width="${WIDTH}" height="${height}" fill="${COLORS.background}"/>
+    <rect width="${WIDTH}" height="${height}" fill="${COLORS.map}"/>
+    ${mapContent}
+    ${drawFades(height, fade)}
     ${drawHeader(data, shape)}
-    <rect ${frameRect} fill="${COLORS.map}"/>
-    <g clip-path="url(#map-clip)">${mapContent}</g>
-    <rect ${frameRect} fill="none" stroke="${COLORS.line}" stroke-opacity="0.14"/>
-    ${drawText('© OpenStreetMap contributors', MARGIN, footerY, { weight: 500, size: 14, fill: COLORS.faint })}
+    ${drawText('\u00a9 OpenStreetMap contributors', MARGIN, footerY, { weight: 500, size: 14, fill: COLORS.muted })}
     ${drawAddress(address, footerY)}
   </svg>`;
 }
 
-/** The finished PNG. Link previews use a 256-colour palette, to stay small enough for chat apps. */
+/** The finished image: PNG to save, JPEG for link previews (chat apps skip large ones). */
 async function renderProfilePicture(data, options = {}) {
-  const svg = await buildSvg(data, options);
-  return sharp(Buffer.from(svg), { unlimited: true }).png(options.shape === 'tall' ? {} : { palette: true, quality: 90 }).toBuffer();
+  const image = sharp(Buffer.from(await buildSvg(data, options)), { unlimited: true });
+  return options.shape === 'tall' ? image.png().toBuffer() : image.jpeg({ quality: 86, mozjpeg: true }).toBuffer();
 }
 
 module.exports = { renderProfilePicture, buildSvg, homeAreaPoints, frameMap, dateRangeText };

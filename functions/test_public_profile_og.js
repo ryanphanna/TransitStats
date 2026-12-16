@@ -72,7 +72,7 @@ test('framing: the busier city wins even when listed second', () => {
 });
 
 test('framing: the map fits where most rides are, not the farthest stop', () => {
-  const map = { width: 1120, height: 444 };
+  const map = { width: 1200, height: 630, clearTop: 160, clearBottom: 58 };
   const regular = toronto.map(point => ({ ...point, usage: point.usage * 10 }));
   const withOutlier = frameMap([...regular, { lat: 43.25, lng: -79.87, usage: 1 }], map);
   assert.ok(Math.abs(withOutlier.zoom - frameMap(regular, map).zoom) < 0.01);
@@ -85,6 +85,16 @@ test('a long name shrinks instead of running into the totals, and any script sti
     const svg = await buildSvg({ ...data, displayName }, noopFetchTile);
     assert.match(svg, /TransitStats"/);
     assert.doesNotMatch(svg, /NaN/);
+  }
+});
+
+test('framing: rides sit below the title, so the text never covers the busiest stops', () => {
+  const map = { width: 1200, height: 630, clearTop: 160, clearBottom: 58 };
+  const frame = frameMap(toronto, map);
+  for (const { lat } of toronto.slice(0, 2)) { // the third is rarely used, so it may fall outside
+    const sin = Math.sin(lat * Math.PI / 180);
+    const y = (0.5 - Math.log((1 + sin) / (1 - sin)) / (4 * Math.PI)) * frame.worldSize - frame.originY;
+    assert.ok(y >= map.clearTop && y <= map.height - map.clearBottom, `stop at y ${y}`);
   }
 });
 

@@ -86,7 +86,7 @@ http.createServer(async (req, res) => {
     try {
         if (shape) {
             const image = await draw(shape, period);
-            res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' }).end(image);
+            res.writeHead(200, { 'Content-Type': shape === 'tall' ? 'image/png' : 'image/jpeg', 'Cache-Control': 'no-store' }).end(image);
         } else if (url.pathname === '/version') {
             res.writeHead(200, { 'Content-Type': 'text/plain' }).end(version());
         } else if (url.pathname === '/') {
