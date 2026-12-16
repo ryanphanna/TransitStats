@@ -11,6 +11,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 ### Texting
 
 - **Photos of TTC stops no longer start trips at stop "898882".** That's the number the sign tells you to text, not the stop. When the app asks which route you're on, you can now reply with the route itself (510 or 510A), not only its place in the list.
+- **Stop photos are now read by a current Google model we chose and tested.** Google retired the old one on December 1 and had been passing photos to a replacement on its own.
 
 ### Reliability
 

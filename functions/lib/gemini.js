@@ -8,7 +8,8 @@ const logger = require('./logger');
 const { stopLabeler } = require('./trip-stats');
 
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
-const GEMINI_MODEL = 'gemini-2.5-flash';
+// Google reroutes retired model names to another model without an error; logPhotoUsage warns when that happens.
+const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 function getTimezoneDateParts(date, timezone) {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -220,6 +221,22 @@ function stopCodeFromFocusedText(text) {
   return null;
 }
 
+/** Log the tokens one photo call used, and warn if Google answered with a model other than the one named. */
+function logPhotoUsage(response, pass, traceId) {
+  const usage = response.usageMetadata || {};
+  const served = response.modelVersion || null;
+  logger.info('Gemini photo usage', {
+    pass,
+    model: served || GEMINI_MODEL,
+    inputTokens: usage.promptTokenCount ?? null,
+    outputTokens: usage.candidatesTokenCount ?? null,
+    thinkingTokens: usage.thoughtsTokenCount ?? 0,
+  }, traceId);
+  if (served && !served.startsWith(GEMINI_MODEL)) {
+    logger.warn('Gemini answered with a different model', { asked: GEMINI_MODEL, served }, traceId);
+  }
+}
+
 /**
  * Parse a transit stop sign photo and extract stop/route information.
  * @param {string} imageBase64 - Base64-encoded image data
@@ -252,6 +269,8 @@ Rules:
     ]);
   }, 3, 1000, traceId);
 
+  logPhotoUsage(result.response, 'full', traceId);
+
   const text = result.response.text().trim();
   const jsonMatch = text.match(/\{[\s\S]*\}/);
   if (!jsonMatch) return null;
@@ -281,6 +300,7 @@ Rules:
           { text: focusedPrompt },
         ]);
       }, 3, 1000, traceId);
+      logPhotoUsage(focusedResult.response, 'stop-code', traceId);
       const focusedText = focusedResult.response.text().trim();
       const focusedCode = stopCodeFromFocusedText(focusedText);
       if (focusedCode) parsed.stopCode = focusedCode;

@@ -10,14 +10,17 @@ const Module = require('node:module');
 
 let responses = [];
 let prompts = [];
+let askedModel = null;
+let responseExtras = {};
 
 class FakeGenerativeAI {
-  getGenerativeModel() {
+  getGenerativeModel({ model }) {
+    askedModel = model;
     return {
       generateContent: async (parts) => {
         prompts.push(parts[1].text);
         const text = responses.length > 0 ? responses.shift() : 'null';
-        return { response: { text: () => text } };
+        return { response: { text: () => text, ...responseExtras } };
       },
     };
   }
@@ -99,4 +102,25 @@ test('gemini: both prompts say the number you text TO is not the stop code', asy
   assert.equal(prompts.length, 2);
   assert.match(prompts[0], /text TO is not the stop code/);
   assert.match(prompts[1], /text TO is not the stop code/);
+});
+
+test('gemini: logs token use, and warns when another model answered', async (t) => {
+  const infos = t.mock.method(console, 'log', () => {});
+  const warns = t.mock.method(console, 'warn', () => {});
+  t.after(() => { responseExtras = {}; });
+  const usageMetadata = { promptTokenCount: 1337, candidatesTokenCount: 86 };
+
+  await parseWith(firstPass('11985'));
+  responseExtras = { modelVersion: askedModel, usageMetadata };
+  await parseWith(firstPass('11985'));
+  assert.equal(warns.mock.callCount(), 0);
+  const logged = JSON.stringify(infos.mock.calls.map((call) => call.arguments));
+  assert.match(logged, /1337/);
+  assert.ok(logged.includes(askedModel));
+
+  responseExtras = { modelVersion: 'some-other-model', usageMetadata };
+  const parsed = await parseWith(firstPass('11985'));
+  assert.equal(parsed.stopCode, '11985');
+  assert.equal(warns.mock.callCount(), 1);
+  assert.match(JSON.stringify(warns.mock.calls[0].arguments), /some-other-model/);
 });
