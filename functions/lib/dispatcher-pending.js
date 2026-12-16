@@ -9,6 +9,7 @@
  * dispatcher handle it normally.
  */
 const text = require('./sms-text');
+const { normalizeRoute } = require('./utils');
 const { isPhoneConfirmed } = require('./phone-confirmation');
 const { incompleteTripUpdate, mmsTripOptions, teachStopRoute } = require('./trip-updates');
 
@@ -36,6 +37,27 @@ function numberedChoice(body, options, { strict = false } = {}) {
   const num = parseInt(reply, 10);
   if (isNaN(num) || num < 1 || num > options.length) return null;
   return options[num - 1];
+}
+
+/**
+ * The listed route a reply names, as { candidate, route }, or null. The reply is
+ * trimmed and matched ignoring case. A branch ("510A") that isn't itself listed
+ * picks the one listed route named by its base number ("510"); the rider's branch
+ * then stays the trip route — handleTripLog already accepts branch routes, and
+ * stops are matched to a branch by its base route.
+ */
+function namedRouteChoice(body, routeCandidates) {
+  const reply = String(body || '').trim();
+  if (!reply) return null;
+  const sameRoute = (route) => String(route).trim().toLowerCase() === reply.toLowerCase();
+  const named = (routeCandidates || []).filter(c => c && sameRoute(c.route));
+  if (named.length === 1) return { candidate: named[0], route: named[0].route };
+  if (named.length > 1) return null;
+  const branch = reply.match(/^(\d+)[a-z]+$/i);
+  if (!branch) return null;
+  const base = (routeCandidates || []).filter(c => c && String(c.route).trim().toLowerCase() === branch[1]);
+  if (base.length !== 1) return null;
+  return { candidate: base[0], route: normalizeRoute(reply) };
 }
 
 function createPendingHandlers({
@@ -248,12 +270,17 @@ function createPendingHandlers({
 
   async function handleConfirmMmsRouteState(phoneNumber, body, upperBody, state, traceId = null, user = null) {
     const trace = traceId || generateTraceId();
-    const chosen = numberedChoice(body, state.routeCandidates);
+    const routeCandidates = state.routeCandidates || [];
+    // A bare list position wins, then a route name ("2A" is a route, not position 2),
+    // then a leading position ("2 King").
+    const byPosition = numberedChoice(body, routeCandidates, { strict: true });
+    const byName = byPosition ? null : namedRouteChoice(body, routeCandidates);
+    const chosen = byPosition || byName?.candidate || numberedChoice(body, routeCandidates);
     if (chosen) {
       if (user) {
         await clearPendingState(phoneNumber);
         await handlers.handleTripLog(
-          phoneNumber, user, state.stopInput, chosen.route, null,
+          phoneNumber, user, state.stopInput, byName ? byName.route : chosen.route, null,
           chosen.agency || state.defaultAgency,
           mmsTripOptions(state.receivedAt),
           trace
@@ -266,8 +293,7 @@ function createPendingHandlers({
 
     if (passesThrough(upperBody, { notes: true })) return false;
 
-    const count = (state.routeCandidates || []).length;
-    await sendSmsReply(phoneNumber, text.mmsRouteReminder(count));
+    await sendSmsReply(phoneNumber, text.mmsRouteReminder(routeCandidates.length));
     return true;
   }
 

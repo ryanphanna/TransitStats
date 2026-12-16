@@ -8,6 +8,10 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ## [Unreleased]
 
+### Texting
+
+- **Photos of TTC stops no longer start trips at stop "898882".** That's the number the sign tells you to text, not the stop. When the app asks which route you're on, you can now reply with the route itself (510 or 510A), not only its place in the list.
+
 ### Reliability
 
 - **A finished trip's travel time is no longer occasionally skipped when learning your network.** The database sometimes rejected the save as expired; it now retries with a fresh save.

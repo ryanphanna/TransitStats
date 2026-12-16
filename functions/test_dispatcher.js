@@ -481,6 +481,136 @@ test('dispatcher: confirm_mms_route selection starts trip with preserved timing 
   });
 });
 
+function mmsRouteState(overrides = {}) {
+  return {
+    type: 'confirm_mms_route',
+    stopInput: 'Spadina / College',
+    routeCandidates: [{ route: '510', agency: 'TTC' }, { route: '310', agency: 'TTC' }],
+    defaultAgency: 'TTC',
+    receivedAt: 1710000000789,
+    ...overrides,
+  };
+}
+
+test('dispatcher: confirm_mms_route reply naming a listed route picks it', async () => {
+  const { dispatch, calls } = buildHarness({
+    user: { userId: 'u_mms_name' },
+    pendingState: mmsRouteState(),
+  });
+
+  await dispatch('+14165557777', ' 310 ', 'SM_MMS_ROUTE_NAME');
+
+  assert.equal(calls.handleTripLog, 1);
+  const [, , stopInput, route, direction, agency] = calls.handleTripLogArgs[0];
+  assert.equal(stopInput, 'Spadina / College');
+  assert.equal(route, '310');
+  assert.equal(direction, null);
+  assert.equal(agency, 'TTC');
+});
+
+test('dispatcher: confirm_mms_route route name match ignores case', async () => {
+  const { dispatch, calls } = buildHarness({
+    user: { userId: 'u_mms_name_case' },
+    pendingState: mmsRouteState({
+      routeCandidates: [{ route: 'Blue', agency: 'TTC' }, { route: '510', agency: 'TTC' }],
+    }),
+  });
+
+  await dispatch('+14165557777', ' blue ', 'SM_MMS_ROUTE_NAME_CASE');
+
+  assert.equal(calls.handleTripLog, 1);
+  assert.equal(calls.handleTripLogArgs[0][3], 'Blue');
+});
+
+test('dispatcher: confirm_mms_route position wins over a route name', async () => {
+  const { dispatch, calls } = buildHarness({
+    user: { userId: 'u_mms_position' },
+    pendingState: mmsRouteState({
+      routeCandidates: [{ route: '2', agency: 'TTC' }, { route: '510', agency: 'TTC' }],
+    }),
+  });
+
+  await dispatch('+14165557777', '2', 'SM_MMS_ROUTE_POSITION');
+
+  assert.equal(calls.handleTripLog, 1);
+  assert.equal(calls.handleTripLogArgs[0][3], '510', 'position 2, not the route named "2"');
+});
+
+test('dispatcher: confirm_mms_route low-numbered branch is a route, and "2 King" is still position 2', async () => {
+  const routeCandidates = [{ route: '2A', agency: 'MiWay' }, { route: '510', agency: 'TTC' }];
+  for (const [body, expected] of [['2A', '2A'], ['2 King', '510']]) {
+    const { dispatch, calls } = buildHarness({
+      user: { userId: 'u_mms_low_branch' },
+      pendingState: mmsRouteState({ routeCandidates }),
+    });
+    await dispatch('+14165557777', body, `SM_MMS_LOW_${expected}`);
+    assert.equal(calls.handleTripLogArgs[0][3], expected, body);
+  }
+});
+
+test('dispatcher: confirm_mms_route branch reply keeps the rider branch', async () => {
+  for (const body of ['510A', '510a']) {
+    const { dispatch, calls } = buildHarness({
+      user: { userId: 'u_mms_branch' },
+      pendingState: mmsRouteState(),
+    });
+    await dispatch('+14165557777', body, `SM_MMS_ROUTE_BRANCH_${body}`);
+    assert.equal(calls.handleTripLog, 1, body);
+    assert.equal(calls.handleTripLogArgs[0][3], '510A', body);
+    assert.equal(calls.handleTripLogArgs[0][5], 'TTC', body);
+  }
+});
+
+test('dispatcher: confirm_mms_route listed branch reply picks that candidate', async () => {
+  const { dispatch, calls } = buildHarness({
+    user: { userId: 'u_mms_branch_listed' },
+    pendingState: mmsRouteState({
+      routeCandidates: [{ route: '510A', agency: 'MiWay' }, { route: '310', agency: 'TTC' }],
+    }),
+  });
+
+  await dispatch('+14165557777', '510a', 'SM_MMS_ROUTE_BRANCH_LISTED');
+
+  assert.equal(calls.handleTripLog, 1);
+  assert.equal(calls.handleTripLogArgs[0][3], '510A');
+  assert.equal(calls.handleTripLogArgs[0][5], 'MiWay');
+});
+
+test('dispatcher: confirm_mms_route unmatched reply gets the route reminder', async () => {
+  const { dispatch, calls } = buildHarness({
+    user: { userId: 'u_mms_unmatched' },
+    pendingState: mmsRouteState(),
+  });
+
+  await dispatch('+14165557777', 'King', 'SM_MMS_ROUTE_UNMATCHED');
+
+  assert.equal(calls.handleTripLog, 0);
+  assert.equal(calls.clearPendingState, 0);
+  assert.equal(calls.sendSmsReply.length, 1);
+  assert.equal(
+    calls.sendSmsReply[0].message,
+    'Reply with a number (1–2) to select a route, or DISCARD to cancel.'
+  );
+});
+
+test('dispatcher: confirm_mms_route branch with two base matches gets the reminder', async () => {
+  const { dispatch, calls } = buildHarness({
+    user: { userId: 'u_mms_branch_ambiguous' },
+    pendingState: mmsRouteState({
+      routeCandidates: [{ route: '510', agency: 'TTC' }, { route: '510', agency: 'MiWay' }],
+    }),
+  });
+
+  await dispatch('+14165557777', '510A', 'SM_MMS_ROUTE_BRANCH_AMBIGUOUS');
+
+  assert.equal(calls.handleTripLog, 0);
+  assert.equal(calls.clearPendingState, 0);
+  assert.equal(
+    calls.sendSmsReply[0].message,
+    'Reply with a number (1–2) to select a route, or DISCARD to cancel.'
+  );
+});
+
 function routeTypoState(overrides = {}) {
   return {
     type: 'confirm_route',

@@ -193,6 +193,33 @@ function constructStopInput(result) {
   return result.stop_id || result.stop_name || null;
 }
 
+// Numbers riders text TO for stop times (e.g. TTC poles: "Text 11985 to 898882").
+// The texting number is never the stop code, however often the model returns it as one.
+const TEXTING_NUMBERS = new Set(['898882']);
+
+/** A stop code worth keeping, or null when the value is a texting number or a phone number (10+ digits). */
+function acceptableStopCode(code) {
+  if (code === null || code === undefined) return null;
+  const value = String(code).trim();
+  if (!value) return null;
+  const digits = value.replace(/\D/g, '');
+  if (TEXTING_NUMBERS.has(digits) || digits.length >= 10) return null;
+  return value;
+}
+
+// A written-out phone number ("416-555-0123", "(416) 555-0123"), so its pieces
+// aren't taken for stop codes.
+const WRITTEN_PHONE = /\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}/g;
+
+/** First number (3+ digits) in a focused-pass reply that could be a stop code, or null. */
+function stopCodeFromFocusedText(text) {
+  for (const match of String(text || '').replace(WRITTEN_PHONE, ' ').match(/\d{3,}/g) || []) {
+    const code = acceptableStopCode(match);
+    if (code) return code;
+  }
+  return null;
+}
+
 /**
  * Parse a transit stop sign photo and extract stop/route information.
  * @param {string} imageBase64 - Base64-encoded image data
@@ -215,7 +242,7 @@ async function parseStopSignImage(imageBase64, mimeType, traceId = null) {
 Rules:
 1. Only include routes clearly visible on the signage.
 2. If multiple route numbers are shown, list all of them.
-3. For stop codes, look for numeric IDs of any length (typically 3-6 digits, e.g. '110', '8128', '11985'), especially near 'Next Vehicle' or text-messaging instructions.
+3. For stop codes, look for numeric IDs of any length (typically 3-6 digits, e.g. '110', '8128', '11985'), especially near 'Next Vehicle' or text-messaging instructions. The number you text TO is not the stop code: in "Text 11985 to 898882" the stop code is 11985, not 898882.
 4. If no transit stop information is found, return null.`;
 
   const result = await retryWithBackoff(async () => {
@@ -239,11 +266,15 @@ Rules:
     return null;
   }
 
+  // A texting number or phone number returned as the code counts as missing, so
+  // the focused second pass below still runs.
+  parsed.stopCode = acceptableStopCode(parsed.stopCode);
+
   // If routes were found but stop code is missing, do a focused second pass
   // specifically looking for the small "Next Vehicle" SMS sticker text.
   if (!parsed.stopCode) {
     try {
-      const focusedPrompt = `Look carefully at this transit stop pole photo. Find any small sticker or label with the words "Next Vehicle", "Text stop", or "SMS". These stickers contain a short numeric stop code (usually 4-6 digits) and a phone number (e.g. "Text 11985 to 898882" — the stop code would be 11985). Return ONLY the numeric stop code as plain text, or the word null if you cannot find one.`;
+      const focusedPrompt = `Look carefully at this transit stop pole photo. Find any small sticker or label with the words "Next Vehicle", "Text stop", or "SMS". These stickers contain a short numeric stop code (usually 4-6 digits) and the number you text TO (e.g. "Text 11985 to 898882" — the stop code would be 11985). The number you text TO is not the stop code. Return ONLY the numeric stop code as plain text, or the word null if you cannot find one.`;
       const focusedResult = await retryWithBackoff(async () => {
         return model.generateContent([
           { inlineData: { data: imageBase64, mimeType } },
@@ -251,8 +282,8 @@ Rules:
         ]);
       }, 3, 1000, traceId);
       const focusedText = focusedResult.response.text().trim();
-      const codeMatch = focusedText.match(/\b\d{4,6}\b/);
-      if (codeMatch) parsed.stopCode = codeMatch[0];
+      const focusedCode = stopCodeFromFocusedText(focusedText);
+      if (focusedCode) parsed.stopCode = focusedCode;
     } catch {
       // Non-fatal — proceed without stop code
     }
