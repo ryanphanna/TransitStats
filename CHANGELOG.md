@@ -6,77 +6,12 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 **See also:** [Intelligence notes](docs/INTELLIGENCE.md) · [Transfer Engine notes](docs/TRANSFER_ENGINE.md) · [Network Engine notes](docs/NETWORK_ENGINE.md)
 
-## [Unreleased]
+## [1.51.0] — 2026-12-17
 
 ### Texting
 
 - **Photos of TTC stops no longer start trips at stop "898882".** That's the number the sign tells you to text, not the stop. When the app asks which route you're on, you can now reply with the route itself (510 or 510A), not only its place in the list.
 - **Stop photos are now read by a current Google model we chose and tested.** Google retired the old one on December 1 and had been passing photos to a replacement on its own.
-
-### Reliability
-
-- **A finished trip's travel time is no longer occasionally skipped when learning your network.** The database sometimes rejected the save as expired; it now retries with a fresh save.
-- **Routes on the map load reliably again.** The server that serves route lines ran out of memory when a dashboard asked for several agencies at once, so some routes silently failed to draw.
-- **Server logs no longer contain riders' phone numbers, emails or the text of replies.** A few log lines printed them in full; they now go through the masking logger, which also masks numbers and emails quoted inside error messages, and a test blocks new ones.
-- **Website crashes and server errors are now reported to us** (Google Cloud Error Reporting, with an hourly-capped email alert), so bugs surface before riders mention them. Reports carry no emails, phone numbers or URL query strings. The saved sign-out breadcrumb is uploaded too, so a session-loss bug can be diagnosed without reproducing it.
-
-### Website
-
-- **The dashboard no longer shows old totals when you come back after a while.** It stays in its loading look until your latest rides arrive, instead of starting with months-old numbers and "0" for the last 7 days.
-- **Share on a profile now offers Copy link or Save picture.** The picture is a framed card of your map with your name, dates, trips, routes and agencies; pick All time, This year or This month first (by your own timezone). The link preview uses the same card. It centres on your home city, so a trip to Europe no longer zooms the map out to the Atlantic.
-- **The picture you share looks like a poster now.** Your map fills the whole picture and zooms in on where you ride most, with your dates, name and totals over a soft fade, and the dots match your live map. Save picture gives a taller version that shows up bigger in a text, and starts making it as soon as you open the menu, so there's less waiting.
-- **On a phone, the dashboard and public profiles now show your map.** The stats card was covering it and your stops sat right behind the card; it's now less than half as tall and the stops are framed in the open part. The header fits too: on a phone, Log out moves to Settings → Account. Settings shows all its tabs on a phone too, not just Account. The zoom buttons are hidden on touchscreens, where you pinch instead.
-- **Stops that share a name or number with another stop now show in the right place on the dashboard map.** Hamilton was hit hardest. Cedarvale, St Clair West and Glencairn stations are also fixed on profiles and share pictures. Profiles now pick up stop corrections, even for rides that had the old location saved.
-- **Recap and Wrapped print the right number of rides the first time**, instead of printing one number and then changing it once imported PRESTO rides arrived.
-- **Settings opened from your profile page shows your custom link again**; it only showed from the dashboard.
-- **The maps now credit OpenStreetMap**, as its licence asks.
-- **The Stops / Trips / Routes switch is gone from the dashboard map** (only admins had it), so the map is just your stops.
-- **Share opens a panel that shows your picture before you save it.** Pick the period and a new Tall shape, which fills a phone screen and keeps your name and link clear of Instagram's story buttons. Phones start on Tall, computers on Square.
-- **Save picture now works from Share your map on the dashboard too**, and the Share menu no longer opens partly off the screen. On a computer, Copy link copies and Save picture downloads, instead of opening the Mac's share pop-up.
-- **The empty dashboard now says "Import your trips"** instead of naming PRESTO only, to match the general import page.
-- **Recap and Wrapped are now one simple phone screen**: your ticket prints into view on its own, with Save image and Share underneath, instead of a side panel and a Print button.
-- **Going back to the dashboard opens the map where your trips are**, instead of flashing a zoomed-out view of the region first.
-- **Your name's "'s" on the dashboard and profile card is now as bold as the name.**
-- **Refreshing the dashboard no longer flashes "No rides yet — import your PRESTO history" and zeros** while your trips load; the card keeps its loading look until they arrive.
-- **The map's route and trip counts now sit inside the Stops / Trips / Routes switch**, in the selected button, instead of in a separate pill above it. The zoom buttons stand upright, plus on top.
-- **Transit Wrapped: your year of rides on an annual pass you can share**, at /wrapped (admins only for now), with the year's rides, hours, top routes and a bar for each month. It's made for phones; on a computer it tells you to open it on your phone.
-- **The import page is now a general "import your trips" page.** PRESTO works as before, and you can tell us which other card or transit system you want supported.
-- **Stop details can no longer be copied from a far-away stop that shares a number.** New stops only take routes and direction from a transit-data entry within about 150 m, so a wrong stop code can't give a stop another stop's routes.
-- **Profile pages open in a second or two instead of up to 12.** Your totals and map are saved ahead and updated when your trips change, instead of being recounted from every trip on each visit.
-- **The Primary agency setting is gone**; texted trips use the agency you ride most lately, as they already did by default.
-- **You can link or unlink your phone from Settings → Account.** Linking texts your phone a 6-digit code to enter, instead of texting REGISTER and waiting for an email.
-- **You can delete your account** from Settings → Account through a short two-step flow: see what goes, optionally download your data first, then tap twice to confirm. It removes your trips, profile, imports, phone link and invite, then signs you out; your public profile link stays reserved so nobody else can take it. Admin accounts can't be deleted here.
-- **You can download your data** from Settings → Account: one .zip with your trips, profile and imported PRESTO rides as JSON, plus your trips as a spreadsheet (CSV).
-- **Settings are grouped into Account, Profile, Preferences and Import.**
-- **Settings shows the phone you linked by text**; it said Not linked.
-- **Settings is plainer**: each tab's rows sit straight in the panel with thin lines between them, instead of in a second box inside the window.
-- **Importing starts by choosing where your rides come from**, and the PRESTO steps fit on one screen. What you've already imported now shows as a small note on the PRESTO card.
-- **Your profile name is now asked for as your first name**, and names with swear words are turned away.
-- **Recap is admin-only for now.** The Recap button and page are hidden from other riders.
-- **The header buttons (Recap, Profile, Settings, Log out) are slimmer** and sit closer together, so they take less room above the map.
-- **The Trips and Routes map views no longer lag when you move the map or switch between views.**
-- **Opening the dashboard on Trips or Routes zooms to your lines**, clear of the side card, instead of leaving the map zoomed out so far your routes were a speck.
-- **Style updates show up right after a release** instead of up to an hour later, so new parts of the page no longer appear unstyled.
-- **The trip map is now part of the dashboard map, for admins for now.** A Views switch on the map picks Stops (the usual map), Trips (your trips drawn along their routes, darker for ones you repeat) or Routes (every route of your main agency in grey, the parts you've ridden in green, with how many you've ridden). Each view says what its lines mean, and old trip map links open the dashboard.
-- **Route lines load on the trip map again.** The page asked for every agency's routes at once and the server turned most requests away, so the Ridden view showed "routes are unavailable" and many trip lines were missing.
-- **Saving no longer stops working about an hour after you sign in.** Sign-ins couldn't renew, so saves and imports hung until you signed in again; this was a Google Cloud key setting, fixed for the website and the iOS app.
-- **Settings → Sharing shows your real sharing setting.** It could show sharing as off and your identity as ??? when your profile was public.
-- **Imported PRESTO rides are matched to your stops when you import them**, and the match is saved, instead of being worked out again every time the map loads. The import preview now shows how many rides match a stop, rather than promising a later matching step that never ran.
-- **The PRESTO importer now takes your Transaction History export too**, which is the only PRESTO export that lists rides taken on a monthly pass. It brings in every ride in it: pass rides, paid fares, free transfers and GO rides. A ride already imported from the Transit Usage Report is skipped, so nothing is counted twice.
-- **Far more imported PRESTO rides find their stop**: stops missing from your own stop list are looked up in the agency's full stop list, a station matches its platforms, both directions of a stop count as that stop, and names PRESTO cut short still match. On a full year of rides, matches went from 81% to 97%.
-- **Imported PRESTO rides now count toward your stop totals** wherever they matched a stop, on the dashboard, your public profile and in ASK. They still stay out of route and trip-time figures, since PRESTO doesn't record a route or where you got off.
-- **The PRESTO import is now a few short screens**: follow the steps to get your Transaction History (it covers every ride from the last two years), drop in the file, check what will be added on a small map with your new stops highlighted, and see how many rides were added. Older years come from the Transit Usage Report. It used to be one long form whose instructions only covered paid fares. A ride PRESTO lists twice in its export is counted once.
-- **Imported rides that couldn't be matched to a stop are tried again** once a day when your dashboard loads, so they find their stop once it's added. The import screens show how many matched right away and how many will be matched later.
-- **Changing "Map stops" in Settings updates the map right away**, and a new device shows the setting you saved instead of always starting on boarding stops.
-- **The map no longer loses stops** when your stop list refreshes in the background after a day.
-- **A failed save in Settings now says so and undoes the change**, instead of showing a new name or a public profile that never saved.
-- **Signing out in another tab now signs you out here too**, instead of leaving an empty dashboard.
-- **A trip left open past 6 hours moves into your totals** without reloading the page.
-- **Turning your public profile private hides it within a minute**; it used to stay visible for up to 10 minutes. The list of every username can no longer be read by anyone, and a malformed profile link shows "not found" instead of failing.
-- **The "Your TransitStats" title fits its card evenly** instead of running closer to the right edge.
-
-### Texting
-
 - **Texts show the station name, not the platform.** Trip-end confirmations (and starts, status and stop choices) said "Queen's Park Station - Northbound Platform"; they now say "Queen's Park Station". Your saved trip keeps the exact platform.
 - **"END 1" no longer ends your trip at a random stop.** A bare number now only picks a destination when numbered choices were shown, and a stop code that isn't on your route and direction asks where you got off and keeps the trip open.
 - **Stops typed with the streets the other way round, like "King / Yonge", now match.** Where a corner has a separate stop for each direction, your route and direction pick the right one, including when you end a trip; if that still leaves more than one, you're asked as before.
@@ -107,16 +42,67 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **The STATS reply counts trips the same way as the dashboard and ASK.** It used to count only trips with an exit stop and skip imported PRESTO rides, so its 7-day and 30-day numbers could come out lower.
 - **The dashboard, public profile and ASK now give the same totals.** They used to count with separate code, so the same question could get different numbers. ASK now includes imported PRESTO rides the same way the dashboard does.
 
+### Reliability
+
+- **A finished trip's travel time is no longer occasionally skipped when learning your network.** The database sometimes rejected the save as expired; it now retries with a fresh save.
+- **Server logs no longer contain riders' phone numbers, emails or the text of replies.** A few log lines printed them in full; they now go through the masking logger, which also masks numbers and emails quoted inside error messages, and a test blocks new ones.
+- **Website crashes and server errors are now reported to us** (Google Cloud Error Reporting, with an hourly-capped email alert), so bugs surface before riders mention them. Reports carry no emails, phone numbers or URL query strings. The saved sign-out breadcrumb is uploaded too, so a session-loss bug can be diagnosed without reproducing it.
+
+### Website
+
+- **The dashboard no longer shows old totals when you come back after a while.** It stays in its loading look until your latest rides arrive, instead of starting with months-old numbers and "0" for the last 7 days.
+- **On a phone, the dashboard and public profiles now show your map.** The stats card was covering it and your stops sat right behind the card; it's now less than half as tall and the stops are framed in the open part. The header fits too: on a phone, Log out moves to Settings → Account. Settings shows all its tabs on a phone too, not just Account. The zoom buttons are hidden on touchscreens, where you pinch instead.
+- **Stops that share a name or number with another stop now show in the right place on the dashboard map.** Hamilton was hit hardest. Cedarvale, St Clair West and Glencairn stations are also fixed on profiles and share pictures. Profiles now pick up stop corrections, even for rides that had the old location saved.
+- **Recap and Wrapped print the right number of rides the first time**, instead of printing one number and then changing it once imported PRESTO rides arrived.
+- **Settings opened from your profile page shows your custom link again**; it only showed from the dashboard.
+- **The maps now credit OpenStreetMap**, as its licence asks.
+- **The map is just your stops now.** The travel corridor map was slow and rarely used, so it's gone; old links open the dashboard.
+- **Share your map as a picture.** Share, on your dashboard, in Settings and on profiles, opens a panel that shows the picture before you save it: your map zoomed in on where you ride most, with your name, dates and totals. Pick the period and a Square or Tall shape; Tall fills a phone screen and keeps your name and link clear of Instagram's story buttons. Your profile link is there to copy too, and link previews use the same design.
+- **The empty dashboard now says "Import your trips"** instead of naming PRESTO only, to match the general import page.
+- **Recap and Wrapped are now one simple phone screen**: your ticket prints into view on its own, with Save image and Share underneath, instead of a side panel and a Print button.
+- **Going back to the dashboard opens the map where your trips are**, instead of flashing a zoomed-out view of the region first.
+- **Your name's "'s" on the dashboard and profile card is now as bold as the name.**
+- **Refreshing the dashboard no longer flashes "No rides yet — import your PRESTO history" and zeros** while your trips load; the card keeps its loading look until they arrive.
+- **Transit Wrapped: your year of rides on an annual pass you can share**, at /wrapped (admins only for now), with the year's rides, hours, top routes and a bar for each month. It's made for phones; on a computer it tells you to open it on your phone.
+- **The import page is now a general "import your trips" page.** PRESTO works as before, and you can tell us which other card or transit system you want supported.
+- **Stop details can no longer be copied from a far-away stop that shares a number.** New stops only take routes and direction from a transit-data entry within about 150 m, so a wrong stop code can't give a stop another stop's routes.
+- **Profile pages open in a second or two instead of up to 12.** Your totals and map are saved ahead and updated when your trips change, instead of being recounted from every trip on each visit.
+- **The Primary agency setting is gone**; texted trips use the agency you ride most lately, as they already did by default.
+- **You can link or unlink your phone from Settings → Account.** Linking texts your phone a 6-digit code to enter, instead of texting REGISTER and waiting for an email.
+- **You can delete your account** from Settings → Account through a short two-step flow: see what goes, optionally download your data first, then tap twice to confirm. It removes your trips, profile, imports, phone link and invite, then signs you out; your public profile link stays reserved so nobody else can take it. Admin accounts can't be deleted here.
+- **You can download your data** from Settings → Account: one .zip with your trips, profile and imported PRESTO rides as JSON, plus your trips as a spreadsheet (CSV).
+- **Settings are grouped into Account, Profile, Preferences and Import.**
+- **Settings shows the phone you linked by text**; it said Not linked.
+- **Settings is plainer**: each tab's rows sit straight in the panel with thin lines between them, instead of in a second box inside the window.
+- **Importing starts by choosing where your rides come from**, and the PRESTO steps fit on one screen. What you've already imported now shows as a small note on the PRESTO card.
+- **Your profile name is now asked for as your first name**, and names with swear words are turned away.
+- **Recap is admin-only for now.** The Recap button and page are hidden from other riders.
+- **The header buttons (Recap, Profile, Settings, Log out) are slimmer** and sit closer together, so they take less room above the map.
+- **Style updates show up right after a release** instead of up to an hour later, so new parts of the page no longer appear unstyled.
+- **Saving no longer stops working about an hour after you sign in.** Sign-ins couldn't renew, so saves and imports hung until you signed in again; this was a Google Cloud key setting, fixed for the website and the iOS app.
+- **Settings → Sharing shows your real sharing setting.** It could show sharing as off and your identity as ??? when your profile was public.
+- **Imported PRESTO rides are matched to your stops when you import them**, and the match is saved, instead of being worked out again every time the map loads. The import preview now shows how many rides match a stop, rather than promising a later matching step that never ran.
+- **The PRESTO importer now takes your Transaction History export too**, which is the only PRESTO export that lists rides taken on a monthly pass. It brings in every ride in it: pass rides, paid fares, free transfers and GO rides. A ride already imported from the Transit Usage Report is skipped, so nothing is counted twice.
+- **Far more imported PRESTO rides find their stop**: stops missing from your own stop list are looked up in the agency's full stop list, a station matches its platforms, both directions of a stop count as that stop, and names PRESTO cut short still match. On a full year of rides, matches went from 81% to 97%.
+- **Imported PRESTO rides now count toward your stop totals** wherever they matched a stop, on the dashboard, your public profile and in ASK. They still stay out of route and trip-time figures, since PRESTO doesn't record a route or where you got off.
+- **The PRESTO import is now a few short screens**: follow the steps to get your Transaction History (it covers every ride from the last two years), drop in the file, check what will be added on a small map with your new stops highlighted, and see how many rides were added. Older years come from the Transit Usage Report. It used to be one long form whose instructions only covered paid fares. A ride PRESTO lists twice in its export is counted once.
+- **Imported rides that couldn't be matched to a stop are tried again** once a day when your dashboard loads, so they find their stop once it's added. The import screens show how many matched right away and how many will be matched later.
+- **Changing "Map stops" in Settings updates the map right away**, and a new device shows the setting you saved instead of always starting on boarding stops.
+- **The map no longer loses stops** when your stop list refreshes in the background after a day.
+- **A failed save in Settings now says so and undoes the change**, instead of showing a new name or a public profile that never saved.
+- **Signing out in another tab now signs you out here too**, instead of leaving an empty dashboard.
+- **A trip left open past 6 hours moves into your totals** without reloading the page.
+- **Turning your public profile private hides it within a minute**; it used to stay visible for up to 10 minutes. The list of every username can no longer be read by anyone, and a malformed profile link shows "not found" instead of failing.
+- **The "Your TransitStats" title fits its card evenly** instead of running closer to the right edge.
+
 ### Map and dashboard
 
-- **Your trip map has a Ridden view.** It draws every route of your most-ridden agency in grey, colours the parts you've ridden, and says how many of that agency's routes you've ridden.
 - **Map pin popups show just the stop name.** A stop you both board and exit at used to say only "Boarding"; the boarding/exiting filter already shows which way a stop was used. Guessed exits still say no exit was recorded.
 
 ### Fixes
 
 - **A stop code can no longer land on a different stop.** Looking up a code (like 2040) could land on another stop that listed that number as an alias, so the wrong stop's name and place got attached. Codes now match only a stop's own code, and a bare stop code is never stored as another stop's alias.
 - **TTC stops with the wrong stop number are fixed.** They had another stop's number (for example Spadina at Queen carried the code of a stop on Bathurst), so lookups by number could land on the wrong stop. Each now has its own TTC number (23 stops in all), and duplicate entries at Dufferin Park and Queens Quay / Lower Spadina are gone, including one with a made-up number.
-
 - **GO Transit shows up once** in the agency list, and imported PRESTO rides use the same name as texted trips.
 - **The agency count merges spelling variants of one agency**, such as NFTA and NFTA Metro, on the dashboard and public profile as ASK already did. The default-agency list in settings shows each agency once too.
 - **Vehicle numbers in loosely worded trip texts are saved.** A text like "on the 510 at Spadina, car 4412" started the trip but dropped the vehicle number.
