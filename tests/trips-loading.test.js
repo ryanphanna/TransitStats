@@ -15,6 +15,7 @@ vi.mock('../js/presto/rematch.js', () => ({ rematchUnmatchedPresto: vi.fn() }));
 
 const { Trips } = await import('../js/trips.js');
 const { TripController } = await import('../js/trips/TripController.js');
+const { TripStatsView } = await import('../js/trips/TripStatsView.js');
 const { renderAtlasCard } = await import('../js/shared/atlas-card.js');
 
 const card = () => document.querySelector('[data-atlas-card]');
@@ -24,7 +25,7 @@ describe('dashboard card while trips load', () => {
     beforeEach(() => {
         document.body.innerHTML = '<section data-atlas-card></section>';
         renderAtlasCard({ signedIn: true, loading: true });
-        Object.assign(Trips, { _tripsLoaded: false, _prestoLoaded: false, loadError: false, _prestoTrips: [] });
+        Object.assign(Trips, { _tripsLoaded: false, _prestoLoaded: false, loadError: false, _prestoTrips: [], _showingSavedCard: false });
     });
 
     it('stays loading, with no import prompt, until both trips and PRESTO rides arrive', () => {
@@ -95,5 +96,49 @@ describe('dashboard card while trips load', () => {
 
     it('keeps the signed-in name ready under the loading look', () => {
         expect(document.getElementById('profile-name').textContent).toBe('Your');
+    });
+
+    describe('the numbers shown last time', () => {
+        const total = () => document.getElementById('stat-trips-lifetime').textContent;
+        const save = (lifetime, at = Date.now()) => localStorage.setItem('ts_card_rider', JSON.stringify({ at, stats: { lifetime } }));
+        beforeEach(() => {
+            localStorage.clear();
+            window.currentUser = { uid: 'rider' };
+            TripStatsView.render.mockReset();
+        });
+
+        it('fill the card at once, and half-loaded totals never replace them', () => {
+            save(4017);
+            expect(Trips.showSavedCard('rider')).toBe(true);
+            expect(card().classList.contains('is-loading')).toBe(false);
+            expect(total()).toBe('4,017');
+            Trips._tripsLoaded = true; // PRESTO rides still on their way
+            Trips.sync([{ id: 'a' }], null);
+            expect(TripStatsView.render).not.toHaveBeenCalled();
+            Trips._prestoLoaded = true;
+            Trips.sync([{ id: 'a' }], null);
+            expect(TripStatsView.render).toHaveBeenCalledTimes(1);
+        });
+
+        it('are ignored when old, empty or another rider\'s', () => {
+            save(4017, Date.now() - 25 * 60 * 60 * 1000);
+            expect(Trips.showSavedCard('rider')).toBe(false);
+            save(0);
+            expect(Trips.showSavedCard('rider')).toBe(false);
+            save(4017);
+            expect(Trips.showSavedCard('someone-else')).toBe(false);
+            expect(card().classList.contains('is-loading')).toBe(true);
+        });
+
+        it('are saved only once everything has loaded from the server', () => {
+            TripStatsView.render.mockReturnValue({ lifetime: 12 });
+            Object.assign(Trips, { _tripsLoaded: true, _prestoLoaded: true });
+            TripController.fromCache = true;
+            Trips.sync([{ id: 'a' }], null);
+            expect(localStorage.getItem('ts_card_rider')).toBeNull();
+            TripController.fromCache = false;
+            Trips.sync([{ id: 'a' }], null);
+            expect(JSON.parse(localStorage.getItem('ts_card_rider')).stats.lifetime).toBe(12);
+        });
     });
 });

@@ -70,6 +70,13 @@ function updatePublicNavigation(user) {
     cardAction.innerHTML = 'Make your own map <span aria-hidden="true">→</span>';
 }
 
+// Signed in here before (auth.js notes each sign-in), so it's worth asking the server for the shared
+// session. Other visitors never ask. Localhost always does: `npm run dev:me` signs in that way.
+function mayHaveSharedSession() {
+    if (import.meta.env.DEV) return true;
+    try { return Boolean(localStorage.getItem('transitstats_shared_session_sync')); } catch { return false; }
+}
+
 async function initializePublicNavigation() {
     // Public profiles do not need Firestore or auth to render. Keep this
     // optional navigation enhancement off the critical loading path.
@@ -79,6 +86,10 @@ async function initializePublicNavigation() {
         await authPersistenceReady;
         await auth.authStateReady();
         updatePublicNavigation(auth.currentUser);
+        if (!auth.currentUser && mayHaveSharedSession()) {
+            const { Auth } = await import('./auth.js');
+            await Auth.restoreSharedSession(); // onAuthStateChanged updates the page
+        }
     } catch (error) {
         console.warn('Public profile auth state unavailable:', error.message);
         updatePublicNavigation(null);

@@ -79,6 +79,7 @@ async function init() {
 
     await Profile.load(user);
     renderAtlasCard({ signedIn: true, loading: true });
+    Trips.showSavedCard(user.uid);
     const profileHref = Profile.data?.isPublic && Profile.data?.username
         ? `/user/${encodeURIComponent(Profile.data.username)}`
         : '';

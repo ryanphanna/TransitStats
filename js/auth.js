@@ -4,7 +4,7 @@ import { getFunctionUrl } from './shared/function-urls.js';
 /**
  * TransitStats V2 Authentication Module
  */
-const SHARED_SESSION_SYNC_KEY = 'transitstats_shared_session_sync';
+const SHARED_SESSION_SYNC_KEY = 'transitstats_shared_session_sync'; // public.js reads this too
 // Re-mint before the Firebase ID token's typical 1h expiry so a suspended
 // tab still has a valid shared cookie when IndexedDB comes back empty.
 const SHARED_SESSION_REFRESH_MS = 45 * 60 * 1000;
@@ -404,7 +404,10 @@ export const Auth = {
             ]);
             await this.clearSharedSession();
             // The map's remembered view points at this rider's area.
-            try { localStorage.removeItem('transitstats-map-last-view'); } catch { /* storage unavailable */ }
+            try {
+                localStorage.removeItem('transitstats-map-last-view');
+                if (auth.currentUser) localStorage.removeItem(`ts_card_${auth.currentUser.uid}`);
+            } catch { /* storage unavailable */ }
             return await auth.signOut();
         } finally {
             this._signingOut = false;

@@ -5,7 +5,7 @@ import { MapEngine } from './map-engine.js';
 import { PredictionEngine } from './predict.js';
 import { buildPrestoTrips } from './presto-stop-matcher.js';
 import { rematchUnmatchedPresto } from './presto/rematch.js';
-import { setAtlasCardEmptyState, setAtlasCardLoaded } from './shared/atlas-card.js';
+import { setAtlasCardEmptyState, setAtlasCardLoaded, setAtlasStats } from './shared/atlas-card.js';
 
 // A saved copy this recent is shown right away; an older one (back after weeks away) would show
 // old totals and "0 in the last 7 days", so the card keeps its loading look until the server answers.
@@ -26,6 +26,22 @@ function markSynced(userId) {
     try { localStorage.setItem(syncedKey(userId), String(Date.now())); } catch { /* storage blocked */ }
 }
 
+// The card's last numbers, so the next visit shows them at once while every ride loads.
+const cardKey = userId => `ts_card_${userId}`;
+
+function readSavedCard(userId, now = Date.now()) {
+    try {
+        const saved = JSON.parse(localStorage.getItem(cardKey(userId)) || 'null');
+        return saved?.stats?.lifetime > 0 && now - saved.at < SAVED_COPY_FRESH_MS ? saved.stats : null;
+    } catch {
+        return null;
+    }
+}
+
+function saveCard(userId, stats) {
+    try { localStorage.setItem(cardKey(userId), JSON.stringify({ at: Date.now(), stats })); } catch { /* storage blocked */ }
+}
+
 /**
  * TransitStats Trips Orchestrator
  */
@@ -37,6 +53,17 @@ export const Trips = {
     _tripsLoaded: false,
     _prestoLoaded: false,
     loadError: false,
+    _showingSavedCard: false,
+
+    /** Fills the card with the numbers this browser last showed this rider, if they're recent. */
+    showSavedCard(userId) {
+        const stats = readSavedCard(userId);
+        if (!stats || (this._tripsLoaded && this._prestoLoaded)) return false;
+        this._showingSavedCard = true;
+        setAtlasStats(stats);
+        setAtlasCardLoaded();
+        return true;
+    },
 
     async init() {
         this._readyPromise = new Promise(resolve => { this._resolveReady = resolve; });
@@ -150,20 +177,22 @@ export const Trips = {
      * Primary Sync Loop - Re-renders all dependent views when data changes
      */
     sync(trips, active) {
-        // Render Analytics
-        TripStatsView.render(trips, this._prestoTrips);
+        const loaded = this._tripsLoaded && this._prestoLoaded;
+        // Half-loaded totals must not replace the saved ones already on the card.
+        if (loaded || !this._showingSavedCard) {
+            const stats = TripStatsView.render(trips, this._prestoTrips);
+            const userId = window.currentUser?.uid;
+            if (loaded && userId && stats && !this.loadError && !TripController.fromCache) saveCard(userId, stats);
+        }
 
         // Update Global Map
         MapEngine.updateTrips(trips);
 
         // A load error must never be mistaken for "no rides yet" — the CTA
         // stays hidden whenever the trip listener is broken.
-        const loaded = this._tripsLoaded && this._prestoLoaded;
         if (loaded) setAtlasCardLoaded();
         const isEmpty = trips.length === 0 && this._prestoTrips.length === 0;
         setAtlasCardEmptyState(loaded && isEmpty && !this.loadError);
 
-        // The dashboard's route views redraw from this.
-        if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('ts:trips-synced'));
     },
 };
