@@ -1,5 +1,5 @@
 /**
- * The one way to correct an existing trip's stops or route (docs/REVIEW.md, "Rider Text vs
+ * The one way to correct an existing trip's stops, route or agency (docs/REVIEW.md, "Rider Text vs
  * Canonical Stops"; docs/TRIP_CORRECTIONS.md for the metadata fields).
  *
  * - The rider's typed stop text (startStopName / endStopName, and the legacy startStop /
@@ -7,14 +7,16 @@
  *   endStopCode and the hub ids; names passed in are ignored and reported in `ignored`.
  * - The hub comes from the stops library record for the code (the same `hubId` a trip gets when
  *   the stop is picked at START / END), unless the caller already holds that record's hubId.
- * - A correction that replaces a value on an ended trip (its route, or a stop code it already
- *   had) can leave grades and learning built on the old value, so it records correctedFields /
+ * - A correction that replaces a value on an ended trip (its route, agency, or a stop code it
+ *   already had) can leave grades and learning built on the old value, so it records correctedFields /
  *   originalValues / correctedAt / correctionSource / correctionReason and sets needs_reprocess,
  *   exclude_from_training and exclude_from_accuracy. Linking a code to a typed stop that had
  *   none is verification (REVIEW.md "Stop Verification Order"), not a value change: no flags.
  *   Corrections on a running trip happen before anything is derived from it: no flags either.
  * - stop_matched is recomputed with the read-only stop check, never forced.
  * - The rider's saved public profile is marked changed in the same transaction.
+ * - A boarding stop the rider can't place is marked startStopUnknown, so reviews stop asking about
+ *   it. Linking a start stop later removes the mark.
  * - Running the same correction twice writes nothing the second time.
  *
  * Loads nothing that touches Firestore at the top, so the dispatcher and tests can hand in their
@@ -127,6 +129,20 @@ async function planCorrection(trip, opts, check) {
     }
   }
 
+  // Before the stops: their codes are looked up within the corrected agency.
+  if (opts.agency != null) {
+    const agency = clean(opts.agency);
+    if (!agency) return { changes: {}, rejected: 'empty agency' };
+    if (!same(trip.agency, agency)) {
+      set('agency', agency);
+      if (ended) replaced.push(['agency', trip.agency ?? null]);
+    }
+  }
+
+  if (opts.startUnknown && opts.start) return { changes: {}, rejected: 'a start stop cannot be both linked and unknown' };
+  if (opts.startUnknown) set('startStopUnknown', true);
+  else if (opts.start && trip.startStopUnknown !== undefined) changes.startStopUnknown = undefined;
+
   for (const side of ['start', 'end']) {
     const stop = opts[side];
     if (!stop) continue;
@@ -192,13 +208,15 @@ function defaultDeps() {
 }
 
 /**
- * Corrects a trip's stops and/or route. See the file header for the rules.
+ * Corrects a trip's stops, route and/or agency. See the file header for the rules.
  *
  * @param {object} db Firestore
  * @param {string} tripId
  * @param {object} opts
  *   start / end: { code, hubId? } the canonical stop (names are ignored)
  *   route: the corrected route
+ *   agency: the corrected agency
+ *   startUnknown: the rider can't say where they boarded; reviews skip the trip
  *   typo: true when the rider confirmed a typo fix (records routeTypoFrom / *StopTypoFrom)
  *   clearNeedsReview: remove needs_review
  *   clearFlags: question flags to remove with this change (stopTypoQuestion, routeTypoQuestion)

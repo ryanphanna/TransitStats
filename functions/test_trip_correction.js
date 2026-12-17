@@ -182,6 +182,31 @@ test('stop_matched is recomputed with the stop check, both ways', async () => {
   assert.equal(running.doc('trips/t4').startStopName, 'qq dan leslie');
 });
 
+test('an agency correction records the original and looks stops up in the new agency', async () => {
+  const { db } = fakeDb({ 'trips/t1': endedTrip({ agency: 'MFTA' }) });
+  const agencies = [];
+  const spy = async (code, name, agency) => { agencies.push(agency); return check(code, name); };
+  const code = Object.keys(LIBRARY)[0];
+  const result = await correctTrip(db, 't1', { agency: 'NFTA Metro', start: { code }, ...why }, { ...deps, check: spy });
+  assert.equal(result.status, 'updated');
+  assert.equal(result.changes.agency, 'NFTA Metro');
+  assert.equal(result.changes.originalValues.agency, 'MFTA');
+  assert.equal(result.changes.exclude_from_training, true);
+  assert.ok(agencies.length > 0 && agencies.every(agency => agency === 'NFTA Metro'));
+});
+
+test('a boarding stop the rider cannot place is marked once, and linking one later removes the mark', async () => {
+  const marked = await correctTrip(fakeDb({ 'trips/t1': endedTrip() }).db, 't1', { startUnknown: true, ...why }, deps);
+  assert.deepEqual(marked.changes, { startStopUnknown: true });
+  const again = await correctTrip(fakeDb({ 'trips/t1': endedTrip({ startStopUnknown: true }) }).db, 't1', { startUnknown: true, ...why }, deps);
+  assert.equal(again.status, 'unchanged');
+  const code = Object.keys(LIBRARY)[0];
+  const linked = await correctTrip(fakeDb({ 'trips/t1': endedTrip({ startStopUnknown: true, startStopCode: null }) }).db, 't1', { start: { code }, ...why }, deps);
+  assert.ok('startStopUnknown' in linked.changes && linked.changes.startStopUnknown === undefined);
+  const both = await correctTrip(fakeDb({ 'trips/t1': endedTrip() }).db, 't1', { startUnknown: true, start: { code }, ...why }, deps);
+  assert.equal(both.status, 'rejected');
+});
+
 test('correctTrip is idempotent: the same correction twice writes once', async () => {
   const { db, writes } = fakeDb({ 'trips/t1': endedTrip(), 'publicProfileCache/u1': { dirty: false } });
   const opts = { end: { code: '13367' }, route: '511', clearNeedsReview: true, ...why };
