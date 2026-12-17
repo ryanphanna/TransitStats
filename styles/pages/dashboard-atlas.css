@@ -540,8 +540,13 @@ body.dark .dashboard-map-wash {
   }
 }
 
+/* Log out is in the header, except on phones, where it moves to Settings. */
+.settings-logout-row { display: none; }
+
 @media (max-width: 480px) {
-  /* Just the logo, and Log out lives in Settings, so the header buttons fit. */
+  .settings-logout-row { display: flex; }
+
+  /* Just the logo, so the header buttons fit. */
   .dashboard-surface .header .header-logout { display: none; }
   .dashboard-surface .header-container { padding-inline: 14px; }
   .dashboard-surface .header .logo { padding-right: 5px; }

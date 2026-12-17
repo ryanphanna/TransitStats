@@ -66,7 +66,7 @@ export function accountPaneMarkup() {
                                     </div>
                                 </div>
                             </div>
-                            <div class="settings-row">
+                            <div class="settings-row settings-logout-row">
                                 <div class="settings-label-group">
                                     <span class="settings-main-label">Log out</span>
                                     <div class="settings-name-value-row">
@@ -334,7 +334,7 @@ function setupPhoneLink(user, profile) {
     syncButtons();
 }
 
-// The only Log out on phones, where the header has no room for one.
+// Shown only on phones, where the header has no room for Log out.
 function setupLogout() {
     const button = document.getElementById('btn-settings-logout');
     if (!button) return;

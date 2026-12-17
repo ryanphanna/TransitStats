@@ -101,7 +101,10 @@ async function resolveAuthContext() {
     const user = auth.currentUser;
     if (!user) return null;
     const verification = await Auth.checkWhitelist(user.email || null, user.uid);
-    return { user, isAdmin: !!verification.isAdmin };
+    // The tabs read these too (the custom link row, for one), as they do after requireAuth().
+    window.currentUser = user;
+    window.isAdmin = !!verification.isAdmin;
+    return { user, isAdmin: window.isAdmin };
 }
 
 async function initPanelData() {
