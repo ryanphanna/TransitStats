@@ -101,3 +101,14 @@ test('canonicalStop: a corner typed with the streets the other way round resolve
   assert.equal(at({ route: '504', direction: 'Eastbound', startStopName: 'King / Yonge' }).resolved, false);
   assert.equal(canonicalStop({ agency: 'GO Transit', route: '504', direction: 'Westbound', startStopName: 'King / Yonge' }, 'start', CORNERS).resolved, false);
 });
+
+test('canonicalStop: a number kept as another stop\'s alias never claims the ride (RYN-977)', () => {
+  const library = Object.freeze([
+    { name: 'Pharmacy Ave at Ellesmere Rd', aliases: ['862'], code: '9638', agency: 'TTC', agencies: ['TTC'] },
+    { name: 'Spadina Station', aliases: ['14777'], code: '14777', agency: 'TTC', agencies: ['TTC'] },
+  ]);
+  const at = trip => canonicalStop({ agency: 'TTC', ...trip }, 'start', library);
+  assert.equal(at({ startStopCode: '862', startStopName: '862' }).resolved, false);
+  assert.equal(at({ startStopName: '862' }).resolved, false);
+  assert.equal(at({ startStopName: '14777' }).name, 'Spadina Station');
+});

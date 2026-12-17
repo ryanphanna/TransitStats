@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isStopLinked } from '../js/stop-library-match.js';
-import { buildStopIndex, resolveStopLocation } from '../js/atlas-stop-resolver.js';
+import { buildStopIndex, resolveStopLocation } from '../js/shared/stop-locator.js';
 
 // RYN-977: another stop's code listed as an alias must not link or locate the wrong stop.
 const lawrence = { agency: 'TTC', code: '2812', name: 'Lawrence Ave East at Blaine Dr East Side', aliases: ['2040'], lat: 43.734605, lng: -79.358928 };

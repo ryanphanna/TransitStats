@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import stopSupplements from '../js/stop-supplements.json';
-import { buildStopIndex, resolveStopLocation } from '../js/atlas-stop-resolver.js';
+import { buildStopIndex, resolveStopLocation } from '../js/shared/stop-locator.js';
 
 const LOCAL_GTFS_STOP_SUPPLEMENTS = stopSupplements.local;
 const supplementStops = Object.entries(LOCAL_GTFS_STOP_SUPPLEMENTS)

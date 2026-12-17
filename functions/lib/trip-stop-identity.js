@@ -40,7 +40,11 @@ function libraryIndex(stopsLibrary) {
   for (const stop of stopsLibrary) {
     if (!stop?.name) continue;
     add(index.byCode, stop.code == null ? '' : String(stop.code).trim(), stop);
-    for (const label of [stop.name, ...(stop.aliases || [])]) {
+    // A bare number is a stop code, and a code means only the stop that owns it (RYN-977). Kept as an
+    // alias, "862" would put rides from one stop on another stop across town.
+    const own = stop.code == null ? '' : String(stop.code).trim();
+    const aliases = (stop.aliases || []).filter(alias => !/^\d+$/.test(String(alias).trim()) || String(alias).trim() === own);
+    for (const label of [stop.name, ...aliases]) {
       add(index.byLabel, normalizeStopLibraryLabel(label), stop);
       const corner = cornerStreets(label);
       if (corner) add(index.byCorner, corner.key, { stop, corner });

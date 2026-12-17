@@ -3,7 +3,7 @@ import {
     buildStopIndex,
     resolveStopLocation,
     validLocation,
-} from '../js/atlas-stop-resolver.js';
+} from '../js/shared/stop-locator.js';
 
 describe('Atlas stop resolver', () => {
     const atlasStop = {

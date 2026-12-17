@@ -11,6 +11,7 @@
 const { withCanonicalStops } = require('./trip-stop-identity');
 const { onRequest } = require('firebase-functions/v2/https');
 const { db, getUserProfile } = require('./db');
+const { buildStopIndex, resolveStopLocation, validLocation } = require('./stop-locator');
 const logger = require('./logger');
 const { getMapStopMode } = require('./profile-fields');
 const { unmatchedImportedRides, projectPrestoTripsForStats, importedRideTime } = require('./ride-merge');
@@ -94,43 +95,20 @@ function uniquePrestoStopCandidates(record, labelIndex) {
   return [...candidates.values()];
 }
 
-function buildStopLocationIndex(stops = []) {
-  const index = new Map();
-  const add = (key, location) => {
-    if (key && !index.has(key)) index.set(key, location);
-  };
-
-  for (const stop of stops) {
-    const lat = Number(stop.lat);
-    const lng = Number(stop.lng ?? stop.lon);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat === 0 || lng === 0) continue;
-
-    const labels = [stop.name, stop.stopName, stop.code, ...(stop.aliases || [])]
-      .map(normalizeStopLabel)
-      .filter(Boolean);
-    const agencies = [stop.agency, ...(stop.agencies || [])]
-      .map(normalizeStopLabel)
-      .filter(Boolean);
-    const location = { lat, lng };
-    labels.forEach(label => {
-      add(`*:${label}`, location);
-      agencies.forEach(agency => add(`${agency}:${label}`, location));
-    });
-  }
-  return index;
+function savedLocation(location) {
+  const point = validLocation(location);
+  return point && Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180 ? point : null;
 }
 
-/** A stop's location for the map: the stop library first (it gets corrected), then what was saved on the trip. */
-function resolveTripLocation(location, stopName, agency, stopIndex) {
-  const label = normalizeStopLabel(stopName);
-  const known = label && stopIndex?.get(`${normalizeStopLabel(agency)}:${label}`);
-  if (known) return known;
-
-  const lat = Number(location?.lat);
-  const lng = Number(location?.lng ?? location?.lon);
-  if (lat && lng && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
-
-  return (label && stopIndex?.get(`*:${label}`)) || null;
+/**
+ * Where a ride started ('boarding') or ended ('exiting'): the stop library first, by the dashboard's own
+ * lookup (it gets corrected), then as the stop the trip is known to mean, then what was saved on the trip.
+ */
+function locateTripStop(trip, canonicalTrip, side, stopIndex) {
+  const saved = side === 'boarding' ? (trip.boardingLocation || trip.boardLocation) : trip.exitLocation;
+  return (stopIndex && (resolveStopLocation(trip, side, stopIndex).location
+    || resolveStopLocation(canonicalTrip, side, stopIndex).location))
+    || savedLocation(saved);
 }
 
 const PERIODS = ['all', 'year', 'month'];
@@ -285,7 +263,7 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
     publicProfileRides(tripDocs, prestoRecords, { now, range });
 
   const pointsByStop = new Map();
-  const stopIndex = resolveStops ? buildStopLocationIndex(stops) : null;
+  const stopIndex = resolveStops ? buildStopIndex({ normalizedStops: stops }) : null;
   const addPoint = (location, type, name) => {
     if (location?.lat == null || location?.lng == null) return;
     const lat = Number(location.lat);
@@ -309,18 +287,8 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
   for (const rawTrip of historyTrips) {
     // Typed stops linked by code (or spelled like a library name or alias) find their stop.
     const trip = withCanonicalStops(rawTrip, stops);
-    const boardingLocation = resolveTripLocation(
-      trip.boardingLocation || trip.boardLocation,
-      trip.startStopName || trip.startStop,
-      trip.agency,
-      stopIndex,
-    );
-    const exitLocation = resolveTripLocation(
-      trip.exitLocation,
-      trip.endStopName || trip.endStop,
-      trip.agency,
-      stopIndex,
-    );
+    const boardingLocation = locateTripStop(rawTrip, trip, 'boarding', stopIndex);
+    const exitLocation = locateTripStop(rawTrip, trip, 'exiting', stopIndex);
     addPoint(boardingLocation, 'start');
     addPoint(exitLocation, 'end');
   }

@@ -1,6 +1,6 @@
 import { PredictionEngine } from './predict.js';
 import { currentUser } from './shared/session.js';
-import { buildStopIndex, resolveStopLocation } from './atlas-stop-resolver.js';
+import { buildStopIndex, resolveStopLocation } from './shared/stop-locator.js';
 import { preparePrestoStops, resolvePrestoStopLocation } from './presto-stop-matcher.js';
 import { unmatchedImportedRides } from './shared/ride-merge.js';
 import { getTripStopLabel } from './trip-display.js';

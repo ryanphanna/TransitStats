@@ -1,6 +1,8 @@
+// GENERATED from js/shared/stop-locator.js by scripts/sync-shared.mjs. Do not edit.
 /**
- * Read-only stop resolution shared by the Atlas beta surfaces.
- * GTFS stop data from Atlas is the only geographic source used by map views.
+ * Where a trip's stop is. The one lookup for the dashboard map, the public profile, share pictures
+ * and the stop check, so they can't disagree. The Cloud Functions use a generated copy
+ * (functions/lib/stop-locator.js, `npm run sync:shared`).
  */
 
 function normalizeStopLabel(value) {
@@ -27,7 +29,7 @@ function matchTokens(value) {
     return new Set(normalizeMatchLabel(value).split(' ').filter(token => token.length > 1));
 }
 
-export function validLocation(location) {
+function validLocation(location) {
     const lat = Number(location?.lat);
     const lng = Number(location?.lng ?? location?.lon);
     // Missing GTFS coordinates are sometimes serialized as 0,0. Treat them
@@ -88,7 +90,7 @@ function addStops(index, stops, source) {
     index.stopsByAgency = stopsByAgency;
 }
 
-export function buildStopIndex({ atlasStops = [], normalizedStops = [] } = {}) {
+function buildStopIndex({ atlasStops = [], normalizedStops = [] } = {}) {
     const index = new Map();
 
     addStops(index, atlasStops, 'atlas');
@@ -191,7 +193,7 @@ function predictedExitLabels(trip) {
  * the default is off; when on, the result is flagged `estimated: true` so it
  * can never be drawn or counted like a real exit.
  */
-export function resolveStopLocation(trip, side, index, { allowPredicted = false } = {}) {
+function resolveStopLocation(trip, side, index, { allowPredicted = false } = {}) {
     const stopCode = side === 'boarding' ? trip.startStopCode : trip.endStopCode;
     const stopName = side === 'boarding'
         ? (trip.startStopName || trip.startStop)
@@ -225,3 +227,5 @@ export function resolveStopLocation(trip, side, index, { allowPredicted = false 
 
     return { location: null, source: 'unresolved' };
 }
+
+module.exports = { validLocation, buildStopIndex, resolveStopLocation };

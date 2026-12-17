@@ -7,8 +7,6 @@
  * The output is personal trip data: never commit it. Needs Admin credentials, e.g.
  * GOOGLE_APPLICATION_CREDENTIALS pointing at a service account for transitstats-21ba4.
  */
-const path = require('path');
-const { pathToFileURL } = require('url');
 const audit = require('../lib/stop-audit');
 
 const when = trip => new Date(trip.at).toLocaleString('sv-SE', { timeZone: trip.timezone || 'America/Toronto' }).slice(0, 16);
@@ -44,7 +42,7 @@ async function main() {
   const atlas = await loadAtlas(new Set([...stops.map(stop => stop.agency), ...trips.map(trip => trip.agency)].filter(Boolean)));
   const atlasStops = [...atlas].flatMap(([agency, list]) => list.map(entry => ({ ...entry, agency })));
   // The dashboard's own lookup, so this sees what the rider sees.
-  const resolver = await import(pathToFileURL(path.join(__dirname, '../../js/atlas-stop-resolver.js')));
+  const resolver = require('../lib/stop-locator');
   const index = resolver.buildStopIndex({ atlasStops, normalizedStops: stops });
   const places = new Map(trips.map(trip => [trip.id, resolver.resolveStopLocation(trip, 'boarding', index).location]));
   const locate = trip => places.get(trip.id);
