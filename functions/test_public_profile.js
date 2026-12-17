@@ -194,6 +194,24 @@ test('publicProfile uses the stop library before a location saved on the trip, a
   assert.deepEqual(res.body.points.map(point => [point.lat, point.lng]), [[43.6991, -79.4361], [43.7, -79.4]]);
 });
 
+test('publicProfile never carries typed stop names or guessed exits; the saved PRESTO stop is used', async () => {
+  const startTime = new Date(Date.now() - 7 * 60 * 60 * 1000);
+  const handler = loadPublicProfile({
+    docs: { usernames: { r: { exists: true, data: () => ({ uid: 'u1' }) } } },
+    profile: { isPublic: true, username: 'r', emojiUsername: 'subway-subway-subway' },
+    tripsSnap: { size: 1, forEach: fn => fn({ data: () => ({ agency: 'TTC', startTime, incomplete: true, startStopName: 'Union Station', endStopPrediction: { stop: 'Finch Station', confidence: 95 } }) }) },
+    prestoTransactionsSnap: { size: 1, docs: [{ data: () => ({ type: 'fare_payment', agency: 'TTC', location: 'X', occurredAtSortKey: Date.UTC(2026, 0, 2), stopMatchStatus: 'matched', matchedStop: { name: 'Rathburn Rd', location: { lat: 43.65, lng: -79.56 } } }) }] },
+    stopsSnap: { docs: [
+      { data: () => ({ name: 'Union Station', agency: 'TTC', lat: 43.645, lng: -79.38 }) },
+      { data: () => ({ name: 'Finch Station', agency: 'TTC', lat: 43.78, lng: -79.415 }) },
+    ] },
+  });
+  const res = mockRes();
+  await handler({ method: 'GET', query: { user: 'r' } }, res);
+  assert.deepEqual(res.body.points.map(point => [point.lat, point.type]), [[43.645, 'start'], [43.65, 'start']]);
+  assert.ok(res.body.points.every(point => !('labels' in point) && !('estimated' in point)));
+});
+
 test('publicProfile includes uniquely matched PRESTO activity for beta pilots', async () => {
   const handler = loadPublicProfile({
     docs: { usernames: { 'train-taco-panda': { exists: true, data: () => ({ uid: 'u1' }) } } },

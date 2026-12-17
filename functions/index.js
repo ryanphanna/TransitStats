@@ -31,6 +31,7 @@ const HTTP_FUNCTIONS = {
   atlasStopsMeta: () => require('./atlas-stops-meta').atlasStopsMeta,
   atlasRoutes: () => require('./atlas-routes').atlasRoutes,
   publicProfile: () => require('./lib/public-profile').publicProfile,
+  myMap: () => require('./my-map').myMap,
   publicProfileOg: () => require('./lib/public-profile-og').publicProfileOg,
   publicProfilePage: () => require('./lib/public-profile-page').publicProfilePage,
 };

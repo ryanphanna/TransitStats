@@ -95,6 +95,23 @@ function uniquePrestoStopCandidates(record, labelIndex) {
   return [...candidates.values()];
 }
 
+/**
+ * A PRESTO tap's stop: the one saved when it was imported, as on the dashboard, else the library's
+ * only match. Ambiguous ones (either side of a street) are left out instead of guessed.
+ */
+function prestoStop(record, labelIndex) {
+  const saved = record.stopMatchStatus === 'matched' ? record.matchedStop : null;
+  const location = savedLocation(saved?.location);
+  if (location) return { name: saved.name, location };
+  const candidates = uniquePrestoStopCandidates(record, labelIndex);
+  return candidates.length === 1 ? candidates[0] : null;
+}
+
+/** What a public answer may carry: no guesses, and no names of the stops a rider typed. */
+function publicPoints(points) {
+  return (points || []).filter(point => !point.estimated).map(({ labels, ...point }) => point);
+}
+
 function savedLocation(location) {
   const point = validLocation(location);
   return point && Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180 ? point : null;
@@ -264,15 +281,17 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
 
   const pointsByStop = new Map();
   const stopIndex = resolveStops ? buildStopIndex({ normalizedStops: stops }) : null;
-  const addPoint = (location, type, name) => {
+  // label: shown on the rider's own map. names: the ones the public answer may show too.
+  const addPoint = (location, type, name, { label = name, estimated = false } = {}) => {
     if (location?.lat == null || location?.lng == null) return;
     const lat = Number(location.lat);
     const lng = Number(location.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-    const key = `${type}:${lat}:${lng}`;
+    const key = `${estimated ? 'estimated:' : ''}${type}:${lat}:${lng}`;
     const existing = pointsByStop.get(key);
     if (existing) {
       existing.usage += 1;
+      if (label && !existing.labels?.includes(label)) existing.labels = [...(existing.labels || []), label];
       if (name) existing.names = existing.names ? [...new Set([...existing.names, name])] : [name];
       return;
     }
@@ -282,6 +301,8 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
       type,
       usage: 1,
       ...(name ? { names: [name] } : {}),
+      ...(label ? { labels: [label] } : {}),
+      ...(estimated ? { estimated: true } : {}),
     });
   };
   for (const rawTrip of historyTrips) {
@@ -289,26 +310,23 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
     const trip = withCanonicalStops(rawTrip, stops);
     const boardingLocation = locateTripStop(rawTrip, trip, 'boarding', stopIndex);
     const exitLocation = locateTripStop(rawTrip, trip, 'exiting', stopIndex);
-    addPoint(boardingLocation, 'start');
-    addPoint(exitLocation, 'end');
+    addPoint(boardingLocation, 'start', null, { label: trip.startStopName || trip.startStop || null });
+    addPoint(exitLocation, 'end', null, { label: trip.endStopName || trip.endStop || null });
+    // A confident guess for a ride with no exit: for the rider's own map, never public.
+    if (!exitLocation && stopIndex) {
+      const guess = resolveStopLocation(rawTrip, 'exiting', stopIndex, { allowPredicted: true });
+      if (guess.estimated) addPoint(guess.location, 'end', null, { label: guess.label, estimated: true });
+    }
   }
 
   const prestoLabelIndex = buildPrestoLabelIndex(stops);
   prestoTrips.forEach((trip) => {
     const { startRecord, endRecord } = trip;
 
-    // Only uniquely resolved PRESTO locations are exposed. Ambiguous
-    // directional candidates remain stored but do not get guessed publicly.
-    const startCandidates = uniquePrestoStopCandidates(startRecord, prestoLabelIndex);
-    if (startCandidates.length === 1) {
-      addPoint(startCandidates[0].location, 'start', startCandidates[0].name);
-    }
-    if (endRecord) {
-      const endCandidates = uniquePrestoStopCandidates(endRecord, prestoLabelIndex);
-      if (endCandidates.length === 1) {
-        addPoint(endCandidates[0].location, 'end', endCandidates[0].name);
-      }
-    }
+    const start = prestoStop(startRecord, prestoLabelIndex);
+    if (start) addPoint(start.location, 'start', start.name);
+    const end = endRecord && prestoStop(endRecord, prestoLabelIndex);
+    if (end) addPoint(end.location, 'end', end.name);
   });
 
   return {
@@ -329,7 +347,7 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
 }
 
 /**
- * The ride data for a public profile: the saved copy when it is still good,
+ * The ride data behind a rider's public profile and their own dashboard: the saved copy when it is still good,
  * otherwise computed now and saved. A failed save never fails the request.
  */
 async function loadPublicProfileData(userId, { resolveStops = true, range = null } = {}) {
@@ -354,13 +372,12 @@ async function loadPublicProfileData(userId, { resolveStops = true, range = null
 }
 
 /**
- * Rebuilds one saved copy marked changed (the scheduled job). A rider whose
- * profile is no longer public loses the copy; it is rebuilt on their next
- * public view.
+ * Rebuilds one saved copy marked changed. Riders with a private profile have one too: their own
+ * dashboard reads it. Whether a profile is public is checked on every public request, never here.
  */
 async function rebuildPublicProfileCache(userId) {
   const profile = await getUserProfile(userId);
-  if (!profile || !profile.isPublic) {
+  if (!profile) {
     await deletePublicProfileCache(db, userId);
     return 'deleted';
   }
@@ -452,7 +469,7 @@ async function handlePublicProfile(req, res) {
       periodLabel: periodLabel(periodRange(period, Date.now(), timeZone)),
       firstTripAt: data.firstTripAt ?? null,
       lastTripAt: data.lastTripAt ?? null,
-      points: includePoints ? data.points : [],
+      points: includePoints ? publicPoints(data.points) : [],
     });
   } catch (err) {
     logger.error('Public profile lookup failed', { error: err.message, username: requestedUsername });
@@ -500,4 +517,5 @@ exports.publicProfileRides = publicProfileRides;
 exports.periodRange = periodRange;
 exports.validTimeZone = validTimeZone;
 exports.computePublicProfileData = computePublicProfileData;
+exports.loadRideData = loadPublicProfileData;
 exports.rebuildPublicProfileCache = rebuildPublicProfileCache;

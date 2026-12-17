@@ -1,5 +1,5 @@
 /**
- * Saved copy of each public profile's heavy part (totals and map points), so a
+ * Saved copy of the heavy part of a rider's public profile and own dashboard (totals and map points), so a
  * profile view is one small document read instead of reading every trip,
  * PRESTO row and stop and recomputing (several seconds for a rider with
  * thousands of trips).
@@ -25,7 +25,7 @@
  */
 
 const COLLECTION = 'publicProfileCache';
-const CACHE_VERSION = 2; // 2: adds firstTripAt/lastTripAt
+const CACHE_VERSION = 3; // 3: stop labels and guessed exits for the rider's own map
 // The stop library can gain names or coordinates without any trip changing;
 // a week bounds how long a map point can lag behind that.
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;

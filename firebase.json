@@ -119,6 +119,13 @@
           }
         },
         {
+          "source": "/my-map",
+          "function": {
+            "functionId": "myMap",
+            "region": "us-central1"
+          }
+        },
+        {
           "source": "/public",
           "destination": "/public.html"
         },

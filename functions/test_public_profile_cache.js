@@ -276,7 +276,7 @@ test('publicProfile: a failing cache never fails the request', async () => {
   assert.equal(res.body.totalTrips, 1);
 });
 
-test('rebuildPublicProfileCache: rebuilds a public copy and drops a private one', async () => {
+test('rebuildPublicProfileCache: rebuilds public and private copies, and drops one with no rider', async () => {
   const db = fakeDb(seed(trip('t1', 2 * DAY)));
   const mod = loadPublicProfile(db, { u1: { isPublic: true }, u2: { isPublic: false } });
   await cache.writePublicProfileCache(db, 'u1', { totalTrips: 0 }, { computedAt: Date.now() - 10000 });
@@ -285,8 +285,10 @@ test('rebuildPublicProfileCache: rebuilds a public copy and drops a private one'
 
   assert.equal(await mod.rebuildPublicProfileCache('u1'), 'rebuilt');
   assert.equal((await cache.readPublicProfileCache(db, 'u1')).totalTrips, 1);
-  assert.equal(await mod.rebuildPublicProfileCache('u2'), 'deleted');
-  assert.equal(db.docs.has('publicProfileCache/u2'), false);
+  assert.equal(await mod.rebuildPublicProfileCache('u2'), 'rebuilt'); // their own dashboard reads it
+  db.docs.set('publicProfileCache/u3', { version: cache.CACHE_VERSION, payloadJson: '{}', computedAt: 0 });
+  assert.equal(await mod.rebuildPublicProfileCache('u3'), 'deleted');
+  assert.equal(db.docs.has('publicProfileCache/u3'), false);
 });
 
 // Loads functions/index.js with the database, profile module and finalization stubbed,
@@ -373,7 +375,7 @@ test('index: every exported function is mapped and no scheduled function remains
   assert.equal(index.rebuildPublicProfileCaches, undefined);
   const exported = Object.keys(index).sort();
   assert.deepEqual(exported, [
-    'api', 'atlasRoutes', 'atlasStops', 'atlasStopsMeta', 'authSession', 'deleteAccount',
+    'api', 'atlasRoutes', 'atlasStops', 'atlasStopsMeta', 'authSession', 'deleteAccount', 'myMap',
     'onInvitePhoneWritten', 'onPrestoTransactionWritten', 'onProfileNameChanged', 'onStopCreated',
     'onTripFinalized', 'publicProfile', 'publicProfileOg', 'publicProfilePage', 'sms',
   ]);
