@@ -531,3 +531,8 @@ body.dark .dashboard-map-wash {
 
   .atlas-fact span { font-size: 0.56rem; }
 }
+
+/* Touchscreens pinch to zoom, so the map stays clear of buttons there. */
+@media (hover: none) and (pointer: coarse) {
+  .atlas-zoom-control { display: none; }
+}
