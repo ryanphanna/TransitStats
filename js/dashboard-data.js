@@ -2,7 +2,7 @@
 // server's copy, then again whenever the rider's rides change.
 import { db } from './firebase.js';
 import { MapEngine } from './map-engine.js';
-import { fetchMyMap, readSavedMap } from './my-map.js';
+import { dropOldSavedData, fetchMyMap, readSavedMap } from './my-map.js';
 import { setAtlasCardEmptyState, setAtlasCardLoaded, setAtlasStats } from './shared/atlas-card.js';
 import { UI } from './ui-utils.js';
 
@@ -21,6 +21,7 @@ export const DashboardData = {
 
     start(userId) {
         this.userId = userId;
+        dropOldSavedData();
         const saved = readSavedMap(userId);
         // Old totals ("last 7 days") would be wrong after a day away; old dots are still right.
         if (saved?.fresh && saved.stats?.lifetime > 0) this.showStats(saved.stats);

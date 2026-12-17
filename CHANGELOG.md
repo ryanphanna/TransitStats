@@ -10,7 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
-- **Your dashboard numbers show right away.** The card starts with the numbers it showed last time and updates them once your latest rides load, instead of sitting on grey boxes for several seconds.
+- **Your dashboard loads much faster.** It gets your totals and map ready-made from the server instead of downloading every ride and every stop, and starts with what it showed last time. A ride you text in shows up a few seconds later.
 - **Your profile page knows you're signed in** whenever the rest of the site does, so the menu no longer goes missing.
 - **Profiles, share pictures and the dashboard now place every ride the same way.** Rides logged by stop number could land on another stop across town on a profile, and could count toward the wrong stop in habits, guesses and ASK.
 - **Recap is open to everyone.** Last month's rides on a ticket you can save or share, from the Recap button on your dashboard. It leaves out ride time when it isn't known, shows the agency you rode most when your rides came from PRESTO, and fits long stop and route names.

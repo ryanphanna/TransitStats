@@ -38,7 +38,7 @@ describe('dashboard data', () => {
 
     it('loads the map once, sends the sign-in, and remembers the answer', async () => {
         await DashboardData.start('me');
-        expect(fetch).toHaveBeenCalledWith('/my-map', { headers: { Authorization: 'Bearer token' } });
+        expect(fetch).toHaveBeenCalledWith(expect.stringMatching(/\/myMap$/), { headers: { Authorization: 'Bearer token' } });
         expect(total()).toBe('4,017');
         expect(loading()).toBe(false);
         expect(MapEngine.setPoints).toHaveBeenLastCalledWith(dots);
