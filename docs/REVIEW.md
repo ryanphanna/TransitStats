@@ -45,6 +45,13 @@ For an unmatched trip endpoint, use this order:
 6. Link the trip through its stop-code field and set `stop_matched` only when both endpoints are linked.
 7. Leave ambiguous or unresolved candidates flagged for review. Never guess.
 
+## Finding Stops in the Wrong Place
+
+`node functions/scripts/check-stops.js <userId>` (read-only) lists stops with no location, stops whose location or number disagrees with Atlas, rides we can't place, jumps between boardings too fast to be real, and rides that may count twice because the logged agency and the PRESTO tap disagree.
+
+- Same name and number, different location: ours is probably wrong. Same number, different name: agencies reuse numbers, so check the ride before changing anything.
+- Show the rider the list and get approval before changing stops or trips. The output is personal trip data: never commit it.
+
 ## ML / History Filters
 
 Live prediction history and ML exports should exclude trips that are:
