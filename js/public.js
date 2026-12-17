@@ -7,7 +7,7 @@ import {
 import { createMapSurface, DEFAULT_MAP_CENTER, DEFAULT_MAP_OVERVIEW_ZOOM } from './map-surface.js';
 import { refreshIcons } from './shared/icons.js';
 import { getPublicProfileUrl } from './shared/function-urls.js';
-import { openShareMenu } from './shared/share-menu.js';
+import { openSharePanel } from './shared/share-panel.js';
 import {
     setAtlasStats,
     getAtlasPageTitle,
@@ -21,16 +21,17 @@ let publicMapState = null;
 let publicMapRefitFrame = null;
 let publicHeaderRendered = false;
 
-function shareCurrentPage(event) {
+function shareCurrentPage() {
     const pathMatch = window.location.pathname.match(/^\/user\/([^/]+)\/?$/i);
     const username = pathMatch
         ? decodeURIComponent(pathMatch[1])
         : new URLSearchParams(window.location.search).get('user');
     const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
-    openShareMenu(event.currentTarget, {
+    openSharePanel({
         username,
         url: window.location.href,
         title: document.title,
+        heading: 'Share this map',
         origin: isLocal ? 'https://transitstats.fyi' : window.location.origin,
     });
 }

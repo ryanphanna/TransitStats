@@ -1,0 +1,77 @@
+/* --- Share panel --- */
+.share-panel {
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-lg);
+  overflow: auto;
+}
+.share-panel:focus { outline: none; }
+.share-panel::backdrop { background: rgb(0 0 0 / 40%); backdrop-filter: blur(4px); }
+
+.share-panel-content { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
+
+.share-panel-header { display: flex; align-items: center; justify-content: space-between; }
+.share-panel-header h2 { margin: 0; font-size: 1.15rem; font-weight: 800; }
+
+/* Same height for every picture, so the buttons don't move when the shape changes. */
+.share-panel-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: clamp(220px, 100dvh - 320px, 440px);
+}
+.share-panel-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 12px;
+  background: var(--bg-muted);
+  box-shadow: 0 0 0 1px var(--border);
+  overflow: hidden;
+}
+.share-panel-frame[data-shape="square"] { width: 100%; aspect-ratio: 6 / 5; }
+.share-panel-frame[data-shape="tall"] { height: 100%; aspect-ratio: 9 / 16; }
+.share-panel-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.share-panel-image[hidden] { display: none; }
+.share-panel-status { margin: 0; padding: 16px; color: var(--text-secondary); font-size: 0.9rem; text-align: center; }
+
+.share-panel-switch { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--bg-muted); }
+.share-panel-option {
+  flex: 1;
+  min-height: 34px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.share-panel-option[aria-pressed="true"] { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--shadow-sm); }
+
+.share-panel-actions { display: flex; gap: 8px; margin-top: 4px; }
+.share-panel-actions .btn { flex: 1; min-height: 44px; }
+
+@media (max-width: 640px) {
+  .share-panel {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    border-radius: 20px 20px 0 0;
+  }
+  .share-panel-content { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
+  .share-panel { animation: share-panel-up 0.25s ease-out; }
+  @keyframes share-panel-up { from { transform: translateY(100%); } }
+}

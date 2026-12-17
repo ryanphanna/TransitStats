@@ -2,7 +2,7 @@
 // the admin-only custom link.
 import { checkFirstName, NAME_MAX_LENGTH } from '../shared/name-filter.js';
 import { UI } from '../ui-utils.js';
-import { openShareMenu } from '../shared/share-menu.js';
+import { openSharePanel } from '../shared/share-panel.js';
 import { Identity } from '../identity.js';
 import { reserveCustomUsername, reserveUsername, syncIdentityPicker } from './identity-picker.js';
 import { db, auth } from '../firebase.js';
@@ -220,7 +220,7 @@ export function syncProfileLinks(profile) {
         container.append(linkBox);
 
         shareButton.addEventListener('click', () => {
-            openShareMenu(shareButton, {
+            openSharePanel({
                 username: value,
                 url,
                 title: `${profile.getDisplayName() || 'My'} TransitStats`,

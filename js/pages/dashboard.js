@@ -14,7 +14,7 @@ import { MapEngine } from '../map-engine.js';
 import { TripController } from '../trips/TripController.js';
 import { loadAtlasStops } from '../atlas-stops.js';
 import { renderAtlasCard } from '../shared/atlas-card.js';
-import { openShareMenu } from '../shared/share-menu.js';
+import { openSharePanel } from '../shared/share-panel.js';
 import { openSettingsPanel } from '../settings/panel.js';
 import { MapRouteViews, parseMapView } from '../map-route-layers.js';
 
@@ -34,7 +34,7 @@ function setupShareMap() {
             return;
         }
 
-        openShareMenu(shareButton, {
+        openSharePanel({
             username,
             url: `${window.location.origin}/user/${encodeURIComponent(username)}`,
             title: `${Profile.getDisplayName() || 'My'} TransitStats map`,
