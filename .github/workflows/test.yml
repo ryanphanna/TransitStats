@@ -35,7 +35,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - run: npm install -g firebase-tools
+      - run: npm install -g firebase-tools@15
       - run: npm install
       - run: npm run test:rules
 
@@ -51,7 +51,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - run: npm install -g firebase-tools
+      - run: npm install -g firebase-tools@15
       - run: cd functions && npm install && npm run test:e2e
 
   browser:
