@@ -58,6 +58,7 @@
   font-size: var(--pill-font-size);
   font-weight: var(--pill-font-weight);
   text-decoration: none;
+  white-space: nowrap;
   box-shadow: var(--control-shadow);
   backdrop-filter: var(--glass-blur);
 }
@@ -542,7 +543,7 @@ body.dark .dashboard-map-wash {
   }
 
   .atlas-identity-card {
-    top: 130px;
+    top: 76px;
     right: 0;
     left: 0;
     width: auto;
@@ -565,49 +566,64 @@ body.dark .dashboard-map-wash {
 
 }
 
-@media (max-width: 480px) {
+/* Phones and small tablets: a compact card, so most of the screen is map. Title on one line,
+   Share beside the total, and the facts in a single row. */
+@media (max-width: 780px) {
+  /* The wash sits behind the side card on wide screens; here it would only fade the stops. */
+  .dashboard-map-wash { display: none; }
+
   .atlas-identity-card {
-    padding: 18px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: 16px 18px 12px;
     border-radius: 22px;
   }
 
+  .atlas-identity-card > * { grid-column: 1 / -1; }
+
+  .atlas-identity-card h1 {
+    font-size: clamp(1.5rem, 8.4cqi, 2.2rem);
+    letter-spacing: -0.06em;
+    line-height: 1.05;
+  }
+
+  .atlas-title-product { display: inline-block; margin-left: 0.2em; }
+
+  .atlas-identity-card.is-loading h1 { position: relative; min-height: 1.05em; }
+  .atlas-identity-card.is-loading h1::after { position: absolute; inset: 0 auto 0 0; height: auto; }
+
+  .atlas-identity-card > .atlas-hero-count { grid-column: 1; margin-top: 8px; }
+  .atlas-hero-count strong { font-size: 1.9rem; line-height: 1.1; }
+
+  .atlas-identity-card > .atlas-card-cta {
+    grid-column: 2;
+    grid-row: 2;
+    margin-top: 8px;
+    padding: 8px 0;
+    border-top: 0;
+  }
+
+  .atlas-card-period { margin-top: 8px; padding-top: 8px; }
+  .atlas-period-heading { display: none; }
+  .atlas-period-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .atlas-fact { padding: 2px 0 0; }
+  .atlas-fact strong { font-size: 1.2rem; }
+  .atlas-empty-cta { margin-top: 10px; padding-top: 10px; }
+
   .public-view .atlas-identity-card {
-    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+    padding-bottom: calc(14px + env(safe-area-inset-bottom));
     border-radius: 22px 22px 0 0;
   }
+}
 
-  .atlas-hero-count {
-    margin-top: 18px;
-  }
+@media (max-width: 480px) {
+  /* Just the logo, so every header button fits. */
+  .dashboard-surface .header-container { padding-inline: 14px; }
+  .dashboard-surface .header .logo { padding-right: 5px; }
+  .dashboard-surface .header .logo-text { display: none; }
 
-  .atlas-card-period {
-    margin-top: 11px;
-    padding-top: 10px;
-  }
-
-  .atlas-period-grid {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 4px;
-    overflow: hidden;
-  }
-
-  .atlas-fact {
-    padding: 4px 0 3px;
-  }
-
-  .atlas-fact span {
-    font-size: 0.56rem;
-  }
-
-  .atlas-card-cta {
-    margin-top: 10px;
-    padding-top: 10px;
-  }
-
-  .atlas-hero-count {
-    margin-top: 26px;
-  }
+  .atlas-fact span { font-size: 0.56rem; }
 
   .map-view-option {
     padding: 0 7px;

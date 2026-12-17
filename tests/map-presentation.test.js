@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     addZoomGatedPopup,
     clusterMapPoints,
     formatStopPopup,
+    getAtlasMapFitOptions,
     getUsageMarkerStyle,
     groupMapPoints,
 } from '../js/map-presentation.js';
@@ -188,5 +190,26 @@ describe('estimated exits', () => {
     it('labels an estimated exit in the popup and escapes the stop name', () => {
         expect(formatStopPopup('Spadina & Bloor', { type: 'exiting', estimated: true }))
             .toBe('Estimated exit (no exit recorded): Spadina &amp; Bloor');
+    });
+});
+
+describe('getAtlasMapFitOptions', () => {
+    afterEach(() => { document.body.innerHTML = ''; vi.unstubAllGlobals(); });
+
+    const layout = ({ wide, card }) => {
+        vi.stubGlobal('matchMedia', () => ({ matches: wide }));
+        document.body.innerHTML = '<div class="leaflet-container"></div><div class="atlas-identity-card"></div>';
+        document.querySelector('.leaflet-container').getBoundingClientRect = () => ({ top: 0, bottom: 714 });
+        document.querySelector('.atlas-identity-card').getBoundingClientRect = () => card;
+        return getAtlasMapFitOptions();
+    };
+
+    it('frames stops beside the card on a wide screen', () => {
+        expect(layout({ wide: true, card: { width: 292 } })).toEqual({ maxZoom: 13, paddingTopLeft: [376, 60] });
+    });
+
+    it('frames stops below or above the card on a phone, never behind it', () => {
+        expect(layout({ wide: false, card: { top: 76, bottom: 245 } })).toMatchObject({ paddingTopLeft: [24, 261], paddingBottomRight: [24, 64] });
+        expect(layout({ wide: false, card: { top: 536, bottom: 714 } })).toMatchObject({ paddingTopLeft: [24, 64], paddingBottomRight: [24, 194] });
     });
 });

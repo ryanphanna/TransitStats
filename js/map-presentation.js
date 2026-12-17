@@ -367,13 +367,21 @@ export function fitMapToDensePoints(map, points = [], {
     return true;
 }
 
+/** Frames the stops in the part of the map the stats card leaves free: beside it, or above or below it on a phone. */
 export function getAtlasMapFitOptions(maxZoom = 13) {
-    const identityCard = document.querySelector('.atlas-identity-card');
-    const hasSideCard = identityCard && window.matchMedia('(min-width: 781px)').matches;
-    return hasSideCard
-        ? {
-            maxZoom,
-            paddingTopLeft: [Math.round(identityCard.getBoundingClientRect().width + 84), 60],
-        }
-        : { maxZoom };
+    const card = document.querySelector('.atlas-identity-card')?.getBoundingClientRect();
+    if (!card) return { maxZoom };
+    if (window.matchMedia('(min-width: 781px)').matches) {
+        return { maxZoom, paddingTopLeft: [Math.round(card.width + 84), 60] };
+    }
+    const map = document.querySelector('.leaflet-container')?.getBoundingClientRect();
+    if (!map) return { maxZoom };
+    const controls = 64; // the header at the top, the map buttons at the bottom
+    const above = card.top - map.top - controls;
+    const below = map.bottom - card.bottom - controls;
+    if (Math.max(above, below) < 80) return { maxZoom };
+    const side = 24;
+    return above > below
+        ? { maxZoom, paddingTopLeft: [side, controls], paddingBottomRight: [side, Math.round(map.bottom - card.top + 16)] }
+        : { maxZoom, paddingTopLeft: [side, Math.round(card.bottom - map.top + 16)], paddingBottomRight: [side, controls] };
 }
