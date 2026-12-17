@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const sharp = require('sharp');
 const { buildSvg, renderProfilePicture, homeAreaPoints, frameMap, dateRangeText } = require('./lib/profile-picture');
 
+const { pictureShape } = require('./lib/public-profile-og');
+
 const noopFetchTile = { fetchTile: async () => null };
 
 test('buildSvg includes map geometry, title, stats and credit line', async () => {
@@ -98,14 +100,37 @@ test('framing: rides sit below the title, so the text never covers the busiest s
   }
 });
 
-test('both shapes render at double size: wide for link previews, tall for Save picture', async () => {
+test('each shape renders at its size: wide for link previews, square and tall for Save picture', async () => {
   const data = { displayName: 'Sam', totalTrips: 1, routes: 1, agencies: 1, points: toronto };
   const size = async (shape) => {
     const { width, height } = await sharp(await renderProfilePicture(data, { shape, ...noopFetchTile })).metadata();
     return [width, height];
   };
   assert.deepEqual(await size('wide'), [2400, 1260]);
-  assert.deepEqual(await size('tall'), [2400, 2000]);
+  assert.deepEqual(await size('square'), [2400, 2000]);
+  assert.deepEqual(await size('tall'), [1800, 3200]);
+});
+
+test('tall: all text and the logo stay clear of the parts Instagram covers', async () => {
+  const data = {
+    displayName: 'Bartholomewwwwwwwwwwwww', canonicalUsername: 'sam', totalTrips: 12345, routes: 1234, agencies: 100,
+    period: 'month', periodLabel: 'September 2026', points: [],
+  };
+  const svg = await buildSvg(data, { shape: 'tall', ...noopFetchTile });
+  // Only the text and logo, in black on white, so their real edges can be measured.
+  const marks = svg.match(/<path aria-label[^>]*>|<rect x="[^>]*rx=[^>]*>/g).join('').replace(/fill="[^"]*"/g, 'fill="#000"');
+  const { data: pixels, info } = await sharp(Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1200 2133"><rect width="1200" height="2133" fill="#fff"/>${marks}</svg>`,
+  )).greyscale().raw().toBuffer({ resolveWithObject: true });
+  const inked = [];
+  for (let i = 0; i < pixels.length; i += info.channels) {
+    if (pixels[i] < 128) inked.push([(i / info.channels) % info.width, Math.floor(i / info.channels / info.width)]);
+  }
+  const xs = inked.map(([x]) => x).sort((a, b) => a - b);
+  const ys = inked.map(([, y]) => y).sort((a, b) => a - b);
+  assert.ok(ys[0] >= 1920 * 0.1, `top ${ys[0]}`);
+  assert.ok(ys.at(-1) <= 1920 * 0.91, `bottom ${ys.at(-1)}`);
+  assert.ok(xs[0] >= 48 && xs.at(-1) <= 1032, `sides ${xs[0]} ${xs.at(-1)}`);
 });
 
 test('the map shows the same stops as the live profile: boardings, or exits if chosen', async () => {
@@ -117,4 +142,12 @@ test('the map shows the same stops as the live profile: boardings, or exits if c
   const dots = async mapStopMode => (await buildSvg({ points, mapStopMode }, noopFetchTile)).match(/<circle /g).length;
   assert.equal(await dots('boarding'), 2);
   assert.equal(await dots('exiting'), 1);
+});
+
+test('the link preview is always wide; Save picture is square unless tall is asked for', () => {
+  assert.equal(pictureShape({}), 'wide');
+  assert.equal(pictureShape({ shape: 'tall' }), 'wide');
+  assert.equal(pictureShape({ download: '1' }), 'square');
+  assert.equal(pictureShape({ download: '1', shape: 'tall' }), 'tall');
+  assert.equal(pictureShape({ download: '1', shape: 'nonsense' }), 'square');
 });

@@ -1,7 +1,8 @@
 // A localhost page showing a public profile's map picture (link preview and Save picture),
 // drawn on this computer from live profile data. It redraws by itself when
 // functions/lib/profile-picture.js changes, so no deploy or sign-in is needed.
-// Usage: node scripts/preview-profile-picture.mjs <username> [port]
+// Usage: node scripts/preview-profile-picture.mjs <username> [port] [--wifi]
+// --wifi also lets a phone on the same Wi-Fi open it. It only shows what the public profile shows.
 import { createRequire } from 'node:module';
 import { statSync } from 'node:fs';
 import http from 'node:http';
@@ -13,9 +14,10 @@ const DRAWING = fileURLToPath(new URL('../functions/lib/profile-picture.js', imp
 const DOTS = fileURLToPath(new URL('../functions/lib/map-dots.js', import.meta.url));
 const require = createRequire(import.meta.url);
 
-const [username, port = '5473'] = process.argv.slice(2);
+const wifi = process.argv.includes('--wifi');
+const [username, port = '5473'] = process.argv.slice(2).filter(arg => arg !== '--wifi');
 if (!username) {
-    console.error('Usage: node scripts/preview-profile-picture.mjs <username> [port]');
+    console.error('Usage: node scripts/preview-profile-picture.mjs <username> [port] [--wifi]');
     process.exit(1);
 }
 
@@ -52,17 +54,20 @@ async function draw(shape, period) {
 
 const version = () => [DRAWING, DOTS].map(file => statSync(file).mtimeMs).join('-');
 
-const PAGE = `<!doctype html><meta charset="utf-8"><title>Share picture preview</title>
+const PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Share picture preview</title>
 <style>
 body { margin: 0; padding: 24px; background: #cfd6d3; font: 600 15px system-ui; color: #102a2a; }
 nav a { margin-right: 16px; color: inherit; } nav a[aria-current] { color: #087a54; }
 main { display: flex; flex-wrap: wrap; gap: 28px; margin-top: 20px; align-items: flex-start; }
 figure { margin: 0; flex: 1 1 480px; max-width: 900px; } figcaption { margin-bottom: 8px; }
+.phone { flex: 0 1 390px; }
+@media (max-width: 600px) { figure { flex-basis: 100%; } .phone { order: -1; } }
 img { width: 100%; border-radius: 10px; box-shadow: 0 6px 24px #0003; }
 </style>
 <nav><a href="?period=all">All time</a><a href="?period=year">This year</a><a href="?period=month">This month</a></nav>
 <main><figure><figcaption>Link preview</figcaption><img data-shape="wide" alt=""></figure>
-<figure><figcaption>Save picture</figcaption><img data-shape="tall" alt=""></figure></main>
+<figure><figcaption>Save picture, Square</figcaption><img data-shape="square" alt=""></figure>
+<figure class="phone"><figcaption>Save picture, Tall</figcaption><img data-shape="tall" alt=""></figure></main>
 <script>
 const period = new URLSearchParams(location.search).get('period') || 'all';
 document.querySelector('nav a[href="?period=' + CSS.escape(period) + '"]')?.setAttribute('aria-current', 'page');
@@ -81,7 +86,7 @@ setInterval(check, 1000);
 
 http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
-    const shape = url.pathname.match(/^\/(wide|tall)\.jpg$/)?.[1];
+    const shape = url.pathname.match(/^\/(wide|square|tall)\.jpg$/)?.[1];
     const period = PERIODS.includes(url.searchParams.get('period')) ? url.searchParams.get('period') : 'all';
     try {
         if (shape) {
@@ -98,4 +103,4 @@ http.createServer(async (req, res) => {
         console.error(error);
         res.writeHead(500, { 'Content-Type': 'text/plain' }).end(error.message);
     }
-}).listen(Number(port), '127.0.0.1', () => console.log(`http://localhost:${port}/`));
+}).listen(Number(port), wifi ? '0.0.0.0' : '127.0.0.1', () => console.log(`http://localhost:${port}/`));

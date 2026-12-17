@@ -1,6 +1,7 @@
 /**
  * Draws a rider's map picture: their map edge to edge, with the title and totals over a soft fade.
- * Two shapes: "wide" is the link preview, "tall" is what Save picture gives you.
+ * Three shapes: "wide" is the link preview; Save picture gives you "square" (nearly) or
+ * "tall" (a full phone screen, 9:16).
  * To see it on localhost while you work: node scripts/preview-profile-picture.mjs <username>
  */
 const fs = require('fs');
@@ -10,13 +11,17 @@ const { getUsageMarkerStyle } = require('./map-dots');
 
 const PUBLIC_HOST = 'transitstats.fyi';
 const WIDTH = 1200;
-const MARGIN = 40;
-const DOT_RADIUS = 5.5;
-const PIXEL_RATIO = 2; // drawn at twice the layout size so it stays sharp on phones
+// ratio: pixels drawn per layout unit, so it stays sharp on phones.
+// trim: the frame fits the middle of the rides on each axis; the rest still draw if they land inside it.
+// lean: how far the frame moves from the middle of that area (0) towards the typical ride (1).
 // clearTop/clearBottom: the space the text takes. The map runs under it, but rides are framed between.
 const SHAPES = {
-  wide: { height: 630, clearTop: 160, clearBottom: 58, fade: 220, budgetMs: 2500 },
-  tall: { height: 1000, clearTop: 216, clearBottom: 66, fade: 296, budgetMs: 5000 },
+  wide: { height: 630, margin: 40, clearTop: 160, clearBottom: 58, fade: 220, fadeBottom: 90, budgetMs: 2500, ratio: 2, trim: 0.07, dot: 5.5 },
+  square: { height: 1000, margin: 40, clearTop: 216, clearBottom: 66, fade: 296, fadeBottom: 90, budgetMs: 5000, ratio: 2, trim: 0.07, dot: 5.5 },
+  // Instagram puts its own buttons over a story: about the top 7% on an iPhone, and the bottom 7.5%
+  // when there's a caption (always one line). Text stays out of the top 10% and bottom 9% (there's a test for it). On short 9:16 phones the reply bar
+  // can still cover the footer; leaving room for that looked too empty on everything else.
+  tall: { height: 2133, margin: 72, clearTop: 651, clearBottom: 159, fade: 615, floating: true, budgetMs: 10000, ratio: 1.5, trim: 0.12, lean: 0.5, dot: 10 },
 };
 const COLORS = {
   background: '#fafbf9', map: '#f1f1f1', ink: '#102a2a', muted: '#4d6361', faint: '#6f807d', accent: '#087a54',
@@ -25,8 +30,6 @@ const COLORS = {
 // Rides farther than this from the home city are left out of the frame (PLA-607).
 const HOME_CLUSTER_KM = 50;
 const HOME_FRAME_KM = 100;
-// The frame fits the middle of the rides on each axis; the rest still draw if they land inside it.
-const FRAME_TRIM = 0.07;
 const MAX_ZOOM = 14;
 const MIN_ZOOM = 3;
 const TILE_SIZE = 256;
@@ -121,13 +124,16 @@ function weightedQuantile(entries, fraction) {
 
 /** Where the map looks: centre, zoom, and the offset from world pixels to picture pixels. */
 function frameMap(points, map) {
+  const { trim = 0.07, lean = 0 } = map;
   const home = homeAreaPoints(points).map(point => ({ ...toWorld(point), weight: weightOf(point) }));
   const span = axis => {
     const entries = home.map(point => ({ value: point[axis], weight: point.weight }));
-    return [weightedQuantile(entries, FRAME_TRIM), weightedQuantile(entries, 1 - FRAME_TRIM)];
+    const [low, high] = [weightedQuantile(entries, trim), weightedQuantile(entries, 1 - trim)];
+    const middle = (low + high) / 2;
+    return [low, high, middle + lean * (weightedQuantile(entries, 0.5) - middle)];
   };
-  const [left, right] = span('x');
-  const [top, bottom] = span('y');
+  const [left, right, centerX] = span('x');
+  const [top, bottom, centerY] = span('y');
   const clearHeight = map.height - map.clearTop - map.clearBottom;
   const scale = Math.min((map.width - 120) / Math.max(right - left, 1e-9), (clearHeight - 40) / Math.max(bottom - top, 1e-9));
   const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.log2(scale / TILE_SIZE)));
@@ -135,8 +141,8 @@ function frameMap(points, map) {
   return {
     zoom,
     worldSize,
-    originX: ((left + right) / 2) * worldSize - map.width / 2,
-    originY: ((top + bottom) / 2) * worldSize - (map.clearTop + clearHeight / 2),
+    originX: centerX * worldSize - map.width / 2,
+    originY: centerY * worldSize - (map.clearTop + clearHeight / 2),
   };
 }
 
@@ -208,7 +214,7 @@ async function buildBasemap(frame, map, { fetchTile, budgetMs }) {
       width: Math.floor(map.width * ratio),
       height: Math.floor(map.height * ratio),
     })
-    .resize(map.width * PIXEL_RATIO, map.height * PIXEL_RATIO, { fit: 'fill' })
+    .resize(Math.round(map.width * map.ratio), Math.round(map.height * map.ratio), { fit: 'fill' })
     .recomb(SOFTEN)
     .linear(1, 147)
     .jpeg({ quality: 92 })
@@ -237,7 +243,7 @@ function drawDots(points, frame, map) {
       const world = toWorld(point);
       const x = world.x * frame.worldSize - frame.originX;
       const y = world.y * frame.worldSize - frame.originY;
-      const dot = getUsageMarkerStyle(point, maxUsage, { baseRadius: DOT_RADIUS });
+      const dot = getUsageMarkerStyle(point, maxUsage, { baseRadius: map.dot });
       if (x < -dot.radius || x > map.width + dot.radius) return '';
       if (y < -dot.radius || y > map.height + dot.radius) return '';
       return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${dot.radius}" fill="${dot.fillColor}" fill-opacity="${dot.fillOpacity.toFixed(2)}" stroke="${dot.color}" stroke-width="${dot.weight}" stroke-opacity="${dot.opacity.toFixed(2)}"/>`;
@@ -270,21 +276,22 @@ function truncate(text, max) {
 // The header is one left-aligned stack: dates, title, totals. Only the title is big.
 const HEADER = {
   wide: { dates: { y: 44, size: 16 }, title: { y: 98, size: 50 }, totals: { y: 134, size: 20 } },
-  tall: { dates: { y: 56, size: 20 }, title: { y: 126, size: 66 }, totals: { y: 173, size: 26 } },
+  square: { dates: { y: 56, size: 20 }, title: { y: 126, size: 66 }, totals: { y: 173, size: 26 } },
+  tall: { dates: { y: 253, size: 34 }, title: { y: 363, size: 104 }, totals: { y: 435, size: 40 } },
 };
 
 /** "Ryan's TransitStats", shrunk to fit long names. */
-function drawTitle(data, { y, size }) {
+function drawTitle(data, { y, size }, margin) {
   const name = truncate(String(data.displayName || '').trim().split(/\s+/)[0], 22);
   const title = name ? `${name}${/s$/i.test(name) ? '\u2019' : '\u2019s'} TransitStats` : 'TransitStats';
   const style = { weight: 800, spacing: -0.028 };
-  const fitted = Math.min(size, size * ((WIDTH - MARGIN * 2) / textWidth(title, { ...style, size })));
+  const fitted = Math.min(size, size * ((WIDTH - margin * 2) / textWidth(title, { ...style, size })));
   // Big letters carry built-in space on their left; pull back so the title lines up with the text around it.
-  return drawText(title, MARGIN - fitted * 0.04, y, { ...style, size: fitted, fill: COLORS.ink });
+  return drawText(title, margin - fitted * 0.04, y, { ...style, size: fitted, fill: COLORS.ink });
 }
 
 /** "4,014 rides  298 routes  62 agencies" on one line, numbers stronger than words. */
-function drawTotals(data, { y, size }) {
+function drawTotals(data, { y, size }, margin) {
   const totals = [
     [data.totalTrips, 'ride', 'rides'],
     [data.routes, 'route', 'routes'],
@@ -292,7 +299,7 @@ function drawTotals(data, { y, size }) {
   ];
   const strong = { weight: 600, size, spacing: -0.01 };
   const plain = { weight: 500, size, spacing: -0.01 };
-  let x = MARGIN;
+  let x = margin;
   return totals.map(([value, one, many]) => {
     const number = Number(value || 0).toLocaleString('en-US');
     const word = Number(value) === 1 ? one : many;
@@ -305,41 +312,73 @@ function drawTotals(data, { y, size }) {
 
 function drawHeader(data, shape) {
   const { dates, title, totals } = HEADER[shape];
-  return drawText(dateRangeText(data), MARGIN, dates.y, { weight: 600, size: dates.size, fill: COLORS.accent })
-    + drawTitle(data, title) + drawTotals(data, totals);
+  const { margin } = SHAPES[shape];
+  return drawText(dateRangeText(data), margin, dates.y, { weight: 600, size: dates.size, fill: COLORS.accent })
+    + drawTitle(data, title, margin) + drawTotals(data, totals, margin);
 }
+
+const FOOTER = {
+  wide: { up: 22, size: 17, credit: 14 },
+  square: { up: 26, size: 17, credit: 14 },
+  tall: { up: 214, size: 30, credit: 20 },
+};
 
 // The site's logo: a lightning bolt (Lucide "zap") on a green tile.
 const BOLT = 'M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z';
 
-/** The footer's right side: the logo and the profile's address. */
-function drawAddress(address, baseline) {
-  const style = { weight: 600, size: 17, spacing: -0.01 };
-  const tile = 26;
-  const left = WIDTH - MARGIN - textWidth(address, style) - 9 - tile;
-  const top = baseline - 19;
-  return `<rect x="${left}" y="${top}" width="${tile}" height="${tile}" rx="7" fill="${COLORS.accent}"/>
-    <path d="${BOLT}" transform="translate(${left + 5.5} ${top + 5.5}) scale(0.625)" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-    ${drawText(address, WIDTH - MARGIN, baseline, { ...style, fill: COLORS.ink, anchor: 'end' })}`;
+/** The logo and the profile's address: on the right, or on the left under the title when floating. */
+function drawAddress(address, baseline, size, edge, floating) {
+  const style = { weight: 600, size, spacing: -0.01 };
+  const k = size / 17; // the logo grows with the text
+  const tile = 26 * k;
+  const width = tile + 9 * k + textWidth(address, style);
+  const [padLeft, padRight] = [size * 0.55, size * 0.75];
+  const left = floating ? edge + padLeft : WIDTH - edge - textWidth(address, style) - 9 * k - tile;
+  const top = baseline - 19 * k;
+  const pill = floating ? drawPill(edge, left + width + padRight, baseline, size) : '';
+  return `${pill}<rect x="${left}" y="${top}" width="${tile}" height="${tile}" rx="${7 * k}" fill="${COLORS.accent}"/>
+    <path d="${BOLT}" transform="translate(${left + 5.5 * k} ${top + 5.5 * k}) scale(${0.625 * k})" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    ${drawText(address, floating ? left + width : WIDTH - edge, baseline, { ...style, fill: COLORS.ink, anchor: 'end' })}`;
+}
+
+function drawCredit(baseline, size, margin, floating) {
+  const credit = '\u00a9 OpenStreetMap contributors';
+  const style = { weight: 500, size };
+  if (!floating) return drawText(credit, margin, baseline, { ...style, fill: COLORS.muted });
+  const right = WIDTH - margin;
+  const inset = size * 0.8;
+  return drawPill(right - inset * 2 - textWidth(credit, style), right, baseline, size)
+    + drawText(credit, right - inset, baseline, { ...style, fill: COLORS.muted, anchor: 'end' });
 }
 
 /** Soft washes of the background colour behind the text: strongest top left, thinning to the right. */
-function drawFades(height, fade) {
+function drawFades({ height, fade, fadeBottom, floating }) {
   const stops = list => list.map(([offset, opacity]) => `<stop offset="${offset}" stop-color="${COLORS.background}" stop-opacity="${opacity}"/>`).join('');
+  // Floating text has map above it too, so its wash is a band that also thins out towards the top edge.
+  const top = floating
+    ? [[0, 0], [0.2, 0.25], [0.42, 0.9], [0.76, 0.9], [1, 0]]
+    : [[0, 0.97], [0.64, 0.95], [0.82, 0.5], [1, 0]];
+  const bottom = floating ? '' : `<rect y="${height - fadeBottom}" width="${WIDTH}" height="${fadeBottom}" fill="url(#fade-bottom)"/>`;
   return `<defs>
-      <linearGradient id="fade-top" x2="0" y2="1">${stops([[0, 0.97], [0.64, 0.95], [0.82, 0.5], [1, 0]])}</linearGradient>
+      <linearGradient id="fade-top" x2="0" y2="1">${stops(top)}</linearGradient>
       <linearGradient id="fade-bottom" y1="1" x2="0" y2="0">${stops([[0, 0.95], [0.5, 0.75], [1, 0]])}</linearGradient>
       <linearGradient id="fade-side" x2="1" y2="0"><stop offset="0.42" stop-color="#fff"/><stop offset="0.85" stop-color="#fff" stop-opacity="0.25"/><stop offset="1" stop-color="#fff" stop-opacity="0.12"/></linearGradient>
       <mask id="fade-left"><rect width="${WIDTH}" height="${fade}" fill="url(#fade-side)"/></mask>
     </defs>
     <rect width="${WIDTH}" height="${fade}" fill="url(#fade-top)" mask="url(#fade-left)"/>
-    <rect y="${height - 90}" width="${WIDTH}" height="90" fill="url(#fade-bottom)"/>`;
+    ${bottom}`;
+}
+
+/** A white label behind floating footer text, so the map can run under it at full strength. */
+function drawPill(left, right, baseline, size) {
+  const height = size * 2.1;
+  return `<rect x="${left}" y="${baseline - size * 0.36 - height / 2}" width="${right - left}" height="${height}" rx="${height / 2}" fill="#ffffff" fill-opacity="0.94"/>`;
 }
 
 /** The picture as SVG. `data` is a public profile payload with its points. */
 async function buildSvg(data, { shape = 'wide', fetchTile = defaultFetchTile } = {}) {
-  const { height, clearTop, clearBottom, fade, budgetMs } = SHAPES[shape];
-  const map = { width: WIDTH, height, clearTop, clearBottom };
+  const map = { width: WIDTH, ...SHAPES[shape] };
+  const { height, clearTop, clearBottom, budgetMs, ratio, margin, floating } = map;
   const points = validPoints(mapStops(data));
 
   let mapContent = drawText('No stops to show yet', WIDTH / 2 - 105, (clearTop + height - clearBottom) / 2, { weight: 500, size: 22, fill: COLORS.faint });
@@ -352,15 +391,17 @@ async function buildSvg(data, { shape = 'wide', fetchTile = defaultFetchTile } =
 
   const username = String(data.canonicalUsername || '').trim();
   const address = username ? `${PUBLIC_HOST}/user/${username}` : PUBLIC_HOST;
-  const footerY = height - (shape === 'tall' ? 26 : 22);
+  const footer = FOOTER[shape];
+  const footerY = height - footer.up;
+  const footerMargin = floating ? margin - 16 : margin; // labels sit out a little, so their contents line up with the title
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH * PIXEL_RATIO}" height="${height * PIXEL_RATIO}" viewBox="0 0 ${WIDTH} ${height}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(WIDTH * ratio)}" height="${Math.round(height * ratio)}" viewBox="0 0 ${WIDTH} ${height}">
     <rect width="${WIDTH}" height="${height}" fill="${COLORS.map}"/>
     ${mapContent}
-    ${drawFades(height, fade)}
+    ${drawFades(map)}
     ${drawHeader(data, shape)}
-    ${drawText('\u00a9 OpenStreetMap contributors', MARGIN, footerY, { weight: 500, size: 14, fill: COLORS.muted })}
-    ${drawAddress(address, footerY)}
+    ${drawCredit(footerY, footer.credit, footerMargin, floating)}
+    ${drawAddress(address, footerY, footer.size, footerMargin, floating)}
   </svg>`;
 }
 

@@ -1,7 +1,13 @@
-// Serves a public profile's map picture: the link preview, or the taller one for Save picture (?download=1).
+// Serves a public profile's map picture: the link preview, or one for Save picture (?download=1, with &shape=tall for a full phone screen).
 const { onRequest } = require('firebase-functions/v2/https');
 const { getPublicProfilePayload, validTimeZone } = require('./public-profile');
 const { renderProfilePicture } = require('./profile-picture');
+
+/** Link previews are wide; Save picture asks for square (the default) or tall. */
+function pictureShape({ download, shape }) {
+  if (!download) return 'wide';
+  return shape === 'tall' ? 'tall' : 'square';
+}
 
 async function handlePublicProfileOg(req, res) {
   const username = String(req.query.user || '').trim().toLowerCase();
@@ -29,7 +35,7 @@ async function handlePublicProfileOg(req, res) {
     return;
   }
   try {
-    const image = await renderProfilePicture(result.body, { shape: req.query.download ? 'tall' : 'wide' });
+    const image = await renderProfilePicture(result.body, { shape: pictureShape(req.query) });
     res.set('Content-Type', 'image/jpeg');
     res.set('Access-Control-Allow-Origin', '*'); // public data; lets Save picture work from any page origin
     res.set('Cache-Control', 'public, max-age=60, s-maxage=60');
@@ -42,3 +48,4 @@ async function handlePublicProfileOg(req, res) {
 }
 
 exports.publicProfileOg = onRequest({ memory: '2GiB', cpu: 2, concurrency: 4, maxInstances: 4 }, handlePublicProfileOg);
+exports.pictureShape = pictureShape;
