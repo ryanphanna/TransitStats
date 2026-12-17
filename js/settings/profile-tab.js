@@ -2,6 +2,7 @@
 // the admin-only custom link.
 import { checkFirstName, NAME_MAX_LENGTH } from '../shared/name-filter.js';
 import { UI } from '../ui-utils.js';
+import { isAdmin } from '../shared/session.js';
 import { openSharePanel } from '../shared/share-panel.js';
 import { Identity } from '../identity.js';
 import { reserveCustomUsername, reserveUsername, syncIdentityPicker } from './identity-picker.js';
@@ -181,8 +182,8 @@ export function syncProfileLinks(profile) {
     const customUsernameInputEl = document.getElementById('settings-custom-username');
     const customUsernameEditorEl = document.getElementById('settings-custom-username-editor');
     const changeCustomUsernameButtonEl = document.getElementById('btn-change-custom-username');
-    if (adminUsernameEl) adminUsernameEl.classList.toggle('hidden', !window.isAdmin);
-    if (window.isAdmin) {
+    if (adminUsernameEl) adminUsernameEl.classList.toggle('hidden', !isAdmin());
+    if (isAdmin()) {
         if (customUsernameDisplayEl) customUsernameDisplayEl.textContent = customUsername ? `@${customUsername}` : 'Not set';
         if (customUsernameInputEl) customUsernameInputEl.value = customUsername;
         customUsernameDisplayEl?.classList.remove('hidden');

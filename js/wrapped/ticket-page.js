@@ -1,4 +1,5 @@
 import { requireAuth, leaveIfNotAdmin } from '../shared/auth-guard.js';
+import { currentUser } from '../shared/session.js';
 import { Trips } from '../trips.js';
 import { TripController } from '../trips/TripController.js';
 import { Profile } from '../profile.js';
@@ -41,7 +42,7 @@ let printing = null;
 
 function displayNameForCard() {
     if (DEMO) return 'Ryan';
-    return Profile.getDisplayName?.(window.currentUser) || Profile.data?.displayName || 'Traveler';
+    return Profile.getDisplayName?.(currentUser()) || Profile.data?.displayName || 'Traveler';
 }
 
 function setStatus(message) {

@@ -2,7 +2,9 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const signedIn = { currentUser: null };
 vi.mock('../js/firebase.js', () => ({
+    auth: signedIn,
     db: { collection: () => ({ where: () => ({ onSnapshot: onPresto => onPresto({ docs: [] }) }) }) },
     firestorePersistenceReady: Promise.resolve(),
 }));
@@ -57,7 +59,7 @@ describe('dashboard card while trips load', () => {
         beforeEach(async () => {
             vi.useFakeTimers();
             localStorage.clear();
-            window.currentUser = { uid: 'rider' };
+            signedIn.currentUser = { uid: 'rider' };
             Trips.loadStopsLibrary = vi.fn();
             TripController.listen = vi.fn((uid, onUpdate) => {
                 arrive = fromCache => {
@@ -103,7 +105,7 @@ describe('dashboard card while trips load', () => {
         const save = (lifetime, at = Date.now()) => localStorage.setItem('ts_card_rider', JSON.stringify({ at, stats: { lifetime } }));
         beforeEach(() => {
             localStorage.clear();
-            window.currentUser = { uid: 'rider' };
+            signedIn.currentUser = { uid: 'rider' };
             TripStatsView.render.mockReset();
         });
 

@@ -16,6 +16,7 @@ vi.mock('../js/ui-utils.js', () => ({ UI: { showNotification: vi.fn() } }));
 vi.mock('../js/stats.js', () => ({ Stats: { countedRides: (trips, presto) => [...trips, ...presto] } }));
 vi.mock('../js/presto-stop-matcher.js', () => ({ buildPrestoTrips: rides => rides }));
 vi.mock('../js/firebase.js', () => ({
+    auth: { currentUser: null },
     db: { collection: () => ({ where: () => ({ onSnapshot: (options, onSnap, onError) => { feeds.presto = onSnap; feeds.prestoError = onError; } }) }) },
 }));
 vi.mock('../js/wrapped-card.js', () => ({

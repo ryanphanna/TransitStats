@@ -1,4 +1,5 @@
 import { db, firestorePersistenceReady } from './firebase.js';
+import { currentUser } from './shared/session.js';
 import { TripController } from './trips/TripController.js';
 import { TripStatsView } from './trips/TripStatsView.js';
 import { MapEngine } from './map-engine.js';
@@ -73,8 +74,8 @@ export const Trips = {
         await firestorePersistenceReady;
         
         // Connect to Firestore
-        if (window.currentUser) {
-            const userId = window.currentUser.uid;
+        const userId = currentUser()?.uid;
+        if (userId) {
             setTimeout(() => {
                 if (this._tripsLoaded || !TripController.allTrips.length) return;
                 this._tripsLoaded = true;
@@ -105,7 +106,7 @@ export const Trips = {
                     }
                 },
             );
-            this._listenPrestoTrips(window.currentUser.uid);
+            this._listenPrestoTrips(userId);
         }
 
         // Stop metadata is enrichment, not a prerequisite for showing the
@@ -181,7 +182,7 @@ export const Trips = {
         // Half-loaded totals must not replace the saved ones already on the card.
         if (loaded || !this._showingSavedCard) {
             const stats = TripStatsView.render(trips, this._prestoTrips);
-            const userId = window.currentUser?.uid;
+            const userId = currentUser()?.uid;
             if (loaded && userId && stats && !this.loadError && !TripController.fromCache) saveCard(userId, stats);
         }
 

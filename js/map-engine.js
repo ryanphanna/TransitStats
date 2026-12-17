@@ -1,5 +1,5 @@
 import { PredictionEngine } from './predict.js';
-import { auth } from './firebase.js';
+import { currentUser } from './shared/session.js';
 import { buildStopIndex, resolveStopLocation } from './atlas-stop-resolver.js';
 import { preparePrestoStops, resolvePrestoStopLocation } from './presto-stop-matcher.js';
 import { unmatchedImportedRides } from './shared/ride-merge.js';
@@ -155,12 +155,12 @@ export const MapEngine = {
     },
 
     _getPointsCacheKey() {
-        const userId = window.currentUser?.uid || auth.currentUser?.uid;
+        const userId = currentUser()?.uid;
         return userId ? `${MAP_POINTS_CACHE_PREFIX}${userId}:${this.filter}` : null;
     },
 
     _removeLegacyPointCaches() {
-        const userId = window.currentUser?.uid || auth.currentUser?.uid;
+        const userId = currentUser()?.uid;
         if (!userId) return;
         try {
             LEGACY_MAP_POINTS_CACHE_PREFIXES.forEach(prefix => {

@@ -36,7 +36,6 @@ export const Profile = {
         try {
             // Check cache first to avoid redundant reads
             if (this.data && this.hasPhone()) {
-                window.currentUserProfile = this.data;
                 // The settings panel is built after the dashboard first loads the
                 // profile, so its controls still need filling from the cached data.
                 this.syncUI(user.email);
@@ -70,7 +69,6 @@ export const Profile = {
             }
 
             this.syncUI(user.email);
-            window.currentUserProfile = this.data;
         } catch (err) {
             console.error('Profile load error:', err);
         }
@@ -137,7 +135,6 @@ export const Profile = {
             // Update local state
             if (!this.data) this.data = {};
             Object.assign(this.data, changes);
-            window.currentUserProfile = this.data;
             
             UI.showNotification('Saved.', 'success');
             return true;

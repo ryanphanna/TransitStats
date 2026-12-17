@@ -1,7 +1,6 @@
 // Settings panel shell: the modal, its tabs and opening it. Each tab's
 // markup and controls live in its own module in this folder.
-import { auth } from '../firebase.js';
-import { Auth } from '../auth.js';
+import { loadAccount } from '../shared/session.js';
 import { Profile } from '../profile.js';
 import { ModalManager } from '../shared/modal-engine.js';
 import { refreshIcons } from '../shared/icons.js';
@@ -90,26 +89,9 @@ function injectPanel() {
     });
 }
 
-// Pages other than dashboard/routes don't call requireAuth() (the
-// public profile page only checks Firebase auth state directly), so window.currentUser
-// and window.isAdmin aren't guaranteed to be set. Reuse them when present;
-// otherwise resolve isAdmin the same way requireAuth() does.
-async function resolveAuthContext() {
-    if (window.currentUser) {
-        return { user: window.currentUser, isAdmin: !!window.isAdmin };
-    }
-    const user = auth.currentUser;
-    if (!user) return null;
-    const verification = await Auth.checkWhitelist(user.email || null, user.uid);
-    // The tabs read these too (the custom link row, for one), as they do after requireAuth().
-    window.currentUser = user;
-    window.isAdmin = !!verification.isAdmin;
-    return { user, isAdmin: window.isAdmin };
-}
-
 async function initPanelData() {
     if (initialized) return;
-    const context = await resolveAuthContext();
+    const context = await loadAccount();
     if (!context) return;
     initialized = true;
 

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../js/firebase.js', () => ({ auth: { currentUser: null }, db: {} }));
 
 const { MapEngine } = await import('../js/map-engine.js');
+const { setAccount, clearAccount } = await import('../js/shared/session.js');
 
 const atlasStops = [
     { agency: 'TTC', code: '1', name: 'Union Station', lat: 43.645, lng: -79.38 },
@@ -55,7 +56,7 @@ describe('MapEngine estimated exits', () => {
 
 describe('MapEngine point cache', () => {
     it('ignores and removes caches saved before guessed exits became admin-only', () => {
-        window.currentUser = { uid: 'user_1' };
+        setAccount({ user: { uid: 'user_1' } });
         const legacyKey = 'transitstats-map-points:user_1:exiting';
         localStorage.setItem(legacyKey, JSON.stringify({
             timestamp: Date.now(),
@@ -71,6 +72,6 @@ describe('MapEngine point cache', () => {
 
         MapEngine.map = null;
         MapEngine.layers.markers = null;
-        delete window.currentUser;
+        clearAccount();
     });
 });

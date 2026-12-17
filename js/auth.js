@@ -4,7 +4,7 @@ import { getFunctionUrl } from './shared/function-urls.js';
 /**
  * TransitStats V2 Authentication Module
  */
-const SHARED_SESSION_SYNC_KEY = 'transitstats_shared_session_sync'; // public.js reads this too
+const SHARED_SESSION_SYNC_KEY = 'transitstats_shared_session_sync'; // shared/session.js reads this too
 // Re-mint before the Firebase ID token's typical 1h expiry so a suspended
 // tab still has a valid shared cookie when IndexedDB comes back empty.
 const SHARED_SESSION_REFRESH_MS = 45 * 60 * 1000;

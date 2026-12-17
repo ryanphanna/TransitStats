@@ -1,3 +1,4 @@
+import { isAdmin } from '../shared/session.js';
 import { db, auth, serverTimestamp } from '../firebase.js';
 import { UI } from '../ui-utils.js';
 import { Identity } from '../identity.js';
@@ -140,7 +141,6 @@ export async function reserveUsername(profile, username) {
             usernameAliases: [username],
             usernameType: 'emoji',
         };
-        window.currentUserProfile = profile.data;
         await profile.syncUI(user.email);
         UI.showNotification('Identity reserved!');
     } catch (error) {
@@ -153,7 +153,7 @@ export async function reserveUsername(profile, username) {
 
 export async function reserveCustomUsername(profile, value) {
     const user = auth.currentUser;
-    if (!user || !window.isAdmin) return;
+    if (!user || !isAdmin()) return;
 
     const validation = UsernameGenerator.isCustomValid(value);
     if (!validation.valid) {
@@ -199,7 +199,6 @@ export async function reserveCustomUsername(profile, value) {
         await batch.commit();
 
         profile.data = { ...profile.data, username, emojiUsername, usernameAliases: aliases, usernameType: 'custom' };
-        window.currentUserProfile = profile.data;
         await profile.syncUI(user.email);
         UI.showNotification('Custom link saved.', 'success');
     } catch (error) {

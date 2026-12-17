@@ -1,6 +1,7 @@
 import { auth, authPersistenceReady, authPersistenceStatus, firestorePersistenceStatus } from '../firebase.js';
 import { Auth } from '../auth.js';
 import { loginUrlFor } from './return-path.js';
+import { setAccount } from './session.js';
 
 // Mobile browsers can suspend a tab while Firebase is restoring IndexedDB,
 // and the shared-session request can then take longer than a normal page load.
@@ -176,7 +177,7 @@ else document.body.classList.remove('dark');
  * @param {boolean} options.returnToPage — send the visitor back to this page after sign-in
  * @param {boolean} options.adminOnly — redirect to /dashboard if user is not admin
  */
-// Recap is admin-only for now: anyone else goes to the dashboard before any data loads.
+// For admin-only pages (Wrapped, for now): anyone else goes to the dashboard before any data loads.
 export function leaveIfNotAdmin(isAdmin) {
     if (isAdmin === true) return false;
     window.location.replace('/dashboard');
@@ -262,11 +263,8 @@ export function requireAuth(options = {}) {
             // only matters for the next surface, so it must not hold up rendering.
             void Auth.syncSharedSession(sessionUser);
             Auth.startSharedSessionKeepAlive(sessionUser);
-            window.currentUser = sessionUser;
-            window.isAdmin = verification.isAdmin;
-            window.userPilot = verification.pilot || null;
             resolved = true;
-            resolve({ user: sessionUser, isAdmin: verification.isAdmin, pilot: verification.pilot || null });
+            resolve(setAccount({ user: sessionUser, isAdmin: verification.isAdmin, pilot: verification.pilot || null }));
         });
 
         // Firebase can emit its initial null state before LOCAL persistence
