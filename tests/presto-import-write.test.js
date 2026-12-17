@@ -246,10 +246,10 @@ describe('PRESTO later re-match', () => {
             doc({ id: 'a', type: 'fare_payment', agency: 'TTC', location: 'NOWHERE AT ALL', stopMatchStatus: 'unmatched' }),
             doc({ id: 'b', type: 'fare_payment', agency: 'TTC', location: 'BAY STATION', stopMatchStatus: 'matched' }),
         ];
-        const count = await rematchUnmatchedPresto('user_9', docs);
+        const count = await rematchUnmatchedPresto('user_9');
         expect(count).toBe(0);
         expect(updates).toEqual([]);
         // A second call in the same session does nothing.
-        expect(await rematchUnmatchedPresto('user_9', docs)).toBe(0);
+        expect(await rematchUnmatchedPresto('user_9')).toBe(0);
     });
 });

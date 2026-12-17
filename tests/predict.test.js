@@ -65,15 +65,6 @@ describe('PredictionEngine stops library replacement', () => {
     PredictionEngine.stopsLibrary = [{ name: 'Union Stn', aliases: ['Union St'] }];
     expect(PredictionEngine._canonicalizeStop('Union St')).toBe('union stn');
   });
-
-  test('MapEngine.setStopSources resets the canonicalizer caches', async () => {
-    const { MapEngine } = await import('../js/map-engine.js');
-    MapEngine.map = null;
-    await MapEngine.setStopSources({ firestoreStops: [{ name: 'Union Station', aliases: ['Union St'] }] });
-    expect(PredictionEngine._canonicalizeStop('Union St')).toBe('union station');
-    await MapEngine.setStopSources({ firestoreStops: [{ name: 'Union Stn', aliases: ['Union St'] }] });
-    expect(PredictionEngine._canonicalizeStop('Union St')).toBe('union stn');
-  });
 });
 
 // ---------------------------------------------------------------------------

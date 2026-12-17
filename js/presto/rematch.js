@@ -30,19 +30,19 @@ export function loadPrestoStops(records) {
 // fix lands, they are tried again at most once a day when the dashboard loads. Only rows that now match are written.
 const REMATCH_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const rematchStarted = new Set();
-export async function rematchUnmatchedPresto(userId, docs, { now = Date.now() } = {}) {
+export async function rematchUnmatchedPresto(userId, { now = Date.now() } = {}) {
     if (!userId || rematchStarted.has(userId)) return 0;
     rematchStarted.add(userId);
     const stampKey = `ts_presto_rematch_${userId}`;
     try {
         if (now - Number(localStorage.getItem(stampKey) || 0) < REMATCH_INTERVAL_MS) return 0;
     } catch { /* storage blocked: just run */ }
-    const waiting = docs.filter(doc => {
-        const row = doc.data();
-        return row.type === 'fare_payment' && row.stopMatchStatus !== 'matched';
-    });
-    if (!waiting.length) return 0;
     try {
+        // Only the rows still waiting are read, not every ride.
+        const snap = await db.collection('prestoTransactions')
+            .where('userId', '==', userId).where('stopMatchStatus', 'in', ['unmatched', 'ambiguous', 'pending']).get();
+        const waiting = snap.docs.filter(doc => doc.data().type === 'fare_payment');
+        if (!waiting.length) return 0;
         const stops = await loadPrestoStops(waiting.map(doc => doc.data()));
         const updates = waiting
             .map(doc => ({ doc, fields: prestoMatchFields(doc.data(), stops) }))

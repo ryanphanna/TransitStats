@@ -1,6 +1,6 @@
 import { requireAuth, leaveIfNotAdmin } from '../shared/auth-guard.js';
 import { currentUser } from '../shared/session.js';
-import { Trips } from '../trips.js';
+import { loadStopsLibrary } from '../trips.js';
 import { TripController } from '../trips/TripController.js';
 import { Profile } from '../profile.js';
 import { Stats } from '../stats.js';
@@ -281,7 +281,7 @@ async function init() {
             },
         );
     }
-    await Trips.loadStopsLibrary();
+    await loadStopsLibrary();
     // Cached trips only; an empty list may just mean the first snapshot hasn't arrived.
     if (TripController.allTrips?.length) onTrips(TripController.allTrips);
     // The card is drawn on a canvas, which doesn't wait for web fonts.

@@ -212,9 +212,7 @@ export function initPrestoImporter({ user }) {
         try {
             savedRows.forEach(row => { const loc = row.matchedStop?.location; if (Number.isFinite(loc?.lat)) known.add(keyOf(loc)); });
             const { MapEngine } = await import('./map-engine.js');
-            MapEngine.getTripEndpointLocations?.().forEach(({ boarding, exiting }) => {
-                [boarding?.location, exiting?.location].forEach(loc => { if (Number.isFinite(loc?.lat)) known.add(keyOf(loc)); });
-            });
+            MapEngine.points.forEach(point => known.add(keyOf(point)));
         } catch { /* no comparison: every stop shows as plain */ }
         const unique = new Map();
         points.forEach(stop => unique.set(keyOf(stop.location), stop));
@@ -350,6 +348,7 @@ export function initPrestoImporter({ user }) {
             }
             progress.value = 1;
             const after = await db.collection('prestoTransactions').where('userId', '==', user.uid).get();
+            window.dispatchEvent(new Event('ts:rides-changed')); // the dashboard behind this panel recounts
             const added = after.size - before.size;
             const matchedNow = records.filter(record => record.stopMatchStatus === 'matched').length;
             const later = records.length - matchedNow;

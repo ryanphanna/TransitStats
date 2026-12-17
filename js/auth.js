@@ -406,7 +406,7 @@ export const Auth = {
             // The map's remembered view points at this rider's area.
             try {
                 localStorage.removeItem('transitstats-map-last-view');
-                if (auth.currentUser) localStorage.removeItem(`ts_card_${auth.currentUser.uid}`);
+                if (auth.currentUser) localStorage.removeItem(`ts_my_map_${auth.currentUser.uid}`);
             } catch { /* storage unavailable */ }
             return await auth.signOut();
         } finally {

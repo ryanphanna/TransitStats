@@ -103,11 +103,11 @@ export function groupMapPoints(points = [], getLabel = () => null) {
         // usage-weighted marker instead of hundreds of overlapping markers.
         const locationKey = point.key || `${lat.toFixed(4)}:${lng.toFixed(4)}`;
         const key = `${estimated ? 'estimated:' : ''}${type}:${locationKey}`;
-        const label = getLabel(point);
+        const labels = (point.labels || [getLabel(point)]).filter(Boolean);
         const existing = grouped.get(key);
         if (existing) {
             existing.usage += usage;
-            if (label) existing.labels.add(label);
+            labels.forEach(label => existing.labels.add(label));
             return;
         }
 
@@ -116,7 +116,7 @@ export function groupMapPoints(points = [], getLabel = () => null) {
             lng,
             type,
             usage,
-            labels: new Set(label ? [label] : []),
+            labels: new Set(labels),
             ...(estimated ? { estimated: true } : {}),
         });
     });
@@ -243,28 +243,8 @@ export function addMapPointMarkers({
         if (map.__transitStatsMarkerZoomHandler) {
             map.off('zoomend', map.__transitStatsMarkerZoomHandler);
         }
-        if (map.__transitStatsMarkerShowHandler) {
-            markers.off?.('add', map.__transitStatsMarkerShowHandler);
-        }
-        // While the markers are off the map (a route view is open), don't
-        // re-cluster them on every zoom; catch up once they are shown again.
-        let staleZoom = false;
-        const onZoom = () => {
-            if (typeof map.hasLayer === 'function' && !map.hasLayer(markers)) {
-                staleZoom = true;
-                return;
-            }
-            renderMarkers();
-        };
-        const onShow = () => {
-            if (!staleZoom) return;
-            staleZoom = false;
-            renderMarkers();
-        };
-        map.__transitStatsMarkerZoomHandler = onZoom;
-        map.__transitStatsMarkerShowHandler = onShow;
-        map.on('zoomend', onZoom);
-        markers.on?.('add', onShow);
+        map.__transitStatsMarkerZoomHandler = renderMarkers;
+        map.on('zoomend', renderMarkers);
     }
 
     return renderMarkers();
