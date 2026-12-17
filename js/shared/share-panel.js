@@ -116,13 +116,14 @@ function createElement(tag, className, props = {}) {
     return Object.assign(document.createElement(tag), { className, ...props });
 }
 
-/** A row of options where one is always picked. */
-function createSwitch(label, choices, selected, onPick) {
-    const group = createElement('div', 'share-panel-switch');
+/** A labelled row of tiles where one is always picked, like the ones in Settings. */
+function createChoice(label, choices, selected, onPick) {
+    const group = createElement('div', 'share-panel-choice');
     group.setAttribute('role', 'group');
     group.setAttribute('aria-label', label);
+    const tiles = createElement('div', 'share-panel-tiles');
     const options = choices.map(({ id, label: text }) => {
-        const option = createElement('button', 'share-panel-option', { type: 'button', textContent: text });
+        const option = createElement('button', 'settings-tile', { type: 'button', textContent: text });
         option.setAttribute('aria-pressed', String(id === selected));
         option.addEventListener('click', () => {
             options.forEach(o => o.setAttribute('aria-pressed', String(o === option)));
@@ -130,7 +131,8 @@ function createSwitch(label, choices, selected, onPick) {
         });
         return option;
     });
-    group.append(...options);
+    tiles.append(...options);
+    group.append(createElement('div', 'settings-main-label', { textContent: label }), tiles);
     return group;
 }
 
@@ -164,7 +166,7 @@ export function openSharePanel({ username, url, title, origin = PUBLIC_ORIGIN, h
     stage.append(frame);
 
     const saveButton = createElement('button', 'btn btn-primary', { type: 'button' });
-    const copyButton = createElement('button', 'btn btn-ghost', { type: 'button', textContent: 'Copy link' });
+    const copyButton = createElement('button', 'btn btn-link settings-text-action', { type: 'button', textContent: 'Copy link' });
 
     const show = async () => {
         const pictureUrl = getProfilePictureUrl(origin, username, { period, shape });
@@ -203,17 +205,24 @@ export function openSharePanel({ username, url, title, origin = PUBLIC_ORIGIN, h
         setTimeout(() => { copyButton.textContent = 'Copy link'; }, 2000);
     });
 
-    const actions = createElement('div', 'share-panel-actions');
-    actions.append(saveButton, copyButton);
-    const content = createElement('div', 'share-panel-content');
-    content.append(
-        header,
-        stage,
-        createSwitch('Picture period', PERIOD_CHOICES, period, (id) => { period = id; void show(); }),
-        createSwitch('Picture shape', SHAPE_CHOICES, shape, (id) => { shape = id; void show(); }),
-        actions,
+    // The link is the same whatever picture is picked, so it sits apart from the choices.
+    const linkText = createElement('div', 'share-panel-link-text');
+    linkText.append(
+        createElement('div', 'settings-main-label', { textContent: 'Profile link' }),
+        createElement('div', 'settings-sub-label share-panel-url', { textContent: url.replace(/^https?:\/\//, '').replace(/[?#].*$/, '') }),
     );
-    panel.append(content);
+    const linkRow = createElement('div', 'share-panel-link');
+    linkRow.append(linkText, copyButton);
+    const options = createElement('div', 'share-panel-options');
+    options.append(
+        createChoice('Period', PERIOD_CHOICES, period, (id) => { period = id; void show(); }),
+        createChoice('Shape', SHAPE_CHOICES, shape, (id) => { shape = id; void show(); }),
+        saveButton,
+        linkRow,
+    );
+    const body = createElement('div', 'share-panel-body');
+    body.append(stage, options);
+    panel.append(header, body);
     panel.addEventListener('click', event => { if (event.target === panel) close(); });
     panel.addEventListener('close', () => panel.remove()); // Escape
     document.body.append(panel);

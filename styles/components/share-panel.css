@@ -1,6 +1,6 @@
-/* --- Share panel --- */
+/* --- Share panel --- A sibling of the settings panel: same header, side area and tiles. */
 .share-panel {
-  width: min(460px, calc(100vw - 32px));
+  width: min(780px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
   margin: auto;
   padding: 0;
@@ -8,23 +8,35 @@
   border-radius: 20px;
   background: var(--bg-card);
   color: var(--text-primary);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow);
   overflow: auto;
 }
 .share-panel:focus { outline: none; }
 .share-panel::backdrop { background: rgb(0 0 0 / 40%); backdrop-filter: blur(4px); }
 
-.share-panel-content { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
-
-.share-panel-header { display: flex; align-items: center; justify-content: space-between; }
-.share-panel-header h2 { margin: 0; font-size: 1.15rem; font-weight: 800; }
-
-/* Same height for every picture, so the buttons don't move when the shape changes. */
-.share-panel-stage {
+.share-panel-header {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border);
+}
+.share-panel-header h2 { margin: 0; font-size: 1.25rem; font-weight: 800; }
+
+.share-panel-body { display: flex; }
+
+/* Same size for every picture, so nothing moves when the shape changes. */
+.share-panel-stage {
+  display: flex;
+  flex: 1;
+  align-items: center;
   justify-content: center;
-  height: clamp(220px, 100dvh - 320px, 440px);
+  min-width: 0;
+  height: clamp(300px, 100dvh - 140px, 500px);
+  padding: 20px 24px;
+  box-sizing: border-box;
+  border-right: 1px solid var(--border);
+  background: var(--bg-app);
 }
 .share-panel-frame {
   position: relative;
@@ -35,32 +47,41 @@
   max-height: 100%;
   border-radius: 12px;
   background: var(--bg-muted);
-  box-shadow: 0 0 0 1px var(--border);
+  box-shadow: 0 0 0 1px var(--border), var(--shadow);
   overflow: hidden;
 }
 .share-panel-frame[data-shape="square"] { width: 100%; aspect-ratio: 6 / 5; }
 .share-panel-frame[data-shape="tall"] { height: 100%; aspect-ratio: 9 / 16; }
 .share-panel-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .share-panel-image[hidden] { display: none; }
-.share-panel-status { margin: 0; padding: 16px; color: var(--text-secondary); font-size: 0.9rem; text-align: center; }
+.share-panel-status { margin: 0; padding: 16px; color: var(--text-secondary); font-size: 0.86rem; text-align: center; }
 
-.share-panel-switch { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--bg-muted); }
-.share-panel-option {
-  flex: 1;
-  min-height: 34px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--text-secondary);
-  font: inherit;
-  font-size: 0.85rem;
-  font-weight: 600;
-  cursor: pointer;
+.share-panel-options {
+  display: flex;
+  flex: 0 0 316px;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 24px 24px;
+  box-sizing: border-box;
 }
-.share-panel-option[aria-pressed="true"] { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--shadow-sm); }
+.share-panel-choice .settings-main-label { margin-bottom: 10px; }
+.share-panel-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.share-panel-tiles .settings-tile { padding-inline: 4px; white-space: nowrap; font-size: 0.82rem; }
 
-.share-panel-actions { display: flex; gap: 8px; margin-top: 4px; }
-.share-panel-actions .btn { flex: 1; min-height: 44px; }
+.share-panel-options > .btn { min-height: 44px; }
+
+.share-panel-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-top: auto;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.share-panel-link-text { min-width: 0; }
+.share-panel-url { overflow: hidden; color: var(--text-secondary); text-overflow: ellipsis; white-space: nowrap; }
+.share-panel-link .btn { flex: none; }
 
 @media (max-width: 640px) {
   .share-panel {
@@ -69,7 +90,19 @@
     margin: auto 0 0;
     border-radius: 20px 20px 0 0;
   }
-  .share-panel-content { padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+  .share-panel-header { padding: 14px 20px; }
+  .share-panel-body { flex-direction: column; }
+  .share-panel-stage {
+    flex: none;
+    height: clamp(180px, 100dvh - 385px, 440px);
+    padding: 14px 20px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .share-panel-options { flex: none; gap: 8px; padding: 14px 20px calc(16px + env(safe-area-inset-bottom)); }
+  .share-panel-choice .settings-main-label { display: none; } /* the tiles speak for themselves; keeps it on one screen */
+  .share-panel-options > .btn { margin-top: 6px; }
+  .share-panel-link { margin-top: 4px; padding-top: 10px; }
 }
 @media (max-width: 640px) and (prefers-reduced-motion: no-preference) {
   .share-panel { animation: share-panel-up 0.25s ease-out; }
