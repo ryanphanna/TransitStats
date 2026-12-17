@@ -55,6 +55,15 @@ function stopLabels(stop) {
     return [stop.code, stop.name, ...aliases].filter(Boolean);
 }
 
+// Two stops this far apart are different places that share a name (e.g. every "Lamartine" around Paris).
+const SAME_PLACE_KM = 1;
+
+function isFarApart(a, b) {
+    const north = (a.lat - b.lat) * 111.32;
+    const east = (a.lng - b.lng) * 111.32 * Math.cos((a.lat * Math.PI) / 180);
+    return Math.hypot(north, east) > SAME_PLACE_KM;
+}
+
 function addStops(index, stops, source) {
     const stopsByAgency = index.stopsByAgency || new Map();
     (stops || []).forEach(stop => {
@@ -67,7 +76,11 @@ function addStops(index, stops, source) {
 
         stopLabels(stop).forEach(label => {
             const labelKey = indexKey(stop.agency, label);
-            if (labelKey && !index.has(labelKey)) {
+            if (!labelKey) return;
+            // Atlas keeps whichever stop of that name came first. Our library holds the one riders
+            // actually used, so it wins when the two are different places.
+            const taken = index.get(labelKey);
+            if (!taken || (source === 'firestore' && taken.source === 'atlas' && isFarApart(taken.location, location))) {
                 index.set(labelKey, { location, source, label: displayName, match: 'exact' });
             }
         });

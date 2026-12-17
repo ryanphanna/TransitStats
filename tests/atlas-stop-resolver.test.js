@@ -207,4 +207,23 @@ describe('Atlas stop resolver', () => {
         const result = resolveStopLocation({ agency: 'TTC', startStopName: 'Unknown stop' }, 'boarding', new Map());
         expect(result).toEqual({ source: 'unresolved', location: null });
     });
+
+    it('our library wins over Atlas when stops sharing a name or number are different places', () => {
+        const atlasStops = [
+            { agency: 'RATP', name: 'Lamartine', lat: 48.9146, lng: 2.593 },
+            { agency: 'HSR', code: '1087', name: 'BARTON at LEINSTER', lat: 43.2545, lng: -79.8288 },
+            { agency: 'TTC', name: 'Union Station', lat: 43.6453, lng: -79.3806 },
+        ];
+        const normalizedStops = [
+            { agency: 'RATP', name: 'Lamartine', lat: 48.7833, lng: 2.3672 },
+            { agency: 'HSR', code: '1087', name: 'MAIN at MACNAB', lat: 43.2558, lng: -79.8718 },
+            { agency: 'TTC', name: 'Union Station', lat: 43.646, lng: -79.381 },
+        ];
+        const index = buildStopIndex({ atlasStops, normalizedStops });
+        const at = trip => resolveStopLocation(trip, 'boarding', index);
+        expect(at({ agency: 'RATP', startStopName: 'LAMARTINE' }).location).toEqual({ lat: 48.7833, lng: 2.3672 });
+        expect(at({ agency: 'HSR', startStopCode: '1087' }).label).toBe('MAIN at MACNAB');
+        // The same place, give or take: Atlas's exact spot stays.
+        expect(at({ agency: 'TTC', startStopName: 'Union Station' })).toMatchObject({ source: 'atlas', location: { lat: 43.6453 } });
+    });
 });
