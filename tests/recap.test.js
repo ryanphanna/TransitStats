@@ -74,9 +74,11 @@ describe('header Recap link', () => {
         expect(document.querySelector('a[href="/recap"]')).toBeNull();
     });
 
-    it('is shown only to admins on the dashboard and the recap page', () => {
-        expect(read('js/pages/dashboard.js')).toMatch(/showRecap: isAdmin === true/);
-        expect(read('js/public.js')).not.toMatch(/showRecap/);
+    it('is shown to every rider on the dashboard; only Wrapped is still admin-only', () => {
+        const read = file => fs.readFileSync(path.resolve(file), 'utf8');
+        expect(read('js/pages/dashboard.js')).toMatch(/showRecap: true/);
+        expect(read('js/pages/recap.js')).not.toMatch(/adminOnly/);
+        expect(read('js/pages/wrapped.js')).toMatch(/adminOnly: true/);
     });
 
     it('does not show a non-admin the Recap button', () => {

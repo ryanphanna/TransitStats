@@ -117,7 +117,7 @@ export function drawTicket(ctx, { displayName = 'Traveler', wrapped, anim = null
     let y = perfY + 150;
     ctx.fillStyle = INK;
     ctx.textAlign = 'left';
-    fitFont(ctx, formatCount(w.trips ?? 0), { weight: 900, size: 250, min: 140, family: DISPLAY, maxWidth: 560 });
+    fitFont(ctx, formatCount(w.trips ?? 0), { weight: 900, size: 250, min: 140, family: DISPLAY, maxWidth: 480 }); // clear of the stamp
     ctx.fillText(formatCount(w.trips ?? 0), px - 8, y + 115);
     ctx.font = `600 44px ${MONO}`;
     ctx.fillText(plural(w.trips, 'ride', 'rides'), px + 4, y + 172);
