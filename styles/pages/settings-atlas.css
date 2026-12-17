@@ -82,6 +82,10 @@
   flex-wrap: nowrap;
 }
 
+.settings-row-stacked:first-child {
+  align-items: stretch;
+}
+
 .settings-tile-group {
   display: grid;
   grid-template-columns: 1fr 1fr;
