@@ -16,6 +16,7 @@ describe('share menu logic', () => {
         expect(getProfilePictureUrl('https://transitstats.fyi', 'Sam')).toBe('https://transitstats.fyi/public-profile-og-v14?user=sam&download=1');
         expect(getProfilePictureUrl('https://x', 'sam', 'year', 'America/Toronto')).toContain('period=year&tz=America%2FToronto');
         expect(getProfilePictureUrl('https://x', 'sam', 'bogus')).not.toContain('period');
+        expect(getProfilePictureUrl('https://x', 'sam', 'all', '', 'tall')).toContain('shape=tall');
         expect(pictureFilename('Sa m!')).toBe('transitstats-sam.jpg');
     });
 
@@ -63,6 +64,25 @@ describe('share menu logic', () => {
         expect(fetchImpl).toHaveBeenCalledTimes(2);
     });
 
+    it('a phone starts on Tall, and the shape and period are kept together', () => {
+        const fetchImpl = vi.fn(async () => new Response('x'));
+        vi.stubGlobal('fetch', fetchImpl);
+        vi.stubGlobal('matchMedia', () => ({ matches: true }));
+        const anchor = document.createElement('button');
+        document.body.append(anchor);
+        openShareMenu(anchor, { username: 'sam', url: 'u', title: 't' });
+        const [, year, , square, tall] = document.querySelectorAll('.share-menu-chip');
+        expect(tall.getAttribute('aria-pressed')).toBe('true');
+        expect(fetchImpl.mock.calls[0][0]).toContain('shape=tall');
+        year.click();
+        expect(fetchImpl.mock.calls[1][0]).toMatch(/period=year.*shape=tall/);
+        square.click();
+        expect(fetchImpl.mock.calls[2][0]).not.toContain('shape');
+        tall.click(); // already made
+        expect(fetchImpl).toHaveBeenCalledTimes(3);
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    });
+
     it('keeps the message up until the picture is ready', async () => {
         const dismiss = vi.fn();
         const notify = vi.fn(() => dismiss);
@@ -105,11 +125,12 @@ describe('share menu logic', () => {
         document.body.append(anchor);
         openShareMenu(anchor, { username: 'sam', url: 'u', title: 't' });
         const chips = [...document.querySelectorAll('.share-menu-chip')];
-        expect(chips.map(c => c.textContent)).toEqual(['All time', 'This year', 'This month']);
+        expect(chips.map(c => c.textContent)).toEqual(['All time', 'This year', 'This month', 'Square', 'Tall']);
         expect(chips[0].getAttribute('aria-pressed')).toBe('true');
         chips[1].click();
         expect(chips[1].getAttribute('aria-pressed')).toBe('true');
         expect(chips[0].getAttribute('aria-pressed')).toBe('false');
+        expect(chips[3].getAttribute('aria-pressed')).toBe('true'); // a computer starts on Square
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
         expect(document.querySelector('.share-menu')).toBeNull();
     });

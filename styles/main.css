@@ -238,11 +238,15 @@ body.dark .public-branding {
     outline: none;
 }
 
-.share-menu-periods {
+.share-menu-chips {
     display: flex;
     flex-wrap: wrap;
     gap: 4px;
-    padding: 6px 8px 2px;
+    padding: 4px 8px 2px;
+}
+
+.share-menu-item + .share-menu-chips {
+    padding-top: 8px;
     margin-top: 4px;
     border-top: 1px solid rgb(0 0 0 / 8%);
 }

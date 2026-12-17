@@ -1,5 +1,5 @@
 // Share menu for the dashboard and public profiles: "Copy link" and "Save picture".
-// The picture is a taller version of the link preview (both served by publicProfileOg).
+// The picture is nearly square, or a full phone screen for stories (served by publicProfileOg).
 import { UI } from '../ui-utils.js';
 
 const PUBLIC_ORIGIN = 'https://transitstats.fyi';
@@ -8,6 +8,10 @@ export const PERIOD_CHOICES = [
     { id: 'all', label: 'All time' },
     { id: 'year', label: 'This year' },
     { id: 'month', label: 'This month' },
+];
+export const SHAPE_CHOICES = [
+    { id: 'square', label: 'Square' },
+    { id: 'tall', label: 'Tall' },
 ];
 
 function browserTimeZone() {
@@ -33,13 +37,14 @@ export function menuPosition({ anchor, menu, viewport, gap = 8 }) {
     };
 }
 
-/** The picture URL for a public profile. period is all (default), year or month. */
-export function getProfilePictureUrl(origin, username, period = 'all', timeZone = browserTimeZone()) {
+/** The picture URL for a public profile. period is all (default), year or month; shape is square (default) or tall. */
+export function getProfilePictureUrl(origin, username, period = 'all', timeZone = browserTimeZone(), shape = 'square') {
     const params = new URLSearchParams({ user: String(username || '').trim().toLowerCase(), download: '1' });
     if (PERIODS.includes(period) && period !== 'all') {
         params.set('period', period);
         if (timeZone) params.set('tz', timeZone); // calendar year/month in the rider's own timezone
     }
+    if (shape === 'tall') params.set('shape', 'tall');
     return `${origin}/public-profile-og-v14?${params}`;
 }
 
@@ -123,6 +128,28 @@ export async function savePicture({
     return 'downloaded';
 }
 
+/** A row of chips where one is always picked. */
+function createChipGroup(label, choices, selected, onPick) {
+    const group = document.createElement('div');
+    group.className = 'share-menu-chips';
+    group.setAttribute('role', 'group');
+    group.setAttribute('aria-label', label);
+    const chips = choices.map(choice => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'share-menu-chip';
+        chip.textContent = choice.label;
+        chip.setAttribute('aria-pressed', String(choice.id === selected));
+        chip.addEventListener('click', () => {
+            chips.forEach(c => c.setAttribute('aria-pressed', String(c === chip)));
+            onPick(choice.id);
+        });
+        return chip;
+    });
+    group.append(...chips);
+    return group;
+}
+
 let closeOpenMenu = null;
 
 /**
@@ -134,25 +161,24 @@ export function openShareMenu(anchor, { username, url, title, origin = PUBLIC_OR
     const menu = document.createElement('div');
     menu.className = 'share-menu';
     menu.setAttribute('role', 'menu');
-    // The picture is started when the menu opens or a period is picked, not on Save: it takes
+    // The picture is started when the menu opens or a chip is picked, not on Save: it takes
     // seconds, and a phone only opens its share sheet soon after a tap.
     const pictures = new Map();
-    const getPicture = (id) => {
-        if (!pictures.has(id)) {
-            const pictureUrl = getProfilePictureUrl(origin, username, id);
-            pictures.set(id, { pictureUrl, picture: fetchPicture(pictureUrl) });
-        }
-        return pictures.get(id);
+    const getPicture = () => {
+        const pictureUrl = getProfilePictureUrl(origin, username, period, undefined, shape);
+        if (!pictures.has(pictureUrl)) pictures.set(pictureUrl, { pictureUrl, picture: fetchPicture(pictureUrl) });
+        return pictures.get(pictureUrl);
     };
     const run = {
         link: () => copyLink({ url, title }),
         picture: () => savePicture({
-            ...getPicture(period),
+            ...getPicture(),
             filename: pictureFilename(username),
             title,
         }),
     };
     let period = initialPeriod;
+    let shape = prefersShareSheet() ? 'tall' : 'square'; // phones mostly post to stories
     const [linkChoice, pictureChoice] = getShareChoices({ username });
     const addItem = (choice, onClick) => {
         const item = document.createElement('button');
@@ -165,25 +191,10 @@ export function openShareMenu(anchor, { username, url, title, origin = PUBLIC_OR
     };
     addItem(linkChoice, () => { close(); void run.link(); });
     if (pictureChoice) {
-        const group = document.createElement('div');
-        group.className = 'share-menu-periods';
-        group.setAttribute('role', 'group');
-        group.setAttribute('aria-label', 'Picture period');
-        const chips = PERIOD_CHOICES.map(choice => {
-            const chip = document.createElement('button');
-            chip.type = 'button';
-            chip.className = 'share-menu-chip';
-            chip.textContent = choice.label;
-            chip.addEventListener('click', () => {
-                period = choice.id;
-                getPicture(period);
-                chips.forEach((c, n) => c.setAttribute('aria-pressed', String(PERIOD_CHOICES[n].id === period)));
-            });
-            return chip;
-        });
-        chips.forEach((c, n) => c.setAttribute('aria-pressed', String(PERIOD_CHOICES[n].id === period)));
-        group.append(...chips);
-        menu.append(group);
+        menu.append(
+            createChipGroup('Picture period', PERIOD_CHOICES, period, (id) => { period = id; getPicture(); }),
+            createChipGroup('Picture shape', SHAPE_CHOICES, shape, (id) => { shape = id; getPicture(); }),
+        );
         addItem(pictureChoice, () => { close(); void run.picture(); });
     }
     const onDocClick = event => { if (!menu.contains(event.target) && !anchor.contains(event.target)) close(); };
@@ -195,7 +206,7 @@ export function openShareMenu(anchor, { username, url, title, origin = PUBLIC_OR
         closeOpenMenu = null;
     }
     closeOpenMenu = close;
-    if (pictureChoice) getPicture(period);
+    if (pictureChoice) getPicture();
     document.body.append(menu);
     const { left, top } = menuPosition({
         anchor: anchor.getBoundingClientRect(),
