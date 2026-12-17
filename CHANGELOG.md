@@ -6,6 +6,12 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 **See also:** [Intelligence notes](docs/INTELLIGENCE.md) · [Transfer Engine notes](docs/TRANSFER_ENGINE.md) · [Network Engine notes](docs/NETWORK_ENGINE.md)
 
+## [Unreleased]
+
+### Website
+
+- **Recap is open to everyone.** Last month's rides on a ticket you can save or share, from the Recap button on your dashboard. It leaves out ride time when it isn't known, shows the agency you rode most when your rides came from PRESTO, and fits long stop and route names.
+
 ## [1.51.0] — 2026-12-17
 
 ### Texting

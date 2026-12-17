@@ -155,7 +155,9 @@ export function drawTicket(ctx, { displayName = 'Traveler', wrapped, anim = null
 
     // Lower half: blocks share any spare height so short months don't leave a hole.
     const routes = (w.topRoutes || []).slice(0, 3);
-    const rows = [['hours aboard', formatCount(w.hours ?? 0)]];
+    // Imported rides have no route or ride time, so those lines give way to what is known.
+    const agency = routes.length ? null : w.topAgency;
+    const rows = [w.hours > 0 ? ['hours aboard', formatCount(w.hours)] : ['days ridden', formatCount(w.daysRidden ?? 0)]];
     if ((w.bestStreak ?? 0) > 1) rows.push(['longest streak', `${w.bestStreak} days`]);
     else if ((w.stops ?? 0) > 0) rows.push(['stops touched', formatCount(w.stops)]);
     const busiest = w.kind === 'year' ? w.busiestMonth : w.busiestDay;
@@ -163,6 +165,7 @@ export function drawTicket(ctx, { displayName = 'Traveler', wrapped, anim = null
     const heights = [
         rows.length * 70,
         routes.length ? 44 + routes.length * 52 : 0,
+        agency ? 92 : 0,
         w.favoriteStop ? 92 : 0,
         showBusiest ? 36 : 0,
     ];
@@ -189,7 +192,7 @@ export function drawTicket(ctx, { displayName = 'Traveler', wrapped, anim = null
             ctx.fillStyle = INK;
             ctx.textAlign = 'left';
             ctx.font = `800 46px ${DISPLAY}`;
-            ctx.fillText(ellipsize(ctx, route.name, 360), px, y - 8);
+            ctx.fillText(ellipsize(ctx, route.name, pw - 230), px, y - 8);
             ctx.textAlign = 'right';
             ctx.font = `400 32px ${MONO}`;
             ctx.fillText(`${route.count} ${plural(route.count, 'ride', 'rides')}`, px + pw, y - 8);
@@ -198,13 +201,14 @@ export function drawTicket(ctx, { displayName = 'Traveler', wrapped, anim = null
     }
 
     ctx.textAlign = 'left';
-    if (w.favoriteStop) {
+    for (const [label, name] of [['rode most with', agency?.name], ['boarded most at', w.favoriteStop?.name]]) {
+        if (!name) continue;
         ctx.fillStyle = FADED;
         ctx.font = `400 28px ${MONO}`;
-        ctx.fillText('boarded most at', px, y + 20);
+        ctx.fillText(label, px, y + 20);
         ctx.fillStyle = INK;
-        fitFont(ctx, w.favoriteStop.name, { weight: 800, size: 50, min: 32, family: DISPLAY, maxWidth: pw });
-        ctx.fillText(w.favoriteStop.name, px, y + 76);
+        fitFont(ctx, name, { weight: 800, size: 50, min: 32, family: DISPLAY, maxWidth: pw });
+        ctx.fillText(ellipsize(ctx, name, pw), px, y + 76);
         y += 92 + gap;
     }
     if (showBusiest) {

@@ -8,7 +8,7 @@ const controller = {
     allTrips: [],
     listen: (uid, onUpdate, onError) => { feeds.trips = onUpdate; feeds.tripsError = onError; },
 };
-vi.mock('../js/shared/auth-guard.js', () => ({ requireAuth: async () => ({ user: { uid: 'u' }, isAdmin: true }), leaveIfNotAdmin: () => false }));
+vi.mock('../js/shared/auth-guard.js', () => ({ requireAuth: async () => ({ user: { uid: 'u' }, isAdmin: false }), leaveIfNotAdmin: isAdmin => !isAdmin }));
 vi.mock('../js/trips.js', () => ({ Trips: { loadStopsLibrary: async () => {} } }));
 vi.mock('../js/trips/TripController.js', () => ({ TripController: controller }));
 vi.mock('../js/profile.js', () => ({ Profile: { load: async () => {}, getDisplayName: () => 'Sam' } }));
@@ -74,5 +74,14 @@ describe('Recap and Wrapped ticket', () => {
         await vi.advanceTimersByTimeAsync(9000);
         expect(numbersShown()).toEqual([]);
         expect(document.getElementById('wrapped-status').textContent).toMatch(/could not be loaded/);
+    });
+
+    it('a page marked admin-only stays closed to other riders', async () => {
+        vi.resetModules();
+        delete feeds.trips;
+        const { initTicketPage } = await import('../js/wrapped/ticket-page.js');
+        initTicketPage({ name: 'Wrapped', adminOnly: true, title: () => '', compute: () => ({ trips: 0 }), punchCount: () => 0 });
+        await settle();
+        expect(feeds.trips).toBeUndefined();
     });
 });

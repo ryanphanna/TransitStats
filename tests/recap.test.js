@@ -101,3 +101,13 @@ describe('header Recap link', () => {
         expect(js.indexOf('leaveIfNotAdmin(auth.isAdmin)')).toBeLessThan(js.indexOf('Profile.load(user)'));
     });
 });
+
+describe('Recap for riders with only imported rides', () => {
+    it('names the agency ridden most, counting spellings of one agency together', async () => {
+        const { Stats } = await import('../js/stats.js');
+        const ride = (day, agency) => ({ startTime: new Date(2026, 8, day, 12), agency });
+        const recap = Stats.computeWrapped([ride(1, 'GO'), ride(2, 'GO Transit'), ride(3, 'TTC')], 2026, 8);
+        expect(recap.topAgency).toEqual({ name: 'GO Transit', count: 2 });
+        expect(Stats.computeWrapped([], 2026, 8).topAgency).toBeNull();
+    });
+});

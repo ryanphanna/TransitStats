@@ -15,6 +15,7 @@ initTicketPage({
     id: 'wrapped',
     name: 'Transit Wrapped',
     title: wrapped => `Your ${wrapped.year}`,
+    adminOnly: true, // until it's ready for everyone (PLA-653)
     compute: trips => Stats.computeYearWrapped(trips, targetYear()),
     punchCount: wrapped => wrapped.monthCounts.filter(count => count > 0).length,
     fileStem: wrapped => `transitstats-wrapped-${wrapped.year}`,

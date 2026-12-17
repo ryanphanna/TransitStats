@@ -14,6 +14,18 @@ import {
     tripStartDate,
 } from './shared/trip-stats.js';
 import { PredictionEngine } from './predict.js';
+import { canonicalAgency } from './shared/agency-aliases.js';
+
+/** The agency ridden most: { name, count }, or null when no ride names one. */
+function topAgencyOf(trips) {
+    const counts = new Map();
+    trips.forEach(trip => {
+        const name = canonicalAgency(String(trip.agency || trip.startRecord?.agency || '').trim());
+        if (name) counts.set(name, (counts.get(name) || 0) + 1);
+    });
+    const [top] = [...counts].sort((a, b) => b[1] - a[1]);
+    return top ? { name: top[0], count: top[1] } : null;
+}
 
 // Stops resolve the way the map resolves them: through the loaded stops
 // library (names, aliases, codes), so spellings of one stop count once.
@@ -168,6 +180,7 @@ export const Stats = {
             topRoute: metrics.topRoutes[0] || null,
             topRoutes: metrics.topRoutes,
             favoriteStop: metrics.topStops[0] || null,
+            topAgency: topAgencyOf(monthTrips),
             bestStreak: streaks.best,
             busiestDay,
             peak,
@@ -214,6 +227,7 @@ export const Stats = {
             topRoute: metrics.topRoutes[0] || null,
             topRoutes: metrics.topRoutes,
             favoriteStop: metrics.topStops[0] || null,
+            topAgency: topAgencyOf(yearTrips),
             bestStreak: streaks.best,
             busiestMonth: busiestCount > 0 ? {
                 monthIndex: busiestIndex,

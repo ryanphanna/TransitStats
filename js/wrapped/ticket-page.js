@@ -235,7 +235,7 @@ async function init() {
     let user = null;
     if (!DEMO) {
         const auth = await requireAuth({ returnToPage: true });
-        if (leaveIfNotAdmin(auth.isAdmin)) return;
+        if (page.adminOnly && leaveIfNotAdmin(auth.isAdmin)) return;
         user = auth.user;
         setStatus('Loading your trips…');
         await Profile.load(user);
