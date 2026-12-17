@@ -10,7 +10,7 @@
 
 const { withCanonicalStops } = require('./trip-stop-identity');
 const { onRequest } = require('firebase-functions/v2/https');
-const { db, getUserProfile, getStopsLibrary } = require('./db');
+const { db, getUserProfile } = require('./db');
 const logger = require('./logger');
 const { getMapStopMode } = require('./profile-fields');
 const { unmatchedImportedRides, projectPrestoTripsForStats, importedRideTime } = require('./ride-merge');
@@ -120,18 +120,17 @@ function buildStopLocationIndex(stops = []) {
   return index;
 }
 
+/** A stop's location for the map: the stop library first (it gets corrected), then what was saved on the trip. */
 function resolveTripLocation(location, stopName, agency, stopIndex) {
-  const savedLat = Number(location?.lat);
-  const savedLng = Number(location?.lng ?? location?.lon);
-  if (Number.isFinite(savedLat) && Number.isFinite(savedLng) && savedLat !== 0 && savedLng !== 0) {
-    return { lat: savedLat, lng: savedLng };
-  }
-
   const label = normalizeStopLabel(stopName);
-  if (!label || !stopIndex) return null;
-  return stopIndex.get(`${normalizeStopLabel(agency)}:${label}`)
-    || stopIndex.get(`*:${label}`)
-    || null;
+  const known = label && stopIndex?.get(`${normalizeStopLabel(agency)}:${label}`);
+  if (known) return known;
+
+  const lat = Number(location?.lat);
+  const lng = Number(location?.lng ?? location?.lon);
+  if (lat && lng && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
+
+  return (label && stopIndex?.get(`*:${label}`)) || null;
 }
 
 const PERIODS = ['all', 'year', 'month'];
@@ -286,16 +285,7 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
     publicProfileRides(tripDocs, prestoRecords, { now, range });
 
   const pointsByStop = new Map();
-  let stopIndex = null;
-  let stopIndexPromise = null;
-  const getStopIndex = async () => {
-    if (!resolveStops) return null;
-    if (!stopIndexPromise) {
-      stopIndexPromise = getStopsLibrary().then(buildStopLocationIndex);
-    }
-    stopIndex = await stopIndexPromise;
-    return stopIndex;
-  };
+  const stopIndex = resolveStops ? buildStopLocationIndex(stops) : null;
   const addPoint = (location, type, name) => {
     if (location?.lat == null || location?.lng == null) return;
     const lat = Number(location.lat);
@@ -319,28 +309,17 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
   for (const rawTrip of historyTrips) {
     // Typed stops linked by code (or spelled like a library name or alias) find their stop.
     const trip = withCanonicalStops(rawTrip, stops);
-    // The stop library is read only when a trip lacks saved coordinates.
     const boardingLocation = resolveTripLocation(
       trip.boardingLocation || trip.boardLocation,
       trip.startStopName || trip.startStop,
       trip.agency,
       stopIndex,
-    ) || resolveTripLocation(
-      trip.boardingLocation || trip.boardLocation,
-      trip.startStopName || trip.startStop,
-      trip.agency,
-      await getStopIndex(),
     );
     const exitLocation = resolveTripLocation(
       trip.exitLocation,
       trip.endStopName || trip.endStop,
       trip.agency,
       stopIndex,
-    ) || resolveTripLocation(
-      trip.exitLocation,
-      trip.endStopName || trip.endStop,
-      trip.agency,
-      await getStopIndex(),
     );
     addPoint(boardingLocation, 'start');
     addPoint(exitLocation, 'end');

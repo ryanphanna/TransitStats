@@ -176,6 +176,24 @@ test('publicProfile resolves missing trip coordinates from the stop library', as
   ]);
 });
 
+test('publicProfile uses the stop library before a location saved on the trip, and ignores impossible ones', async () => {
+  const startTime = new Date(Date.now() - 7 * 60 * 60 * 1000);
+  const trips = [
+    { agency: 'TTC', startTime, startStopName: 'Cedarvale Station', boardingLocation: { lat: 43.6885, lng: -79.4877 } },
+    { agency: 'TTC', startTime, startStopName: 'Somewhere', boardingLocation: { lat: 43.7, lng: -79.4 } },
+    { agency: 'TTC', startTime, startStopName: 'Nowhere', boardingLocation: { lat: 43.6685, lng: -7939902684521637 } },
+  ];
+  const handler = loadPublicProfile({
+    docs: { usernames: { r: { exists: true, data: () => ({ uid: 'u1' }) } } },
+    profile: { isPublic: true, username: 'r', emojiUsername: 'subway-subway-subway' },
+    tripsSnap: { size: trips.length, forEach: fn => trips.forEach(trip => fn({ data: () => trip })) },
+    stopsSnap: { docs: [{ data: () => ({ name: 'Cedarvale Station', agency: 'TTC', lat: 43.6991, lng: -79.4361 }) }] },
+  });
+  const res = mockRes();
+  await handler({ method: 'GET', query: { user: 'r' } }, res);
+  assert.deepEqual(res.body.points.map(point => [point.lat, point.lng]), [[43.6991, -79.4361], [43.7, -79.4]]);
+});
+
 test('publicProfile includes uniquely matched PRESTO activity for beta pilots', async () => {
   const handler = loadPublicProfile({
     docs: { usernames: { 'train-taco-panda': { exists: true, data: () => ({ uid: 'u1' }) } } },
