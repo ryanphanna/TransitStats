@@ -79,9 +79,6 @@ export const MapEngine = {
     _canvasRenderer: null,
     _renderGeneration: 0,
     _deferInitialView: false,
-    // A dashboard route view (Trip lines / Routes ridden) fits the map to its own
-    // lines; while one is open the stop map's first fit waits until Stops is back.
-    autoFitSuspended: false,
     _isDragging: false,
     _renderQueued: false,
     // Exit guesses for trips with no recorded exit are an admin-only
@@ -146,27 +143,6 @@ export const MapEngine = {
         } catch (err) {
             console.error("MapEngine: Failed to initialize Leaflet:", err);
         }
-    },
-
-    // Route views hide the stop markers; the stops view brings them back.
-    showStopMarkers(visible) {
-        const markers = this.layers.markers;
-        if (!markers) return;
-        if (visible) {
-            if (this.map) markers.addTo(this.map);
-        } else {
-            markers.remove();
-        }
-    },
-
-    // While a route view is up, new trips must not pull the map to a fit.
-    suspendAutoFit(suspended) {
-        this.autoFitSuspended = !!suspended;
-    },
-
-    // The map has been placed on purpose, so the first-load fit must not run.
-    markInitialViewDone() {
-        this._isFirstLoad = false;
     },
 
     setFilter(filter) {
@@ -551,7 +527,7 @@ export const MapEngine = {
         // Fit bounds only on first load or when filters change
         // A global history should open on the region with the highest trip
         // density instead of fitting every continent into one unusable view.
-        if (this._isFirstLoad && !this._deferInitialView && !this.autoFitSuspended) {
+        if (this._isFirstLoad && !this._deferInitialView) {
             try {
                 const fitOptions = getAtlasMapFitOptions();
                 if (fitMapToDensePoints(this.map, points, fitOptions)) {

@@ -162,6 +162,8 @@
 
   .settings-panel-tab {
     flex: none;
+    width: auto;
+    padding: 9px 11px;
     white-space: nowrap;
   }
 }

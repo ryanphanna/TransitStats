@@ -173,12 +173,7 @@ body.dark .dashboard-map-wash {
   color: var(--accent);
 }
 
-/* Map views (Stops / Trip lines / Routes ridden): beside the zoom buttons,
-   in the same card and pill language as the rest of the map chrome.
-   The dashboard's bottom-right controls form one row: the Views switch (its
-   caption above it) sits left of the zoom buttons, bottoms aligned. Leaflet
-   stacks controls and adds its own margins (which outrank single-class rules),
-   so both are replaced here. Later controls go first, so Views is leftmost. */
+/* Zoom buttons, bottom right. Leaflet's own control margins outrank single-class rules, so they're replaced here. */
 .dashboard-map .leaflet-bottom.leaflet-right {
   display: flex;
   align-items: flex-end;
@@ -189,96 +184,6 @@ body.dark .dashboard-map-wash {
 .dashboard-map .leaflet-bottom.leaflet-right .leaflet-control {
   float: none;
   clear: none;
-  margin: 0;
-}
-
-/* Leaflet sets its own font (Helvetica Neue) on the map; use the app's, as in base.css. */
-.map-view-control {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-  min-width: 0;
-  /* Room left of the zoom buttons, the row gap and the screen edge, so they never overlap. */
-  max-width: calc(100vw - var(--control-height) - 44px);
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  line-height: 1.2;
-}
-
-/* Same height and chrome as one zoom button beside it: header-pill-sized
-   options inside a 2px inset and 1px border make exactly --control-height. */
-.map-view-switch {
-  display: inline-flex;
-  box-sizing: border-box;
-  height: var(--control-height);
-  max-width: 100%;
-  gap: 2px;
-  padding: calc((var(--control-height) - var(--control-height-sm)) / 2 - 1px);
-  border: 1px solid var(--glass-border);
-  border-radius: 999px;
-  background: var(--glass-bg);
-  box-shadow: var(--control-shadow);
-  backdrop-filter: var(--glass-blur);
-}
-
-.map-view-option {
-  flex: none;
-  height: var(--control-height-sm);
-  padding: 0 var(--pill-padding-x);
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--text-primary);
-  cursor: pointer;
-  font-family: inherit;
-  font-size: var(--pill-font-size);
-  font-weight: var(--pill-font-weight);
-  white-space: nowrap;
-  transition: background 0.15s ease, color 0.15s ease;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-/* Count inside the selected button, lighter than the name (as in Atlas). */
-.map-view-option-count {
-  font-weight: 500;
-  opacity: 0.85;
-}
-
-.map-view-option-count.hidden {
-  display: none;
-}
-
-.map-view-option:hover {
-  color: var(--accent);
-}
-
-.map-view-option.active {
-  background: var(--accent);
-  color: white;
-}
-
-/* One small pill above the Views switch, same chrome as the switch. */
-.map-view-caption {
-  display: inline-flex;
-  align-items: center;
-  box-sizing: border-box;
-  height: var(--control-height);
-  max-width: min(320px, calc(100vw - 36px));
-  padding: 0 var(--pill-padding-x);
-  border: 1px solid var(--glass-border);
-  border-radius: 999px;
-  background: var(--glass-bg);
-  box-shadow: var(--control-shadow);
-  backdrop-filter: var(--glass-blur);
-  color: var(--text-primary);
-  font-size: var(--pill-font-size);
-  font-weight: var(--pill-font-weight);
-  white-space: nowrap;
-}
-
-.map-view-status {
   margin: 0;
 }
 
@@ -618,14 +523,11 @@ body.dark .dashboard-map-wash {
 }
 
 @media (max-width: 480px) {
-  /* Just the logo, so every header button fits. */
+  /* Just the logo, and Log out lives in Settings, so the header buttons fit. */
+  .dashboard-surface .header .header-logout { display: none; }
   .dashboard-surface .header-container { padding-inline: 14px; }
   .dashboard-surface .header .logo { padding-right: 5px; }
   .dashboard-surface .header .logo-text { display: none; }
 
   .atlas-fact span { font-size: 0.56rem; }
-
-  .map-view-option {
-    padding: 0 7px;
-  }
 }

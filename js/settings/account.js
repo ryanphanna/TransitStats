@@ -1,4 +1,4 @@
-// Settings → Account: email (and linking one), password reset, phone link,
+// Settings → Account: email (and linking one), password reset, phone link, log out,
 // data download and account deletion.
 import { auth, db } from '../firebase.js';
 import { Auth } from '../auth.js';
@@ -68,6 +68,15 @@ export function accountPaneMarkup() {
                             </div>
                             <div class="settings-row">
                                 <div class="settings-label-group">
+                                    <span class="settings-main-label">Log out</span>
+                                    <div class="settings-name-value-row">
+                                        <span class="settings-sub-label">Your trips stay saved</span>
+                                        <button id="btn-settings-logout" class="btn btn-link settings-text-action" type="button">Log out</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="settings-row">
+                                <div class="settings-label-group">
                                     <span class="settings-main-label">Your data</span>
                                     <div class="settings-name-value-row">
                                         <span class="settings-sub-label">All your trips and settings, as a .zip</span>
@@ -101,6 +110,7 @@ export function setupAccountSettings({ user, isAdmin, profile }) {
     setupEmailLink(user);
     setupPasswordReset(user);
     setupPhoneLink(user, profile);
+    setupLogout();
     setupDownloadData(user);
     setupDeleteAccount({ isAdmin, user });
 }
@@ -322,6 +332,20 @@ function setupPhoneLink(user, profile) {
     });
 
     syncButtons();
+}
+
+// The only Log out on phones, where the header has no room for one.
+function setupLogout() {
+    const button = document.getElementById('btn-settings-logout');
+    if (!button) return;
+    armTwoTap(button, {
+        label: 'Log out',
+        onConfirm: async () => {
+            button.disabled = true;
+            await Auth.signOut();
+            window.location.href = '/';
+        },
+    });
 }
 
 function setupDownloadData(user) {

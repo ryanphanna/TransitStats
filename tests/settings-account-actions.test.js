@@ -9,7 +9,8 @@ vi.mock('../js/presto-importer.js', () => ({ initPrestoImporter: vi.fn() }));
 vi.mock('../js/shared/icons.js', () => ({ refreshIcons: vi.fn() }));
 
 import { panelMarkup } from '../js/settings/panel.js';
-import { phoneRowAction } from '../js/settings/account.js';
+import { phoneRowAction, setupAccountSettings } from '../js/settings/account.js';
+import { Auth } from '../js/auth.js';
 import { armTwoTap } from '../js/settings/delete-account-flow.js';
 
 function paneOf(id) {
@@ -27,6 +28,20 @@ describe('Settings → Account actions', () => {
         expect(paneOf('btn-download-data')).toBe('account');
         expect(paneOf('btn-delete-account')).toBe('account');
         expect(document.getElementById('btn-delete-account').classList.contains('settings-danger-action')).toBe(true);
+    });
+
+    it('Log out is on the Account tab and takes two taps', async () => {
+        // Never finishes, so the page doesn't try to navigate.
+        const signOut = vi.spyOn(Auth, 'signOut').mockReturnValue(new Promise(() => {}));
+        setupAccountSettings({ user: { email: 'a@b.ca' }, isAdmin: false, profile: { data: {} } });
+        const button = document.getElementById('btn-settings-logout');
+        expect(paneOf('btn-settings-logout')).toBe('account');
+        button.click();
+        expect(signOut).not.toHaveBeenCalled();
+        button.click();
+        await Promise.resolve();
+        expect(signOut).toHaveBeenCalledTimes(1);
+        signOut.mockRestore();
     });
 
     it('needs a second tap within 3 seconds', async () => {
