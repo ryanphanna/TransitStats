@@ -35,6 +35,28 @@ export function addMapZoomControl(map) {
     control.addTo(map);
 }
 
+/** The credit OpenStreetMap's licence asks for, as a small label in the bottom right corner. */
+export function addMapCredit(map) {
+    const control = L.control({ position: 'bottomright' });
+    control.onAdd = () => {
+        const link = L.DomUtil.create('a', 'map-credit');
+        link.href = 'https://www.openstreetmap.org/copyright';
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = '© OpenStreetMap';
+        L.DomEvent.disableClickPropagation(link);
+        return link;
+    };
+    control.addTo(map);
+
+    // On phones a public profile's card sits over the map's bottom edge; the stylesheet lifts the corner by its height.
+    const card = document.querySelector('.atlas-identity-card');
+    if (!card || typeof ResizeObserver === 'undefined') return;
+    new ResizeObserver(() => {
+        map.getContainer().style.setProperty('--map-card-height', `${card.offsetHeight}px`);
+    }).observe(card);
+}
+
 function normalizeType(type) {
     return type === 'end' || type === 'exiting' ? 'exiting' : 'boarding';
 }
