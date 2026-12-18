@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const supplementsPath = path.join(projectRoot, 'js', 'stop-supplements.json');
+const supplementsPath = path.join(projectRoot, 'js', 'stops', 'supplements.json');
 const supplements = JSON.parse(fs.readFileSync(supplementsPath, 'utf8'));
 
 assert.deepEqual(Object.keys(supplements).sort(), ['local', 'oldTrips']);
