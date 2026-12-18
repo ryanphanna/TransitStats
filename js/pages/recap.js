@@ -14,6 +14,7 @@ function targetMonth(demo) {
 initTicketPage({
     id: 'recap',
     name: 'Recap',
+    adminOnly: true, // until Ryan opens it to everyone (PLA-653)
     title: wrapped => `${Stats.formatMonthLabel(wrapped.year, wrapped.monthIndex, { style: 'long' }).replace(/\s\d{4}$/, '')} recap`,
     compute(trips, demo) {
         const month = targetMonth(demo);

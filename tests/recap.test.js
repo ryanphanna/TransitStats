@@ -74,10 +74,10 @@ describe('header Recap link', () => {
         expect(document.querySelector('a[href="/recap"]')).toBeNull();
     });
 
-    it('is shown to every rider on the dashboard; only Wrapped is still admin-only', () => {
+    it('Recap and Wrapped are admin-only until opened to everyone (PLA-653)', () => {
         const read = file => fs.readFileSync(path.resolve(file), 'utf8');
-        expect(read('js/pages/dashboard.js')).toMatch(/showRecap: true/);
-        expect(read('js/pages/recap.js')).not.toMatch(/adminOnly/);
+        expect(read('js/pages/dashboard.js')).toMatch(/showRecap: isAdmin === true/);
+        expect(read('js/pages/recap.js')).toMatch(/adminOnly: true/);
         expect(read('js/pages/wrapped.js')).toMatch(/adminOnly: true/);
     });
 

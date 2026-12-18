@@ -54,7 +54,7 @@ async function init() {
     const profileHref = Profile.data?.isPublic && Profile.data?.username
         ? `/user/${encodeURIComponent(Profile.data.username)}`
         : '';
-    initHeader({ currentPage: 'dashboard', profileHref, showRecap: true });
+    initHeader({ currentPage: 'dashboard', profileHref, showRecap: isAdmin === true });
     setupShareMap();
 
     void DashboardData.start(user.uid).then(() => rematchUnmatchedPresto(user.uid)).then((matched) => {
