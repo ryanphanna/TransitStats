@@ -18,7 +18,8 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Predictions
 
-- **Weekly prediction grading also checks the top 3 guesses**, the END 1/2/3 choices, not just the first one.
+- **Trip-start texts now suggest up to 2 likely stops instead of at most 1.** Guesses used to be hidden unless they were over 60% sure, which only one could ever be, so 4 in 10 trips got no suggestion. Over the last 7 weeks the right stop would have been offered 72% of the time instead of 52%.
+- **Weekly prediction grading also checks the top 3 guesses**, not just the first one.
 
 ## [1.51.0] — 2026-12-17
 
