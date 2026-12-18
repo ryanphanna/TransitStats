@@ -271,33 +271,32 @@ async function maybeHandleStopDisambiguation({
   return false;
 }
 
-// Admin SMS only lists end-stop guesses this confident. Weaker guesses (mostly V3 backoff
-// tiers) are still stored and graded, but never shown, so END n can't pick one either.
-// 60 since V3 3.6.0 (sample-size-scaled confidence): the lowest gate where the first shown
-// suggestion is still right about 3 times in 4 on the replay (ml/EVAL.md). The habit's usual
-// stop is shown whenever it fires, independent of this gate.
-const SHOWN_END_STOP_MIN_CONFIDENCE = 60;
+// Admin SMS lists the top end-stop guesses, at most this many, whatever their confidence.
+// Until 2026-12-17 only guesses with confidence >= 60 were shown. A stop's guesses share the
+// confidence, so at most one could clear it: replies never offered a second choice and 41%
+// offered none. The right stop was offered on 52% of trips; with the top 2 it's 72%
+// (ml/evaluations/2026-12-17-v4-vs-live-v3-endstop.md, PLA-662).
+const SHOWN_END_STOP_MAX = 2;
 
 /**
- * The stored end-stop guesses an admin is shown, in stored order. END 1/2/3 resolve
+ * The stored end-stop guesses an admin is shown, in stored order. END 1/2 resolve
  * against this same list, so the numbers always match the SMS.
  */
 function getShownEndStopPredictions(predictions) {
-  return (predictions || []).filter(p => p && p.confidence >= SHOWN_END_STOP_MIN_CONFIDENCE);
+  return (predictions || []).filter(p => p && p.stop).slice(0, SHOWN_END_STOP_MAX);
 }
 
 /**
  * The numbered end-stop list an admin sees at boarding. On a habit trip the usual end stop
- * is #1, then the shown stored guesses that aren't the same stop, max 3. The start reply and
- * END 1/2/3 both use this, so the numbers can't drift apart.
+ * is #1, then the stored guesses that aren't the same stop, max 2 in all. The start reply and
+ * END 1/2 both use this, so the numbers can't drift apart.
  */
 function getShownEndStopChoices(predictions, habitPrediction) {
-  const shown = getShownEndStopPredictions(predictions);
   const habitStop = habitPrediction?.endStop;
-  if (!habitStop) return shown;
+  if (!habitStop) return getShownEndStopPredictions(predictions);
   const habitKey = normalizeStopLabel(habitStop);
-  const others = shown.filter(p => normalizeStopLabel(p.stop) !== habitKey);
-  return [{ stop: habitStop }, ...others].slice(0, 3);
+  const others = (predictions || []).filter(p => p && p.stop && normalizeStopLabel(p.stop) !== habitKey);
+  return [{ stop: habitStop }, ...others].slice(0, SHOWN_END_STOP_MAX);
 }
 
 /**
@@ -339,6 +338,6 @@ module.exports = {
   getShownEndStopPredictions,
   getShownEndStopChoices,
   formatPredictionPrompt,
-  SHOWN_END_STOP_MIN_CONFIDENCE,
+  SHOWN_END_STOP_MAX,
   getAchievementNote,
 };
