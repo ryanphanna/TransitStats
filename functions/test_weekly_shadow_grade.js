@@ -37,10 +37,17 @@ function engines(table, calls = []) {
         const stop = byTime(ctx).v3;
         return stop ? { stop, confidence: 60 } : null;
       },
+      guessTopEndStops(history, ctx, n) {
+        return topList(byTime(ctx), 'v3').slice(0, n);
+      },
     },
-    v4: { guessTopEndStops: (ctx, n) => { calls.push({ engine: 'v4', n, ctx }); const s = byTime(ctx).v4; return s ? [{ stop: s, confidence: 50 }] : []; } },
-    v5: { guessTopEndStops: async (ctx, n) => { calls.push({ engine: 'v5', n, ctx }); const s = byTime(ctx).v5; return s ? [{ stop: s, confidence: 50 }] : []; } },
+    v4: { guessTopEndStops: (ctx, n) => { calls.push({ engine: 'v4', n, ctx }); return topList(byTime(ctx), 'v4').slice(0, n); } },
+    v5: { guessTopEndStops: async (ctx, n) => { calls.push({ engine: 'v5', n, ctx }); return topList(byTime(ctx), 'v5').slice(0, n); } },
   };
+}
+// Top list for one engine: its first guess, then any runners-up (`v4Rest: [...]`).
+function topList(row, engine) {
+  return [row[engine], ...(row[`${engine}Rest`] || [])].filter(Boolean).map((stop, i) => ({ stop, confidence: 50 - i }));
 }
 const META = { feature_schema_version: 2, label_schema: 'agency::end_stop', agencies: ['TTC'] };
 
@@ -85,6 +92,9 @@ test('shadow grading: top-1, coverage, right-when-answered and the paired slice'
   assert.equal(result.paired.v3Top1, 2 / 3);
   assert.equal(result.paired.v4Top1, 2 / 3);
   assert.equal(result.paired.v5Top1, 2 / 3);
+  // With no runners-up, top 3 equals top 1.
+  assert.equal(result.engines.v4.top3Hits, 3);
+  assert.equal(result.paired.v3Top3, 2 / 3);
   // The stored summary carries counts only, never per-trip rows or stop names.
   assert.ok(!('rows' in publicSummary(result)));
   assert.doesNotMatch(JSON.stringify(publicSummary(result)), /Queens Quay|Union|King|Spadina/);
@@ -113,7 +123,7 @@ test('shadow grading: replays the live trip-start inputs (history before the tri
   assert.equal(v3.ctx.lastEndStopName, 'Union');
   assert.equal(v3.ctx.minutesSinceLastTrip, 30);
   assert.equal(v3.ctx.networkGraph, null);
-  assert.equal(forB.find(c => c.engine === 'v4').n, 1);
+  assert.equal(forB.find(c => c.engine === 'v4').n, 3);
   // The same context object goes to all three engines.
   assert.equal(forB.find(c => c.engine === 'v4').ctx, v3.ctx);
 });
@@ -160,4 +170,24 @@ test('shadow grading: the window never reaches back before the published models 
   assert.equal(windowStart(END, 7, '20261012T040000Z').toISOString(), START.toISOString());
   // Local model folders have no version time.
   assert.equal(windowStart(END, 7, 'local').toISOString(), START.toISOString());
+});
+
+test('shadow grading: top 3 counts the right stop among the runners-up', async () => {
+  const t1 = '2026-10-20T13:00:00.000Z';
+  const t2 = '2026-10-21T13:00:00.000Z';
+  const trips = [...HISTORY, trip('a', t1, 'Union'), trip('b', t2, 'King')];
+  const table = {
+    [t1]: { v3: 'Queens Quay', v3Rest: ['Union'], v4: 'Union', v5: 'King', v5Rest: ['Spadina', 'Bathurst', 'Union'] },
+    [t2]: { v3: 'King', v4: 'Union', v4Rest: ['Spadina', 'King'], v5: 'Union' },
+  };
+  const result = await gradeWindow({
+    trips, start: START, end: END, engines: engines(table), metas: { v4: META, v5: META },
+    hasBlockingCorrection: noCorrection,
+  });
+  assert.equal(result.engines.v3.hits, 1);
+  assert.equal(result.engines.v3.top3Hits, 2); // a: Union is V3's second choice
+  assert.equal(result.engines.v4.top3Hits, 2); // b: King is V4's third choice
+  assert.equal(result.engines.v5.top3Hits, 0); // a: Union is V5's fourth, outside the top 3
+  assert.equal(result.paired.v4Top3, 1);
+  assert.doesNotMatch(JSON.stringify(publicSummary(result)), /Queens Quay|Union|King|Spadina|Bathurst/);
 });

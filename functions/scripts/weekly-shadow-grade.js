@@ -63,7 +63,7 @@ function isGradableTrip(trip, startMs, endMs, hasBlockingCorrection) {
 }
 
 function emptyEngine() {
-  return { answered: 0, hits: 0 };
+  return { answered: 0, hits: 0, top3Hits: 0 };
 }
 
 function rate(num, den) {
@@ -99,7 +99,7 @@ async function gradeWindow({
     ineligible: 0,
     graded: 0,
     engines: Object.fromEntries(ENGINES.map(e => [e, emptyEngine()])),
-    paired: { n: 0, v3: 0, v4: 0, v5: 0 },
+    paired: { n: 0, v3: 0, v4: 0, v5: 0, top3: { v3: 0, v4: 0, v5: 0 } },
     rows: [],
   };
 
@@ -136,30 +136,42 @@ async function gradeWindow({
       networkGraph: null,
     });
 
+    // Top 3: the END 1/2/3 choices a trip-start reply offers.
     const [v4Top, v5Top] = await Promise.all([
-      engines.v4.guessTopEndStops(context, 1),
-      engines.v5.guessTopEndStops(context, 1),
+      engines.v4.guessTopEndStops(context, 3),
+      engines.v5.guessTopEndStops(context, 3),
     ]);
+    const tops = {
+      v3: v3.guessTopEndStops(history, context, 3) || [],
+      v4: v4Top || [],
+      v5: v5Top || [],
+    };
     const predictions = {
       v3: v3.guessEndStop(history, context) || null,
-      v4: v4Top?.[0] || null,
-      v5: v5Top?.[0] || null,
+      v4: tops.v4[0] || null,
+      v5: tops.v5[0] || null,
     };
 
     result.graded += 1;
     const hits = {};
+    const top3 = {};
     for (const engine of ENGINES) {
       const prediction = predictions[engine];
       if (!prediction?.stop) continue;
       hits[engine] = stopMatch(prediction.stop, trip.endStopName, trip.agency);
+      top3[engine] = tops[engine].slice(0, 3).some(p => stopMatch(p?.stop, trip.endStopName, trip.agency));
       result.engines[engine].answered += 1;
       if (hits[engine]) result.engines[engine].hits += 1;
+      if (top3[engine]) result.engines[engine].top3Hits += 1;
     }
     if (ENGINES.every(engine => engine in hits)) {
       result.paired.n += 1;
-      for (const engine of ENGINES) if (hits[engine]) result.paired[engine] += 1;
+      for (const engine of ENGINES) {
+        if (hits[engine]) result.paired[engine] += 1;
+        if (top3[engine]) result.paired.top3[engine] += 1;
+      }
     }
-    result.rows.push({ id: trip.id, hits });
+    result.rows.push({ id: trip.id, hits, top3 });
   }
 
   for (const engine of ENGINES) {
@@ -169,9 +181,12 @@ async function gradeWindow({
     stats.top1 = rate(stats.hits, result.graded);
     // Hits over the trips it answered: what live predictionStats grading measured.
     stats.top1WhenAnswered = rate(stats.hits, stats.answered);
+    // Right stop anywhere in its top 3 (the END 1/2/3 choices), over all graded trips.
+    stats.top3 = rate(stats.top3Hits, result.graded);
   }
   for (const engine of ENGINES) {
     result.paired[`${engine}Top1`] = rate(result.paired[engine], result.paired.n);
+    result.paired[`${engine}Top3`] = rate(result.paired.top3[engine], result.paired.n);
   }
   return result;
 }
@@ -194,10 +209,12 @@ function formatSummary(result) {
   for (const engine of ENGINES) {
     const s = result.engines[engine];
     lines.push(`  ${engine.toUpperCase()}: top-1 ${s.hits}/${result.graded} (${pct(s.top1)}), ` +
+      `top-3 ${s.top3Hits}/${result.graded} (${pct(s.top3)}), ` +
       `answered ${s.answered} (${pct(s.coverage)}), right when answered ${pct(s.top1WhenAnswered)}`);
   }
   const p = result.paired;
-  lines.push(`  Paired (all three answered, n=${p.n}): V3 ${pct(p.v3Top1)}, V4 ${pct(p.v4Top1)}, V5 ${pct(p.v5Top1)}`);
+  lines.push(`  Paired (all three answered, n=${p.n}): V3 ${pct(p.v3Top1)}, V4 ${pct(p.v4Top1)}, V5 ${pct(p.v5Top1)}; ` +
+    `top-3 V3 ${pct(p.v3Top3)}, V4 ${pct(p.v4Top3)}, V5 ${pct(p.v5Top3)}`);
   return lines.join('\n');
 }
 

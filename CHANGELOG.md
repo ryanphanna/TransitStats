@@ -16,6 +16,10 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **Profiles, share pictures and the dashboard now place every ride the same way.** Rides logged by stop number could land on another stop across town on a profile, and could count toward the wrong stop in habits, guesses and ASK.
 - **Recap is open to everyone.** Last month's rides on a ticket you can save or share, from the Recap button on your dashboard. It leaves out ride time when it isn't known, shows the agency you rode most when your rides came from PRESTO, and fits long stop and route names.
 
+### Predictions
+
+- **Weekly prediction grading also checks the top 3 guesses**, the END 1/2/3 choices, not just the first one.
+
 ## [1.51.0] — 2026-12-17
 
 ### Texting

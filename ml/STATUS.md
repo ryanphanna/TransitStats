@@ -4,7 +4,7 @@ Current state of TransitStats prediction systems. Historical metrics and dated f
 
 ## Production
 
-- V3 remains the live user-facing route and end-stop predictor.
+- V3 remains the live end-stop predictor (2026-12-17: V4 does not beat live V3; see `evaluations/2026-12-17-v4-vs-live-v3-endstop.md`).
 - Topology and GTFS-derived legality constraints remain authoritative where available.
 - NetworkEngine contributes observed-trip evidence only; it does not become a substitute for physical network data.
 
