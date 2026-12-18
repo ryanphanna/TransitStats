@@ -17,7 +17,7 @@ const fs = require('node:fs');
 const { initializeApp, cert } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 
-const KEY_PATH = '/Users/ryan/Desktop/Dev/Credentials/Firebase for Transit Stats.json';
+const KEY_PATH = require('os').homedir() + '/Developer/Credentials/Firebase for TransitStats.json';
 const USER_ID = process.argv.includes('--user-id')
     ? process.argv[process.argv.indexOf('--user-id') + 1]
     : null;

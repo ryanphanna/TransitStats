@@ -13,7 +13,7 @@ const { NetworkEngine } = require('../functions/lib/network');
 
 const { initializeApp, cert } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
-const KEY_PATH = '/Users/ryan/Desktop/Dev/Credentials/Firebase for Transit Stats.json';
+const KEY_PATH = require('os').homedir() + '/Developer/Credentials/Firebase for TransitStats.json';
 initializeApp({ credential: cert(require(KEY_PATH)) });
 const db = getFirestore();
 

@@ -9,13 +9,13 @@
  *   node Tools/retro-verify.js [--dry-run]
  *
  * Requires the Firebase Admin SDK service account key at:
- *   /Users/ryan/Desktop/Dev/Credentials/Firebase for Transit Stats.json
+ *   ~/Developer/Credentials/Firebase for TransitStats.json
  */
 
 
 const { initializeApp, cert } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
-const KEY_PATH = '/Users/ryan/Desktop/Dev/Credentials/Firebase for Transit Stats.json';
+const KEY_PATH = require('os').homedir() + '/Developer/Credentials/Firebase for TransitStats.json';
 const DRY_RUN = process.argv.includes('--dry-run');
 
 initializeApp({

@@ -16,8 +16,7 @@ The engine's primary goal is to eliminate the "Friction" of transit tracking. Th
 - **Stop Name Resolution**: Basic library-based fuzzy matching for text-to-coordinate conversion.
 - **Trip Export Pipeline** (`ml/export_trips.py`): Pulls completed trip history from Firestore into a CSV for ML training.
 - **Topology constraints** (`functions/lib/topology.json`): Ordered stop sequences and directional platform variants used as physical legality guardrails for end-stop prediction.
-- **Route models (V4/V5)**: Shared export + training pipeline for logistic-regression and XGBoost route prediction, with route normalization and artifact export into `functions/lib/`.
-- **End-stop models (V4/V5)**: Separate logistic-regression and XGBoost end-stop classifiers, trained from the same reviewed trip export and tracked in `ml/MODEL_LOG.md`.
+- **End-stop models (V4/V5)**: Separate logistic-regression and XGBoost end-stop classifiers, trained from the same reviewed trip export and tracked in `ml/MODEL_LOG.md`. Trained models live in private storage and load through `functions/lib/model-store.js`. (The V4/V5 route models were removed in October 2026.)
 
 ---
 
@@ -46,7 +45,7 @@ Replacing hand-coded scoring weights with a model trained on actual trip history
 - [ ] **Model interpretability pass**: Improve tooling for understanding why route models choose one corridor over another, especially around overlapping TTC transfer hubs.
 
 ### 3. Inference Integration — V4 & V5
-- [x] **End-stop shadow inference integration**: V4/V5 end-stop models now run in the trip-start path and store candidate predictions for evaluation while V3 remains user-facing.
+- [x] **End-stop shadow evaluation**: V4/V5 end-stop models are graded weekly against V3 on the past week's real trips (they no longer run at trip start; `ML_ENDSTOP_LIVE=false`).
 - [ ] **End-stop user-facing promotion**: Calibrate V4/V5 end-stop confidence and promote only if scoped production slices consistently beat V3.
 
 ### 4. Model Evolution — V5 (Gradient Boosted Tree)
@@ -60,7 +59,7 @@ Replacing hand-coded scoring weights with a model trained on actual trip history
 - [x] **V6 end-stop baseline**: The no-leakage evaluator now compares V6 destination suggestions against V3/V4/V5 under the same clean production trip scope.
 - [x] **V6 end-stop lift beyond V3**: The topology-filtered V6 destination baseline now beats the live V3 end-stop path on the scoped TTC SMS slice, not just V4/V5.
 - [ ] **Broader V6 validation**: Collect or replay more paired V3/V4/V5 shadow rows before promotion; widening current filters still leaves only 41 paired end-stop windows.
-- [ ] **Transfer vs. stopover classifier**: Use gap duration + transfer stop identity + route frequency + time of day to learn whether a gap between trips was a connection or a deliberate stop. Replaces the current fixed-threshold journey linking logic.
+- [ ] **Transfer vs. stopover classifier**: Use gap duration + transfer stop identity + route frequency + time of day to learn whether a gap between trips was a connection or a deliberate stop. Would replace or feed the current journey linking, which uses TransferEngine's confidence score.
 - [ ] **GTFS-informed constraints and features**: Use service frequency, route availability, and downstream-stop plausibility as side information or guardrails where they measurably help. Do not make raw GTFS the core model input by default.
 - [ ] **Autonomous retraining**: Same goal as V4/V5 — fully hands-off weekly retraining for V6 once the feature set and evaluation slice are stable.
 - [ ] **Confidence calibration**: The current V4/V5 models output probabilities that aren't well-calibrated — "80% confidence" doesn't mean the model is right 80% of the time. Apply temperature scaling or Platt scaling to the ONNX outputs so confidence scores are actually meaningful. Matters for the top-3 display and any threshold-based downstream logic.

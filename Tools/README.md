@@ -35,6 +35,11 @@ Keep reusable scripts here. Do not create a second top-level scripts folder unle
 - `audit-prediction-shadow.js`
 - `inspect-trip-context.js`
 - `audit-transfer-pair-candidates.js`
+- `replay-endstop-generations.js` — replay past trips through each end-stop prediction version and compare (see `docs/V6_EXPERIMENTS.md`)
+
+## PRESTO
+
+- `presto-import-preview.js` — read a PRESTO usage report CSV and show what would be imported, writing nothing (used by the QA flow)
 
 ## Network and Stops
 
@@ -43,16 +48,17 @@ Keep reusable scripts here. Do not create a second top-level scripts folder unle
 - `topup-network-graph.js`
 - `diagnose-naming-drift.js`
 - `create-normalized-stops.js`
-- `gtfs-import-prep.py`
 
 ## Stop Metadata & Hubs
 
-- `backfill-stop-metadata.js` — legacy/manual repair script for applying direction/routes/alias backfill to TTC stops from TTC GTFS. Idempotent and additive-only (never overwrites curated values). Routine enrichment now happens through Atlas `stops-meta` artifacts via `onStopCreated` (`functions/lib/atlas-enrich.js`). See TransitStats#152.
-- `backfill-stop-metadata-dryrun.js` — dry-run version of the above, writes nothing
 - `enrich-stops-from-trips.js` — backfill the normalized stops library from trip GPS coordinates
 - `backfill-trip-hubs.js` — assign startHubId/endHubId on trips from the stops library
-- `migrate-hubs-to-firestore.js` — migrate hardcoded CONNECTION_GROUPS into Firestore stop `hubId` fields
-- `rollback-trip-hubs.js` — remove denormalized hubId fields from trip records
+- `backfill-stop-coordinates-from-local-gtfs.js` — fill missing stop coordinates from local GTFS files (dry run unless `--apply`)
+- `import-local-gtfs-stop-supplements.js` — import extra stops from local GTFS files (dry run unless `--apply`)
+
+Stop details (directions, routes) now come from Atlas when a stop is created (`functions/lib/atlas-enrich.js`).
+
+All scripts that need the admin key read it from `~/Developer/Credentials/Firebase for TransitStats.json`.
 
 ## Account Admin
 
@@ -61,7 +67,6 @@ Keep reusable scripts here. Do not create a second top-level scripts folder unle
 ## Standalone Utility
 
 - `trip-insights.js` — private, read-only report of trip patterns (steady trips, time-of-day gaps, totals, streaks, trips away) written to `_reports/trip-insights.html` (git-excluded; never commit it)
-
 
 ## Placement Rule
 

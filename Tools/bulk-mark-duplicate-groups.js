@@ -11,13 +11,13 @@
  * Edit the GROUPS constant below before running.
  *
  * Requires the Firebase Admin SDK service account key at:
- *   /Users/ryan/Desktop/Dev/Credentials/Firebase for Transit Stats.json
+ *   ~/Developer/Credentials/Firebase for TransitStats.json
  */
 
 
 const { initializeApp, cert } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
-const KEY_PATH = '/Users/ryan/Desktop/Dev/Credentials/Firebase for Transit Stats.json';
+const KEY_PATH = require('os').homedir() + '/Developer/Credentials/Firebase for TransitStats.json';
 const APPLY = process.argv.includes('--apply');
 
 const GROUPS = [

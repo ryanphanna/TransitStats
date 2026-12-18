@@ -7,7 +7,7 @@ const { initializeApp, getApps, cert } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 
 const REPO_ROOT = path.resolve(__dirname, '..');
-const KEY_PATH = path.join(process.env.HOME, 'Desktop/Dev/Credentials/Firebase for Transit Stats.json');
+const KEY_PATH = path.join(process.env.HOME, 'Developer/Credentials/Firebase for TransitStats.json');
 
 const logger = require('../functions/lib/logger');
 logger.info = () => {};

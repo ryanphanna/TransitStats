@@ -47,13 +47,16 @@ Firestore: networkGraph/{userId}_{agency}_{route}
       durations: [8, 9, 7, ...],   // rolling window of 50
       tripCount: 15,
       medianMinutes: 8,
+      durationsByHour: { "8": [...], ... },  // last 20 per hour of day
       updatedAt: ISO string
     }
   }
 }
 ```
 
-One document per user/agency/route combination. Edges are keyed by normalized `fromStop__direction__toStop`.
+One document per user/agency/route combination, using the base route (510A and 510B share 510). Edges are keyed by normalized `fromStop__direction__toStop`.
+
+There is also a shared graph per route, `networkGraph/global_{agency}_{route}`, built from every rider's trips. `load()` falls back to it when the rider's own graph has no edge seen at least 3 times.
 
 ---
 
@@ -69,6 +72,7 @@ One document per user/agency/route combination. Edges are keyed by normalized `f
 |---|---|
 | `functions/lib/network.js` | Engine: observe, load, filterCandidates |
 | `functions/lib/predict_v3.js` | Combines topology/GTFS constraints with NetworkEngine reachability in `_preFilterCandidatesByTopology` |
-| `functions/lib/handlers.js` | Calls `NetworkEngine.load()` at trip start, `NetworkEngine.observe()` at trip end |
+| `functions/lib/handlers-trip.js`, `functions/lib/handlers-intelligence.js` | Call `NetworkEngine.load()` |
+| `functions/lib/finalization.js` | Calls `NetworkEngine.observe()` when a trip is finalized |
 
 Future work for network learning lives in [NEXTGEN.md](./roadmap/NEXTGEN.md).

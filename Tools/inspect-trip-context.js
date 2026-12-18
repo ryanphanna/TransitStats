@@ -7,13 +7,13 @@
  *   node Tools/inspect-trip-context.js <tripId> [--window=3]
  *
  * Requires the Firebase Admin SDK service account key at:
- *   /Users/ryan/Desktop/Dev/Credentials/Firebase for Transit Stats.json
+ *   ~/Developer/Credentials/Firebase for TransitStats.json
  */
 
 
 const { initializeApp, cert } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
-const KEY_PATH = '/Users/ryan/Desktop/Dev/Credentials/Firebase for Transit Stats.json';
+const KEY_PATH = require('os').homedir() + '/Developer/Credentials/Firebase for TransitStats.json';
 
 function parseArgs(argv) {
   const args = { tripId: null, window: 3 };

@@ -14,14 +14,14 @@
  * Without --apply, prints what would change and writes nothing.
  *
  * Requires the Firebase Admin SDK service account key at:
- *   /Users/ryan/Desktop/Dev/Credentials/Firebase for Transit Stats.json
+ *   ~/Developer/Credentials/Firebase for TransitStats.json
  */
 
 const { initializeApp, cert } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const { getAuth } = require('firebase-admin/auth');
 
-const KEY_PATH = '/Users/ryan/Desktop/Dev/Credentials/Firebase for Transit Stats.json';
+const KEY_PATH = require('os').homedir() + '/Developer/Credentials/Firebase for TransitStats.json';
 const APPLY = process.argv.includes('--apply');
 const REVOKE = process.argv.includes('--revoke');
 

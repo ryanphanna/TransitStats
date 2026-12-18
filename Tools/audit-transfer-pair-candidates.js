@@ -9,14 +9,14 @@
  *   node Tools/audit-transfer-pair-candidates.js <userId> [--agency=TTC] [--since=2026-05-01] [--limit=25]
  *
  * Requires the Firebase Admin SDK service account key at:
- *   /Users/ryan/Desktop/Dev/Credentials/Firebase for Transit Stats.json
+ *   ~/Developer/Credentials/Firebase for TransitStats.json
  */
 
 const { TransferEngine } = require('../functions/lib/transfer');
 
 const { initializeApp, cert } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
-const KEY_PATH = '/Users/ryan/Desktop/Dev/Credentials/Firebase for Transit Stats.json';
+const KEY_PATH = require('os').homedir() + '/Developer/Credentials/Firebase for TransitStats.json';
 
 function parseArgs(argv) {
   const args = { userId: null, agency: null, since: null, limit: 25, minCount: 3, maxMedianGap: 12 };

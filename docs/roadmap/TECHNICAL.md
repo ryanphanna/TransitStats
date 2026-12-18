@@ -20,9 +20,9 @@ quality and coverage improvements.
   relying on hidden/internal commands.
 - [ ] **International number support** — phone number normalization currently assumes
   North American format. Standardize to E.164 throughout.
-- [ ] **RCS suggested reply buttons** — attach tappable quick-reply chips to key responses for Android RCS users. Priority targets: `STATUS` reply (END TRIP / DISCARD / STATS) and trip-start confirmation (predicted end stops as tappable buttons, replacing the `END 1/2/3` shortcut system). SMS users receive the plain-text version unchanged via Twilio's automatic fallback.
+- [ ] **RCS suggested reply buttons** — built (`functions/lib/rcs-buttons.js`, END 1–3 quick replies) and switched off until the carrier approves the sender. Attach tappable quick-reply chips to key responses for Android RCS users. Priority targets: `STATUS` reply (END TRIP / DISCARD / STATS) and trip-start confirmation (predicted end stops as tappable buttons, replacing the `END 1/2/3` shortcut system). SMS users receive the plain-text version unchanged via Twilio's automatic fallback.
 - [ ] **Dynamic stale-trip handling** — stop treating trips older than a fixed age as nonexistent. Keep any `endTime == null` trip actionable, but mark unusually old trips as stale and tailor the UX (`END`, `FORGOT`, `DISCARD`) based on route context, agency, and observed duration patterns rather than a hard 6-hour cutoff.
-- [ ] **Last-trip correction window + delayed finalization** — consider allowing `CORRECT ...` / `NOTES ...` style follow-up edits on only the most recent completed trip, with learning-side finalization delayed until the next trip start or a timeout job rather than happening immediately at `END`. This would reduce rollback complexity for prediction grading, journey linking, NetworkEngine, TransferEngine, and HabitEngine, but requires explicit `ended` vs `finalized` semantics so user-facing completion and downstream learning do not drift apart. See [Trip Corrections](../TRIP_CORRECTIONS.md).
+- [ ] **Last-trip correction window + delayed finalization** — delayed finalization has shipped (`functions/lib/finalization.js`); the correction window is still open. Consider allowing `CORRECT ...` / `NOTES ...` style follow-up edits on only the most recent completed trip, with learning-side finalization delayed until the next trip start or a timeout job rather than happening immediately at `END`. This would reduce rollback complexity for prediction grading, journey linking, NetworkEngine, TransferEngine, and HabitEngine, but requires explicit `ended` vs `finalized` semantics so user-facing completion and downstream learning do not drift apart. See [Trip Corrections](../TRIP_CORRECTIONS.md).
 
 ---
 
@@ -31,14 +31,12 @@ quality and coverage improvements.
 - [x] **Recap (monthly)** — shareable month card from trip history (trips,
   hours, streak, top route, favorite stop, busiest day) with PNG download at `/recap`.
   Year-in-review / multi-month recap still open.
-- [ ] **Transit Wrapped (year)** — full calendar-year recap once yearly cohort data is ready.
+- [ ] **Transit Wrapped (year)** — built at `/wrapped`, admins only for now; opening it to everyone is in progress.
 - [ ] **Custom Goal Tracker** — users set a monthly trip target with a progress bar
   and streak visualization on the dashboard.
 - [ ] **Route usage bubble scatterplot** — plot routes by recency and riding frequency,
   with bubble size representing lifetime rides and agency colour providing context.
-  Finalize the axes and interaction model before replacing the current route-frequency view.
-- [ ] **Route Heatmaps** — geographic heat layer showing most-frequent corridors,
-  not just stop markers.
+  Finalize the axes and interaction model first (the old Routes page that had a route-frequency view was removed).
 - [ ] **Suggested Routes** — proactive dashboard cards surfacing predicted next trip
   once prediction accuracy clears 90%. Feeds from the engine's confidence score.
 - [ ] **Journey view** — a dedicated view for multi-leg journeys, showing transfer
@@ -61,10 +59,8 @@ quality and coverage improvements.
 - [x] **Scheduled GTFS refresh** — done via Atlas. Atlas re-processes and republishes
   GTFS data on its own weekly schedule; TransitStats reads the current snapshot from
   R2 instead of running its own staleness detection.
-- [ ] **Stop merge history** — when stops are merged via the Consolidation Panel,
+- [ ] **Stop merge history** — when stops are merged (the admin Consolidation Panel was removed),
   log the merge so it can be audited and reverted if needed.
-- [ ] **Route completion tracking** — extend the Route Tracker beyond ridden/missing
-  to show last-ridden date and estimated completion date at current pace.
 
 ---
 
@@ -93,8 +89,8 @@ analytics, and stop-layer assumptions are still uneven.
   Remove unused indexes; add missing ones surfaced by slow query logs.
 - [ ] **Error alerting** — Cloud Function errors currently surface only in logs.
   Add structured alerting for handler failures and Gemini proxy errors.
-- [ ] **End-to-end test for SMS flow** — integration test covering the full
-  START → END → STATS command sequence against a real (or emulated) Firestore instance.
+- [ ] **End-to-end test for SMS flow** — `functions/test_e2e.js` covers START → END and finalization;
+  STATS is still untested end to end.
 
 ---
 
