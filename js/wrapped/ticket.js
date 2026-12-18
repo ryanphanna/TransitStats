@@ -120,7 +120,7 @@ export function drawTicket(ctx, { displayName = 'Traveler', wrapped, anim = null
     fitFont(ctx, formatCount(w.trips ?? 0), { weight: 900, size: 250, min: 140, family: DISPLAY, maxWidth: 480 }); // clear of the stamp
     ctx.fillText(formatCount(w.trips ?? 0), px - 8, y + 115);
     ctx.font = `600 44px ${MONO}`;
-    ctx.fillText(plural(w.trips, 'ride', 'rides'), px + 4, y + 172);
+    ctx.fillText(plural(w.trips, 'ride', 'rides'), px + 4, y + 190); // below the comma of 1,393
 
     // Stamp: thumps down with a small overshoot when animating
     const stampT = anim ? anim.stamp : 1;
@@ -170,7 +170,7 @@ export function drawTicket(ctx, { displayName = 'Traveler', wrapped, anim = null
         showBusiest ? 36 : 0,
     ];
     const blocks = heights.filter(Boolean).length;
-    const top = y + 205;
+    const top = y + 222;
     const bottom = ty + th - 150 - 36;
     const gap = Math.max(14, Math.min(84, (bottom - top - heights.reduce((a, c) => a + c, 0)) / Math.max(1, blocks)));
 

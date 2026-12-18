@@ -169,3 +169,17 @@ describe('Stats.computeYearWrapped', () => {
         expect(wrapped.monthCounts).toEqual(Array(12).fill(0));
     });
 });
+
+describe('route names on the cards', () => {
+    it('shows a TTC subway line as "Line 1", and other agencies\' route 1 as typed', () => {
+        const trips = [
+            { startTime: new Date(2026, 0, 5, 8), route: '1', agency: 'ttc' },
+            { startTime: new Date(2026, 0, 6, 8), route: '1', agency: 'TTC' },
+            { startTime: new Date(2026, 0, 7, 8), route: '510', agency: 'TTC' },
+            { startTime: new Date(2026, 0, 8, 8), route: '2', agency: 'MiWay' },
+        ];
+        const names = Stats.computeYearWrapped(trips, 2026, new Date(2027, 0, 5)).topRoutes.map(route => route.name);
+        expect(names[0]).toBe('Line 1');
+        expect(names.slice(1).sort()).toEqual(['2', '510']);
+    });
+});

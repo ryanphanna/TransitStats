@@ -14,6 +14,25 @@ import {
     tripStartDate,
 } from './shared/trip-stats.js';
 import { PredictionEngine } from './predict.js';
+
+// TTC riders type "1" for Line 1 Yonge-University; on a card a bare "1" reads like a bus.
+const SUBWAY_LINES = { TTC: new Set(['1', '2', '4', '5', '6']) };
+
+/** The agency a route was ridden with most, for routes typed the same way. */
+function routeAgency(trips, routeName) {
+    const key = String(routeName).trim().toLowerCase();
+    const tally = new Map();
+    trips.forEach(trip => {
+        if (String(trip.route || '').trim().toLowerCase() !== key || !trip.agency) return;
+        const agency = canonicalAgency(trip.agency);
+        tally.set(agency, (tally.get(agency) || 0) + 1);
+    });
+    return [...tally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+}
+
+export function routeDisplayName(name, agency) {
+    return SUBWAY_LINES[agency]?.has(String(name)) ? `Line ${name}` : name;
+}
 import { canonicalAgency } from './shared/agency-aliases.js';
 
 /** The agency ridden most: { name, count }, or null when no ride names one. */
@@ -87,7 +106,7 @@ export const Stats = {
             routes: routes.length,
             hours: totalTripHours(trips),
             stops: stops.length,
-            topRoutes: top(routes),
+            topRoutes: top(routes).map(route => ({ ...route, name: routeDisplayName(route.name, routeAgency(trips, route.name)) })),
             topStops: top(stops)
         };
     },
