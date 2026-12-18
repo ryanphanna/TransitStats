@@ -23,7 +23,7 @@ This document complements the [roadmap](./roadmap/NEXTGEN.md) and the [feature c
 This family predicts the end stop at trip start.
 
 - **V3** — `functions/lib/predict_v3.js`
-  Live heuristic weighted-voting model for end-stop guesses (`guessEndStop`, `guessTopEndStops`; its older route guess, `guess`, isn't called live). (See [detailed history subpage](./intelligence/V3.md) for the v1–v3.3 archive.)
+  Live heuristic weighted-voting model for end-stop guesses (`guessEndStop`, `guessTopEndStops`; its route guess, `guess`, isn't called live but is kept on purpose for the ML replay in `ml/eval/replay_js.js`). (See [detailed history subpage](./intelligence/V3.md) for the v1–v3.3 archive.)
 - **V4** — `functions/lib/predict_v4.js`
   Candidate logistic-regression end-stop model trained from trip history (the route model was removed). Graded weekly, not run live (see [Weekly shadow grading](#weekly-shadow-grading-v4v5)).
 - **V5** — `functions/lib/predict_v5.js`
@@ -71,7 +71,7 @@ This family reasons about whether multiple trips belong to the same journey.
 | Signal | Where used | What it does |
 |---|---|---|
 | **Stop match** | `guess`, `guessEndStop` | Hard filters candidates to trips that started at the current stop (canonicalized). No match = no vote. |
-| **GTFS route filter** | `guess` (not called live) | Hard filters candidates to routes known to serve the boarding stop. Sourced from GTFS stop→route mapping. Falls back to unfiltered if no candidates survive (guards against stale data). |
+| **GTFS route filter** | `guess` (ML replay only) | Hard filters candidates to routes known to serve the boarding stop. Sourced from GTFS stop→route mapping. Falls back to unfiltered if no candidates survive (guards against stale data). |
 | **Recency weight** | Both | Exponential decay by same-agency ride count. A trip 100 same-agency rides ago votes at half weight. Being in another city does not decay home network predictions. |
 | **Time similarity** | Both | Gaussian centered on current time (σ = 1.5h). Trips at the same time of day score higher. |
 | **Day similarity** | Both | Weekday/weekend boundary is a hard penalty (0.1×). Within weekdays, adjacent days score higher than distant ones. Within weekend, Sat/Sun score 0.7. |
