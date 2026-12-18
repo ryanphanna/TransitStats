@@ -11,7 +11,6 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 ### Website
 
 - **Subway lines read as "Line 1" on Recap and Wrapped cards**, instead of a bare "1" that looked like a bus. A four-digit ride count no longer runs into the word "rides".
-
 - **Your dashboard loads much faster.** It gets your totals and map ready-made from the server instead of downloading every ride and every stop, and starts with what it showed last time. A ride you text in shows up a few seconds later.
 - **Your profile page knows you're signed in** whenever the rest of the site does, so the menu no longer goes missing.
 - **Profiles, share pictures and the dashboard now place every ride the same way.** Rides logged by stop number could land on another stop across town on a profile, and could count toward the wrong stop in habits, guesses and ASK.
