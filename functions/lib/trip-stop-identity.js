@@ -5,7 +5,7 @@
  * and "Spadina Station" are the same stop only once resolved: by the stop code when the trip has
  * one (startStopCode / endStopCode, linked at logging or by correctTrip), else by the typed name
  * matched exactly against the library's names and aliases within the trip's agency, the way the
- * app does (js/stop-library-match.js), else as the same corner typed with the streets in another
+ * app does (js/stops/library-match.js), else as the same corner typed with the streets in another
  * order (on the trip's route). Anything that does not resolve stays as typed.
  *
  * Pure: callers pass the stops library (db getStopsLibrary(): { name, aliases, code, agency, agencies,
@@ -14,7 +14,7 @@
 const { stopBelongsToAgency } = require('./agency-aliases');
 const { cornerStreets, sameCorner } = require('./stop-typo');
 
-// Same as normalizeStopLibraryLabel in js/stop-library-match.js.
+// Same as normalizeStopLibraryLabel in js/stops/library-match.js.
 function normalizeStopLibraryLabel(value) {
   return String(value || '')
     .normalize('NFKD')

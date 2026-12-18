@@ -1,7 +1,7 @@
 import { db } from '../firebase.js';
-import { preparePrestoStops, prestoMatchFields } from '../presto-stop-matcher.js';
+import { preparePrestoStops, prestoMatchFields } from './stop-matcher.js';
 import { PredictionEngine } from '../predict.js';
-import { loadAtlasStops } from '../atlas-stops.js';
+import { loadAtlasStops } from '../stops/atlas-stops.js';
 
 // Each fare row is matched to the stop library (the same matcher the map uses)
 // when it is imported, and the result is saved on the row. The preview runs

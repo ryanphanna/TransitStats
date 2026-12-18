@@ -3,8 +3,8 @@
 import { auth, db } from '../firebase.js';
 import { Auth } from '../auth.js';
 import { UI } from '../ui-utils.js';
-import { normalizePhone } from '../phone-fields.js';
-import { linkedPhoneDisplay } from '../profile-fields.js';
+import { normalizePhone } from '../profile/phone-fields.js';
+import { linkedPhoneDisplay } from '../profile/fields.js';
 import { downloadMyData } from '../shared/data-export.js';
 import { createTurnstileClient } from '../shared/turnstile.js';
 import { armTwoTap, initDeleteAccountFlow } from './delete-account-flow.js';

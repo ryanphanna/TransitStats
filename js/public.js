@@ -3,8 +3,8 @@ import {
     addMapPointMarkers,
     fitMapToDensePoints,
     getAtlasMapFitOptions,
-} from './map-presentation.js';
-import { createMapSurface, DEFAULT_MAP_CENTER, DEFAULT_MAP_OVERVIEW_ZOOM } from './map-surface.js';
+} from './map/map-presentation.js';
+import { createMapSurface, DEFAULT_MAP_CENTER, DEFAULT_MAP_OVERVIEW_ZOOM } from './map/map-surface.js';
 import { refreshIcons } from './shared/icons.js';
 import { getPublicProfileUrl } from './shared/function-urls.js';
 import { openSharePanel } from './shared/share-panel.js';

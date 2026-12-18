@@ -5,7 +5,7 @@ vi.mock('../js/firebase.js', () => ({
     serverTimestamp: () => 'TS',
     db: { collection: () => ({}) },
 }));
-vi.mock('../js/presto-importer.js', () => ({ initPrestoImporter: vi.fn() }));
+vi.mock('../js/presto/importer.js', () => ({ initPrestoImporter: vi.fn() }));
 vi.mock('../js/shared/icons.js', () => ({ refreshIcons: vi.fn() }));
 
 import { panelMarkup, resolveSettingsTab, setViewerIsAdmin } from '../js/settings/panel.js';

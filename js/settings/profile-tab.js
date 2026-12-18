@@ -4,10 +4,10 @@ import { checkFirstName, NAME_MAX_LENGTH } from '../shared/name-filter.js';
 import { UI } from '../ui-utils.js';
 import { isAdmin } from '../shared/session.js';
 import { openSharePanel } from '../shared/share-panel.js';
-import { Identity } from '../identity.js';
+import { Identity } from '../profile/identity.js';
 import { reserveCustomUsername, reserveUsername, syncIdentityPicker } from './identity-picker.js';
 import { db, auth } from '../firebase.js';
-import { getEmojiUsername, isEmojiUsername } from '../profile-fields.js';
+import { getEmojiUsername, isEmojiUsername } from '../profile/fields.js';
 
 export function profilePaneMarkup() {
     return `

@@ -1,7 +1,7 @@
 // The signed-in rider's own map, ready to draw: totals and points the server keeps up to date
 // (functions/my-map.js). The last answer is kept in this browser, so the next visit starts with it.
-import { auth } from './firebase.js';
-import { getFunctionUrl } from './shared/function-urls.js';
+import { auth } from '../firebase.js';
+import { getFunctionUrl } from '../shared/function-urls.js';
 
 // On the site it's the same address as the page, so the browser needs no extra check first.
 const MY_MAP_URL = import.meta.env?.DEV ? getFunctionUrl('myMap', import.meta.env, 'VITE_MY_MAP_URL') : '/my-map';

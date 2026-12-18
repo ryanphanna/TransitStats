@@ -6,7 +6,7 @@ const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 /**
  * The stop library, for pages that group rides by stop in the browser (Recap and Wrapped).
- * The dashboard doesn't need it: the server places its stops (js/dashboard-data.js).
+ * The dashboard doesn't need it: the server places its stops (js/map/dashboard-data.js).
  */
 export async function loadStopsLibrary() {
     try {

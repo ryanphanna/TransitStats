@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import stopSupplements from '../js/stop-supplements.json';
+import stopSupplements from '../js/stops/supplements.json';
 import { buildStopIndex, resolveStopLocation } from '../js/shared/stop-locator.js';
 
 const OLD_TRIPS_GTFS_STOP_SUPPLEMENTS = stopSupplements.oldTrips;

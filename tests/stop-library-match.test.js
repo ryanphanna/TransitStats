@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isStopLinked, normalizeStopLibraryLabel, stopBelongsToAgency } from '../js/stop-library-match.js';
+import { isStopLinked, normalizeStopLibraryLabel, stopBelongsToAgency } from '../js/stops/library-match.js';
 
 describe('stop library matching', () => {
     const stop = {

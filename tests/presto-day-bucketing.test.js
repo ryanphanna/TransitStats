@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { projectPrestoTripsForStats } from '../js/presto-stop-matcher.js';
+import { projectPrestoTripsForStats } from '../js/presto/stop-matcher.js';
 import { Stats } from '../js/stats.js';
 
 // A rider in Toronto: PRESTO's wall-clock times are Toronto time, and the

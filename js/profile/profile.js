@@ -1,10 +1,10 @@
-import { db, auth, serverTimestamp } from './firebase.js';
-import { UI } from './ui-utils.js';
+import { db, auth, serverTimestamp } from '../firebase.js';
+import { UI } from '../ui-utils.js';
 import { Identity } from './identity.js';
-import { hasLinkedPhone } from './profile-fields.js';
-import { syncSettingsUI } from './settings/sync.js';
+import { hasLinkedPhone } from './fields.js';
+import { syncSettingsUI } from '../settings/sync.js';
 
-export { displayAgencyName, formatPhoneNumber } from './profile-fields.js';
+export { displayAgencyName, formatPhoneNumber } from './fields.js';
 
 /**
  * The signed-in user's profile: loading, creating and saving it. The settings

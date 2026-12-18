@@ -1,4 +1,4 @@
-// The dashboard's map: draws the rider's points (js/dashboard-data.js) and remembers the view.
+// The dashboard's map: draws the rider's points (js/map/dashboard-data.js) and remembers the view.
 import { createMapSurface, DEFAULT_MAP_CENTER, DEFAULT_MAP_OVERVIEW_ZOOM } from './map-surface.js';
 import { addMapPointMarkers, fitMapToDensePoints, getAtlasMapFitOptions } from './map-presentation.js';
 

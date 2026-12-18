@@ -6,7 +6,7 @@ import {
     prestoMatchFields,
     projectPrestoTripsForStats,
     resolvePrestoStopLocation,
-} from '../js/presto-stop-matcher.js';
+} from '../js/presto/stop-matcher.js';
 
 const baseRecord = {
     agency: 'TTC',

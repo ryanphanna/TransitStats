@@ -7,7 +7,7 @@ import {
     getAtlasMapFitOptions,
     getUsageMarkerStyle,
     groupMapPoints,
-} from '../js/map-presentation.js';
+} from '../js/map/map-presentation.js';
 
 describe('groupMapPoints', () => {
     it('groups nearby saved coordinates into one weighted stop marker', () => {

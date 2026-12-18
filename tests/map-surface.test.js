@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMapSurface } from '../js/map-surface.js';
+import { createMapSurface } from '../js/map/map-surface.js';
 
 describe('createMapSurface', () => {
     beforeEach(() => {

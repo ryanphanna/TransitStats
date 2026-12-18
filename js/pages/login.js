@@ -2,7 +2,7 @@ import '../shared/error-report.js';
 import { safeReturnPath } from '../shared/return-path.js';
 import { auth } from '../firebase.js';
 import { Auth } from '../auth.js';
-import { normalizePhone } from '../phone-fields.js';
+import { normalizePhone } from '../profile/phone-fields.js';
 import { getPhoneCooldownSeconds, persistPhoneCooldown, clearPhoneCooldown } from '../shared/phone-cooldown.js';
 import { refreshIcons } from '../shared/icons.js';
 import { createTurnstileClient } from '../shared/turnstile.js';

@@ -1,4 +1,4 @@
-import { db, serverTimestamp } from './firebase.js';
+import { db, serverTimestamp } from '../firebase.js';
 
 export const IMPORT_REQUEST_MAX_LENGTH = 500;
 

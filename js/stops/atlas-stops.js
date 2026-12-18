@@ -1,4 +1,4 @@
-import { getFunctionUrl } from './shared/function-urls.js';
+import { getFunctionUrl } from '../shared/function-urls.js';
 
 const ATLAS_STOPS_PROXY = import.meta.env.VITE_ATLAS_STOPS_URL
     || (import.meta.env.DEV ? '/atlas-dev/stops' : getFunctionUrl('atlasStops', import.meta.env));
@@ -11,7 +11,7 @@ let stopSupplementsPromise;
 
 function loadStopSupplements() {
     if (!stopSupplementsPromise) {
-        stopSupplementsPromise = import('./stop-supplements.json')
+        stopSupplementsPromise = import('./supplements.json')
             .then(module => module.default)
             .catch(() => ({ local: {}, oldTrips: {} }));
     }

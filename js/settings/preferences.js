@@ -1,5 +1,5 @@
 // Settings → Preferences: the Map stops (Boarding / Exiting) choice.
-import { getMapStopMode } from '../profile-fields.js';
+import { getMapStopMode } from '../profile/fields.js';
 
 const MAP_STOP_MODE_KEY = 'transitstats-map-stop-mode';
 

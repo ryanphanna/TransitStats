@@ -2,12 +2,12 @@ import { requireAuth, leaveIfNotAdmin } from '../shared/auth-guard.js';
 import { currentUser } from '../shared/session.js';
 import { loadStopsLibrary } from '../trips.js';
 import { TripController } from '../trips/TripController.js';
-import { Profile } from '../profile.js';
+import { Profile } from '../profile/profile.js';
 import { Stats } from '../stats.js';
 import { UI } from '../ui-utils.js';
 import { db } from '../firebase.js';
-import { buildPrestoTrips } from '../presto-stop-matcher.js';
-import { downloadBlob, drawWrappedCard, loadCardFonts, renderWrappedPngBlob, TICKET_RECT } from '../wrapped-card.js';
+import { buildPrestoTrips } from '../presto/stop-matcher.js';
+import { downloadBlob, drawWrappedCard, loadCardFonts, renderWrappedPngBlob, TICKET_RECT } from './card.js';
 
 // The phone screen shared by Recap (last month) and Transit Wrapped (the year):
 // a back arrow and title, the ticket, then Save image and Share.

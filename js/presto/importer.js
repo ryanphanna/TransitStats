@@ -1,11 +1,11 @@
-import { db, serverTimestamp } from './firebase.js';
-import { prestoMatchFields } from './presto-stop-matcher.js';
-import { Utils } from './utils.js';
-import { loadPrestoStops } from './presto/rematch.js';
+import { db, serverTimestamp } from '../firebase.js';
+import { prestoMatchFields } from './stop-matcher.js';
+import { Utils } from '../utils.js';
+import { loadPrestoStops } from './rematch.js';
 import {
     assertDatesReadable, classifyType, fingerprint, isRecordUsable, markRefundedFares, money, parseAmountCents, parseCsv, parseDate,
     summarize, toRecord, withoutCrossExportDuplicates,
-} from './presto/parse.js';
+} from './parse.js';
 
 function show(element, visible) {
     element?.classList.toggle('hidden', !visible);
@@ -211,7 +211,7 @@ export function initPrestoImporter({ user }) {
         const keyOf = loc => `${loc.lat.toFixed(3)},${loc.lng.toFixed(3)}`;
         try {
             savedRows.forEach(row => { const loc = row.matchedStop?.location; if (Number.isFinite(loc?.lat)) known.add(keyOf(loc)); });
-            const { MapEngine } = await import('./map-engine.js');
+            const { MapEngine } = await import('../map/map-engine.js');
             MapEngine.points.forEach(point => known.add(keyOf(point)));
         } catch { /* no comparison: every stop shows as plain */ }
         const unique = new Map();

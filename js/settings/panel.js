@@ -1,10 +1,10 @@
 // Settings panel shell: the modal, its tabs and opening it. Each tab's
 // markup and controls live in its own module in this folder.
 import { loadAccount } from '../shared/session.js';
-import { Profile } from '../profile.js';
+import { Profile } from '../profile/profile.js';
 import { ModalManager } from '../shared/modal-engine.js';
 import { refreshIcons } from '../shared/icons.js';
-import { initPrestoImporter } from '../presto-importer.js';
+import { initPrestoImporter } from '../presto/importer.js';
 import { accountPaneMarkup, setupAccountSettings } from './account.js';
 import { initializeIdentityPicker } from './identity-picker.js';
 import { planPaneMarkup, syncPlan } from './plan.js';

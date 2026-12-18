@@ -553,10 +553,10 @@ describe('firestore.rules: account isolation and invite-only writes', () => {
         await assertSucceeds(batch.commit());
     });
 
-    test('the rules emoji list matches js/identity.js', async () => {
+    test('the rules emoji list matches js/profile/identity.js', async () => {
         const rules = readFileSync(RULES_PATH, 'utf8');
         const listed = [...rules.match(/function emojiKeys\(\) \{\s*return \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
-        const { Identity } = await import('../js/identity.js');
+        const { Identity } = await import('../js/profile/identity.js');
         expect(listed.sort()).toEqual(Object.keys(Identity.LIBRARY).sort());
     });
 });

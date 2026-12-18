@@ -3,10 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const draw = vi.hoisted(() => ({ addMapPointMarkers: vi.fn(), fitMapToDensePoints: vi.fn(() => true), getAtlasMapFitOptions: () => ({}) }));
 const map = vi.hoisted(() => ({ handlers: {}, on(name, fn) { this.handlers[name] = fn; }, getCenter: () => ({ lat: 1, lng: 2 }), getZoom: () => 11 }));
-vi.mock('../js/map-presentation.js', () => draw);
-vi.mock('../js/map-surface.js', () => ({ createMapSurface: () => ({ map, markers: {}, renderer: {} }), DEFAULT_MAP_CENTER: [0, 0], DEFAULT_MAP_OVERVIEW_ZOOM: 6 }));
+vi.mock('../js/map/map-presentation.js', () => draw);
+vi.mock('../js/map/map-surface.js', () => ({ createMapSurface: () => ({ map, markers: {}, renderer: {} }), DEFAULT_MAP_CENTER: [0, 0], DEFAULT_MAP_OVERVIEW_ZOOM: 6 }));
 
-import { MapEngine } from '../js/map-engine.js';
+import { MapEngine } from '../js/map/map-engine.js';
 
 const points = [
     { lat: 1, lng: 1, type: 'start', usage: 3 },

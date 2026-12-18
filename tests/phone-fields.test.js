@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizePhone } from '../js/phone-fields.js';
+import { normalizePhone } from '../js/profile/phone-fields.js';
 
 describe('normalizePhone', () => {
     it('normalizes North American input to E.164', () => {

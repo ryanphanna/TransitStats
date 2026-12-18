@@ -5,7 +5,7 @@
  * recognized only when its code, name, or alias matches within the trip's
  * agency, so the Admin inbox and maintenance audit agree.
  */
-import { stopBelongsToAgency } from './shared/agency-aliases.js';
+import { stopBelongsToAgency } from '../shared/agency-aliases.js';
 
 // Agency names compare by canonical name, so GO, GO Transit and Metrolinx are one agency.
 export { stopBelongsToAgency };

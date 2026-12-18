@@ -53,7 +53,7 @@ async function main() {
     uid = admins.docs[0].id;
   }
 
-  const { preparePrestoStops, prestoMatchFields } = await import(pathToFileURL(path.join(ROOT, 'js/presto-stop-matcher.js')).href);
+  const { preparePrestoStops, prestoMatchFields } = await import(pathToFileURL(path.join(ROOT, 'js/presto/stop-matcher.js')).href);
   const [rowSnap, stopSnap] = await Promise.all([
     db.collection('prestoTransactions').where('userId', '==', uid).get(),
     db.collection('stops').get(),

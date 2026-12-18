@@ -31,9 +31,9 @@ vi.mock('../js/firebase.js', () => ({
         },
     },
 }));
-vi.mock('../js/atlas-stops.js', () => ({ loadAtlasStops: async () => [] }));
+vi.mock('../js/stops/atlas-stops.js', () => ({ loadAtlasStops: async () => [] }));
 
-import { IMPORT_SOURCES, importedNoteText, initPrestoImporter } from '../js/presto-importer.js';
+import { IMPORT_SOURCES, importedNoteText, initPrestoImporter } from '../js/presto/importer.js';
 
 const HEADER = 'Date,TransitAgency,Location,Type,Amount';
 const csv = (...rows) => [HEADER, ...rows].join('\n');

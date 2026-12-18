@@ -52,7 +52,7 @@ service cloud.firestore {
         (data.displayName is string && data.displayName.size() > 0 && data.displayName.size() <= 60);
     }
 
-    // Public emoji identities are three keys from js/identity.js joined with '-'
+    // Public emoji identities are three keys from js/profile/identity.js joined with '-'
     // (repeats allowed; a test keeps this list in sync with that file).
     function emojiKeys() {
       return ['bus', 'train', 'subway', 'streetcar', 'lightrail', 'rocket', 'bike', 'scooter', 'walk', 'ferry', 'station', 'map', 'ticket', 'stop', 'bridge', 'cablecar', 'helicopter', 'airplane', 'sailing', 'taxi', 'truck', 'anchor', 'fuel', 'traffic', 'auto', 'monorail', 'bullettrain', 'tram', 'minibus', 'motorcycle', 'scooter2', 'busstop', 'motorway', 'tracks', 'v_traffic', 'construction', 'rowboat', 'speedboat', 'ship2', 'departure', 'arrival', 'aerialtram', 'mountainrail', 'panda', 'fox', 'koala', 'lion', 'tiger', 'frog', 'octopus', 'butterfly', 'owl', 'dino', 'whale', 'crab', 'bee', 'cat', 'dog', 'taco', 'pizza', 'burger', 'ramen', 'sushi', 'icecream', 'donut', 'coffee', 'beer', 'apple', 'cookie', 'cake', 'bread', 'pretzel', 'avocado', 'soccer', 'basketball', 'baseball', 'tennis', 'volleyball', 'football', 'pool', 'pingpong', 'skate', 'surf', 'cycle', 'climb', 'game', 'guitar', 'camera', 'tree', 'cactus', 'flower', 'moon', 'sun', 'cloud', 'fire', 'star', 'mountain', 'ocean', 'crystal', 'robot', 'alien', 'ghost', 'heart', 'gift', 'crown', 'gem', 'key', 'lock'];

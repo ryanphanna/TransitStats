@@ -1,6 +1,6 @@
-import { normalizeStopLibraryLabel, stopBelongsToAgency } from './stop-library-match.js';
-import { projectPrestoTripsForStats } from './shared/ride-merge.js';
-import { buildPrestoTrips } from './shared/presto-trips.js';
+import { normalizeStopLibraryLabel, stopBelongsToAgency } from '../stops/library-match.js';
+import { projectPrestoTripsForStats } from '../shared/ride-merge.js';
+import { buildPrestoTrips } from '../shared/presto-trips.js';
 
 function validLocation(stop) {
     const lat = Number(stop?.lat);

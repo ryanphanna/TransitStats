@@ -11,15 +11,15 @@ const controller = {
 vi.mock('../js/shared/auth-guard.js', () => ({ requireAuth: async () => ({ user: { uid: 'u' }, isAdmin: false }), leaveIfNotAdmin: isAdmin => !isAdmin }));
 vi.mock('../js/trips.js', () => ({ Trips: { loadStopsLibrary: async () => {} } }));
 vi.mock('../js/trips/TripController.js', () => ({ TripController: controller }));
-vi.mock('../js/profile.js', () => ({ Profile: { load: async () => {}, getDisplayName: () => 'Sam' } }));
+vi.mock('../js/profile/profile.js', () => ({ Profile: { load: async () => {}, getDisplayName: () => 'Sam' } }));
 vi.mock('../js/ui-utils.js', () => ({ UI: { showNotification: vi.fn() } }));
 vi.mock('../js/stats.js', () => ({ Stats: { countedRides: (trips, presto) => [...trips, ...presto] } }));
-vi.mock('../js/presto-stop-matcher.js', () => ({ buildPrestoTrips: rides => rides }));
+vi.mock('../js/presto/stop-matcher.js', () => ({ buildPrestoTrips: rides => rides }));
 vi.mock('../js/firebase.js', () => ({
     auth: { currentUser: null },
     db: { collection: () => ({ where: () => ({ onSnapshot: (options, onSnap, onError) => { feeds.presto = onSnap; feeds.prestoError = onError; } }) }) },
 }));
-vi.mock('../js/wrapped-card.js', () => ({
+vi.mock('../js/wrapped/card.js', () => ({
     TICKET_RECT: { x: 0, y: 0, w: 10, h: 10 },
     loadCardFonts: async () => {},
     drawWrappedCard: (ctx, { wrapped }) => drawn(wrapped.trips),

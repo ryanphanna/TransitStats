@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isStopLinked } from '../js/stop-library-match.js';
+import { isStopLinked } from '../js/stops/library-match.js';
 import { buildStopIndex, resolveStopLocation } from '../js/shared/stop-locator.js';
 
 // RYN-977: another stop's code listed as an alias must not link or locate the wrong stop.

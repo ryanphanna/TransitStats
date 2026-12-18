@@ -3,7 +3,7 @@
  * The card is a monthly transfer ticket (see wrapped/ticket.js).
  */
 
-import { drawTicket, TICKET_FONTS, TICKET_RECT } from './wrapped/ticket.js';
+import { drawTicket, TICKET_FONTS, TICKET_RECT } from './ticket.js';
 
 export { TICKET_RECT };
 

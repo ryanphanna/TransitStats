@@ -1,5 +1,5 @@
-import { Utils } from './utils.js';
-import { getUsageMarkerStyle } from './shared/map-dots.js';
+import { Utils } from '../utils.js';
+import { getUsageMarkerStyle } from '../shared/map-dots.js';
 
 export { getUsageMarkerStyle };
 

@@ -1,9 +1,9 @@
 import { isAdmin } from '../shared/session.js';
 import { db, auth, serverTimestamp } from '../firebase.js';
 import { UI } from '../ui-utils.js';
-import { Identity } from '../identity.js';
-import { UsernameGenerator } from '../username-generator.js';
-import { getEmojiUsername } from '../profile-fields.js';
+import { Identity } from '../profile/identity.js';
+import { UsernameGenerator } from '../profile/username-generator.js';
+import { getEmojiUsername } from '../profile/fields.js';
 
 export const IDENTITY_TAKEN_MESSAGE = "That one's taken. Try another combination.";
 const IDENTITY_HELP_DEFAULT = 'Choose carefully — this identity can’t be changed later.';

@@ -5,7 +5,7 @@ import {
     getConfiguredAgency,
     getMapStopMode,
     isEmojiUsername,
-} from '../js/profile-fields.js';
+} from '../js/profile/fields.js';
 import { setMapStopToggle } from '../js/settings/preferences.js';
 
 describe('profile field helpers', () => {

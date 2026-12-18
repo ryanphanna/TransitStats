@@ -6,12 +6,12 @@ vi.mock('../js/firebase.js', () => {
     const query = { where: () => query, orderBy: () => query, limit: () => query, onSnapshot: (options, onNext) => { live.trips = onNext; } };
     return { auth: { currentUser: { uid: 'me', getIdToken: async () => 'token' } }, db: { collection: () => query } };
 });
-vi.mock('../js/map-engine.js', () => ({ MapEngine: { setPoints: vi.fn() } }));
+vi.mock('../js/map/map-engine.js', () => ({ MapEngine: { setPoints: vi.fn() } }));
 vi.mock('../js/ui-utils.js', () => ({ UI: { showNotification: vi.fn() } }));
 
-import { DashboardData } from '../js/dashboard-data.js';
-import { MapEngine } from '../js/map-engine.js';
-import { savedMapKey } from '../js/my-map.js';
+import { DashboardData } from '../js/map/dashboard-data.js';
+import { MapEngine } from '../js/map/map-engine.js';
+import { savedMapKey } from '../js/map/my-map.js';
 import { renderAtlasCard } from '../js/shared/atlas-card.js';
 import { UI } from '../js/ui-utils.js';
 

@@ -1,9 +1,9 @@
 import '../shared/error-report.js';
 import { auth } from '../firebase.js';
 import { Auth } from '../auth.js';
-import { initPrestoImporter } from '../presto-importer.js';
-import { initImportRequest } from '../import-request.js';
-import { normalizePhone } from '../phone-fields.js';
+import { initPrestoImporter } from '../presto/importer.js';
+import { initImportRequest } from '../presto/import-request.js';
+import { normalizePhone } from '../profile/phone-fields.js';
 import { getPhoneCooldownSeconds, persistPhoneCooldown, clearPhoneCooldown } from '../shared/phone-cooldown.js';
 import { refreshIcons } from '../shared/icons.js';
 import { createTurnstileClient } from '../shared/turnstile.js';

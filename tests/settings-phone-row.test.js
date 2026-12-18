@@ -16,8 +16,8 @@ vi.mock('../js/firebase.js', () => ({
     },
 }));
 
-import { Profile } from '../js/profile.js';
-import { hasLinkedPhone, linkedPhoneDisplay } from '../js/profile-fields.js';
+import { Profile } from '../js/profile/profile.js';
+import { hasLinkedPhone, linkedPhoneDisplay } from '../js/profile/fields.js';
 
 function page() {
     document.body.innerHTML = `

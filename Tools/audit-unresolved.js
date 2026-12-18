@@ -63,7 +63,7 @@ async function run() {
         db.collection('stops').get(),
         db.collection('trips').get(),
     ]);
-    const { isStopLinked } = await import('../js/stop-library-match.js');
+    const { isStopLinked } = await import('../js/stops/library-match.js');
     const stops = stopDocs.map(doc => ({ id: doc.id, ...doc.data() }));
     const trips = tripDocs
         .map(doc => ({ id: doc.id, ...doc.data() }))

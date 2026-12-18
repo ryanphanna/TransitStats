@@ -16,7 +16,7 @@ initializeApp({ credential: cert(require(KEY_PATH)) });
 const db = getFirestore();
 
 async function run() {
-  const LOCAL_GTFS_STOP_SUPPLEMENTS = require('../js/stop-supplements.json').local;
+  const LOCAL_GTFS_STOP_SUPPLEMENTS = require('../js/stops/supplements.json').local;
   const snapshot = await db.collection('stops').get();
   const existing = snapshot.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
   let created = 0;

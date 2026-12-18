@@ -1,10 +1,10 @@
 // Keeps the dashboard's card and map filled: what this browser showed last time at once, then the
 // server's copy, then again whenever the rider's rides change.
-import { db } from './firebase.js';
+import { db } from '../firebase.js';
 import { MapEngine } from './map-engine.js';
 import { dropOldSavedData, fetchMyMap, readSavedMap } from './my-map.js';
-import { setAtlasCardEmptyState, setAtlasCardLoaded, setAtlasStats } from './shared/atlas-card.js';
-import { UI } from './ui-utils.js';
+import { setAtlasCardEmptyState, setAtlasCardLoaded, setAtlasStats } from '../shared/atlas-card.js';
+import { UI } from '../ui-utils.js';
 
 const RETRY_MS = [1500, 4000, 10000];
 // A trip is marked changed and recounted on the server a moment after it's saved.

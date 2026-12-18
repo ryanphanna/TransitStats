@@ -16,8 +16,8 @@ vi.mock('../js/auth.js', () => ({ Auth: { checkWhitelist, signOut, requestPhoneC
 vi.mock('../js/shared/turnstile.js', () => ({
     createTurnstileClient: () => ({ getToken, load: async () => {} }),
 }));
-vi.mock('../js/presto-importer.js', () => ({ initPrestoImporter: vi.fn() }));
-vi.mock('../js/import-request.js', () => ({ initImportRequest: vi.fn() }));
+vi.mock('../js/presto/importer.js', () => ({ initPrestoImporter: vi.fn() }));
+vi.mock('../js/presto/import-request.js', () => ({ initImportRequest: vi.fn() }));
 
 const IDS = [
     'import-email-step', 'import-phone-step', 'import-code-step', 'import-check-email-step',
@@ -36,7 +36,7 @@ describe('/import page access', () => {
         getToken.mockClear();
         localStorage.clear();
         document.body.innerHTML = IDS.map(id => `<div id="${id}" class="hidden"></div>`).join('');
-        const { initPrestoImporter } = await import('../js/presto-importer.js');
+        const { initPrestoImporter } = await import('../js/presto/importer.js');
         initPrestoImporter.mockClear();
         await import('../js/pages/import.js');
     });
@@ -44,7 +44,7 @@ describe('/import page access', () => {
     it('opens the importer for any invited user, pilot or not, without signing them out', async () => {
         checkWhitelist.mockResolvedValue({ allowed: true, isAdmin: false, pilot: null });
         await authListener({ uid: 'u1', email: 'a@example.com' });
-        const { initPrestoImporter } = await import('../js/presto-importer.js');
+        const { initPrestoImporter } = await import('../js/presto/importer.js');
         await vi.waitFor(() => expect(initPrestoImporter).toHaveBeenCalled());
         expect(document.getElementById('import-active').classList.contains('hidden')).toBe(false);
         // The compact layout (one-line title, no card heading) is on while importing.
