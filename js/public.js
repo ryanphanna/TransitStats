@@ -59,8 +59,8 @@ function updatePublicNavigation(user) {
         publicHeaderRendered = true;
         // The signed-in header brings Firebase, settings and the importer, so
         // visitors who aren't signed in never download it.
-        void import('./shared/header.js').then(({ initHeader }) => {
-            initHeader({ currentPage: 'dashboard', shareAction: true });
+        void Promise.all([import('./shared/header.js'), isOwnProfile(user)]).then(([{ initHeader }, own]) => {
+            initHeader({ currentPage: 'dashboard', shareAction: true, showDashboard: own });
             document.getElementById('btn-header-share')?.addEventListener('click', shareCurrentPage);
         }).catch((error) => console.warn('Public profile header unavailable:', error.message));
     }
@@ -68,6 +68,22 @@ function updatePublicNavigation(user) {
 
     cardAction.href = '/';
     cardAction.innerHTML = 'Make your own map <span aria-hidden="true">→</span>';
+}
+
+// True when the signed-in user is looking at their own profile.
+async function isOwnProfile(user) {
+    const pathMatch = window.location.pathname.match(/^\/user\/([^/]+)\/?$/i);
+    const pageUsername = pathMatch ? decodeURIComponent(pathMatch[1]) : new URLSearchParams(window.location.search).get('user');
+    if (!pageUsername) return false;
+    try {
+        const { Profile } = await import('./profile/profile.js');
+        await Profile.load(user);
+        const own = Profile.data?.username;
+        return Boolean(own) && own.trim().toLowerCase() === pageUsername.trim().toLowerCase();
+    } catch (error) {
+        console.warn('Own profile check unavailable:', error.message);
+        return false;
+    }
 }
 
 async function initializePublicNavigation() {

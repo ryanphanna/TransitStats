@@ -1,4 +1,4 @@
-// Settings → Account → "Delete account…": a two-step flow (What's deleted,
+// Settings → Account → "Delete account": a two-step flow (What's deleted,
 // Confirm) that reuses the PRESTO importer's stepper look.
 import { Auth } from '../auth.js';
 import { UI } from '../ui-utils.js';
