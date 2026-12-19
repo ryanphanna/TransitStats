@@ -11,6 +11,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 ### Website
 
 - **The sign-in page no longer flashes when you're already signed in.** Opening the site now goes straight to your dashboard.
+- **Your own profile has a Dashboard button** in the menu, so you're not stuck relying on the logo to get back.
 
 ## [1.52.0] — 2026-12-18
 
