@@ -395,7 +395,10 @@ function init() {
         const restoredUser = await Auth.restoreSharedSession();
         if (restoredUser) {
             window.location.href = safeReturnPath(window.location.search);
+            return;
         }
+        // Nobody signed in: show the form index.html hid while checking.
+        document.documentElement.classList.remove('auth-pending');
     });
 
     setupListeners();

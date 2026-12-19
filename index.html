@@ -10,6 +10,23 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles/main.css">
+    <!-- Signed in before? Hide the sign-in form until js/pages/login.js confirms there's no user,
+         so returning riders don't see it flash before going to the dashboard (PLA-695). -->
+    <script>
+        (function () {
+            try {
+                var seen = localStorage.getItem('transitstats_shared_session_sync');
+                for (var i = 0; !seen && i < localStorage.length; i += 1) {
+                    if ((localStorage.key(i) || '').indexOf('firebase:authUser:') === 0) seen = true;
+                }
+                if (!seen) return;
+                var root = document.documentElement;
+                root.classList.add('auth-pending');
+                setTimeout(function () { root.classList.remove('auth-pending'); }, 5000);
+            } catch (e) {}
+        })();
+    </script>
+    <style>.auth-pending #view-auth { visibility: hidden; }</style>
     <!-- Google Analytics 4: anonymous product-usage measurement only. Skipped for internal sessions
          (localhost, ?ts_internal=1, or the ts.internal-test flag). Keep identical across pages (tests/ga-internal.test.js). -->
     <script>
