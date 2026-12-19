@@ -89,7 +89,7 @@ export function accountPaneMarkup() {
                                     <span class="settings-main-label">Delete account</span>
                                     <div class="settings-name-value-row">
                                         <span class="settings-sub-label">Removes your trips, profile, imports and phone link for good</span>
-                                        <button id="btn-delete-account" class="btn btn-link settings-text-action settings-danger-action" type="button">Delete account…</button>
+                                        <button id="btn-delete-account" class="btn btn-link settings-text-action settings-danger-action" type="button">Delete account</button>
                                     </div>
                                 </div>
                             </div>
