@@ -335,7 +335,7 @@ function mmsStopNeeded(routes) {
 }
 
 function mmsMultipleRoutes(stopLabel, routes) {
-  return `Multiple routes at ${stopLabel}:\n${numberedRouteList(routes)}\n\nWhich route? Reply with a number, or DISCARD to cancel.`;
+  return `Multiple routes at ${stopLabel}:\n\n${numberedRouteList(routes)}\n\nWhich route? Reply with a number, or DISCARD to cancel.`;
 }
 
 function mmsWhichRoute(routes) {
