@@ -9,6 +9,7 @@ const {
   getUserProfile,
   getRecentCompletedTrips,
   getStopsLibrary,
+  lookupStopCheck,
   isExperimentalIntelligenceEnabled,
   db,
 } = require('./db');
@@ -185,7 +186,13 @@ async function handleMmsTrip(phoneNumber, user, mediaUrl, receivedAt, traceId = 
     route: r.route,
     agency: r.agency ? normalizeAgency(r.agency) : defaultAgency,
   }));
-  const stopLabel = parsed.stopName || stopInput;
+  // A photo of a stop sign often gives only the code; name the stop the way the
+  // "Started ..." reply will (read-only lookup, falls back to what was read).
+  let stopLabel = parsed.stopName || stopInput;
+  if (!parsed.stopName && parsed.stopCode) {
+    const check = await lookupStopCheck(parsed.stopCode, null, candidates[0].agency, candidates[0].route);
+    if (check.stop?.stopName) stopLabel = check.stop.stopName;
+  }
 
   await setPendingState(phoneNumber, {
     type: 'confirm_mms_route',

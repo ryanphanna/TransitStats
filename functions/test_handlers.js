@@ -1002,6 +1002,33 @@ test('handleMmsTrip: missing stop sets mms_stop_needed with receivedAt', async (
   assert.match(calls.sendSmsReply[0].message, /what stop are you at/i);
 });
 
+test('handleMmsTrip: multi-route prompt names the stop when the photo only gave its code (#464)', async () => {
+  const { handlers, calls, restore } = loadHandlers({
+    gemini: {
+      parseStopSignImage: async () => ({
+        routes: [{ route: '511', agency: 'TTC' }, { route: '307', agency: 'TTC' }],
+        stopCode: '127',
+        stopName: null,
+      }),
+    },
+    dbModule: {
+      lookupStopCheck: async (code) => (code === '127'
+        ? { status: 'found', stop: { stopCode: '127', stopName: 'Bathurst St at Dundas St West' } }
+        : { status: 'notFound', stop: null }),
+    },
+  });
+
+  try {
+    await handlers.handleMmsTrip('+14165550004', { userId: 'u4' }, 'https://api.twilio.com/2010-04-01/Accounts/ACtest/Messages/MMtest/Media/MEtest', 1710000000003);
+  } finally {
+    restore();
+  }
+
+  assert.equal(calls.setPendingState[0].type, 'confirm_mms_route');
+  assert.equal(calls.setPendingState[0].stopInput, '127');
+  assert.match(calls.sendSmsReply[0].message, /^Multiple routes at Bathurst St at Dundas St West:\n\n1\. Route 511/);
+});
+
 test('handleMmsTrip: single-route snap-to-start preserves startTime/source metadata', async () => {
   const { handlers, calls, restore } = loadHandlers({
     gemini: {
