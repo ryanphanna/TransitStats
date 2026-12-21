@@ -113,6 +113,30 @@ test('single-line: direction abbreviation', () => {
   assert.equal(result.direction, 'Eastbound');
 });
 
+test('single-line: trailing compass word is kept as a possible part of the name (#512)', () => {
+  const result = parseSingleLineTripFormat('512 St Clair West', DEFAULT_AGENCY);
+  assert.equal(result.stop, 'St Clair');
+  assert.equal(result.direction, 'Westbound');
+  assert.equal(result.nameWithDirection, 'St Clair West');
+});
+
+test('two-line: route and stop on separate lines keep "St Clair West" whole (#512)', () => {
+  const result = parseMultiLineTripFormat('512\nSt Clair West', DEFAULT_AGENCY);
+  assert.equal(result.route, '512');
+  assert.equal(result.stop, 'St Clair West');
+  assert.equal(result.direction, null);
+});
+
+test('single-line: explicit direction after a name ending in West (#512)', () => {
+  const abbreviated = parseSingleLineTripFormat('512 St Clair West W', DEFAULT_AGENCY);
+  assert.equal(abbreviated.stop, 'St Clair West');
+  assert.equal(abbreviated.direction, 'Westbound');
+  assert.equal(abbreviated.nameWithDirection, null);
+  const spelled = parseSingleLineTripFormat('512 St Clair West Westbound', DEFAULT_AGENCY);
+  assert.equal(spelled.stop, 'St Clair West');
+  assert.equal(spelled.direction, 'Westbound');
+});
+
 test('single-line: no direction returns null', () => {
   // Without direction we can\'t reliably distinguish from other message types
   assert.equal(parseSingleLineTripFormat('510 Spadina/College', DEFAULT_AGENCY), null);

@@ -424,7 +424,7 @@ async function handleTripFlow(phoneNumber, user, body, receivedAt = Date.now(), 
       tripData.route,
       tripData.direction,
       tripData.agency,
-      { agencyExplicit: tripData.agencyExplicit, startTime: receivedAt, vehicle: tripData.vehicle },
+      { agencyExplicit: tripData.agencyExplicit, startTime: receivedAt, vehicle: tripData.vehicle, nameWithDirection: tripData.nameWithDirection },
       trace
     );
     return true;

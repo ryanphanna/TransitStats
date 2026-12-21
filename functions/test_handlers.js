@@ -434,6 +434,53 @@ test('handleTripLog: 506 College Westbound auto-resolves to one surface stop', a
   assert.equal(calls.createTrip[0].startStopName, 'College Station');
 });
 
+test('handleTripLog: "512 St Clair West" keeps the full name when it is a known stop (#512)', async () => {
+  const lookups = [];
+  const { handlers, calls, restore } = loadHandlers({
+    dbModule: {
+      findMatchingStops: async () => [],
+      lookupStop: async (_code, stopName, _agency, _route, direction) => {
+        lookups.push({ stopName, direction });
+        if (stopName === 'St Clair West') {
+          return { id: 'scw', stopCode: null, stopName: 'St Clair West Station', source: 'verified' };
+        }
+        if (stopName === 'St Clair') {
+          return { id: 'sc', stopCode: null, stopName: 'St Clair Station', source: 'verified' };
+        }
+        return null;
+      },
+    },
+  });
+  try {
+    await handlers.handleTripLog('+14165550512', { userId: 'u512' }, 'St Clair', '512', 'Westbound', 'TTC',
+      { nameWithDirection: 'St Clair West' });
+  } finally {
+    restore();
+  }
+  assert.equal(calls.createTrip.length, 1);
+  assert.equal(calls.createTrip[0].startStopName, 'St Clair West Station');
+  assert.equal(calls.createTrip[0].direction ?? null, null);
+});
+
+test('handleTripLog: a trailing direction stays a direction when the full text is no stop (#512)', async () => {
+  const { handlers, calls, restore } = loadHandlers({
+    dbModule: {
+      findMatchingStops: async () => [],
+      lookupStop: async (_code, stopName) => (stopName === 'College'
+        ? { id: 'c', stopCode: null, stopName: 'College Station', source: 'verified' } : null),
+    },
+  });
+  try {
+    await handlers.handleTripLog('+14165550513', { userId: 'u513' }, 'College', '506', 'Westbound', 'TTC',
+      { nameWithDirection: 'College West' });
+  } finally {
+    restore();
+  }
+  assert.equal(calls.createTrip.length, 1);
+  assert.equal(calls.createTrip[0].startStopName, 'College Station');
+  assert.equal(calls.createTrip[0].direction, 'Westbound');
+});
+
 test('handleTripLog: 506 College with no direction leaves the stop unverified', async () => {
   const { handlers, calls, restore } = loadHandlers({
     dbModule: {
