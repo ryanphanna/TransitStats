@@ -2,6 +2,7 @@
 // ("client_error"), which logs them for Google Cloud Error Reporting.
 // Imported first by every page entry so errors while other modules load are caught.
 import { getFunctionUrl } from './function-urls.js';
+import './stale-build.js';
 
 const MAX_REPORTS = 5;
 const AUTH_BREADCRUMB_KEY = 'transitstats_auth_breadcrumb';
