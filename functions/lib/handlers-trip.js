@@ -63,6 +63,7 @@ const {
   getLoggedEndStopConstraint,
   detectLoggedTransfer,
   guessV3EndStops,
+  verifyEndStopChoices,
   predictionTripFields,
 } = require('./trip-predictions');
 const {
@@ -355,6 +356,18 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
     const v3 = guessV3EndStops(engine, history, endStopContext, isAdmin);
     predictions.endStopPrediction = v3.prediction;
     predictions.endStopPredictions = v3.predictions;
+    // The numbered choices (and the habit's usual stop) must be stops this route serves (#515).
+    if (isAdmin) {
+      const verified = await verifyEndStopChoices({
+        predictions: v3.predictions,
+        habitEndStop: habitPrediction?.endStop || null,
+        agency: resolvedAgency,
+        route,
+        constraintSource: predictions.endStopConstraintSource,
+      });
+      predictions.endStopPredictions = verified.predictions;
+      if (habitPrediction) habitPrediction.endStop = verified.habitEndStop;
+    }
     // Route typo check (RYN-42): admin-only for now, like end-stop suggestions. GTFS routes
     // at the stop are read only when the rider's history already points at a likely typo.
     if (isAdmin && isValidRoute(route)) {
@@ -523,6 +536,15 @@ async function handleConfirmStart(phoneNumber, user, state, traceId = null) {
     const v3 = guessV3EndStops(engine, history, confirmEndStopContext, confirmIsAdmin);
     predictions.endStopPrediction = v3.prediction;
     predictions.endStopPredictions = v3.predictions;
+    if (confirmIsAdmin) {
+      const verified = await verifyEndStopChoices({
+        predictions: v3.predictions,
+        agency: newTrip.agency,
+        route: newTrip.route,
+        constraintSource: predictions.endStopConstraintSource,
+      });
+      predictions.endStopPredictions = verified.predictions;
+    }
   } catch (err) {
     console.error('Error generating prediction at confirm start:', err);
   }

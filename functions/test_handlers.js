@@ -165,6 +165,7 @@ function loadHandlers(overrides = {}) {
     },
     normalizeRoute: (r) => (r == null ? r : r.toString().trim()),
     isValidRoute: () => true,
+    stopNameKey: require('./lib/utils').stopNameKey,
     generateVerificationCode: () => '123456',
     determineReliability: () => 'approximate',
     normalizeAgency: (a) => a,
@@ -593,11 +594,13 @@ test('handleTripLog: Line 1 College auto-resolves to subway station', async () =
   assert.equal(calls.createTrip[0].startStopName, 'College');
 });
 
+const ROUTE_510_STOPS = ['Spadina Station', 'Bathurst', 'Dufferin', 'Strachan'].map(stopName => ({ stopName, aliases: [] }));
+
 test('handleTripLog: a firing habit changes only the reply; V3/V4/V5 end-stop guesses still run and are stored (ML_ENDSTOP_LIVE on)', async () => {
   let matchArgs = null;
   const v3End = { stop: 'Bathurst', confidence: 55 };
   const { handlers, calls, restore } = loadHandlers({
-    dbModule: { isEmailAdmin: async () => true },
+    dbModule: { isEmailAdmin: async () => true, getRouteStops: async () => ROUTE_510_STOPS },
     habit: {
       HabitEngine: {
         VERSION: '2.0.0',
@@ -658,9 +661,81 @@ test('handleTripLog: a firing habit changes only the reply; V3/V4/V5 end-stop gu
   assert.doesNotMatch(reply, /Usual trip|Dufferin/);
 });
 
+// 127 Southbound from Old Weston Rd at St Clair Ave West (#515): the rider's history also holds a
+// 510 stop. The 127 has no topology line, so only the route's own stops may be offered.
+async function startOn127({ routeStops, top, habitEndStop = null }) {
+  const { handlers, calls, restore } = loadHandlers({
+    dbModule: { isEmailAdmin: async () => true, getRouteStops: routeStops },
+    habit: {
+      HabitEngine: {
+        VERSION: '2.0.0',
+        load: async () => [{ schema: 2 }],
+        match: (habits, stop) => (habitEndStop
+          ? { stop, route: '127', direction: 'Southbound', endStop: habitEndStop, confidence: 0.8, count: 4 } : null),
+        rebuild: async () => [],
+      },
+    },
+    eligibility: {
+      getEligibility: () => ({ endStopEligible: true, cleanTripCount: 50 }),
+      artifactSupportsAgency: () => true,
+    },
+    predict: {
+      PredictionEngine: {
+        stopsLibrary: [], networkGraph: null,
+        guessEndStop: () => top[0] || null,
+        guessTopEndStops: () => top,
+        getEndStopConstraint: () => ({ source: 'none', legalStops: null }),
+        _stopMatch: () => false,
+      },
+    },
+  });
+  try {
+    await handlers.handleTripLog('+14165550127', { userId: 'u127' }, '4508', '127', 'Southbound', 'TTC');
+  } finally {
+    restore();
+  }
+  return { reply: calls.sendSmsReply[0]?.message || '', trip: calls.createTrip[0] };
+}
+
+const ROUTE_127_STOPS = ['Spadina Station', 'Old Weston Rd at St Clair Ave West'].map(stopName => ({ stopName, aliases: [] }));
+
+test('handleTripLog: a 127 start never offers a 510 stop as a numbered choice (#515)', async () => {
+  const { reply, trip } = await startOn127({
+    routeStops: async () => ROUTE_127_STOPS,
+    top: [{ stop: 'Spadina Ave at Nassau St', confidence: 80 }, { stop: 'Spadina Station', confidence: 60 }],
+  });
+  assert.doesNotMatch(reply, /Nassau/);
+  assert.match(reply, /Heading to Spadina Station\? END 1 to end\./);
+  assert.deepEqual(trip.endStopPredictions.map(p => p.stop), ['Spadina Station']);
+});
+
+test('handleTripLog: choices are dropped when the route\'s stops cannot be read (#515)', async () => {
+  for (const routeStops of [async () => [], async () => { throw new Error('read failed'); }]) {
+    const { reply, trip } = await startOn127({
+      routeStops,
+      top: [{ stop: 'Spadina Station', confidence: 80 }],
+      habitEndStop: 'Spadina Station',
+    });
+    assert.doesNotMatch(reply, /Spadina Station|Where to|Heading to/);
+    assert.match(reply, /END \[stop\] to finish/);
+    assert.equal(trip.endStopPredictions, null);
+    assert.equal(trip.habitPrediction.endStop, null);
+  }
+});
+
+test('handleTripLog: a habit end stop the route does not serve is not offered (#515)', async () => {
+  const { reply } = await startOn127({
+    routeStops: async () => ROUTE_127_STOPS,
+    top: [{ stop: 'Spadina Station', confidence: 80 }],
+    habitEndStop: 'Spadina Ave at Nassau St',
+  });
+  assert.doesNotMatch(reply, /Nassau/);
+  assert.match(reply, /Heading to Spadina Station\? END 1 to end\./);
+});
+
 async function habitStartReply(top) {
   const { handlers, calls, restore } = loadHandlers({
-    dbModule: { isEmailAdmin: async () => true },
+    dbModule: { isEmailAdmin: async () => true, getRouteStops: async () => ROUTE_510_STOPS },
     habit: {
       HabitEngine: {
         VERSION: '2.0.0',
