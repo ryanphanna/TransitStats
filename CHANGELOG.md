@@ -17,6 +17,10 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 ### Texting
 
 - **A stop-sign photo with more than one route names the stop** in the "Multiple routes" question, instead of just its number.
+- **"512 St Clair West" starts at St Clair West Station** instead of St Clair Station: a trailing West/East/North/South that is part of a real stop's name stays in the name.
+- **"St.Clair West Station" now reads "St. Clair West Station"** in replies, with the space after the period.
+- **Numbered "Where to?" choices only list stops on your route.** A 127 start no longer offers a 510 stop; if the route's stops can't be checked, no numbered choice is offered.
+- **"Where to?" choices drop the street-side wording**, so you see "Spadina Ave at Nassau St" instead of "... South Side" (kept only when two choices would otherwise look the same).
 
 ## [1.52.0] — 2026-12-18
 

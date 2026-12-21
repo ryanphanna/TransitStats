@@ -63,6 +63,7 @@ const {
   getLoggedEndStopConstraint,
   detectLoggedTransfer,
   guessV3EndStops,
+  verifyEndStopChoices,
   predictionTripFields,
 } = require('./trip-predictions');
 const {
@@ -182,12 +183,12 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
     await sendSmsReply(phoneNumber, text.LOCKED_TRIP_TEXT);
     return;
   }
-  const parsedStop = parseStopInput(stopInput);
+  let parsedStop = parseStopInput(stopInput);
   if (!parsedStop.stopCode && !parsedStop.stopName) {
     await sendSmsReply(phoneNumber, text.BOARDING_STOP_UNKNOWN);
     return;
   }
-  const stopDisplay = getStopDisplay(parsedStop.stopCode, parsedStop.stopName);
+  let stopDisplay = getStopDisplay(parsedStop.stopCode, parsedStop.stopName);
 
   const { resolvedAgency, handled } = await resolveTripAgency(
     phoneNumber,
@@ -204,6 +205,18 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
   if (!resolvedAgency) {
     await sendSmsReply(phoneNumber, text.AGENCY_UNKNOWN);
     return;
+  }
+
+  // "512 St Clair West": a trailing compass word may be part of the stop's name. When the full
+  // text is a known stop, it is the stop and no direction was given (#512).
+  if (options.nameWithDirection && !parsedStop.stopCode) {
+    const full = await lookupStopCheck(null, options.nameWithDirection, resolvedAgency, route, null);
+    if (full.status === 'found') {
+      stopInput = options.nameWithDirection;
+      parsedStop = parseStopInput(stopInput);
+      stopDisplay = getStopDisplay(parsedStop.stopCode, parsedStop.stopName);
+      direction = null;
+    }
   }
 
   // Ambiguous stop check: if the user gave a name (not a code), see if it matches
@@ -343,6 +356,18 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
     const v3 = guessV3EndStops(engine, history, endStopContext, isAdmin);
     predictions.endStopPrediction = v3.prediction;
     predictions.endStopPredictions = v3.predictions;
+    // The numbered choices (and the habit's usual stop) must be stops this route serves (#515).
+    if (isAdmin) {
+      const verified = await verifyEndStopChoices({
+        predictions: v3.predictions,
+        habitEndStop: habitPrediction?.endStop || null,
+        agency: resolvedAgency,
+        route,
+        constraintSource: predictions.endStopConstraintSource,
+      });
+      predictions.endStopPredictions = verified.predictions;
+      if (habitPrediction) habitPrediction.endStop = verified.habitEndStop;
+    }
     // Route typo check (RYN-42): admin-only for now, like end-stop suggestions. GTFS routes
     // at the stop are read only when the rider's history already points at a likely typo.
     if (isAdmin && isValidRoute(route)) {
@@ -511,6 +536,15 @@ async function handleConfirmStart(phoneNumber, user, state, traceId = null) {
     const v3 = guessV3EndStops(engine, history, confirmEndStopContext, confirmIsAdmin);
     predictions.endStopPrediction = v3.prediction;
     predictions.endStopPredictions = v3.predictions;
+    if (confirmIsAdmin) {
+      const verified = await verifyEndStopChoices({
+        predictions: v3.predictions,
+        agency: newTrip.agency,
+        route: newTrip.route,
+        constraintSource: predictions.endStopConstraintSource,
+      });
+      predictions.endStopPredictions = verified.predictions;
+    }
   } catch (err) {
     console.error('Error generating prediction at confirm start:', err);
   }

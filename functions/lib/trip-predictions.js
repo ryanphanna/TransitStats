@@ -3,7 +3,8 @@
  * and fillPredictions (handlers-intelligence.js): V3 end-stop guesses, V4/V5 readiness and
  * guesses, the end-stop constraint, provisional transfers, and the trip fields they fill.
  */
-const { db, getRecentCompletedTrips } = require('./db');
+const { db, getRecentCompletedTrips, getRouteStops } = require('./db');
+const { stopNameKey } = require('./utils');
 const { getConfiguredPrimaryAgency } = require('./primary-agency');
 const { PredictionEngine } = require('./predict.js');
 const { TransferEngine } = require('./transfer.js');
@@ -133,6 +134,38 @@ function guessV3EndStops(engine, history, endStopContext, isAdmin) {
   return { prediction, predictions };
 }
 
+/**
+ * Numbered end-stop choices are only offered for stops the ride's route serves (#515). Past trips
+ * vote for their own end stops, and a route with no topology line (the 127) has nothing else
+ * checking that a voted stop is on the ride's route at all. The route's stops come from
+ * getRouteStops (stops library, stopRoutes, topology). Where topology already limited the guesses
+ * to the line, they pass as they are. If the route's stops can't be read, no choice is offered.
+ * Order is kept; `habitEndStop` (the usual end stop) is checked the same way.
+ * @returns {Promise<{ predictions: Array|null, habitEndStop: string|null }>}
+ */
+async function verifyEndStopChoices({ predictions, habitEndStop = null, agency, route, constraintSource }) {
+  if (constraintSource === 'topology' || constraintSource === 'topology+network') {
+    return { predictions, habitEndStop };
+  }
+  if (!(predictions || []).length && !habitEndStop) return { predictions, habitEndStop };
+  let served = null;
+  try {
+    const stops = await getRouteStops(agency, route);
+    if (Array.isArray(stops) && stops.length > 0) {
+      served = new Set(stops.flatMap(s => [s.stopName, s.name, ...(s.aliases || [])])
+        .filter(Boolean).map(stopNameKey));
+    }
+  } catch (err) {
+    console.error('Route stops check failed', err.message);
+  }
+  const onRoute = stop => !!served && !!stop && served.has(stopNameKey(stop));
+  const kept = (predictions || []).filter(p => onRoute(p?.stop));
+  return {
+    predictions: predictions ? (kept.length > 0 ? kept : null) : predictions,
+    habitEndStop: onRoute(habitEndStop) ? habitEndStop : null,
+  };
+}
+
 /** The prediction fields every new trip stores. */
 function predictionTripFields(p) {
   return {
@@ -155,5 +188,6 @@ module.exports = {
   getLoggedEndStopConstraint,
   detectLoggedTransfer,
   guessV3EndStops,
+  verifyEndStopChoices,
   predictionTripFields,
 };

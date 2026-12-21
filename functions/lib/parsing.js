@@ -427,7 +427,13 @@ function parseSingleLineTripFormat(body, defaultAgency) {
 
   if (!isHeuristicLogValid(stop, route)) return null;
 
-  return { route, stop, direction, agency: defaultAgency, agencyExplicit: false, vehicle };
+  // A spelled-out compass word can also end a real stop name ("St Clair West"). Hand the full text
+  // along so the trip handler can prefer the full name when it matches a known stop.
+  const nameWithDirection = /^(NORTH|SOUTH|EAST|WEST)$/.test(lastWord)
+    ? extractVehicleFromStop(toTitleCase(words.slice(1).join(' '))).cleanStop
+    : null;
+
+  return { route, stop, direction, agency: defaultAgency, agencyExplicit: false, vehicle, nameWithDirection };
 }
 
 module.exports = {

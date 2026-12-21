@@ -16,7 +16,9 @@ const { stationBaseName } = require('./utils');
  * trip keeps the exact platform. Every reply that shows a stop name goes through this (#449).
  */
 function shown(name) {
-  return typeof name === 'string' ? stationBaseName(name) : name;
+  if (typeof name !== 'string') return name;
+  // The stop library spells one station "St.Clair West Station"; read it as "St. Clair" (#514).
+  return stationBaseName(name).replace(/([A-Za-z]{2,})\.(?=[A-Z][a-z])/g, '$1. ');
 }
 
 // --- Help and status ---
@@ -208,8 +210,29 @@ FORGOT to save as incomplete. DISCARD to cancel new trip.`;
 }
 
 /** End-of-reply prompt after a trip start, listing up to three likely end stops. */
+// "Spadina Ave at Nassau St South Side": the side of the street is noise in a destination choice.
+const SIDE_QUALIFIER = /\s+(?:North|South|East|West|Far|Near)\s+Side$/i;
+
+/**
+ * Destination choices without the trailing street-side qualifier (#516). Display only, and kept in
+ * this layer rather than stationBaseName, which stop matching shares. A qualifier stays when
+ * dropping it would make two choices read the same.
+ */
+function withoutSideQualifiers(labels) {
+  const stripped = labels.map(label => (typeof label === 'string' ? label.replace(SIDE_QUALIFIER, '').trim() : label));
+  const count = new Map();
+  for (const label of stripped) {
+    const key = typeof label === 'string' ? label.toLowerCase() : label;
+    count.set(key, (count.get(key) || 0) + 1);
+  }
+  return labels.map((label, i) => {
+    const key = typeof stripped[i] === 'string' ? stripped[i].toLowerCase() : stripped[i];
+    return stripped[i] && count.get(key) === 1 ? stripped[i] : label;
+  });
+}
+
 function endStopPrompt(stops) {
-  stops = (stops || []).map(shown);
+  stops = withoutSideQualifiers((stops || []).map(shown));
   if (stops.length === 0) {
     return '\n\nEND [stop] to finish. FORGOT if forgot to end.';
   }
