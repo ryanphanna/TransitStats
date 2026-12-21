@@ -201,3 +201,12 @@ test('a choice list keeps full names when stripping would make two lines identic
   ]);
   assert.match(reply, /1\. College Station - Northbound Platform\n2\. College Station - Southbound Platform/);
 });
+
+test('a stop spelled "St.Clair West Station" in the library reads "St. Clair West Station" in texts (#514)', () => {
+  const reply = smsText.endStopPrompt(['St.Clair West Station']);
+  assert.match(reply, /Heading to St\. Clair West Station\? END 1 to end\./);
+  assert.match(smsText.tripStarted('512 Westbound', 'St.Clair West Station', ''), /from St\. Clair West Station\./);
+  // Already-spaced names, initials and ordinary names are untouched.
+  assert.match(smsText.endStopPrompt(['St. George Station']), /Heading to St\. George Station\?/);
+  assert.match(smsText.endStopPrompt(['U.S. Customs Rd']), /Heading to U\.S\. Customs Rd\?/);
+});

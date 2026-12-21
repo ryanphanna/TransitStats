@@ -16,7 +16,9 @@ const { stationBaseName } = require('./utils');
  * trip keeps the exact platform. Every reply that shows a stop name goes through this (#449).
  */
 function shown(name) {
-  return typeof name === 'string' ? stationBaseName(name) : name;
+  if (typeof name !== 'string') return name;
+  // The stop library spells one station "St.Clair West Station"; read it as "St. Clair" (#514).
+  return stationBaseName(name).replace(/([A-Za-z]{2,})\.(?=[A-Z][a-z])/g, '$1. ');
 }
 
 // --- Help and status ---

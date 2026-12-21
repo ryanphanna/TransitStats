@@ -18,6 +18,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 - **A stop-sign photo with more than one route names the stop** in the "Multiple routes" question, instead of just its number.
 - **"512 St Clair West" starts at St Clair West Station** instead of St Clair Station: a trailing West/East/North/South that is part of a real stop's name stays in the name.
+- **"St.Clair West Station" now reads "St. Clair West Station"** in replies, with the space after the period.
 
 ## [1.52.0] — 2026-12-18
 
