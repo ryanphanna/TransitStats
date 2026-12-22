@@ -290,10 +290,13 @@ function habitRatio(name, h) {
 export function pickHabit(facts) {
     if (facts.total < MIN_RIDES_FOR_HABIT) return { habit: 'regular', place: facts.routes[0] || null };
     let best = null;
-    for (const name of HABIT_ORDER) {
+    // Loyal is only a fallback: riding one route a lot says less than any other habit, so it wins
+    // only when no other habit clears its bar.
+    for (const name of HABIT_ORDER.filter(n => n !== 'loyal')) {
         const ratio = habitRatio(name, facts.habits[name]);
         if (ratio >= 1 && (!best || ratio > best.ratio)) best = { habit: name, ratio };
     }
+    if (!best && habitRatio('loyal', facts.habits.loyal) >= 1) best = { habit: 'loyal', ratio: 1 };
     const habit = best ? best.habit : 'regular';
     const place = habit === 'exploring' ? null : (best ? facts.habits[habit].place : facts.routes[0]) || facts.routes[0] || null;
     return { habit, place: place ? { key: place.key, agency: place.agency } : null };

@@ -125,10 +125,15 @@ describe('nickname', () => {
         const lone = Array.from({ length: 12 }, (_, i) => ride({ route: `${300 + i}`, journeyId: `solo${i}` }));
         expect(pick([...linked, ...lone])).toMatchObject({ habit: 'transferring', place: { key: '60' } });
     });
-    it('the biggest ratio wins, the earlier habit on a tie', () => {
-        // 100% on one route (ratio 2) beats 40% after dark (ratio 1.33).
+    it('loyal only wins when no other habit clears its bar', () => {
+        // 100% on one route (ratio 2) still loses to 40% after dark (ratio 1.33).
         const trips = [...Array.from({ length: 12 }, () => ride({ route: '29' })), ...Array.from({ length: 8 }, () => summer(7, 23, 0, { route: '29' }))];
-        expect(pick(trips).habit).toBe('loyal');
+        expect(pick(trips)).toMatchObject({ habit: 'night', place: { key: '29' } });
+    });
+    it('the biggest ratio wins among the other habits', () => {
+        // 60 routes (ratio 1.2) and 40% after dark (ratio 1.33): night wins.
+        const trips = [...plain(60), ...Array.from({ length: 40 }, (_, i) => summer(7, 23, 0, { route: `${100 + i}` }))];
+        expect(pick(trips).habit).toBe('night');
     });
     it('no habit clears its bar: a Regular on the top route', () => {
         expect(pick(plain(20))).toMatchObject({ habit: 'regular', place: { key: '100' } });
