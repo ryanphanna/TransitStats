@@ -310,6 +310,14 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .endPics[hidden] { display:none; }
 .pass-page .endActions { display:flex; flex-wrap:wrap; justify-content:center; gap:calc(var(--u) * 3); }
 .pass-page .endActions .storyBtn { cursor:pointer; border:0; }
+/* The rider's own end screen is a screen like the others: solid, under the bars and the year, which stay.
+   The picture in front is centred with its share icon under it; the replay icon sits on the year's line. */
+.pass-page .passEnd.full { z-index:9; justify-content:flex-start; gap:calc(var(--u) * 5); padding-top:calc(var(--u) * 18); background:var(--bg); transition:opacity .45s ease; }
+.pass-page .passEnd.full .endPics { flex:none; gap:calc(var(--u) * 5); padding:0 calc(var(--u) * 18); scroll-padding:0; }
+.pass-page .passEnd.full .endPic { flex-basis:calc(var(--u) * 64); scroll-snap-align:center; }
+.pass-page .passEnd.full .endPicShare { position:static; margin:calc(var(--u) * 4) auto 0; }
+.pass-page .passEnd.full .endAgain { top:calc(var(--u) * 4.2); }
+.pass-page .passEnd.full .stopShare { margin-top:calc(var(--u) * -2); }
 @media (prefers-reduced-motion: reduce) { .pass-page .passEnd { transition:none; } }
 /* A shared story's last screen: the date top right, and Get yours / See Ryan's profile along the bottom. */
 .pass-page .topDate { position:absolute; z-index:8; top:calc(var(--u) * 7); right:calc(var(--u) * 6); margin:0; font-weight:700; font-size:calc(var(--u) * 4); opacity:0; transition:opacity .5s ease; }
