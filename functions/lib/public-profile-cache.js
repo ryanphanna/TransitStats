@@ -25,7 +25,7 @@
  */
 
 const COLLECTION = 'publicProfileCache';
-const CACHE_VERSION = 3; // 3: stop labels and guessed exits for the rider's own map
+const CACHE_VERSION = 4; // 4: trips with no saved timezone are counted in their agency's
 // The stop library can gain names or coordinates without any trip changing;
 // a week bounds how long a map point can lag behind that.
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;

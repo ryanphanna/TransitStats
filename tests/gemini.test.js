@@ -109,4 +109,12 @@ describe('Gemini aggregateTripStats', () => {
     expect(toronto.dayOfWeek.Thursday).toBe(1);
     expect(tokyo.dayOfWeek.Friday).toBe(1);
   });
+
+  test("buckets a trip with no timezone in its agency's zone before the requested one", () => {
+    // Sunday 10 pm in Los Angeles, Monday 1 am in Toronto.
+    const trip = { route: 'A', agency: 'BART', startTime: new Date('2026-03-02T06:00:00Z'), duration: 15 };
+
+    expect(aggregateTripStats([trip], 'America/Toronto').dayOfWeek.Sunday).toBe(1);
+    expect(aggregateTripStats([{ ...trip, timezone: 'America/Toronto' }], 'America/Toronto').dayOfWeek.Monday).toBe(1);
+  });
 });

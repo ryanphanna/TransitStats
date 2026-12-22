@@ -6,6 +6,7 @@ const { GoogleGenerativeAI } = require('@google/generative-ai');
 const { defineSecret } = require('firebase-functions/params');
 const logger = require('./logger');
 const { stopLabeler } = require('./trip-stats');
+const { timezoneForAgency } = require('./agency-timezones');
 
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
 // Google reroutes retired model names to another model without an error; logPhotoUsage warns when that happens.
@@ -102,8 +103,8 @@ function aggregateTripStats(trips, defaultTimezone = 'America/Toronto', resolveS
     const endStop = stopLabel(trip, 'exit')?.label || 'Unknown';
     const pairKey = `${startStop} → ${endStop}`;
 
-    // Respect per-trip timezone, fallback to provided default
-    const tripTimezone = trip.timezone || defaultTimezone;
+    // Respect per-trip timezone, then the agency's, then the provided default
+    const tripTimezone = trip.timezone || timezoneForAgency(trip.agency) || defaultTimezone;
 
     if (!routeMap[route]) routeMap[route] = { count: 0, durations: [] };
     routeMap[route].count++;

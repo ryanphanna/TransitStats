@@ -4,7 +4,7 @@
 
 // Maps any recognized alias (lowercase) to the canonical stored agency name; the list itself is
 // shared with the web app (js/shared/agency-aliases.js). Unknown names are stored as-is.
-const { AGENCY_ALIASES, canonicalAgency } = require('./agency-aliases');
+const { AGENCY_ALIASES } = require('./agency-aliases');
 exports.AGENCY_CANONICAL = AGENCY_ALIASES;
 
 exports.KNOWN_AGENCIES = [
@@ -69,64 +69,10 @@ exports.VALID_INTENTS = [
 
 exports.VALID_SENTIMENTS = ['POSITIVE', 'NEGATIVE', 'NEUTRAL'];
 
-// Maps canonical agency name (as stored on trips, see agency-aliases.js) to its IANA timezone.
-// The one table for every timezone decision: trip creation (db/trips.js), the agency timezone
-// lookup (claude.js), the recompute after an agency correction (finalization.js), and local-time
-// habit/ML features (habit.js, ml_utils.js).
-exports.AGENCY_TIMEZONE = {
-  // Ontario
-  'TTC': 'America/Toronto',
-  'GO Transit': 'America/Toronto',
-  'MiWay': 'America/Toronto',
-  'YRT': 'America/Toronto',
-  'Brampton Transit': 'America/Toronto',
-  'Durham Transit': 'America/Toronto',
-  'HSR': 'America/Toronto',
-  'GRT': 'America/Toronto',
-  'OC Transpo': 'America/Toronto',
-  'Oakville Transit': 'America/Toronto',
-  'GTAA Terminal Link': 'America/Toronto',
-  'Niagara Region Transit': 'America/Toronto',
-  // Quebec
-  'STM': 'America/Toronto',
-  // BC
-  'TransLink': 'America/Vancouver',
-  // New York State and Pennsylvania
-  'NYC MTA': 'America/New_York',
-  'NFTA Metro': 'America/New_York',
-  'PRT': 'America/New_York',
-  // LA
-  'LA Metro': 'America/Los_Angeles',
-  'LADOT': 'America/Los_Angeles',
-  'Big Blue Bus': 'America/Los_Angeles',
-  'Culver CityBus': 'America/Los_Angeles',
-  // SF Bay Area and North Bay
-  'BART': 'America/Los_Angeles',
-  'Muni': 'America/Los_Angeles',
-  'Caltrain': 'America/Los_Angeles',
-  'VTA': 'America/Los_Angeles',
-  'AC Transit': 'America/Los_Angeles',
-  'SamTrans': 'America/Los_Angeles',
-  'Golden Gate Transit': 'America/Los_Angeles',
-  'SMART': 'America/Los_Angeles',
-  'Santa Rosa CityBus': 'America/Los_Angeles',
-  'Flagship Cruises & Events': 'America/Los_Angeles',
-  // San Diego
-  'MTS': 'America/Los_Angeles',
-  // National
-  'Amtrak': 'America/New_York',
-};
-
-/**
- * IANA timezone for an agency name (aliases resolve to the canonical name first), or null when
- * the agency isn't in AGENCY_TIMEZONE. Callers keep their own fallback for null.
- * @param {string} agency
- * @returns {string|null}
- */
-exports.timezoneForAgency = (agency) => {
-  if (!agency) return null;
-  return exports.AGENCY_TIMEZONE[canonicalAgency(agency)] || null;
-};
+// The agency time zone table is shared with the web app (js/shared/agency-timezones.js).
+const { AGENCY_TIMEZONE, timezoneForAgency } = require('./agency-timezones');
+exports.AGENCY_TIMEZONE = AGENCY_TIMEZONE;
+exports.timezoneForAgency = timezoneForAgency;
 
 // Maps canonical agency name to the city/region shown in disambiguation prompts.
 // When two agencies map to the same city, the agency name is shown instead.

@@ -6,6 +6,8 @@
 // The zip is written here (stored, not compressed) so no library is needed and
 // the browser saves a single file instead of asking to allow two downloads.
 
+import { timezoneForAgency } from './agency-timezones.js';
+
 // Admin flags on the profile are not the rider's data.
 const PROFILE_EXCLUDED_FIELDS = new Set(['isAdmin', 'pilot']);
 
@@ -44,8 +46,8 @@ function toDate(value) {
     return Number.isNaN(date.getTime()) ? null : date;
 }
 
-// Dates and times are shown where the trip happened (its stored timezone),
-// falling back to this browser's timezone.
+// Dates and times are shown where the trip happened (its stored timezone, else
+// its agency's), falling back to this browser's timezone.
 function formatParts(date, timeZone) {
     if (!date) return { date: '', time: '' };
     const options = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
@@ -76,8 +78,8 @@ function csvCell(value) {
 export function tripsToCsv(trips) {
     const sorted = [...trips].sort((a, b) => (toDate(a.startTime)?.getTime() || 0) - (toDate(b.startTime)?.getTime() || 0));
     const rows = sorted.map(trip => {
-        const start = formatParts(toDate(trip.startTime), trip.timezone);
-        const end = formatParts(toDate(trip.endTime), trip.timezone);
+        const start = formatParts(toDate(trip.startTime), trip.timezone || timezoneForAgency(trip.agency));
+        const end = formatParts(toDate(trip.endTime), trip.timezone || timezoneForAgency(trip.agency));
         return [
             start.date,
             start.time,

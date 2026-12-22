@@ -9,6 +9,8 @@ import {
     isHistoryTrip,
     storedTripTimeZone,
     tripDayKey,
+    tripLocalDay,
+    tripLocalHour,
 } from '../js/shared/trip-stats.js';
 import { generated } from '../scripts/sync-shared.mjs';
 
@@ -92,6 +94,32 @@ describe('trip-stats helpers', () => {
         expect(tripDayKey(nine, 'Not/AZone')).toBe('2026-10-20');
         expect(tripDayKey(nine, 'America/Vancouver')).toBe('2026-10-20');
         expect(tripDayKey(nine, 'Europe/Paris')).toBe('2026-10-21');
+    });
+
+    // 10 pm on 1 March in Los Angeles, 1 am on 2 March in Toronto.
+    const lateEvening = new Date('2026-03-02T06:00:00Z');
+
+    it('counts a trip with no saved timezone in its agency\'s zone', () => {
+        for (const stats of [{ storedTripTimeZone, tripLocalDay, tripLocalHour }, serverStats]) {
+            for (const agency of ['BART', 'sfmuni']) {
+                const trip = { agency, startTime: lateEvening };
+                expect(stats.storedTripTimeZone(trip)).toBe('America/Los_Angeles');
+                expect(stats.tripLocalDay(trip).dayKey).toBe('2026-03-01');
+                expect(stats.tripLocalHour(trip)).toBe(22);
+            }
+        }
+    });
+
+    it('uses Toronto for an unknown agency', () => {
+        const trip = { agency: 'Mystery Transit', startTime: lateEvening };
+        expect(tripLocalDay(trip).dayKey).toBe('2026-03-02');
+        expect(tripLocalHour(trip)).toBe(1);
+    });
+
+    it('lets a saved timezone win over the agency', () => {
+        const trip = { agency: 'BART', timezone: 'America/Toronto', startTime: lateEvening };
+        expect(tripLocalDay(trip).dayKey).toBe('2026-03-02');
+        expect(tripLocalHour(trip)).toBe(1);
     });
 
     it('keeps a trip active for 6 hours unless it ended or was discarded', () => {

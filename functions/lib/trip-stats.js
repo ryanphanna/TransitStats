@@ -10,12 +10,13 @@
 // plain `export const` / `export function`, importing only from other shared
 // modules.
 const { agencyKey, canonicalAgency, stopBelongsToAgency } = require('./agency-aliases');
+const { timezoneForAgency } = require('./agency-timezones');
 const { summaryTrips } = require('./ride-merge');
 
 // A trip with no end time stays "active" (off the history) for this long.
 const ACTIVE_TRIP_WINDOW_MS = 6 * 60 * 60 * 1000;
 
-// Riders without a stored trip timezone are assumed to be in the Toronto area.
+// Trips with no stored timezone and no known agency are assumed to be in the Toronto area.
 const DEFAULT_TRIP_TIME_ZONE = 'America/Toronto';
 
 const AGENCY_COUNTRIES = new Map([
@@ -93,9 +94,12 @@ function finishedTrips(trips) {
     return (trips || []).filter(trip => trip.duration > 0);
 }
 
-/** The public profile reads each trip's stored timezone, never the server clock. */
+/**
+ * The zone a trip is counted in: the one saved on it, else its agency's, else
+ * Toronto. Never the server clock.
+ */
 function storedTripTimeZone(trip) {
-    return trip?.timezone || DEFAULT_TRIP_TIME_ZONE;
+    return trip?.timezone || timezoneForAgency(tripAgency(trip)) || DEFAULT_TRIP_TIME_ZONE;
 }
 
 const DAY_FORMATTERS = new Map();
@@ -140,8 +144,8 @@ function weekStartKey(dayKey) {
 }
 
 /**
- * Every trip is placed on the calendar day it happened in its own stored time
- * zone (Toronto when it has none, which covers imported PRESTO rides), the
+ * Every trip is placed on the calendar day it happened in its own time zone
+ * (storedTripTimeZone, which covers imported PRESTO rides), the
  * same on the dashboard, public profile and in ASK (CIV-1394). `timeZoneFor`
  * overrides that per trip (tests). `timeZone` is only the zone "today" is
  * read in; with none, "today" is the runtime's local day.

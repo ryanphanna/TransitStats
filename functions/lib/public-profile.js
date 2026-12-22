@@ -205,8 +205,8 @@ function publicProfileRides(tripDocs, prestoRecords, { now = Date.now(), countUn
   const historyTrips = range ? allHistory.filter(trip => inRange(tripStartDate(trip)?.getTime())) : allHistory;
   const prestoTrips = range ? allPresto.filter(trip => inRange(importedRideTime(trip))) : allPresto;
   const statTrips = [...historyTrips, ...projectPrestoTripsForStats(prestoTrips)];
-  // Days are counted in each trip's stored timezone (Toronto when it has
-  // none), never the server clock.
+  // Days are counted in each trip's time zone (storedTripTimeZone), never
+  // the server clock.
   const stats = computeSummaryStats(statTrips, {
     now: new Date(now),
     timeZoneFor: storedTripTimeZone,

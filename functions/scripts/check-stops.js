@@ -8,8 +8,9 @@
  * GOOGLE_APPLICATION_CREDENTIALS pointing at a service account for transitstats-21ba4.
  */
 const audit = require('../lib/stop-audit');
+const { storedTripTimeZone } = require('../lib/trip-stats');
 
-const when = trip => new Date(trip.at).toLocaleString('sv-SE', { timeZone: trip.timezone || 'America/Toronto' }).slice(0, 16);
+const when = trip => new Date(trip.at).toLocaleString('sv-SE', { timeZone: storedTripTimeZone(trip) }).slice(0, 16);
 const ride = trip => `${when(trip)} ${trip.agency} ${trip.route || '?'} "${trip.startStopName || trip.startStopCode}" (${trip.id})`;
 
 function section(title, rows, format) {

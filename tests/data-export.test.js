@@ -55,6 +55,11 @@ describe('Download my data', () => {
         expect(lines[2]).toBe('2026-03-02,09:00,09:25,504,,TTC,"King, Spadina",1234,"\'=HYPERLINK(""x"")",,25,"said ""hi""",t2');
     });
 
+    it('writes a trip with no timezone in its agency\'s zone', () => {
+        const csv = tripsToCsv([{ id: 't3', agency: 'BART', startTime: ts('2026-03-02T06:00:00Z'), endTime: null }]);
+        expect(csv.split('\r\n')[1]).toBe('2026-03-01,22:00,,,,BART,,,,,,,t3');
+    });
+
     it('reads only the signed-in rider\'s own docs', async () => {
         const queries = [];
         const db = {
