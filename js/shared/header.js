@@ -6,11 +6,11 @@ import { refreshIcons } from './icons.js';
  * Shared Header Component
  * Injects navigation into the page.
  */
-export function initHeader({ currentPage = '', profileHref = '', shareAction = false, showRecap = false, showDashboard = false } = {}) {
-    _render(currentPage, profileHref, shareAction, showRecap, showDashboard);
+export function initHeader({ currentPage = '', profileHref = '', shareAction = false, showPass = false, showDashboard = false } = {}) {
+    _render(currentPage, profileHref, shareAction, showPass, showDashboard);
 }
 
-function _render(currentPage, profileHref, shareAction, showRecap, showDashboard) {
+function _render(currentPage, profileHref, shareAction, showPass, showDashboard) {
     const root = document.getElementById('app-root');
     if (!root) return;
 
@@ -33,9 +33,9 @@ function _render(currentPage, profileHref, shareAction, showRecap, showDashboard
                         <button id="btn-header-share" class="header-action-link" title="Share your map" type="button">
                             <span>Share</span>
                         </button>` : ''}
-                    ${showRecap ? `
-                        <a href="/recap" class="header-action-link ${currentPage === 'recap' ? 'active' : ''}" title="Recap">
-                            <span>Recap</span>
+                    ${showPass ? `
+                        <a href="/pass" class="header-action-link ${currentPage === 'pass' ? 'active' : ''}" title="Annual Pass">
+                            <span>Pass</span>
                         </a>` : ''}
                     ${profileHref ? `
                         <a href="${profileHref}" class="header-action-link ${currentPage === 'profile' ? 'active' : ''}" title="Profile">

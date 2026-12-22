@@ -54,37 +54,37 @@ describe('Recap page', () => {
     });
 });
 
-describe('header Recap link', () => {
+describe('header Pass link', () => {
     beforeEach(() => { document.body.innerHTML = '<div id="app-root"></div>'; });
 
-    it('shows a Recap nav link, styled like the other nav items, when signed in', () => {
-        initHeader({ currentPage: 'dashboard', showRecap: true });
-        const link = document.querySelector('.header-actions a[href="/recap"]');
+    it('shows a Pass nav link, styled like the other nav items, when signed in', () => {
+        initHeader({ currentPage: 'dashboard', showPass: true });
+        const link = document.querySelector('.header-actions a[href="/pass"]');
         expect(link).not.toBeNull();
         expect(link.classList.contains('header-action-link')).toBe(true);
-        expect(link.textContent.trim()).toBe('Recap');
+        expect(link.textContent.trim()).toBe('Pass');
         expect(link.classList.contains('active')).toBe(false);
     });
 
-    it('marks Recap active on the recap page', () => {
-        initHeader({ currentPage: 'recap', showRecap: true });
-        expect(document.querySelector('a[href="/recap"]').classList.contains('active')).toBe(true);
+    it('marks Pass active on the pass page', () => {
+        initHeader({ currentPage: 'pass', showPass: true });
+        expect(document.querySelector('a[href="/pass"]').classList.contains('active')).toBe(true);
     });
 
     it('is hidden when not signed in', () => {
         initHeader({ currentPage: 'dashboard' });
-        expect(document.querySelector('a[href="/recap"]')).toBeNull();
+        expect(document.querySelector('a[href="/pass"]')).toBeNull();
     });
 
     it('Recap and the Annual Pass are admin-only until opened to everyone (PLA-653)', () => {
         const read = file => fs.readFileSync(path.resolve(file), 'utf8');
-        expect(read('js/pages/dashboard.js')).toMatch(/showRecap: isAdmin === true/);
+        expect(read('js/pages/dashboard.js')).toMatch(/showPass: isAdmin === true/);
         expect(read('js/pages/recap.js')).toMatch(/adminOnly: true/);
     });
 
-    it('does not show a non-admin the Recap button', () => {
-        initHeader({ currentPage: 'dashboard', showRecap: false });
-        expect(document.querySelector('a[href="/recap"]')).toBeNull();
+    it('does not show a non-admin the Pass button', () => {
+        initHeader({ currentPage: 'dashboard', showPass: false });
+        expect(document.querySelector('a[href="/pass"]')).toBeNull();
     });
 
     it('sends a non-admin on /recap to the dashboard, but not an admin', () => {
