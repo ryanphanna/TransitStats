@@ -24,10 +24,10 @@ Transit riders have almost no personal tracking tools built for transit. There i
 
 ---
 
+- [Documentation](./docs/README.md)
 - [Roadmap](./docs/roadmap/ROADMAP.md)
 - [Changelog](./CHANGELOG.md)
 - [Security](./docs/SECURITY.md)
-- [All docs](./docs/README.md)
 
 Created by [Ryan Hanna](https://github.com/ryanphanna) | [ryanisnota.pro](https://ryanisnota.pro)
 
