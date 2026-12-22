@@ -230,11 +230,12 @@ export function passFacts(trips, { resolveStop = null } = {}) {
     const recent = rides
         .filter(trip => routeKey(trip.route) && tripStartDate(trip))
         .sort((a, b) => tripStartDate(b) - tripStartDate(a))[0] || null;
-    const agencies = new Set(rides.map(tripAgency).filter(Boolean));
+    // One agency under two spellings (NFTA, NFTA Metro) counts once.
+    const agencies = new Set(rides.map(trip => agencyKey(tripAgency(trip))).filter(Boolean));
 
     // Which agency's city the rider lives in: the one with most rides.
     const byAgency = new Map();
-    rides.forEach(trip => { const a = tripAgency(trip); if (a) byAgency.set(a, (byAgency.get(a) || 0) + 1); });
+    rides.forEach(trip => { const a = tripAgency(trip) && canonicalAgency(tripAgency(trip)); if (a) byAgency.set(a, (byAgency.get(a) || 0) + 1); });
     const mainAgency = [...byAgency].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
 
     // Early is 4 to 7 am: anything before 4 am is still last night (the same cutoff as the latest ride).

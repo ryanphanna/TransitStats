@@ -192,6 +192,11 @@ describe('facts', () => {
         expect(facts.mainAgency).toBe('TTC');
     });
 
+    it('counts one agency under two spellings once (NFTA, NFTA Metro)', () => {
+        const trips = [summer(1, 12, 0, { agency: 'NFTA' }), summer(2, 12, 0, { agency: 'NFTA Metro' }), summer(3, 12, 0)];
+        expect(passFacts(trips).agencyCount).toBe(2);
+    });
+
     it('finds the most-used stop the app can name, and none when it is not known or used only once', () => {
         const trip = (a, b) => ({ startTime: new Date(Date.UTC(2026, 3, 7, 16)), route: '510', agency: 'TTC', startStopName: a, endStopName: b });
         const names = { 'Union': 'Union Station', 'Spadina': 'Spadina Station' };
