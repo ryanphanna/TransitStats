@@ -30,6 +30,9 @@ const DIRECTORY = [
   { slug: "pace-bus", name: "Pace Bus (Chicago suburbs)" },
   { slug: "path", name: "PATH (Port Authority Trans-Hudson)" },
   { slug: "port-authority-pa", name: "Pittsburgh Regional Transit" },
+  { slug: "rtc", name: "RTC (Qu\u00e9bec)" },
+  { slug: "rtcsnv", name: "Regional Transportation Commission of Southern Nevada (RTC)" },
+  { slug: "rtcwashoe", name: "Regional Transportation Commission of Washoe County (RTC Washoe)" },
   { slug: "samtrans", name: "San Mateo County Transit District (samTrans)" },
   { slug: "sdmts", name: "Metropolitan Transit System (San Diego MTS)" },
   { slug: "sfmta", name: "San Francisco Municipal Transportation Agency (SFMTA - Muni)" },
@@ -61,6 +64,8 @@ const EXPECTED = {
   'UP Express': 'upexpress',
   DRT: 'drt',
   YRT: 'yrt',
+  RTC: 'rtc',
+  'RTC Washoe': 'rtcwashoe',
 };
 
 for (const [label, slug] of Object.entries(EXPECTED)) {

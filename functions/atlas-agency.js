@@ -8,6 +8,8 @@ const RIDER_LABEL_ALIASES = {
   // "PRT" otherwise matches West Virginia University's PRT (wvu-prt) by name.
   prt: 'port-authority-pa',
   'port authority of allegheny county': 'port-authority-pa',
+  // "RTC Washoe" (Reno) otherwise first-word matches RTC (Québec).
+  'rtc washoe': 'rtcwashoe',
 };
 
 let directoryCache = null;
