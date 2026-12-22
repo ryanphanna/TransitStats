@@ -2,6 +2,7 @@
  * Whether a still-open trip has probably been forgotten.
  */
 const { NetworkEngine } = require('./network.js');
+const { tripStartHour } = require('./trip-hour');
 
 /**
  * Determine if an active trip is likely stale (forgotten).
@@ -16,7 +17,8 @@ async function determineStaleness(db, userId, activeTrip) {
   // Try route-aware staleness
   try {
     const graph = await NetworkEngine.load(db, userId, activeTrip.agency, activeTrip.route);
-    const median = NetworkEngine.getMedianDuration(graph, activeTrip.startStopName, new Date().getHours());
+    const startHour = tripStartHour(activeTrip.startTime, { timezone: activeTrip.timezone, agency: activeTrip.agency });
+    const median = NetworkEngine.getMedianDuration(graph, activeTrip.startStopName, startHour);
 
     if (median) {
       // If elapsed time is > 2x the median duration AND at least 45 minutes

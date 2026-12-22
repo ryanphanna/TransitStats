@@ -2806,3 +2806,34 @@ test('photo route: a stop name is checked against every stop it matches (#523)',
   });
   assert.equal(calls.createTrip[0].route, '506');
 });
+
+// Durations are filed under the trip's local start hour, so staleness must look them up there (#527).
+// getHours() is stubbed so a server-clock hour can't pass by matching the test machine's time zone.
+async function stalenessHour(t, trip) {
+  const start = new Date('2026-01-15T17:10:00Z');
+  t.mock.method(Date.prototype, 'getHours', () => -1);
+  t.mock.method(Date, 'now', () => start.getTime() + 90 * 60000);
+  let hour;
+  const { restore } = loadHandlers({
+    network: { NetworkEngine: { getMedianDuration: (_graph, _stop, h) => { hour = h; return 10; } } },
+  });
+  try {
+    // Already loaded by the handlers above, with their mocked network.
+    const { determineStaleness } = require('./lib/trip-staleness');
+    const result = await determineStaleness(null, 'u1', {
+      route: '1', startStopName: 'Main', startTime: { toDate: () => start }, ...trip,
+    });
+    assert.equal(result.reason, 'route_aware');
+  } finally {
+    restore();
+  }
+  return hour;
+}
+
+test('determineStaleness: looks up the start hour in the trip\'s saved time zone (#527)', async (t) => {
+  assert.equal(await stalenessHour(t, { agency: 'TTC', timezone: 'America/Edmonton' }), 10);
+});
+
+test('determineStaleness: with no saved time zone, uses the agency\'s start hour (#527)', async (t) => {
+  assert.equal(await stalenessHour(t, { agency: 'TransLink' }), 9);
+});

@@ -63,6 +63,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Texting
 
+- **The "forgot to end your trip?" check now compares against the right time of day**: it looks at how long that ride usually takes around the hour you boarded, not an unrelated hour.
 - **Text replies now have a daily limit of 50 per rider.** Past it, one notice goes out and replies stop until the next day; trips are still saved, and a question needed to save one still gets through.
 - **A stop-sign photo with more than one route names the stop** in the "Multiple routes" question, instead of just its number.
 - **"512 St Clair West" starts at St Clair West Station** instead of St Clair Station: a trailing West/East/North/South that is part of a real stop's name stays in the name.
