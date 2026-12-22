@@ -85,6 +85,20 @@
 .home .home-soon { max-width: 620px; margin-top: 52px; font-size: .95rem; }
 .home-soon span { display: inline-block; margin-right: 6px; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: #086b4a; font-size: .8rem; font-weight: 700; }
 
+/* The pictures play once (index.html adds wait, then play). Same easing as the story cards. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .text-thread.wait .home-sms, .see-map.wait .ride, .ask-shot.wait > div { opacity: 0; }
+  .text-thread.play .home-sms { animation: arrive .35s cubic-bezier(.2,.8,.2,1) var(--at) both; }
+  .text-thread .home-sms.me { transform-origin: 100% 100%; }
+  .text-thread .home-sms.them { transform-origin: 0 100%; }
+  .see-map.play .ride { animation: fill-in .25s ease-out var(--at) both; }
+  .ask-shot.play .ask-q { animation: arrive .35s cubic-bezier(.2,.8,.2,1) both; }
+  .ask-shot.play .ask-a { animation: pop .45s cubic-bezier(.3,1.4,.5,1) .55s both; transform-origin: 0 100%; }
+  @keyframes arrive { from { opacity: 0; transform: translateY(14px) scale(.96); } }
+  @keyframes fill-in { from { opacity: 0; } }
+  @keyframes pop { from { opacity: 0; transform: scale(.86); } }
+}
+
 /* The Annual Pass, on its own colours. */
 .home-pass { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; padding: 110px max(var(--gutter), calc((100% - 1440px) / 2 + var(--gutter))); background: var(--pass); color: #fff; overflow: hidden; }
 .home-pass h2 { margin: 0; font-size: clamp(2.6rem, 5.4vw, 5rem); font-weight: 800; line-height: 1; letter-spacing: -.035em; color: rgb(255 255 255 / 50%); }
