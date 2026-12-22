@@ -1,3 +1,4 @@
+import { Stats } from '../stats.js';
 import { openSettingsPanel } from '../settings/panel.js';
 import { refreshIcons } from './icons.js';
 import { setupLogoutButton } from './logout-button.js';
@@ -15,6 +16,8 @@ function _render(currentPage, profileHref, shareAction, showPass, showDashboard)
     if (!root) return;
 
     const logoHref = '/dashboard';
+    // The same year the Annual Pass page tells.
+    const passYear = Stats.wrappedYear();
 
     const headerHtml = `
         <header class="header">
@@ -34,8 +37,9 @@ function _render(currentPage, profileHref, shareAction, showPass, showDashboard)
                             <span>Share</span>
                         </button>` : ''}
                     ${showPass ? `
-                        <a href="/pass" class="header-action-link ${currentPage === 'pass' ? 'active' : ''}" title="Annual Pass">
-                            <span>Pass</span>
+                        <a href="/pass" class="header-action-link header-pass ${currentPage === 'pass' ? 'active' : ''}" aria-label="Your ${passYear} Annual Pass">
+                            <span>Your ${passYear}</span>
+                            <span class="header-pass-shine" aria-hidden="true"></span>
                         </a>` : ''}
                     ${profileHref ? `
                         <a href="${profileHref}" class="header-action-link ${currentPage === 'profile' ? 'active' : ''}" title="Profile">
@@ -54,6 +58,10 @@ function _render(currentPage, profileHref, shareAction, showPass, showDashboard)
 
     root.insertAdjacentHTML('afterbegin', headerHtml);
     refreshIcons();
+
+    // The shine crosses once: removing it afterwards means nothing can replay it.
+    const shine = root.querySelector('.header-pass-shine');
+    shine?.addEventListener('animationend', () => shine.remove());
 
     document.getElementById('btn-header-settings')?.addEventListener('click', () => openSettingsPanel());
 

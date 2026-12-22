@@ -14,6 +14,9 @@
   --accent-gradient: linear-gradient(135deg, #0b9f6e 0%, #0b9f6e 100%);
   --accent-glass: rgba(11, 159, 110, 0.08);
   
+  /* The Annual Pass's blue-grey, deep enough for small white text (4.9:1). */
+  --pass-deep: #5d7389;
+
   --success: #10b981;
   --danger: #526b68;
   /* Actions that delete something for good (Delete account, Unlink). */

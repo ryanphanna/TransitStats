@@ -62,8 +62,31 @@ describe('header Pass link', () => {
         const link = document.querySelector('.header-actions a[href="/pass"]');
         expect(link).not.toBeNull();
         expect(link.classList.contains('header-action-link')).toBe(true);
-        expect(link.textContent.trim()).toBe('Pass');
+        expect(link.textContent.trim()).toMatch(/^Your \d{4}$/);
         expect(link.classList.contains('active')).toBe(false);
+    });
+
+    it.each([
+        ['January keeps the year just finished', new Date(2027, 0, 1, 12), 2026],
+        ['December moves to the year ending', new Date(2027, 11, 1, 12), 2027],
+    ])('names the year the Pass page tells: %s', (_, today, year) => {
+        vi.useFakeTimers({ now: today });
+        try {
+            initHeader({ currentPage: 'dashboard', showPass: true });
+        } finally {
+            vi.useRealTimers();
+        }
+        const link = document.querySelector('a[href="/pass"]');
+        expect(link.textContent.trim()).toBe(`Your ${year}`);
+        expect(link.getAttribute('aria-label')).toBe(`Your ${year} Annual Pass`);
+        expect(link.hasAttribute('title')).toBe(false);
+    });
+
+    it('drops the shine once it has crossed, so it cannot replay', () => {
+        initHeader({ currentPage: 'dashboard', showPass: true });
+        const shine = document.querySelector('.header-pass-shine');
+        shine.dispatchEvent(new Event('animationend'));
+        expect(document.querySelector('.header-pass-shine')).toBeNull();
     });
 
     it('marks Pass active on the pass page', () => {
