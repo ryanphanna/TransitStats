@@ -137,6 +137,7 @@ export function initStory(model) {
   phone = ctx.phone = document.getElementById('phone');
   screens = ctx.screens = [...document.querySelectorAll('.screen')];
   bars = document.getElementById('bars');
+  edgesFollowScene();
   bars.innerHTML = screens.map(() => '<i><b></b></i>').join('');
   if (skipNight()) bars.children[NIGHT].hidden = true;
   let pressT = 0;
@@ -152,3 +153,20 @@ export function initStory(model) {
 
 export const screenCount = () => screens.length;
 
+// On a phone the page behind the status bar and the bottom toolbar takes the scene's colour (and so does
+// the browser's theme colour), instead of showing the page's grey around a dark scene. On a wide screen the
+// page keeps its grey so the centred 9:16 story stays framed.
+function edgesFollowScene() {
+  const meta = document.querySelector('meta[name="theme-color"]'), narrow = matchMedia('(max-width: 600px)');
+  const sync = () => {
+    const bg = phone.style.getPropertyValue('--bg').trim();
+    if (!bg) return;
+    if (meta) meta.setAttribute('content', bg);
+    for (const el of [document.documentElement, document.body]) {
+      el.style.transition = narrow.matches ? getComputedStyle(phone).transition : '';  // fades in step with the scene
+      el.style.backgroundColor = narrow.matches ? bg : '';
+    }
+  };
+  new MutationObserver(sync).observe(phone, { attributes: true, attributeFilter: ['style'] });
+  sync();
+}

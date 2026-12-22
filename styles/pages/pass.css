@@ -4,9 +4,9 @@
    cross-fade while the background colour blends from one to the next. */
 .pass-page *, .pass-page *::before, .pass-page *::after { box-sizing:border-box; margin:0; padding:0; }
 html, body.pass-page { height:100%; background:#f2f2f4; }
-body.pass-page { display:flex; align-items:center; justify-content:center; overflow:hidden; font-family:'Schibsted Grotesk', sans-serif; -webkit-font-smoothing:antialiased; color:#fff; }
+body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); display:flex; align-items:center; justify-content:center; overflow:hidden; font-family:'Schibsted Grotesk', sans-serif; -webkit-font-smoothing:antialiased; color:#fff; }
 .pass-page .phone.dawn { transition:background-color 2.4s cubic-bezier(.4,0,.2,1); }
-.pass-page .phone { --u:calc(min(100vw, 100vh * 9 / 16) / 100); --bg:#7f93a6; position:relative; width:calc(var(--u) * 100); height:calc(var(--u) * 177.8); overflow:hidden; background:var(--bg); transition:background-color .9s cubic-bezier(.4,0,.2,1); }
+.pass-page .phone { --u:calc(min(100vw - env(safe-area-inset-left) - env(safe-area-inset-right), (100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 9 / 16) / 100); --bg:#7f93a6; position:relative; width:calc(var(--u) * 100); height:calc(var(--u) * 177.8); overflow:hidden; background:var(--bg); transition:background-color .9s cubic-bezier(.4,0,.2,1); }
 .pass-page .screen { position:absolute; inset:0; overflow:hidden; opacity:0; visibility:hidden; transition:opacity .5s ease, visibility 0s linear .5s; }
 .pass-page .screen.on { opacity:1; visibility:visible; transition:opacity .7s ease .15s, visibility 0s; }
 .pass-page .bars { position:absolute; z-index:10; top:calc(var(--u) * 3.4); left:calc(var(--u) * 4); right:calc(var(--u) * 4); display:flex; gap:calc(var(--u) * 1.2); }

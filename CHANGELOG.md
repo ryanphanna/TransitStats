@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
+- **Annual Pass on iPhone: the area behind the status bar and bottom toolbar now matches the scene colour** instead of staying light grey around a dark scene; the story stays inside the safe area.
 - **Annual Pass: the train now drives into a snowy mountain's tunnel** at the end of the year, instead of a dark slab sliding over the screen; the dark inside then becomes the station.
 - **Annual Pass wording**: the winter line now says "in January and February" (it read as if December were included), the night screen says "than on any other route", and the latest-ride time drops needless minutes ("11 pm", "2:08 am").
 - **Fixed being signed out at random when coming back to an open tab.** A sign-in that had gone stale for a moment was read as "not invited"; the app now renews it and checks again first.
