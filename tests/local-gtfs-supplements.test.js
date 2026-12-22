@@ -74,6 +74,14 @@ describe('TTC supplement stop codes (RYN-977)', () => {
         expect(ttc.map(stop => stop.code).filter(code => wrong.includes(code))).toEqual([]);
     });
 
+    it('lists Fleet at Bathurst once, under its current number, ahead of the west side stop', () => {
+        expect(at(43.63647, -79.400131)).toEqual(['10210']);
+        const merged = [...ttc, ...stopSupplements.oldTrips.TTC].map(stop => ({ ...stop, agency: 'TTC' }));
+        const match = resolveStopLocation(
+            { agency: 'TTC', startStopName: 'Fleet / Bathurst' }, 'boarding', buildStopIndex({ atlasStops: merged }));
+        expect(match.location).toEqual({ lat: 43.63647, lng: -79.400131 });
+    });
+
     it('keeps those stops under the codes TTC gives them', () => {
         expect(at(43.677768, -79.442907)).toEqual(['2093']);
         expect(at(43.678395, -79.443316)).toEqual(['2094']);

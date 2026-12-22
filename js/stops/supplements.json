@@ -414,12 +414,13 @@
         ]
       },
       {
-        "code": "4630",
+        "code": "10210",
         "name": "Fleet St at Bathurst St",
         "lat": 43.63647,
         "lng": -79.400131,
         "aliases": [
-          "Fleet / Bathurst"
+          "Fleet / Bathurst",
+          "10210"
         ]
       },
       {
@@ -1310,16 +1311,6 @@
           "Sepulveda Blvd / Exposition Blvd",
           "Expo / Sepulveda"
         ]
-      },
-      {
-        "code": "2112",
-        "name": "OLYMPIC WB & SEPULVEDA NS",
-        "lat": 34.0403,
-        "lng": -118.43784,
-        "aliases": [
-          "Sepulveda Blvd / Olympic Blvd"
-        ],
-        "sourceAgency": "Big Blue Bus"
       },
       {
         "code": "16404",
@@ -2591,15 +2582,6 @@
         "lng": -79.490954,
         "aliases": [
           "Finch West"
-        ]
-      },
-      {
-        "code": "10210",
-        "name": "Fleet St at Bathurst St",
-        "lat": 43.63647,
-        "lng": -79.400131,
-        "aliases": [
-          "10210"
         ]
       },
       {
