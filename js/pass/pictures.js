@@ -6,12 +6,13 @@ export const PICTURES = [
     { id: 'nickname', label: 'Nickname' },
     { id: 'summary', label: 'Your year' },
     { id: 'board', label: 'Top routes' },
+    { id: 'list', label: 'Ride stats' },
 ];
 const FONT = "'Schibsted Grotesk', Inter, system-ui, sans-serif";
 const EMOJI_FONT = "'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif";
 const H_U = 100 * 16 / 9;
 const FOOT_RIGHT = 'Annual Pass';
-const BG = { nickname: '#4a3d5c', summary: '#b06a5c', board: '#1b1f27' };
+const BG = { nickname: '#4a3d5c', summary: '#b06a5c', board: '#1b1f27', list: '#3d5a73' };
 const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five'];
 
 /** The web fonts the pictures use must be loaded before anything is drawn on a canvas. */
@@ -24,7 +25,8 @@ export async function loadPictureFonts() {
 
 const font = (c, weight, size) => { c.font = `${weight} ${size}px ${FONT}`; };
 const spacing = (c, em, size) => { if ('letterSpacing' in c) c.letterSpacing = `${em * size}px`; };
-const bgOf = kind => document.querySelector({ nickname: '.sk', summary: '.s4', board: '.s3' }[kind])?.dataset.bg || BG[kind];
+const PAGE_SCREEN = { nickname: '.sk', summary: '.s4', board: '.s3' };
+const bgOf = kind => (PAGE_SCREEN[kind] && document.querySelector(PAGE_SCREEN[kind])?.dataset.bg) || BG[kind];
 const mixWhite = (hex, share) => '#' + [1, 3, 5].map(i => Math.round(255 * share + parseInt(hex.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('');
 
 /** Draws text whose line box starts at `top` and is `lh` tall, so it sits where the page's CSS would put it. */
@@ -266,6 +268,35 @@ function drawBoard(c, model, u) {
     foot(c, 'board', model);
 }
 
+// The ranked list: a few numbers the summary picture doesn't use, then the top routes with their ride counts.
+function drawList(c, model) {
+    const bg = BG.list;
+    c.textAlign = 'left'; c.fillStyle = '#fff';
+    font(c, 600, 3.8); spacing(c, 0, 3.8);
+    textAt(c, fit(c, model.picLabel, 88), 6, 17, 3.8 * 1.2);
+    const opts = { weight: 700, boldWeight: 700, size: 7.6, em: -.025, color: mixWhite(bg, .55), boldColor: '#fff' };
+    drawRich(c, layoutRich(c, runsOfHtml(model.listPic), 88, opts), 6, 17 + 3.8 * 1.2 + 3, 7.6 * 1.14, opts);
+
+    const rows = model.top5, rowH = 11.7, x = 6, w = 88, top0 = H_U - 28 - rows.length * rowH;
+    rows.forEach((r, i) => {
+        const top = top0 + i * rowH;
+        if (i) { c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(x, top, w, .25); }
+        const tag = tagOf(r.key), bw = 13.3, bh = 7.5, by = top + (rowH - bh) / 2;
+        c.fillStyle = r.color; roundRect(c, x, by, bw, bh, 1.6); c.fill();
+        const tagSize = fitSize(c, [tag], 800, 3.9, 2, bw - 2);
+        font(c, 800, tagSize); spacing(c, 0, tagSize);
+        c.fillStyle = badgeText(r.color); c.textAlign = 'center'; textAt(c, tag, x + bw / 2, by, bh);
+        font(c, 700, 4.7); spacing(c, 0, 4.7);
+        const countText = String(r.count), countW = c.measureText(countText).width;
+        c.textAlign = 'left'; c.fillStyle = '#fff';
+        textAt(c, fit(c, r.name, w - bw - 3.3 - 3 - countW), x + bw + 3.3, top, rowH);
+        c.textAlign = 'right'; c.fillStyle = mixWhite(bg, .75);
+        textAt(c, countText, x + w, top, rowH);
+    });
+    c.textAlign = 'left';
+    foot(c, 'summary', model);
+}
+
 /** One picture as a canvas, `width` px wide (1080 for the file, smaller for a thumbnail). Fonts should be loaded first. */
 export function renderPicture(model, kind, width = 1080) {
     const canvas = document.createElement('canvas');
@@ -275,6 +306,7 @@ export function renderPicture(model, kind, width = 1080) {
     c.scale(u, u);
     if (kind === 'nickname') drawNickname(c, model, u);
     else if (kind === 'summary') drawSummary(c, model);
+    else if (kind === 'list') drawList(c, model);
     else drawBoard(c, model, u);
     return canvas;
 }

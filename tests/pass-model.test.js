@@ -35,6 +35,16 @@ describe('Annual Pass copy', () => {
     it('handles no rides after dark', () => {
         expect(build([ride(3, 6, 12)], months).nightSay).toContain('None of your rides');
     });
+    it('gives the ranked-list picture its own numbers, not the summary picture\'s', () => {
+        const few = [0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0];
+        const trips = [ride(3, 6, 12), ride(3, 7, 12), { ...ride(3, 8, 12, '504'), duration: 20 }];
+        const m = build(trips, few);
+        expect(m.listPic).toContain('<b>2 routes</b> ridden.');
+        expect(m.listPic).toContain('<b>April</b> was the busiest month.');
+        expect(m.listPic).toContain('the <b>510</b> came out on top.');
+        expect(m.listPic).not.toContain('hours');
+        expect(build([ride(3, 6, 12)], few).listPic).not.toContain('came out on top');
+    });
     it('says "Just getting started" under 10 rides only', () => {
         const few = [0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0];
         expect(build([ride(3, 6, 12)], few).introSay).toContain('Just getting started.');

@@ -92,6 +92,15 @@ export function buildModel({ W, facts, name, route }) {
         ? (k === 1 ? 'this was the <b>top route</b>' : `these were the <b>top ${k} routes</b>`)
         : (k === 1 ? 'this was <b>your top route</b>' : `these were <b>your top ${k} routes</b>`)}.`;
     const sumSay = sumText(false);
+    // The ranked-list share picture: different numbers from the summary picture, so the two don't repeat.
+    const avg = facts.habits.longHaul.minutes, top = facts.routes[0];
+    const topShown = top ? routeDisplayName(top.key, top.agency) : '';
+    const listPic = [
+        `<b>${count(facts.routes.length, 'route', 'routes')}</b> ridden.`,
+        avg > 0 ? `<b>${count(avg, 'minute', 'minutes')}</b> a ride on average.` : '',
+        W.busiestMonth.count > 0 ? `<b>${MONTH_NAMES[BUSY]}</b> was the busiest month.` : '',
+        top && facts.routes.length > 1 ? `And ${topShown !== top.key ? `<b>${esc(topShown)}</b>` : `the <b>${esc(top.key)}</b>`} came out on top.` : '',
+    ].filter(Boolean).join(' ');
     const through = W.throughMonthIndex === 11 && W.throughDay === 31 ? '' : `${MONTH_NAMES[W.throughMonthIndex].slice(0, 3)} ${W.throughDay}`;
 
     // Seasons: winter is Dec-Feb, so December's rides count toward it too.
@@ -115,7 +124,7 @@ export function buildModel({ W, facts, name, route }) {
         YEAR, NAME, total: W.trips, night: N, months: m, BUSY,
         order, top5, rideCounts, stripeKey, stripeColor, shapes,
         nickname, ticketParts: stat, nickEmoji: emoji, routeCount: facts.routes.length, picLabel: NAME ? `${NAME}’s ${YEAR}` : String(YEAR), ticketSay, ticketNo: String(W.trips).padStart(6, '0'),
-        introSay, nightSay, sumSay, sumPic: sumText(true), sumLabel: NAME ? `${NAME}’s ${YEAR}` : `Your ${YEAR}`, through,
+        introSay, nightSay, sumSay, sumPic: sumText(true), listPic, sumLabel: NAME ? `${NAME}’s ${YEAR}` : `Your ${YEAR}`, through,
         seasonSay, decSay, finalSay,
     };
 }
