@@ -91,7 +91,30 @@ export function critterMarkup(mascot, { track, x0, sp }) {
       <path d="M-24.4 -8.6q-1.4 -1.6 0 -3.2q1.4 -1.6 0 -3.2M-20.8 -8.6q-1.4 -1.6 0 -3.2q1.4 -1.6 0 -3.2" stroke="#fff" stroke-width=".8" fill="none" stroke-linecap="round" opacity=".75"/>
       <g fill="#fff" opacity=".28"><rect x="-34" y="-1.5" width="40" height="3.4" rx="1.7"/><rect x="-8" y="1.6" width="36" height="3" rx="1.5"/><rect x="4" y="-6" width="26" height="2.8" rx="1.4"/></g>`, false),
   ].join('');
+  // Montreal's groundhog, from Mount Royal: in a tuque at its burrow, eating the tulips, at a picnic with a
+  // bag of bagels, or filling up on apples in the maple leaves.
+  const G = '#a07a50', GD = '#74553a', GL = '#cfae82';
+  const hog = (extra = '') => `<path d="M5 -2.6q6 .2 7.6 -3.4q2 3.4 -1 5.4q-3 1.4 -6.8 .4z" fill="${GD}"/>
+      <path d="M-5.6 -.2q-2.4 -6.6 .4 -11.6q2 -3.4 5.2 -3.2q4.4 .4 6 6.4q1.4 5 -.4 8.4z" fill="${G}"/><ellipse cx="-1.6" cy="-5.6" rx="3.5" ry="5" fill="${GL}"/>
+      <ellipse cx="-3.4" cy="-.1" rx="2.8" ry="1.2" fill="${GD}"/><ellipse cx="3" cy="-.1" rx="2.8" ry="1.2" fill="${GD}"/>
+      <circle cx="-3" cy="-20.6" r="1.4" fill="${GD}"/><circle cx="2.6" cy="-20" r="1.6" fill="${GD}"/><ellipse cx="-1" cy="-16.8" rx="5" ry="4.4" fill="${G}"/><ellipse cx="-4.4" cy="-15.6" rx="2.8" ry="2.2" fill="${GL}"/>
+      <ellipse cx="-6.4" cy="-16.6" rx=".95" ry=".75" fill="#2b2018"/><path d="M-5.9 -14.6h1.5v1.7h-1.5z" fill="#fff"/><circle cx="-2.6" cy="-17.8" r=".8" fill="#1c1510"/><circle cx="-2.9" cy="-18.1" r=".27" fill="#fff"/>
+      <path d="M2.2 -10.6q-2.4 2.6 -6.2 2.2M-4.4 -10.8q-.6 1.6 -1.6 2.2" stroke="${GD}" stroke-width="1.9" stroke-linecap="round" fill="none"/>${extra}`;
+  const leaf = (x, y, c, r = 0) => `<path d="M0 -2.6l.8 1.4l1.6 -.5l-.6 1.6l1 .9l-2 .5l-.8 1.3l-.8 -1.3l-2 -.5l1 -.9l-.6 -1.6l1.6 .5z" fill="${c}" transform="translate(${x} ${y}) rotate(${r})"/>`;
+  const groundhog = () => [
+    `<g class="critter r-winter" transform="translate(250 ${track + 46})">${`<ellipse cx="0" cy="1.4" rx="13" ry="3" fill="#5b4a40"/>${hog('<g transform="translate(.7 -2)"><path d="M-6 -19.2q-.4 -6.2 5.2 -6.4q5.4 .2 5 6.6q-5 -2 -10.2 -.2z" fill="#2f62a8"/><path d="M-6.3 -18.6q5.2 -2 10.7 .2v1.9q-5.4 -2 -10.7 -.2z" fill="#fff"/><circle cx="-.7" cy="-26.6" r="1.9" fill="#fff"/></g><path d="M-5 -13.2q4.4 2 8.4 .2v2.2q-4 1.8 -8.4 -.2z" fill="#2f62a8"/><path d="M1.6 -11.6l1 5.6h2.4l-1 -6z" fill="#2f62a8"/>')}
+      <path d="M-15 1.2q3 -2 6 .4q4 1.6 9 1.4q6 .2 9 -1.6q3 -2 6 0q1.6 4 -3 4.6h-24q-4.4 -.8 -3 -4.8z" fill="#f8fbfd"/>`}</g>`,
+    hideout('spring', 3.4, 48, `${hog('<path d="M-5.6 -9l-2.6 -3.6" stroke="#5c8a4c" stroke-width=".9" stroke-linecap="round"/>')}<path d="M-11 -15.8q1.8 1.4 3.4 -.6q1.2 3 -.6 4.2q-2.6 .2 -2.8 -3.6z" fill="#e5464f"/>
+      ${[[-20, 2, '#f2b33d'], [-14, 4, '#e5464f'], [13, 4, '#f4a3c4'], [18, 1.6, '#e5464f'], [23, 4, '#f2b33d']].map(([x, y, c]) => `<path d="M${x} ${y}v-7M${x} ${y - 1}q-2.4 -1 -2.6 -4" stroke="#4f8a45" stroke-width="1" fill="none" stroke-linecap="round"/><path d="M${x - 2.2} ${y - 10.8}l1.2 1.4l1 -1.8l1 1.8l1.2 -1.4q.6 4.6 -2.2 4.8q-2.8 -.2 -2.2 -4.8z" fill="${c}"/>`).join('')}`, false),
+    hideout('summer', 6.2, 46, `<ellipse cx="-4" cy="2.4" rx="21" ry="4" fill="#4f8fbf"/><path d="M-19 0.6l4 4.6M-10 -.8l3.6 7M0 -1.2l3 7.4M10 -.2l2.4 5" stroke="#fff" stroke-width="1.5" opacity=".7"/>${hog()}
+      <circle cx="-7.4" cy="-9.6" r="2.6" fill="none" stroke="#d29a55" stroke-width="2"/><path d="M-9.2 -11.2l.4 .3M-7.2 -12.3v.5M-5.4 -11.2l-.3 .3M-9.6 -8.8l.5 -.1" stroke="#fff3d6" stroke-width=".5" stroke-linecap="round"/>
+      <path d="M-22 1.4l.8 -5.4h6.8l.8 5.4z" fill="#b98248"/><path d="M-21 -4q3.2 -3 6.4 0" stroke="#8a5a32" stroke-width="1" fill="none"/><circle cx="-19.6" cy="-4.4" r="1.5" fill="none" stroke="#d29a55" stroke-width="1.3"/><circle cx="-16.2" cy="-4.4" r="1.5" fill="none" stroke="#d29a55" stroke-width="1.3"/>`, false),
+    hideout('fall', 10.1, 48, `${hog('<circle cx="-7" cy="-9.4" r="2.7" fill="#c9342c"/><path d="M-7 -12q.2 -1.4 1.2 -1.8" stroke="#5b4038" stroke-width=".7" fill="none" stroke-linecap="round"/><path d="M-9.6 -10q1.6 .4 1.4 2" stroke="#f6ecd6" stroke-width="1" fill="none"/>')}
+      ${[[-15, 1, '#d9422b', 20], [-10, 3, '#e8a33c', -30], [9, 2, '#d9422b', 50], [15, 0.4, '#e27a2c', 10], [20, 3, '#d9422b', -20], [-20, 3.4, '#e27a2c', 70], [2, 4, '#e8a33c', 0]].map(a => leaf(...a)).join('')}
+      <circle cx="12" cy="-1" r="2.5" fill="#c9342c"/><circle cx="16" cy="-.8" r="2.4" fill="#d9542c"/><circle cx="14" cy="-4.4" r="2.4" fill="#c9342c"/>`, false),
+  ].join('');
   if (mascot === 'Umbrella') return vancouverCrow();
+  if (mascot === 'Bagel') return groundhog();
   if (mascot === 'Sourdough') return seaLion();
   if (mascot === 'Raccoon') return raccoon();
   return mascot === 'Bodega' ? bodegaCat() : '';
