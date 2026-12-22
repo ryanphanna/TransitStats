@@ -29,9 +29,9 @@ const mixWhite = (hex, share) => '#' + [1, 3, 5].map(i => Math.round(255 * share
 
 /** Draws text whose line box starts at `top` and is `lh` tall, so it sits where the page's CSS would put it. */
 function textAt(c, text, x, top, lh) {
+    c.textBaseline = 'alphabetic'; // before measuring: the font box is measured from the current baseline
     const m = c.measureText('Hg'); // the same line metrics for every string of one font
     const asc = m.fontBoundingBoxAscent ?? lh * .8, desc = m.fontBoundingBoxDescent ?? lh * .2;
-    c.textBaseline = 'alphabetic';
     c.fillText(text, x, top + (lh - (asc + desc)) / 2 + asc);
 }
 /** The text cut to fit `maxW` with an ellipsis. */
@@ -220,8 +220,9 @@ function drawBoard(c, model, u) {
         c.shadowColor = 'transparent'; c.shadowBlur = 0; c.textAlign = 'left';
     });
 
-    // "145 routes in all, and these five came out on top." (left out when there is only one route)
-    if (model.routeCount > 1 && rows.length) {
+    // "145 routes in all, and these five came out on top." (left out when the board shows every route)
+    // Only when the board leaves routes out: "5 routes in all, and these five" says nothing.
+    if (model.routeCount > rows.length && rows.length) {
         const k = rows.length, these = k <= 5 ? NUMBER_WORDS[k] : String(k);
         const html = `<b>${model.routeCount} routes</b> in all, and these ${these} came out on top.`;
         const opts = { weight: 600, boldWeight: 800, size: 6.2, em: 0, color: '#fff', boldColor: '#fff' };
