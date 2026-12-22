@@ -178,7 +178,7 @@ function edgesFollowScene() {
     // the sides have no opening circle, so they fade to the summary colour over the same time.
     if (!narrow.matches && phone.classList.contains('irising')) {
       scene = screens[SUMMARY].dataset.bg;
-      if (fade !== 'none') fade = 'background-color 1.3s cubic-bezier(.7,0,.3,1)';
+      fade = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'none' : 'background-color 1.3s cubic-bezier(.7,0,.3,1)';
     }
     document.documentElement.style.setProperty('--scene', scene);
     for (const el of [document.documentElement, document.body]) {
@@ -190,6 +190,8 @@ function edgesFollowScene() {
     document.body.style.setProperty('--edge-bottom', narrow.matches ? bottom : 'transparent');
   };
   new MutationObserver(sync).observe(phone, { attributes: true, attributeFilter: ['style'] });
+  // Class changes matter only to the sides: the iris starting, and the story's transitions coming back after a cut.
+  new MutationObserver(() => { if (!narrow.matches) sync(); }).observe(phone, { attributes: true, attributeFilter: ['class'] });
   narrow.addEventListener('change', sync);
   sync();
 }

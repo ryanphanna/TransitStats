@@ -11,6 +11,11 @@ html, body.pass-page { height:100%; background:#f2f2f4; }
   /* The end screen and share preview darken the story, so the sides darken by the same amount. */
   html:has(.passEnd.open), html:has(.passEnd.open) body.pass-page { background-color:color-mix(in srgb, #0a0c10 78%, var(--side)); }
   html:has(.sharePreview.open), html:has(.sharePreview.open) body.pass-page { background-color:color-mix(in srgb, #0a0c10 94%, var(--side)); }
+  /* Those two fade at the overlays' own speed, over the scene's fade that story.js sets inline. */
+  @media (prefers-reduced-motion: no-preference) {
+    html:has(.passEnd.open), html:has(.passEnd.open) body.pass-page { transition:background-color .45s ease !important; }
+    html:has(.sharePreview.open), html:has(.sharePreview.open) body.pass-page { transition:background-color .25s ease !important; }
+  }
 }
 /* On phones the page's bottom half (behind Safari's toolbar) takes the colour at the scene's bottom edge. */
 body.pass-page::before { content:''; position:fixed; left:0; right:0; bottom:0; height:50%; background:var(--edge-bottom, transparent); transition:background-color .9s cubic-bezier(.4,0,.2,1); pointer-events:none; }
