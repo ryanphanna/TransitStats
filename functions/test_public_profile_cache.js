@@ -377,6 +377,6 @@ test('index: every exported function is mapped and no scheduled function remains
   assert.deepEqual(exported, [
     'api', 'atlasRoutes', 'atlasStops', 'atlasStopsMeta', 'authSession', 'deleteAccount', 'myMap',
     'onInvitePhoneWritten', 'onPrestoTransactionWritten', 'onProfileNameChanged', 'onStopCreated',
-    'onTripFinalized', 'publicProfile', 'publicProfileOg', 'publicProfilePage', 'sms',
+    'onTripFinalized', 'passPage', 'passPreview', 'publicProfile', 'publicProfileOg', 'publicProfilePage', 'sms',
   ]);
 });

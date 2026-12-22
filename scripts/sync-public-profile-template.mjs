@@ -12,6 +12,14 @@ import { dirname, resolve } from 'node:path';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const BUILT_PAGE = resolve(root, 'dist/public.html');
 export const TEMPLATE = resolve(root, 'functions/public-profile-template.html');
+// The Annual Pass page, served the same way for /pass/<link> by the passPage function.
+export const PASS_PAGE = resolve(root, 'dist/pass.html');
+export const PASS_TEMPLATE = resolve(root, 'functions/pass-template.html');
+
+/** Both pages the functions serve. Returns the first problem, or null. */
+export function syncPageTemplates({ check = false } = {}) {
+    return syncPublicProfileTemplate({ check }) || syncPublicProfileTemplate({ builtPage: PASS_PAGE, template: PASS_TEMPLATE, check });
+}
 
 function read(path) {
     try { return readFileSync(path, 'utf8'); } catch { return null; }
@@ -28,7 +36,7 @@ export function syncPublicProfileTemplate({ builtPage = BUILT_PAGE, template = T
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-    const problem = syncPublicProfileTemplate({ check: process.argv.includes('--check') });
+    const problem = syncPageTemplates({ check: process.argv.includes('--check') });
     if (problem) {
         console.error(problem);
         process.exit(1);

@@ -2,7 +2,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { syncPublicProfileTemplate } from './scripts/sync-public-profile-template.mjs';
+import { syncPublicProfileTemplate, PASS_PAGE, PASS_TEMPLATE } from './scripts/sync-public-profile-template.mjs';
 import { devSignIn } from './scripts/dev-sign-in.mjs';
 
 const requireFunctions = createRequire(import.meta.url);
@@ -75,7 +75,8 @@ export default defineConfig(({ mode, command }) => {
                 name: 'public-profile-template',
                 apply: 'build',
                 closeBundle() {
-                    const problem = syncPublicProfileTemplate();
+                    // /pass/<link> is served by the passPage function from a copy of dist/pass.html, the same way.
+                    const problem = syncPublicProfileTemplate() || syncPublicProfileTemplate({ builtPage: PASS_PAGE, template: PASS_TEMPLATE });
                     if (problem) throw new Error(problem);
                 },
             },

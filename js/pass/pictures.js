@@ -302,3 +302,30 @@ export function renderPicture(model, kind, width = 1080) {
     else drawBoard(c, model, u);
     return canvas;
 }
+
+/**
+ * The link preview for a shared story (1200 x 630, what iMessage and social apps show for the link):
+ * the rider's year on the left, their summary picture on the right.
+ */
+export function renderLinkPreview(model) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200; canvas.height = 630;
+    const c = canvas.getContext('2d'), bg = bgOf('summary');
+    c.fillStyle = bg; c.fillRect(0, 0, 1200, 630);
+    const pic = renderPicture(model, 'summary', 540);
+    c.save(); c.translate(905, 330); c.rotate(-0.05);
+    c.shadowColor = 'rgba(0,0,0,.3)'; c.shadowBlur = 40; c.shadowOffsetY = 16;
+    const h = 600, w = h * 9 / 16;
+    c.beginPath(); c.roundRect(-w / 2, -h / 2 + 40, w, h, 26); c.fillStyle = bg; c.fill(); c.shadowColor = 'transparent';
+    c.clip(); c.drawImage(pic, -w / 2, -h / 2 + 40, w, h); c.restore();
+    c.fillStyle = '#fff'; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+    const name = model.NAME ? `${model.NAME}’s ${model.YEAR}` : String(model.YEAR);
+    font(c, 800, 92); spacing(c, -0.03, 92);
+    c.fillText(name, 72, 250);
+    c.fillStyle = mixWhite(bg, .55); c.fillText('on transit', 72, 350);
+    c.fillStyle = '#fff'; font(c, 700, 40); spacing(c, -0.01, 40);
+    c.fillText(`${Number(model.total || 0).toLocaleString('en-US')} rides`, 72, 440);
+    font(c, 600, 28); spacing(c, 0, 28); c.globalAlpha = .8;
+    c.fillText('TransitStats Annual Pass', 72, 560); c.globalAlpha = 1;
+    return canvas;
+}

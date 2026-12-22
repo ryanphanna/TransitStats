@@ -257,8 +257,9 @@ service cloud.firestore {
     function passShareOk() {
       let d = request.resource.data;
       return request.auth != null && d.ownerId == request.auth.uid
-        && d.keys().hasOnly(['ownerId', 'year', 'model', 'updatedAt'])
-        && d.year is int && d.model is string && d.model.size() < 100000 && d.updatedAt is int;
+        && d.keys().hasOnly(['ownerId', 'year', 'model', 'updatedAt', 'preview'])
+        && d.year is int && d.model is string && d.model.size() < 100000 && d.updatedAt is int
+        && (!('preview' in d) || (d.preview is string && d.preview.size() < 400000 && d.preview.matches('^data:image/jpeg;base64,.*')));
     }
 
     // Rocket was removed; its data is deleted. Deny everything.

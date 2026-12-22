@@ -8,9 +8,12 @@ const SHARES = 'passShares';
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 20);
 
 /** Saves (or refreshes) the rider's shared copy of this year's story and returns its link. */
-export async function saveStoryLink(model, uid) {
+export async function saveStoryLink(model, uid, preview = null) {
     const id = (await findStoryLink(uid, model.YEAR)) || randomId();
-    await db.collection(SHARES).doc(id).set({ ownerId: uid, year: model.YEAR, model: JSON.stringify(model), updatedAt: Date.now() });
+    // preview: the link's preview picture as a JPEG data URL, served to apps by the passPage function.
+    const doc = { ownerId: uid, year: model.YEAR, model: JSON.stringify(model), updatedAt: Date.now() };
+    if (preview) doc.preview = preview;
+    await db.collection(SHARES).doc(id).set(doc);
     return `${location.origin}/pass/${id}`;
 }
 

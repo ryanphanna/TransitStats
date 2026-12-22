@@ -208,7 +208,17 @@
         },
         {
           "source": "/pass/*",
-          "destination": "/pass.html"
+          "function": {
+            "functionId": "passPage",
+            "region": "us-central1"
+          }
+        },
+        {
+          "source": "/pass-preview/*",
+          "function": {
+            "functionId": "passPreview",
+            "region": "us-central1"
+          }
         },
         {
           "source": "**",

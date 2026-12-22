@@ -859,6 +859,12 @@ describe('firestore.rules: shared Annual Pass stories', () => {
 
     const share = (ownerId) => ({ ownerId, year: 2026, model: '{}', updatedAt: 1 });
 
+    test('the owner can save a JPEG preview picture with the story, and nothing else in its place', async () => {
+        await assertSucceeds(setDoc(doc(authedDb('u1', 'u1@example.com'), 'passShares/prev1prev'), { ...share('u1'), preview: 'data:image/jpeg;base64,AAAA' }));
+        await assertFails(setDoc(doc(authedDb('u1', 'u1@example.com'), 'passShares/prev2prev'), { ...share('u1'), preview: 'javascript:alert(1)' }));
+        await assertFails(setDoc(doc(authedDb('u1', 'u1@example.com'), 'passShares/prev3prev'), { ...share('u1'), preview: 'data:image/jpeg;base64,' + 'A'.repeat(400000) }));
+    });
+
     test('the owner saves their story and anyone can open it by its link', async () => {
         await assertSucceeds(setDoc(doc(authedDb('u1', 'u1@example.com'), 'passShares/abc123def'), share('u1')));
         await assertSucceeds(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'passShares/abc123def')));

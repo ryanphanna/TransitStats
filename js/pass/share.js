@@ -1,7 +1,7 @@
 import { profileAddress } from '../shared/short-links.js';
 import { UI } from '../ui-utils.js';
 import { getPublicProfileUrl } from '../shared/function-urls.js';
-import { PICTURES, loadPictureFonts, renderPicture } from './pictures.js';
+import { PICTURES, loadPictureFonts, renderPicture, renderLinkPreview } from './pictures.js';
 import { findStoryLink, saveStoryLink, stopStoryLink } from './story-link.js';
 
 const $ = id => document.getElementById(id);
@@ -71,7 +71,10 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
     linkBtn.addEventListener('click', async () => {
         linkBtn.disabled = true;
         try {
-            const url = await saveStoryLink(friendModel || model, uid);
+            const shared = friendModel || model;
+            let preview = null;
+            try { await loadPictureFonts(); preview = renderLinkPreview(shared).toDataURL('image/jpeg', .82); } catch (error) { console.error('Link preview failed:', error); }
+            const url = await saveStoryLink(shared, uid, preview && preview.length < 400000 ? preview : null);
             showStop(url.split('/').pop());
             if (navigator.share) {
                 try { await navigator.share({ url, title: `My ${model.YEAR} on transit` }); } catch (error) { if (error?.name !== 'AbortError') throw error; }

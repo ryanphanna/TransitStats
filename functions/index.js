@@ -34,6 +34,8 @@ const HTTP_FUNCTIONS = {
   myMap: () => require('./my-map').myMap,
   publicProfileOg: () => require('./lib/public-profile-og').publicProfileOg,
   publicProfilePage: () => require('./lib/public-profile-page').publicProfilePage,
+  passPage: () => require('./lib/pass-page').passPage,
+  passPreview: () => require('./lib/pass-page').passPreview,
 };
 const target = process.env.FUNCTION_TARGET;
 // Background functions defined further down (they load their modules when they run).
