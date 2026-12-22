@@ -12,7 +12,7 @@ const $ = id => document.getElementById(id);
  * Puts the numbers on the page and starts the story. The copy in the model is already escaped where it
  * carries markup (<b> around the key words); the nickname and the labels go in as plain text.
  */
-export async function startPass(model, { screen = 0 } = {}) {
+export async function startPass(model, { screen = 0, uid = null, shared = false, friendModel = null } = {}) {
     // Canvas text doesn't wait for web fonts: the number needs the real one before it is drawn.
     try { await document.fonts.load("800 100px 'Schibsted Grotesk'"); } catch { /* the fallback font draws instead */ }
 
@@ -24,6 +24,8 @@ export async function startPass(model, { screen = 0 } = {}) {
     $('ticketNo').textContent = model.ticketNo;
     $('sumLabel').textContent = model.sumLabel;
     $('sumSay').innerHTML = model.sumSay;
+    if (model.nickIntro) $('nickIntro').innerHTML = model.nickIntro;
+    if (shared) $('board').setAttribute('aria-label', 'Top routes');
     $('through').textContent = model.through;
     const name = $('ticketName');
     name.replaceChildren(...model.nickname.lines.flatMap((line, i) => (i ? [document.createElement('br'), line] : [line])));
@@ -31,7 +33,7 @@ export async function startPass(model, { screen = 0 } = {}) {
     $('ticket').style.setProperty('--band', model.stripeColor);
 
     initStory(model);
-    initShare(model);
+    initShare(model, { uid, shared, friendModel });
     ctx.screens[2].dataset.dur = monthsPlan(model).total.toFixed(1);
     buildStation(model);
     drawMonths(model);

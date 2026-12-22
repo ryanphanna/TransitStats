@@ -245,6 +245,22 @@ service cloud.firestore {
       allow write: if false; // Only written/updated by Admin SDK/Functions
     }
 
+    // Shared Annual Pass stories: a rider's saved copy of their story, opened by anyone with its link.
+    // Only the owner writes it, as the story's model in one string; nobody can list other riders' links.
+    match /passShares/{shareId} {
+      allow get: if true;
+      allow list: if request.auth != null && resource.data.ownerId == request.auth.uid;
+      allow create: if passShareOk();
+      allow update: if passShareOk() && resource.data.ownerId == request.auth.uid;
+      allow delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
+    }
+    function passShareOk() {
+      let d = request.resource.data;
+      return request.auth != null && d.ownerId == request.auth.uid
+        && d.keys().hasOnly(['ownerId', 'year', 'model', 'updatedAt'])
+        && d.year is int && d.model is string && d.model.size() < 100000 && d.updatedAt is int;
+    }
+
     // Rocket was removed; its data is deleted. Deny everything.
     match /rocket_trips/{tripId} {
       allow read, write: if false;

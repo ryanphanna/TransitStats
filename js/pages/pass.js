@@ -11,6 +11,7 @@ import { demoRides, watchRides } from '../wrapped/ride-feed.js';
 import { buildModel, routesWanted } from '../pass/model.js';
 import { loadRouteData } from '../pass/shapes.js';
 import { startPass } from '../pass/start.js';
+import { cleanModel, loadStoryLink } from '../pass/story-link.js';
 
 // The Annual Pass: the year's story for the latest year, from the rider's own rides.
 // Admin-only until Ryan says it opens to everyone (PLA-653).
@@ -58,7 +59,11 @@ async function start() {
     if (DEMO && new URLSearchParams(location.search).has('station')) model.stationName = new URLSearchParams(location.search).get('station');
     // Dev only: ?mascot=Raccoon (Bagel, Bodega, Sourdough, Umbrella, Bean) previews that rider's mascot.
     if (DEMO && new URLSearchParams(location.search).has('mascot')) model.mascot = new URLSearchParams(location.search).get('mascot') || null;
-    await startPass(model, { screen });
+    // Dev only: ?demo=1&s=demo plays the sample story the way a shared link would.
+    if (DEMO && SHARED_ID === 'demo') { await startPass(cleanModel(JSON.parse(JSON.stringify(buildModel({ W, facts, name: first, route, forFriend: true })))), { screen, shared: true }); storyShown = true; return; }
+    // What a shared link plays: the same story, worded for a friend ("Ryan's rides").
+    const friendModel = { ...buildModel({ W, facts, name: first, route, forFriend: true }), skylineCity: model.skylineCity, stationName: model.stationName, mascot: model.mascot };
+    await startPass(model, { screen, uid: user?.uid || null, friendModel });
     storyShown = true;
 }
 
@@ -96,9 +101,22 @@ async function load() {
     stopsReady = true;
     await start();
 }
-retryEl.addEventListener('click', () => { load().catch(fail); });
+retryEl.addEventListener('click', () => { (SHARED_ID ? showShared() : load()).catch(fail); });
+
+// Someone else's story, opened from a link they shared: no sign-in needed.
+const SHARED_ID = location.pathname.match(/^\/pass\/([a-z0-9]+)\/?$/)?.[1] || (DEMO ? new URLSearchParams(location.search).get('s') : null);
+async function showShared() {
+    setStatus('Loading an Annual Pass…');
+    const model = await loadStoryLink(SHARED_ID);
+    if (!model) { setStatus('This Annual Pass link doesn\'t work anymore.'); return; }
+    setStatus(model.NAME ? `${model.NAME}'s ${model.YEAR} on transit` : `A ${model.YEAR} on transit`);
+    await new Promise(resolve => setTimeout(resolve, 1400));
+    await startPass(model, { shared: true });
+    storyShown = true;
+}
 
 async function init() {
+    if (SHARED_ID && !(DEMO && SHARED_ID === 'demo')) { await showShared(); return; }
     if (DEMO) { await load(); return; }
     const auth = await requireAuth({ returnToPage: true, onSignedOut: true });
     if (!auth.user) { showLanding(); return; }
@@ -122,7 +140,7 @@ function fail(error) {
     console.error('Annual Pass failed to load:', error);
     if (storyShown) return;
     started = false;
-    setStatus('Your Annual Pass could not load. Check your connection and try again.', { retry: true });
+    setStatus(SHARED_ID ? 'This Annual Pass could not load. Check your connection and try again.' : 'Your Annual Pass could not load. Check your connection and try again.', { retry: true });
 }
 
 init().catch(fail);

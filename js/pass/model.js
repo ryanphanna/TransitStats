@@ -38,7 +38,7 @@ export function routesWanted(facts) {
  * nickname and which routes have a map line. `W` is Stats.computeYearWrapped, `facts` is passFacts,
  * `route` is { shapes, names } from Atlas (either may be empty).
  */
-export function buildModel({ W, facts, name, route }) {
+export function buildModel({ W, facts, name, route, forFriend = false }) {
     const { shapes, names } = route;
     const YEAR = W.year, NAME = name || '';
     const agencyOf = key => facts.routes.find(r => r.key === key)?.agency || null;
@@ -81,20 +81,23 @@ export function buildModel({ W, facts, name, route }) {
     const where = !nightTop ? ''
         : nightTop.count === N ? (N === 1 ? `It was on <b>${esc(routeLabel(nightTop))}</b>` : `All of them were on <b>${esc(routeLabel(nightTop))}</b>`)
             : `More of them were on <b>${esc(routeLabel(nightTop))}</b> than on any other route`;
-    const late = facts.latest ? `your latest was at <b>${esc(facts.latest.at)}</b>` : '';
+    // A shared link is watched by a friend: the copy names the rider ("Ryan's rides") instead of "your".
+    const yr = forFriend ? (NAME ? `${esc(NAME)}’s` : 'their') : 'your';
+    const Yr = yr[0].toUpperCase() + yr.slice(1);
+    const late = facts.latest ? `${yr} latest was at <b>${esc(facts.latest.at)}</b>` : '';
     // A few rides at the start of the story or a few after dark: one "just a few" line per rider, never both.
     const fewRides = W.trips < MIN_RIDES_FOR_HABIT, fewNight = !fewRides && N > 0 && N < 5;
-    const nightSay = N === 0 ? '<b>None of your rides</b> were after dark.' // not shown: the story skips the night screen
-        : `<b>${fmt(N)} of your rides</b> ${N === 1 ? 'was' : 'were'} after dark. ${[where, late].filter(Boolean).join(', and ')}.${fewNight ? ' Mostly a daytime rider.' : ''}`.replace('. your', '. Your');
+    const nightSay = N === 0 ? `<b>None of ${yr} rides</b> were after dark.` // not shown: the story skips the night screen
+        : `<b>${fmt(N)} of ${yr} rides</b> ${N === 1 ? 'was' : 'were'} after dark. ${[where, late].filter(Boolean).join(', and ')}.${fewNight ? ' Mostly a daytime rider.' : ''}`.replace('. your', '. Your').replace('. their', '. Their');
 
-    const introSay = `${NAME ? `<b>${esc(NAME)}</b>, this` : 'This'} was your year on transit. <b>${count(facts.routes.length, 'route', 'routes')}</b>, <b>${count(W.stops, 'stop', 'stops')}</b> and <b>${hoursText(W.hours)}</b> on board.${fewRides ? ' Just getting started.' : ''}`;
+    const introSay = `${forFriend ? (NAME ? `This was <b>${esc(NAME)}’s</b> year` : 'This was their year') : `${NAME ? `<b>${esc(NAME)}</b>, this` : 'This'} was your year`} on transit. <b>${count(facts.routes.length, 'route', 'routes')}</b>, <b>${count(W.stops, 'stop', 'stops')}</b> and <b>${hoursText(W.hours)}</b> on board.${fewRides ? ' Just getting started.' : ''}`;
     const k = top5.length;
     // A best streak of one day isn't a streak, so it's left out.
     // One sentence for both: on the screen it speaks to the rider ("your best"); on the share picture it
     // can't ("at best"), since whoever sees the picture isn't the rider.
-    const sumText = forPicture => `<b>${rides(W.trips)}</b>${facts.agencyCount > 1 ? ` on <b>${facts.agencyCount} agencies</b>` : ''}. <b>${hoursText(W.hours, true)}</b> on board.${W.bestStreak > 1 ? ` <b>${W.bestStreak} days</b> in a row at ${forPicture ? '' : 'your '}best.` : ''} And ${forPicture
+    const sumText = forPicture => `<b>${rides(W.trips)}</b>${facts.agencyCount > 1 ? ` on <b>${facts.agencyCount} agencies</b>` : ''}. <b>${hoursText(W.hours, true)}</b> on board.${W.bestStreak > 1 ? ` <b>${W.bestStreak} days</b> in a row at ${forPicture ? '' : `${yr} `}best.` : ''} And ${forPicture
         ? (k === 1 ? 'this was the <b>top route</b>' : `these were the <b>top ${k} routes</b>`)
-        : (k === 1 ? 'this was <b>your top route</b>' : `these were <b>your top ${k} routes</b>`)}.`;
+        : (k === 1 ? `this was <b>${yr} top route</b>` : `these were <b>${yr} top ${k} routes</b>`)}.`;
     const sumSay = sumText(false);
     // The ranked-list share picture: different numbers from the summary picture, so the two don't repeat.
     const avg = facts.habits.longHaul.minutes, top = facts.routes[0];
@@ -112,12 +115,12 @@ export function buildModel({ W, facts, name, route }) {
     const S = seasonTotals(m);
     const names4 = ['Winter', 'Spring', 'Summer', 'Fall'];
     const tail = [' in January and February.', ' as it warmed up.', ' in the heat.', ' as the leaves turned.'];
-    const seasonSay = names4.map((n, i) => `<b>${n}.</b> <b>${rides(i === 0 ? S.winterSoFar : S.totals[i])}</b>${i === S.top && i > 0 ? ', your busiest season.' : tail[i]}`);
+    const seasonSay = names4.map((n, i) => `<b>${n}.</b> <b>${rides(i === 0 ? S.winterSoFar : S.totals[i])}</b>${i === S.top && i > 0 ? `, ${yr} busiest season.` : tail[i]}`);
     // When December was the busiest month its number was just shown, so don't repeat it.
     const decSay = BUSY === 11 ? 'Then <b>back to winter</b>.'
-        : `Then <b>back to winter</b>. <b>${rides(m[11])}</b> in December${S.top === 0 ? `, making winter your busiest season with <b>${rides(S.totals[0])}</b>` : ''}.`;
+        : `Then <b>back to winter</b>. <b>${rides(m[11])}</b> in December${S.top === 0 ? `, making winter ${yr} busiest season with <b>${rides(S.totals[0])}</b>` : ''}.`;
     const perDay = W.busiestMonth.count / new Date(YEAR, BUSY + 1, 0).getDate();
-    const finalSay = `Your busiest month was <b>${MONTH_NAMES[BUSY]}</b>, with <b>${rides(W.busiestMonth.count)}</b>.${perDay >= 1 ? ` That's ${Number.isInteger(perDay) ? '' : 'more than '}<b>${Math.floor(perDay)} a day</b>.` : perDay * 7 >= 1.5 ? ` That's about <b>${Math.round(perDay * 7)} a week</b>.` : ''}${BUSY === 11 && S.top === 0 ? ` Winter was your busiest season, with <b>${rides(S.totals[0])}</b>.` : ''}`;
+    const finalSay = `${Yr} busiest month was <b>${MONTH_NAMES[BUSY]}</b>, with <b>${rides(W.busiestMonth.count)}</b>.${perDay >= 1 ? ` That's ${Number.isInteger(perDay) ? '' : 'more than '}<b>${Math.floor(perDay)} a day</b>.` : perDay * 7 >= 1.5 ? ` That's about <b>${Math.round(perDay * 7)} a week</b>.` : ''}${BUSY === 11 && S.top === 0 ? ` Winter was ${yr} busiest season, with <b>${rides(S.totals[0])}</b>.` : ''}`;
 
     // The share pictures: the emoji above the nickname, the label, and the line under the board.
     const emoji = (city.flavour && FLAVOUR_EMOJI[city.flavour]) || HABIT_EMOJI[pick.habit] || '🚌';
@@ -132,5 +135,6 @@ export function buildModel({ W, facts, name, route }) {
         skylineCity: city.city, nickname, ticketParts: stat, nickEmoji: emoji, routeCount: facts.routes.length, picLabel: NAME ? `${NAME}’s ${YEAR}` : String(YEAR), ticketSay, ticketNo: String(W.trips).padStart(6, '0'),
         introSay, nightSay, sumSay, sumPic: sumText(true), listPic, sumLabel: NAME ? `${NAME}’s ${YEAR}` : `Your ${YEAR}`, through,
         seasonSay, decSay, finalSay,
+        nickIntro: forFriend ? `If ${NAME ? esc(NAME) : 'they'} had a <b>transit nickname</b>, it'd be…` : 'If you had a <b>transit nickname</b>, it\'d be…',
     };
 }

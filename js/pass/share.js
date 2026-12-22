@@ -1,5 +1,6 @@
 import { UI } from '../ui-utils.js';
 import { PICTURES, loadPictureFonts, renderPicture } from './pictures.js';
+import { saveStoryLink } from './story-link.js';
 
 const $ = id => document.getElementById(id);
 const toBlob = canvas => new Promise((resolve, reject) => canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('The picture could not be made'))), 'image/png'));
@@ -25,10 +26,38 @@ async function sharePicture(file) {
     setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-/** The Share button on the last screen and the picker of the three pictures it opens. */
-export function initShare(model) {
+/**
+ * The Share button on the last screen and the sheet it opens: a link to the story, and the pictures.
+ * On someone else's shared story the button is "Get yours" and leads to the homepage instead.
+ */
+export function initShare(model, { uid = null, shared = false, friendModel = null } = {}) {
     const button = $('shareBtn'), picker = $('sharePicker'), list = $('shareList');
     let thumbsDrawn = false, busy = false;
+    if (shared) {
+        button.textContent = 'Get yours';
+        for (const type of ['pointerdown', 'pointerup']) button.addEventListener(type, e => e.stopPropagation());
+        button.addEventListener('click', e => { e.stopPropagation(); location.href = '/'; });
+        return;
+    }
+
+    // The link is made only when the rider taps it: nothing about their story is public before that.
+    const linkBtn = $('shareLink');
+    linkBtn.hidden = !uid;
+    linkBtn.addEventListener('click', async () => {
+        linkBtn.disabled = true;
+        try {
+            const url = await saveStoryLink(friendModel || model, uid);
+            if (navigator.share) {
+                try { await navigator.share({ url, title: `My ${model.YEAR} on transit` }); } catch (error) { if (error?.name !== 'AbortError') throw error; }
+            } else {
+                await navigator.clipboard.writeText(url);
+                UI.showNotification('Link copied.');
+            }
+        } catch (error) {
+            console.error('Annual Pass link failed:', error);
+            UI.showNotification('The link could not be made. Try again.');
+        } finally { linkBtn.disabled = false; }
+    });
 
     // Taps here are not taps on the story: no prev/next, no hold-to-pause.
     for (const el of [button, picker]) {

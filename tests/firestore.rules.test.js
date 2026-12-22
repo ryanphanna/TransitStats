@@ -849,3 +849,36 @@ describe('firestore.rules: name-change history and displayName length', () => {
         await assertFails(deleteDoc(doc(admin, 'importRequests/r1')));
     });
 });
+
+describe('firestore.rules: shared Annual Pass stories', () => {
+    beforeAll(async () => {
+        testEnv = await initializeTestEnvironment({ projectId: PROJECT_ID, firestore: { rules: readFileSync(RULES_PATH, 'utf8') } });
+    });
+    beforeEach(async () => { if (testEnv) await testEnv.clearFirestore(); });
+    afterAll(async () => { if (testEnv) await testEnv.cleanup(); });
+
+    const share = (ownerId) => ({ ownerId, year: 2026, model: '{}', updatedAt: 1 });
+
+    test('the owner saves their story and anyone can open it by its link', async () => {
+        await assertSucceeds(setDoc(doc(authedDb('u1', 'u1@example.com'), 'passShares/abc123def'), share('u1')));
+        await assertSucceeds(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'passShares/abc123def')));
+    });
+
+    test('nobody saves a story under someone else, or overwrites theirs', async () => {
+        await assertFails(setDoc(doc(authedDb('u2', 'u2@example.com'), 'passShares/x1x1x1x1'), share('u1')));
+        await assertSucceeds(setDoc(doc(authedDb('u1', 'u1@example.com'), 'passShares/abc123def'), share('u1')));
+        await assertFails(setDoc(doc(authedDb('u2', 'u2@example.com'), 'passShares/abc123def'), share('u2')));
+        await assertFails(deleteDoc(doc(authedDb('u2', 'u2@example.com'), 'passShares/abc123def')));
+    });
+
+    test('links cannot be listed, except a rider finding their own', async () => {
+        await assertSucceeds(setDoc(doc(authedDb('u1', 'u1@example.com'), 'passShares/abc123def'), share('u1')));
+        await assertFails(getDocs(collection(testEnv.unauthenticatedContext().firestore(), 'passShares')));
+        await assertSucceeds(getDocs(query(collection(authedDb('u1', 'u1@example.com'), 'passShares'), where('ownerId', '==', 'u1'))));
+    });
+
+    test('only the story fields are accepted', async () => {
+        await assertFails(setDoc(doc(authedDb('u1', 'u1@example.com'), 'passShares/abc123def'), { ...share('u1'), isAdmin: true }));
+    });
+});
+

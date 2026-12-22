@@ -111,7 +111,7 @@
           ]
         },
         {
-          "source": "/{dashboard,public,pass,import,recap,privacy,terms}",
+          "source": "/{dashboard,public,pass,pass/*,import,recap,privacy,terms}",
           "headers": [
             {
               "key": "Cache-Control",
@@ -199,6 +199,10 @@
         },
         {
           "source": "/pass",
+          "destination": "/pass.html"
+        },
+        {
+          "source": "/pass/*",
           "destination": "/pass.html"
         },
         {
