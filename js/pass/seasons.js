@@ -34,8 +34,8 @@ export function setSeasonLook(i) {
 }
 // The December mountain: a snowy peak on the horizon past December, with a stone portal standing out at track level
 // sized to the train. Drawn twice from one shape: behind the train, and again in front of it from the
-// opening's far side on, with a fade to dark over the opening. So the train passes in front of the portal's
-// near side, darkens as it goes in, and is gone by the far side: it drives in, not behind the portal.
+// opening's far side on, with the dark of the opening over it (a crisp edge, not a long fade, which read as a
+// smudge). So the train passes in front of the portal's near side, vanishes into the dark as it goes in, and is gone by the far side: it drives in, not behind the portal.
 // Coordinates are the screen's at the December camera; PEAK_X puts them in the track's own distances.
 const PEAK_X = TRIP.x0 + TRIP.sp * 11 - TRIP.trainX + 48;
 const ARCH = 'M176 233V199a13 13 0 0 1 26 0V233Z';   // tall enough that the whole train fits under the arch
@@ -49,7 +49,7 @@ function mountainDefs(track) {
       <path d="M170 233V199A19 19 0 0 1 208 199V233H202V199A13 13 0 0 0 176 199V233Z" fill="#7f95ab"/><path d="${ARCH}" fill="#0b0d10"/>
       <path d="M171.5 197.5A17.5 17.5 0 0 1 206.5 197.5" fill="none" stroke="#f1f5f9" stroke-width="3" stroke-linecap="round"/></g>
     <clipPath id="mtnClip"><path d="M202 165H400V233H202Z"/></clipPath>
-    <linearGradient id="mtnDark" gradientUnits="userSpaceOnUse" x1="172" x2="188"><stop offset="0" stop-color="#0b0d10" stop-opacity="0"/><stop offset="1" stop-color="#0b0d10"/></linearGradient>`;
+    <linearGradient id="mtnDark" gradientUnits="userSpaceOnUse" x1="175.6" x2="177.4"><stop offset="0" stop-color="#0b0d10" stop-opacity="0"/><stop offset="1" stop-color="#0b0d10"/></linearGradient>`;
 }
 export function drawMonths(model) {
   const svg = document.getElementById('months'), { W, H, track, x0, sp } = TRIP, R = rand(11);
@@ -123,7 +123,7 @@ export function drawMonths(model) {
     hideout('summer', 6.2, 26, '<ellipse cx="2" cy="6" rx="15" ry="3.2" fill="#e05a4f"/><path d="M-9 4.2l3 3.6M-3 3.4l3 4.4M3 3.4l3 4.4M9 4.2l3 3.6" stroke="#fff" stroke-width="1.6" opacity=".85"/>'
       + '<path d="M3 -3.2q5 -6 10 0" fill="none" stroke="#8a5a32" stroke-width="1.3"/><path d="M1.5 -3h13l-1.6 8h-9.8z" fill="#c08a4e"/><path d="M2.4 0h11.4" stroke="#8a5a32" stroke-width=".8"/>'
       + '<path d="M-5.4 1.2l4.6 -1.6l.6 3.4z" fill="#f3d38a"/><path d="M-5 1.6l4.2 -1.4" stroke="#7fbb69" stroke-width=".9"/>'),
-    hideout('fall', 9.6, 26, '<g transform="translate(2.5 3.5)"><ellipse rx="8.4" ry="6.2" class="pk"/><ellipse rx="3.8" ry="6.2" class="pk2"/><path d="M0 -5.9q.6 -2.6 2.4 -3.4" class="stem"/></g>'),
+    hideout('fall', 9.6, 26, '<g class="pumpkin" transform="translate(2.5 3.5)"><ellipse rx="8.4" ry="6.2" class="pk"/><ellipse rx="3.8" ry="6.2" class="pk2"/><path d="M0 -5.9q.6 -2.6 2.4 -3.4" class="stem"/></g>'),
   ].join('');
   // Beach umbrellas along the summer stretch of track.
   let umbrellas = '';

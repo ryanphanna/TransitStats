@@ -14,6 +14,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **When the Annual Pass story ends, your share pictures come up** with Share your story, Watch again and, if your profile is public, See your profile. A shared story ends with Watch again, the profile and Get yours.
 - **The Toronto raccoon hides in a different season each time the story plays**: throwing a snowball at the snowman, in a spring bush, raiding a summer picnic, or behind an October pumpkin. Pumpkins now sit only in October, less neatly.
 - **The Annual Pass error message no longer runs into its Try again button.**
+- **The Annual Pass train goes cleanly into the tunnel**, without a dark smudge in front of the opening, and the fall raccoon's pumpkin is orange again.
 - **The Annual Pass seasons say it differently each time it plays**: each season has a few hand-written endings, with the same counts and months.
 - **Older California rides now count on the right day and hour**: a trip saved without a time zone uses its agency's local time instead of Toronto's.
 - **Reno (RTC Washoe) trips no longer pick up Quebec City stop data**, and Culver CityBus is now a known agency on Los Angeles time.
