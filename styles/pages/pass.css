@@ -16,6 +16,8 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .bars i.done b { width:100%; }
 .pass-page .bars i.on b { animation:barFill var(--dur, 8s) linear forwards; }
 .pass-page .held .bars i.on b { animation-play-state:paused; }
+/* Holding freezes every running animation, not just the bar (the scripted parts freeze on the story clock). */
+.pass-page .held, .pass-page .held *, .pass-page .held *::before, .pass-page .held *::after { animation-play-state:paused !important; }
 @keyframes barFill { from { width:0; } to { width:100%; } }
 .pass-page .year { position:absolute; z-index:10; top:calc(var(--u) * 7); left:calc(var(--u) * 6); font-weight:700; font-size:calc(var(--u) * 4); }
 .pass-page .tap { position:absolute; z-index:4; top:0; bottom:0; }

@@ -1,4 +1,5 @@
 import { ctx as story, TOPROUTES } from './ctx.js';
+import * as clock from './clock.js';
 import { badgeText, pathD, project } from './shapes.js';
 
 // The station and departure board.
@@ -42,21 +43,21 @@ export function buildStation(model) {
 }
 export function runStation() {
   const s3 = document.querySelector('.s3'), train = document.getElementById('stationTrain'), rows = [...document.querySelectorAll('#board .row')];
-  (runStation.timers || []).forEach(clearTimeout); cancelAnimationFrame(runStation.raf);
+  (runStation.timers || []).forEach(clock.cancel); cancelAnimationFrame(runStation.raf);
   s3.classList.remove('zoom', 'lit', 'pan', 'away'); rows.forEach(r => r.classList.remove('in'));
   // The lights come up as the train rolls in out of the tunnel.
   requestAnimationFrame(() => requestAnimationFrame(() => s3.classList.add('lit')));
   // The train glides in and eases to a stop at the platform.
-  const t0 = performance.now(), from = -26, to = 6.7;
-  const frame = now => {
-    const p = Math.min(1, Math.max(0, (now - t0) / 2300)), e = 1 - Math.pow(1 - p, 3);
+  const t0 = clock.now(), from = -26, to = 6.7;
+  const frame = () => {
+    const p = Math.min(1, Math.max(0, (clock.now() - t0) / 2300)), e = 1 - Math.pow(1 - p, 3);
     train.setAttribute('transform', `translate(${(from + (to - from) * e).toFixed(2)} 0)`);
     if (p < 1 && story.cur === TOPROUTES) runStation.raf = requestAnimationFrame(frame);
   };
   runStation.raf = requestAnimationFrame(frame);
-  runStation.timers = [setTimeout(() => s3.classList.add('zoom'), 2900)];
+  runStation.timers = [clock.after(() => s3.classList.add('zoom'), 2900)];
   // Rows flip in from 5th up to 1st.
-  [...rows].reverse().forEach((r, k) => runStation.timers.push(setTimeout(() => r.classList.add('in'), 4500 + k * 850)));
+  [...rows].reverse().forEach((r, k) => runStation.timers.push(clock.after(() => r.classList.add('in'), 4500 + k * 850)));
 }
 
 // 4: the top routes draw themselves one after another, on one map, biggest first.

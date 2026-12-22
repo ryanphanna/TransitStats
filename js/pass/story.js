@@ -3,6 +3,7 @@ import { ctx, MONTHS, TOPROUTES, NICK, SUMMARY } from './ctx.js';
 import { DOTS, startDawn } from './dots.js';
 import { runMonths, beginTunnel } from './seasons.js';
 import { runStation } from './station.js';
+import * as clock from './clock.js';
 
 let phone, screens, bars, cur = -1, M = null;
 const NIGHT = 1;
@@ -15,9 +16,9 @@ export function go(n) {
   if (n === NIGHT && skipNight()) n = cur < NIGHT ? MONTHS : 0;
   if (busy || n === cur) return;
   if (cur === NICK && n === SUMMARY) {
-    busy = true; clearTimeout(AUTO.timer);
+    busy = true; clock.cancel(AUTO.timer);
     phone.classList.add('keepTicket');
-    setTimeout(() => {
+    clock.after(() => {
       const pr = phone.getBoundingClientRect(), h = document.querySelector('#ticket .stamp .core').getBoundingClientRect(), s4 = screens[SUMMARY];
       s4.style.setProperty('--px', (h.left + h.width / 2 - pr.left) + 'px');
       s4.style.setProperty('--py', (h.top + h.height / 2 - pr.top) + 'px');
@@ -37,7 +38,7 @@ export function go(n) {
       // Outside the hole, the nickname screen stays exactly as it was until the hole covers it.
       phone.style.transition = 'none'; phone.style.setProperty('--bg', screens[NICK].dataset.bg);
       requestAnimationFrame(() => requestAnimationFrame(() => phone.classList.add('open')));
-      setTimeout(() => {
+      clock.after(() => {
         busy = false;
         phone.classList.add('cutscreens');
         phone.classList.remove('irising', 'open', 'keepTicket');
@@ -52,12 +53,12 @@ export function go(n) {
   if (cur === TOPROUTES && n === NICK) {
     // Pan down from the board to a fare machine, which prints the nickname ticket; the ticket
     // then rises to the middle and carries straight onto the nickname screen.
-    busy = true; clearTimeout(AUTO.timer);
+    busy = true; clock.cancel(AUTO.timer);
     const s3 = screens[TOPROUTES];
     s3.classList.add('pan');
-    setTimeout(() => { phone.classList.add('printing'); requestAnimationFrame(() => requestAnimationFrame(() => phone.classList.add('feeding'))); }, 1250);
-    setTimeout(() => { phone.classList.add('lift'); s3.classList.add('away'); phone.style.setProperty('--bg', screens[NICK].dataset.bg); }, 3000);
-    setTimeout(() => {
+    clock.after(() => { phone.classList.add('printing'); requestAnimationFrame(() => requestAnimationFrame(() => phone.classList.add('feeding'))); }, 1250);
+    clock.after(() => { phone.classList.add('lift'); s3.classList.add('away'); phone.style.setProperty('--bg', screens[NICK].dataset.bg); }, 3000);
+    clock.after(() => {
       busy = false;
       phone.classList.add('cutscreens');
       phone.classList.remove('printing', 'feeding', 'lift');
@@ -70,12 +71,12 @@ export function go(n) {
     // The train drives into the snowy mountain's tunnel, the dark opens out from the portal and fills
     // the screen, then the station lights up. No fade between.
     busy = true;
-    clearTimeout(AUTO.timer);
+    clock.cancel(AUTO.timer);
     screens[MONTHS].classList.add('tunnel');
     const ms = beginTunnel();
     // The December snowmen wave goodbye as the train heads off.
     document.getElementById('months').classList.add('waving');
-    setTimeout(() => {
+    clock.after(() => {
       busy = false;
       phone.classList.add('cutscreens');
       show(n);
@@ -98,12 +99,12 @@ function show(n) {
   startAuto();
   // The dots live on screens 1 and 2 only.
   const dots = document.getElementById('dots');
-  clearTimeout(DOTS.dawnTimer);
+  clock.cancel(DOTS.dawnTimer);
   if (cur === MONTHS && prev === NIGHT) startDawn(dots);
   // Straight from the number: its dots fall as the first snow of winter.
   else if (cur === MONTHS && prev === 0 && skipNight()) startDawn(dots, { fromNumber: true });
   else { DOTS.dawn = DOTS.dawnTarget = 0; DOTS.dawnStart = 0; dots.classList.toggle('off', cur > 1); }
-  if (cur === 0 && prev !== 1) { DOTS.fill = 0; DOTS.holdUntil = performance.now() + 2900; }
+  if (cur === 0 && prev !== 1) { DOTS.fill = 0; DOTS.holdUntil = clock.now() + 2900; }
   DOTS.target = cur === 1 ? 1 : 0;
   if (cur > 1) DOTS.t = DOTS.target = 0;
   if (cur === MONTHS && prev !== MONTHS) runMonths(M);
@@ -113,22 +114,12 @@ function show(n) {
   phone.classList.toggle('noYear', cur === SUMMARY);
 }
 // Auto-advance: each screen moves on when its bar fills; the last screen stays. Holding a finger down pauses the bar and the timer.
-const AUTO = { timer:0, left:0, at:0, held:false };
+const AUTO = { timer:null, held:false };
+// The auto-advance timer runs on the story's clock, so it freezes and resumes with everything else.
 function startAuto() {
-  clearTimeout(AUTO.timer);
+  clock.cancel(AUTO.timer);
   const sc = screens[cur], last = cur === screens.length - 1;
-  AUTO.left = last ? 0 : (sc.dataset.dur || 8) * 1000;
-  if (AUTO.left && !AUTO.held) resumeAuto();
-}
-function resumeAuto() {
-  if (!AUTO.left) return;
-  AUTO.at = performance.now();
-  clearTimeout(AUTO.timer);
-  AUTO.timer = setTimeout(() => go(cur + 1), AUTO.left);
-}
-function pauseAuto() {
-  clearTimeout(AUTO.timer);
-  if (AUTO.left) AUTO.left = Math.max(0, AUTO.left - (performance.now() - AUTO.at));
+  if (!last) AUTO.timer = clock.after(() => go(cur + 1), (sc.dataset.dur || 8) * 1000);
 }
 
 /** Wires the screens up. Call once the markup is on the page and the model is built. */
@@ -140,11 +131,16 @@ export function initStory(model) {
   edgesFollowScene();
   bars.innerHTML = screens.map(() => '<i><b></b></i>').join('');
   if (skipNight()) bars.children[NIGHT].hidden = true;
-  let pressT = 0;
-  phone.addEventListener('pointerdown', () => { pressT = performance.now(); AUTO.held = true; pauseAuto(); phone.classList.add('held'); });
-  addEventListener('pointerup', () => { if (!AUTO.held) return; AUTO.held = false; phone.classList.remove('held'); resumeAuto(); });
-  // A long press only pauses; it doesn't also count as a tap.
-  phone.addEventListener('click', e => { if (!e.target.closest('.shareBtn, .sharePicker') && performance.now() - pressT > 350) e.stopPropagation(); }, true);
+  // Holding freezes the whole story; letting go (or the touch being cancelled) carries on from the same moment.
+  // A long press is only a pause, never a tap.
+  let pressT = 0, long = false;
+  const letGo = () => { if (!AUTO.held) return; AUTO.held = false; long = performance.now() - pressT > 350; phone.classList.remove('held'); clock.release(); };
+  phone.addEventListener('pointerdown', () => { pressT = performance.now(); long = false; AUTO.held = true; clock.hold(); phone.classList.add('held'); });
+  addEventListener('pointerup', letGo);
+  addEventListener('pointercancel', letGo);
+  addEventListener('touchcancel', letGo);
+  addEventListener('blur', letGo);
+  phone.addEventListener('click', e => { if (long && !e.target.closest('.shareBtn, .sharePicker')) { long = false; e.stopPropagation(); } }, true);
   document.getElementById('next').onclick = () => go(cur + 1);
   document.getElementById('prev').onclick = () => go(cur - 1);
   addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(cur + 1); if (e.key === 'ArrowLeft') go(cur - 1); });

@@ -1,6 +1,7 @@
 // The ride dots on the first two screens. Each dot has a home in the number and, if it was an after-dark
 // ride, a window in the skyline. DOTS.t runs 0 (number) to 1 (night); at dawn the lit windows turn to snow.
 import { ctx as story } from './ctx.js';
+import * as clock from './clock.js';
 
 // 1 and 2: the ride dots. Each dot has a home in the number and, if it was a night ride,
 // a window in the skyline. DOTS.t runs 0 (number) to 1 (night).
@@ -42,6 +43,9 @@ export function buildDots(model) {
     for (let wy = y + 2.6 * u; wy < PH - 2 * u; wy += 2.6 * u) for (let wx = x + 1.8 * u; wx < x + w - 1.2 * u; wx += 2.3 * u) windows.push([wx, wy]);
     x += w + (1 + R() * 2) * u;
   }
+  // The rider's city gets its landmark among the buildings, so the skyline reads as home.
+  const mark = landmarkFor(model.skylineCity, { PW, PH, u, top: skyTop(c) });
+  if (mark) buildings.push(...mark.blocks);
   for (let i = windows.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [windows[i], windows[j]] = [windows[j], windows[i]]; }
   // Nothing moves: dots that sit over a building become its windows (187 of them lit, at
   // random), and dots over open sky switch off.
@@ -65,12 +69,73 @@ export function buildDots(model) {
   const above = document.getElementById('numAbove'), below = document.getElementById('numBelow');
   above.style.top = (numTop - above.offsetHeight - PW * .02) + 'px';
   below.style.top = (numBottom + PW * .03) + 'px';
-  Object.assign(DOTS, { ctx, PW, PH, r, buildings, u, windows });
+  Object.assign(DOTS, { ctx, PW, PH, r, buildings, u, windows, mark });
   requestAnimationFrame(tick);
 }
+// Where the sky starts: just under the night screen's words, so a tall landmark never runs into them.
+function skyTop(canvas) {
+  const say = document.getElementById('nightSay');
+  return say ? say.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top : 0;
+}
+
+// Landmarks, drawn in u (1% of the width) from the ground up, centred on x = 0. Blocks are buildings
+// with windows; parts are plain silhouette (spires, pods, antennas); lights are red tips.
+const LANDMARKS = {
+  Toronto: { // The CN Tower.
+    parts: [[[-2.6, 0], [-1.3, 60], [1.3, 60], [2.6, 0]], [[-5.2, 59], [-5.6, 62], [-4.4, 66], [4.4, 66], [5.6, 62], [5.2, 59]],
+      [[-1.2, 66], [-1.2, 77], [1.2, 77], [1.2, 66]], [[-1.9, 77], [-1.9, 79.5], [1.9, 79.5], [1.9, 77]], [[-.5, 79.5], [-.2, 98], [.2, 98], [.5, 79.5]]],
+    lights: [[0, 98]],
+  },
+  'New York': { // The Empire State Building.
+    blocks: [[-11, 40, 22], [-8, 58, 16], [-5.5, 70, 11]],
+    parts: [[[-3.5, 70], [-3.5, 76], [3.5, 76], [3.5, 70]], [[-2.2, 76], [-2.2, 82], [2.2, 82], [2.2, 76]], [[-.9, 82], [-.3, 95], [.3, 95], [.9, 82]]],
+    lights: [[0, 95]],
+  },
+  Chicago: { // The Willis Tower.
+    blocks: [[-9, 62, 18], [-6, 76, 12], [-3, 86, 6]],
+    parts: [[[-2.6, 86], [-2.6, 100], [-1.8, 100], [-1.8, 86]], [[1.8, 86], [1.8, 98], [2.6, 98], [2.6, 86]]],
+    lights: [[-2.2, 100], [2.2, 98]],
+  },
+  'San Francisco': { // The Transamerica Pyramid.
+    parts: [[[-7, 0], [-1.6, 80], [0, 92], [1.6, 80], [7, 0]], [[-5.6, 40], [-6.8, 46], [-4.8, 52]], [[5.6, 40], [6.8, 46], [4.8, 52]]],
+    lights: [[0, 92]],
+  },
+  Montreal: { // The Olympic Stadium and its leaning tower.
+    parts: [[[-8, 0], [2, 0], [17, 70], [11.5, 73]], [[4, 0], [6, 9], [14, 15], [26, 17], [38, 14], [44, 8], [46, 0]]],
+    lights: [[14.5, 72]],
+  },
+  Vancouver: { // Harbour Centre, with the North Shore mountains behind.
+    blocks: [[-4.5, 56, 9]],
+    parts: [[[-7.5, 56], [-7.5, 61], [7.5, 61], [7.5, 56]], [[-6, 61], [-5, 63], [5, 63], [6, 61]], [[-.5, 63], [-.3, 74], [.3, 74], [.5, 63]]],
+    lights: [[0, 74]],
+    mountains: true,
+  },
+};
+
+/** The landmark for a city, placed left of the moon and scaled down to fit under the words. */
+export function landmarkFor(city, { PW, PH, u, top }) {
+  const L = LANDMARKS[city];
+  if (!L) return null;
+  const pts = [...(L.parts || []).flat(), ...(L.blocks || []).map(([x, h, w]) => [x + w, h]), ...(L.lights || [])];
+  const tall = Math.max(...pts.map(p => p[1]));
+  const k = Math.min(1, Math.max(0, PH - top - 6 * u) / (tall * u)), cx = PW * .3;
+  const X = x => cx + x * u, Y = y => PH - y * u * k;
+  const shape = new Path2D();
+  for (const part of L.parts || []) { part.forEach(([x, y], i) => (i ? shape.lineTo(X(x), Y(y)) : shape.moveTo(X(x), Y(y)))); shape.closePath(); }
+  const blocks = (L.blocks || []).map(([x, h, w]) => [X(x), Y(h), w * u, h * u * k]);
+  let far = null;
+  if (L.mountains) {
+    far = new Path2D(); far.moveTo(0, PH);
+    [[0, 52], [14, 70], [26, 58], [40, 80], [55, 62], [68, 74], [84, 56], [100, 66]].forEach(([x, y]) => far.lineTo(x * PW / 100, Y(y)));
+    far.lineTo(PW, PH); far.closePath();
+  }
+  return { shape, blocks, far, lights: (L.lights || []).map(([x, y]) => [X(x), Y(y)]) };
+}
+
 export const ease = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
 let last = 0;
-function tick(now) {
+function tick() {
+  const now = clock.now();
   const dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
   // Move t toward its target over about 2.2 s; fill the number in over about 2.6 s.
   DOTS.t += Math.sign(DOTS.target - DOTS.t) * Math.min(Math.abs(DOTS.target - DOTS.t), dt / 2.2);
@@ -90,7 +155,16 @@ function tick(now) {
   if (t > 0) {
     ctx.globalAlpha = ease(Math.min(1, t * 1.3)) * (1 - dn);
     ctx.fillStyle = '#0a0f1d';
+    if (DOTS.mark) {
+      // Mountains sit back in the haze; the landmark's spires and pods match the buildings.
+      if (DOTS.mark.far) { ctx.fillStyle = '#1a2340'; ctx.fill(DOTS.mark.far); ctx.fillStyle = '#0a0f1d'; }
+      ctx.fill(DOTS.mark.shape);
+    }
     for (const [x, y, w, h] of DOTS.buildings) ctx.fillRect(x, y + sink, w, h);
+    if (DOTS.mark) {
+      ctx.fillStyle = '#e0473c';
+      for (const [x, y] of DOTS.mark.lights) { ctx.beginPath(); ctx.arc(x, y, u * .45, 0, 7); ctx.fill(); }
+    }
     ctx.globalAlpha = .07 * ease(Math.min(1, t * 1.3)) * (1 - dn); ctx.fillStyle = '#fff';
     for (const [x, y] of DOTS.dark) { ctx.beginPath(); ctx.arc(x, y + sink, r, 0, 7); ctx.fill(); }
     ctx.globalAlpha = 1;
@@ -149,9 +223,9 @@ export function startDawn(dots, { fromNumber = false } = {}) {
     d.flakeR = DOTS.u * (.3 + Math.random() * .45); d.speed = 14 + Math.random() * 12;
     d.phase = Math.random() * 7; d.lag = Math.random() * .8; d.toFlake = Math.random() < .45;
   });
-  DOTS.dawnStart = performance.now();
+  DOTS.dawnStart = clock.now();
   DOTS.dawn = 0; DOTS.dawnTarget = 1;
   dots.classList.remove('off');
   // Once the flakes have faded into the real snow, hide the canvas.
-  DOTS.dawnTimer = setTimeout(() => dots.classList.add("off"), 10000);
+  DOTS.dawnTimer = clock.after(() => dots.classList.add("off"), 10000);
 }

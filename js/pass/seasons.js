@@ -1,6 +1,7 @@
 // The seasons screen: a train drives through the year while the scenery changes with the months.
 import { ctx as story, MONTHS } from './ctx.js';
 import { rand } from './dots.js';
+import * as clock from './clock.js';
 
 // Seasons: a train drives through the year. The scenery scrolls past (far hills slowest,
 // trees, then the track and a station sign for each month), the season changes the sky,
@@ -18,7 +19,7 @@ function setSeasonCopy(html) {
   if (el.dataset.html === html) return;
   el.dataset.html = html;
   el.classList.add('swap');
-  setTimeout(() => { el.innerHTML = html; el.classList.remove('swap'); }, 350);
+  clock.after(() => { el.innerHTML = html; el.classList.remove('swap'); }, 350);
 }
 export function setSeasonLook(i) {
   const S = SEASONS[i], svg = document.getElementById('months');
@@ -179,7 +180,7 @@ export function beginTunnel() {
   const A = MONTHS_ANIM;
   if (!A.camEnd && A.camEnd !== 0) return 0;
   const cam0 = A.camNow, glide = Math.abs(A.camEnd - cam0) > 8 ? 1.3 : 0;
-  A.tun = { t0: performance.now(), cam0, glide, go: glide + .35, dived: false };
+  A.tun = { t0: clock.now(), cam0, glide, go: glide + .35, dived: false };
   return (A.tun.go + TUN_DIVE + .95) * 1000;
 }
 // The dark opens out from the portal until it fills the screen.
@@ -199,7 +200,7 @@ function diveInto(svg, camEnd) {
 const MONTHS_ANIM = {};
 export function runMonths(model) {
   const svg = document.getElementById('months'), A = MONTHS_ANIM, { start, x0, sp, trainX } = TRIP;
-  A.t0 = performance.now(); A.month = -1; A.line = null; A.tun = null; A.plan = null;
+  A.t0 = clock.now(); A.month = -1; A.line = null; A.tun = null; A.plan = null;
   svg.classList.remove('waving');
   const train = svg.querySelector('#train'); train.style.transition = 'none';
   const far = svg.querySelector('#far'), mid = svg.querySelector('#mid'), near = svg.querySelector('#near'), signs = svg.querySelectorAll('.sign');
@@ -208,8 +209,9 @@ export function runMonths(model) {
   const { camAt, script, camEnd } = monthsPlan(model);
   A.camEnd = camEnd; A.camNow = 0;
   const front = svg.querySelector('#mtnFront');
-  const frame = now => {
+  const frame = () => {
     if (story.cur !== MONTHS) return;
+    const now = clock.now();
     const t = (now - A.t0) / 1000;
     // Into the tunnel: the camera settles at December's mountain (at once if the train is already
     // there), then the train drives into the portal and the dark opens out from it.
