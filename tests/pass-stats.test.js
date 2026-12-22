@@ -151,7 +151,10 @@ describe('nickname', () => {
         const toronto = cityOfAgency('TTC');
         expect(formatNickname({ habit: 'night', placeWord: 'Spadina', city: toronto }).text).toBe('The Spadina Night Raccoon');
         expect(formatNickname({ habit: 'exploring', placeWord: null, city: toronto }).text).toBe('The Exploring Raccoon');
-        expect(formatNickname({ habit: 'commuting', placeWord: 'Yonge', city: toronto }).text).toBe('The Yonge Commuting Raccoon');
+        expect(formatNickname({ habit: 'commuting', placeWord: 'Yonge', city: toronto }).text).toBe('The Commuting Yonge Raccoon');
+        expect(formatNickname({ habit: 'loyal', placeWord: 'Spadina', city: toronto }).text).toBe('The Loyal Spadina Raccoon');
+        expect(formatNickname({ habit: 'weekend', placeWord: 'Dufferin', city: toronto }).text).toBe('The Dufferin Weekend Raccoon');
+        expect(formatNickname({ habit: 'loyal', placeWord: 'Spadina', city: toronto }).lines).toEqual(['The Loyal', 'Spadina Raccoon']);
         expect(formatNickname({ habit: 'regular', placeWord: 'Spadina', city: toronto }).text).toBe('The Spadina Raccoon');
         expect(formatNickname({ habit: 'night', placeWord: 'Spadina', city: toronto }).lines).toEqual(['The Spadina', 'Night Raccoon']);
         expect(formatNickname({ habit: 'regular', placeWord: 'Spadina', city: toronto }).lines).toEqual(['The Spadina', 'Raccoon']);

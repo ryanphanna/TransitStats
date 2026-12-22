@@ -308,17 +308,22 @@ export function pickHabit(facts) {
  * A city with a flavour ends every nickname with it: "The Spadina Night Raccoon". Other cities use plain names:
  * "The Spadina Night Owl". Returns { text, lines } where lines splits it in two for the ticket.
  */
+// Describing words go before the place ("The Loyal Spadina Raccoon"); Night and Weekend work like part
+// of the noun, so they go after it ("The Spadina Night Raccoon"). Plain names are nouns: "The Yonge Commuter".
+const DESCRIBES_FIRST = new Set(['early', 'commuting', 'loyal', 'longHaul', 'transferring']);
 export function formatNickname({ habit, placeWord, city }) {
     const flavoured = !!city?.flavour;
     const place = habit === 'exploring' ? (flavoured ? '' : city?.city || '') : placeWord || '';
-    const tail = flavoured
-        ? [HABIT_WORD[habit], city.flavour].filter(Boolean).join(' ')
-        : HABIT_PLAIN[habit];
-    const words = ['The', place, tail].filter(Boolean);
-    const text = words.join(' ');
-    // First line: "The" and the place (or the first word); second: the rest.
-    const first = place ? `The ${place}` : `The ${tail.split(' ')[0]}`;
-    const rest = text.slice(first.length).trim();
+    const habitWord = flavoured ? HABIT_WORD[habit] : HABIT_PLAIN[habit];
+    const noun = flavoured ? city.flavour : '';
+    const words = flavoured && DESCRIBES_FIRST.has(habit)
+        ? ['The', habitWord, place, noun]
+        : ['The', place, habitWord, noun];
+    const parts = words.filter(Boolean);
+    const text = parts.join(' ');
+    // Two lines for the ticket: "The" and the next word, then the rest.
+    const first = parts.slice(0, 2).join(' ');
+    const rest = parts.slice(2).join(' ');
     return { text, lines: rest ? [first, rest] : [first] };
 }
 
