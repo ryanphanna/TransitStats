@@ -156,10 +156,20 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
         }
     };
     endScreen(pictureButtons, () => {
-        if (!model.profileUser) return [];
-        const link = document.createElement('a');
-        link.className = 'storyBtn'; link.href = `/user/${encodeURIComponent(model.profileUser)}`; link.textContent = 'See your profile';
-        return [link];
+        const out = [];
+        // The same link as the share sheet's "Share a link to your story".
+        if (uid) {
+            const share = document.createElement('button');
+            share.type = 'button'; share.className = 'storyBtn primary'; share.textContent = 'Share your story';
+            share.addEventListener('click', () => linkBtn.click());
+            out.push(share);
+        }
+        if (model.profileUser) {
+            const link = document.createElement('a');
+            link.className = 'storyBtn'; link.href = `/user/${encodeURIComponent(model.profileUser)}`; link.textContent = 'See your profile';
+            out.push(link);
+        }
+        return out;
     });
     button.addEventListener('click', () => (!isOpen() ? open().catch(error => { console.error(error); UI.showNotification('The pictures could not be made. Try again.'); }) : close()));
     picker.addEventListener('click', e => { if (e.target === picker) close(); });

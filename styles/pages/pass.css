@@ -125,9 +125,6 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page #months .umbrella .towel { opacity:.8; }
 .pass-page #months .pumpkin { opacity:0; transition:opacity 1.2s ease; }
 .pass-page #months[data-season="fall"] .pumpkin { opacity:1; }
-.pass-page #months .raccoon .ball { transform-box:fill-box; transform-origin:center; }
-.pass-page #months.throw .r-winter .ball { animation:throwBall .75s cubic-bezier(.3,.2,.6,1) forwards; }
-@keyframes throwBall { 0% { transform:translate(0,0); } 50% { transform:translate(-7px,-9px); } 88% { transform:translate(-13px,-10px) scale(1); opacity:1; } 100% { transform:translate(-14px,-10px) scale(2); opacity:0; } }
 .pass-page #months .raccoon { opacity:0; transition:opacity 1.2s ease; }
 .pass-page #months[data-raccoon="winter"][data-season="winter"] .r-winter, .pass-page #months[data-raccoon="spring"][data-season="spring"] .r-spring,
 .pass-page #months[data-raccoon="summer"][data-season="summer"] .r-summer, .pass-page #months[data-raccoon="fall"][data-season="fall"] .r-fall { opacity:1; }

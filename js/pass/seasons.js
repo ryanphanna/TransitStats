@@ -111,11 +111,13 @@ export function drawMonths(model) {
   const raccoon = model.mascot !== 'Raccoon' ? '' : [
     // Winter: out playing beside January's snowman. As the train pulls away it throws the snowball at him.
     `<g class="raccoon r-winter" transform="translate(228 ${track + 50})">
-      <path d="M4 -4q9 -1 9 -9" fill="none" stroke="#6b7078" stroke-width="3.4" stroke-linecap="round"/><path d="M8.6 -6.2l2.6 1.6M11 -9.6l2.8 .6" stroke="#3a3e45" stroke-width="1.4"/>
+      <g class="rHop"><path d="M4 -4q9 -1 9 -9" fill="none" stroke="#6b7078" stroke-width="3.4" stroke-linecap="round"/><path d="M8.6 -6.2l2.6 1.6M11 -9.6l2.8 .6" stroke="#3a3e45" stroke-width="1.4"/>
       <ellipse cx="0" cy="-5" rx="5.2" ry="5" fill="#8b9098"/><ellipse cx="-.6" cy="-4" rx="3" ry="3.2" fill="#b9bec5"/>
-      <path d="M-4 -7l-3.4 -5" stroke="#8b9098" stroke-width="2" stroke-linecap="round"/><circle class="ball" cx="-7.8" cy="-13.4" r="2.6" fill="#fbfcfe" stroke="#cdd7e2" stroke-width=".5"/>
+      <g class="rArm" transform="translate(-4 -7)"><path d="M0 0l-3.4 -5" stroke="#8b9098" stroke-width="2" stroke-linecap="round"/></g>
       <rect x="-3.4" y="-1" width="2.4" height="2.2" rx="1" fill="#6b7078"/><rect x="1.2" y="-1" width="2.4" height="2.2" rx="1" fill="#6b7078"/>
-      ${head(4, -11)}</g>`,
+      ${head(4, -11)}</g>
+      <g class="splat" transform="translate(${THROW_AT.join(' ')})" opacity="0"><ellipse rx="3.4" ry="2.2" fill="#fbfcfe"/><circle cx="-3.6" cy="-1.8" r=".8" fill="#fbfcfe"/><circle cx="3.4" cy="1.6" r=".7" fill="#fbfcfe"/><circle cx="2.6" cy="-2.4" r=".55" fill="#fbfcfe"/></g>
+      <circle class="ball" r="2.4" fill="#fbfcfe" stroke="#cdd7e2" stroke-width=".5"/></g>`,
     hideout('spring', 3.6, 26, '<circle cx="-2" cy="5" r="6.5" fill="#6faa5c"/><circle cx="5" cy="4" r="6" fill="#7fbb69"/><circle cx="1.5" cy="1" r="5" fill="#8cc07a"/><circle cx="-1" cy="2" r="1" fill="#f4a3c4"/><circle cx="5.5" cy="0" r="1" fill="#fff3a8"/>'),
     // Summer: raiding someone's picnic, a sandwich already in its mouth.
     hideout('summer', 6.2, 26, '<ellipse cx="2" cy="6" rx="15" ry="3.2" fill="#e05a4f"/><path d="M-9 4.2l3 3.6M-3 3.4l3 4.4M3 3.4l3 4.4M9 4.2l3 3.6" stroke="#fff" stroke-width="1.6" opacity=".85"/>'
@@ -301,16 +303,46 @@ function diveInto(svg, camEnd) {
 // The drive: starts once the dawn dots have landed, pauses under the busiest month's sign, then
 // runs on through December. Tapping forward then pulls the train off the edge.
 const MONTHS_ANIM = {};
+// The winter raccoon's throw, in its own units: the shoulder, and where the snowman's face is.
+const SHOULDER = [-4, -7], ARM = 6, THROW_AT = [-20.5, -24];
+function throwParts(svg) {
+  const g = svg.querySelector('.r-winter');
+  return g && { arm: g.querySelector('.rArm'), ball: g.querySelector('.ball'), splat: g.querySelector('.splat'), hop: g.querySelector('.rHop') };
+}
+// s: seconds since the wind-up began. The arm draws back behind the head, whips forward and lets go
+// part way through the swing; the ball flies in an arc, spinning, and bursts on the snowman's face,
+// leaving a splat; the raccoon gives a little hop.
+function throwSnowball(P, s) {
+  const ease = x => x * x * (3 - 2 * x), clamp = x => Math.max(0, Math.min(1, x));
+  const UP = -34, BACK = 40, FORWARD = -95, RELEASE = .52, FLY = .5;
+  const angle = s < .45 ? UP + (BACK - UP) * ease(clamp(s / .45)) : BACK + (FORWARD - BACK) * ease(clamp((s - .45) / .18));
+  P.arm.setAttribute('transform', `translate(${SHOULDER.join(' ')}) rotate(${(angle - UP).toFixed(1)})`);
+  const handAt = a => { const r = Math.atan2(-5, -3.4) + (a - UP) * Math.PI / 180; return [SHOULDER[0] + Math.cos(r) * ARM, SHOULDER[1] + Math.sin(r) * ARM]; };
+  const hand = handAt(angle);
+  if (s < RELEASE) { P.ball.setAttribute('transform', `translate(${hand[0].toFixed(2)} ${hand[1].toFixed(2)})`); P.ball.setAttribute('opacity', 1); }
+  else {
+    const k = clamp((s - RELEASE) / FLY), from = handAt(BACK + (FORWARD - BACK) * ease(clamp((RELEASE - .45) / .18)));
+    const x = from[0] + (THROW_AT[0] - from[0]) * k, y = from[1] + (THROW_AT[1] - from[1]) * k - 9 * 4 * k * (1 - k);
+    P.ball.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${(k * 540).toFixed(0)})`);
+    P.ball.setAttribute('opacity', k >= 1 ? 0 : 1);
+  }
+  const hit = s - RELEASE - FLY;
+  P.splat.setAttribute('opacity', hit > 0 ? 1 : 0);
+  P.splat.setAttribute('transform', `translate(${THROW_AT.join(' ')}) scale(${hit > 0 ? (.5 + .5 * ease(clamp(hit / .12))).toFixed(2) : .5})`);
+  const hop = hit > .05 && hit < .55 ? Math.sin(((hit - .05) / .5) * Math.PI) * 3 : 0;
+  P.hop.setAttribute('transform', `translate(0 ${(-hop).toFixed(2)})`);
+}
 export function runMonths(model) {
   const svg = document.getElementById('months'), A = MONTHS_ANIM, { start, x0, sp, trainX } = TRIP;
   A.t0 = clock.now(); A.month = -1; A.line = null; A.tun = null; A.plan = null;
-  svg.classList.remove('waving', 'throw');
+  svg.classList.remove('waving');
   const train = svg.querySelector('#train'); train.style.transition = 'none';
   const far = svg.querySelector('#far'), mid = svg.querySelector('#mid'), near = svg.querySelector('#near'), signs = svg.querySelectorAll('.sign');
   const lines = seasonLines(model);
   const say = document.getElementById('seasonSay'); say.dataset.html = lines.seasonSay[0]; say.innerHTML = lines.seasonSay[0]; say.classList.remove('swap');
   setSeasonLook(0);
   svg.dataset.raccoon = SEASONS[Math.floor(Math.random() * 4)].name;
+  A.throwParts = svg.dataset.raccoon === 'winter' ? throwParts(svg) : null;
   const { camAt, script, camEnd } = monthsPlan(model, lines);
   A.camEnd = camEnd; A.camNow = 0;
   const front = svg.querySelector('#mtnFront');
@@ -341,7 +373,7 @@ export function runMonths(model) {
     near.setAttribute('transform', `translate(${(-cam).toFixed(1)} 0)`);
     // The month the train is passing sets the season's look; the script sets the copy.
     const m = Math.max(0, Math.min(11, Math.floor((cam + trainX - x0 + sp * .5) / sp)));
-    if (t > start + .5) svg.classList.add('throw');
+    if (A.throwParts) throwSnowball(A.throwParts, t - start - .9);
     if (A.month !== m) { A.month = m; setSeasonLook(seasonOfMonth(m)); signs.forEach((g, i) => g.classList.toggle('passed', i <= m)); }
     const line = (script.filter(([at]) => at <= t).pop() || script[0])[1];  // a frame can land a hair before the start
     if (A.line !== line) { A.line = line; setSeasonCopy(line); }
