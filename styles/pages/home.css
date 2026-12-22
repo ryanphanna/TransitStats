@@ -82,6 +82,9 @@
 .ask-q { align-self: flex-end; max-width: 76%; padding: 28px 38px; border-radius: 44px 44px 10px 44px; background: var(--green); color: #fff; font-size: clamp(1.5rem, 3.4vw, 2.9rem); font-weight: 800; line-height: 1.12; }
 .ask-a { align-self: flex-start; max-width: 84%; margin-top: -6px; padding: 34px 46px 40px; border: 1px solid var(--border); border-radius: 48px 48px 48px 10px; background: var(--bg-card); box-shadow: 0 40px 90px rgb(20 40 40 / 16%); color: var(--muted); font-size: clamp(1.5rem, 3.4vw, 2.9rem); font-weight: 700; line-height: 1.15; }
 .ask-a b { display: block; color: var(--ink); font-size: clamp(3.2rem, 10vw, 8.5rem); font-weight: 900; line-height: 1; letter-spacing: -.045em; }
+/* Asking needs Premium: the same pill shape as "Coming soon", but outlined, so the two don't read as one thing. */
+.home-keep { white-space: nowrap; }
+.home-premium { display: inline-block; margin-left: 6px; padding: 1px 10px; border: 1px solid var(--text-muted); border-radius: 999px; background: var(--bg-card); color: var(--ink); font-size: .8rem; font-weight: 700; vertical-align: 2px; }
 .home .home-soon { max-width: 620px; margin-top: 52px; font-size: .95rem; }
 .home-soon span { display: inline-block; margin-right: 6px; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: #086b4a; font-size: .8rem; font-weight: 700; }
 
