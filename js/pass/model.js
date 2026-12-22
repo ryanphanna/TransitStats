@@ -29,6 +29,8 @@ export function routesWanted(facts) {
     facts.top5.forEach(add);
     add(facts.recentRoute);
     add(facts.nightTop);
+    add(facts.longest);
+    add(facts.firstRide);
     add(pickHabit(facts).place);
     return { wanted: [...wanted.values()], shapesFor: new Set([...facts.top5.map(r => r.key), facts.recentRoute?.key].filter(Boolean)) };
 }
@@ -98,6 +100,15 @@ export function buildModel({ W, facts, name, route, forFriend = false }) {
     const sumText = forPicture => `<b>${rides(W.trips)}</b>${facts.agencyCount > 1 ? ` on <b>${facts.agencyCount} agencies</b>` : ''}. <b>${hoursText(W.hours, true)}</b> on board.${W.bestStreak > 1 ? ` <b>${W.bestStreak} days</b> in a row at ${forPicture ? '' : `${yr} `}best.` : ''} And ${forPicture
         ? (k === 1 ? 'this was the <b>top route</b>' : `these were the <b>top ${k} routes</b>`)
         : (k === 1 ? `this was <b>${yr} top route</b>` : `these were <b>${yr} top ${k} routes</b>`)}.`;
+    // The posters on the tunnel wall: the longest ride and the first ride of the year. Plain text (the
+    // page sets textContent); a route reads as on the board, without "the".
+    const L = facts.longest, F = facts.firstRide;
+    const longTime = L && (L.minutes < 60 ? `${L.minutes} min` : `${Math.floor(L.minutes / 60)} h${L.minutes % 60 ? ` ${L.minutes % 60} min` : ''}`);
+    const plainRoute = r => routeLabel(r).replace(/^the /, '').replace(/\u2060/g, '');
+    const ads = [
+        L && { kicker: 'Longest ride', big: longTime, foot: `${plainRoute(L)}. Worth every minute.` },
+        F && { kicker: `First ride of ${YEAR}`, big: `${MONTH_NAMES[Number(F.dayKey.slice(5, 7)) - 1].slice(0, 3)} ${Number(F.dayKey.slice(8, 10))}`, foot: `${plainRoute(F)}. Where it all started.` },
+    ].filter(Boolean);
     const sumSay = sumText(false);
     // The ranked-list share picture: different numbers from the summary picture, so the two don't repeat.
     const avg = facts.habits.longHaul.minutes, top = facts.routes[0];
@@ -145,7 +156,7 @@ export function buildModel({ W, facts, name, route, forFriend = false }) {
         order, top5, rideCounts, stripeKey, stripeColor, shapes,
         skylineCity: city.city, nickname, ticketParts: stat, nickEmoji: emoji, routeCount: facts.routes.length, picLabel: NAME ? `${NAME}’s ${YEAR}` : String(YEAR), ticketSay, ticketNo: String(W.trips).padStart(6, '0'),
         introSay, nightSay, sumSay, sumPic: sumText(true), listPic, sumLabel: NAME ? `${NAME}’s ${YEAR}` : `Your ${YEAR}`, through,
-        seasonSay, decSay, seasonSays, decSays, finalSay,
+        seasonSay, decSay, seasonSays, decSays, finalSay, ads,
         nickIntro: forFriend ? `If ${NAME ? esc(NAME) : 'they'} had a <b>transit nickname</b>, it'd be…` : 'If you had a <b>transit nickname</b>, it\'d be…',
     };
 }

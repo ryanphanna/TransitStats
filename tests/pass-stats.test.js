@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
     boardRouteName,
     cityOfAgency,
+    firstRide,
+    longestRide,
     formatNickname,
     habitStat,
     isAfterDark,
@@ -76,6 +78,25 @@ describe('seasons', () => {
     it('adds December to winter but opens the year with Jan + Feb', () => {
         const months = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120];
         expect(seasonTotals(months)).toEqual({ totals: [150, 120, 210, 300], winterSoFar: 30, december: 120, top: 3 });
+    });
+});
+
+describe('longest and first ride', () => {
+    const r = (route, duration, day = 6) => summer(day, 9, 0, { route, duration });
+    const base = Array.from({ length: 9 }, (_, i) => r('510', 20 + i, 7 + i));
+    it('picks the longest ended ride once there are 10', () => {
+        expect(longestRide(base)).toBeNull();
+        expect(longestRide([...base, r('Pacific Surfliner', 174)])).toMatchObject({ key: 'Pacific Surfliner', minutes: 174 });
+    });
+    it('skips rides with no end, an END texted hours late, and anything over 6 hours', () => {
+        const late = r('510', 150);    // the 510 usually takes about 24 minutes
+        const days = r('504', 9 * 60);
+        const noEnd = { ...r('7', 0), duration: null };
+        expect(longestRide([...base, late, days, noEnd])).toMatchObject({ key: '510', minutes: 28 });
+    });
+    it('first ride is the earliest ride of the year, on its local day', () => {
+        expect(firstRide([r('504', 10, 9), at('2026-01-01T05:30:00Z', { route: '505' }), r('510', 10, 7)])).toEqual({ key: '505', agency: 'TTC', dayKey: '2026-01-01' });
+        expect(firstRide([])).toBeNull();
     });
 });
 

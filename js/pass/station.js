@@ -17,17 +17,25 @@ function stationMascot(name) {
   }
 }
 
+// The same train as on the seasons screen, at the same size and track height (that screen draws
+// its scene at .476 phone units per unit with the rail at 149.4), so it pulls in looking identical.
+// The tunnel draws it too, at the spot where the station's train starts rolling in.
+export const RAIL = 149.4, TRAIN_FROM = -4;
+export function trainMarkup(stripe) {
+  const K = .476;
+  const car = (x, front) => `<g transform="translate(${x} 0)"><rect width="100" height="26" rx="${front ? 7 : 5}" fill="#f5f7fa"/><rect y="15" width="100" height="3" fill="${stripe}"/>
+    ${(front ? [10, 30, 50, 70] : [8, 28, 48, 68]).map(w => `<rect x="${w}" y="5" width="13" height="8" rx="2" fill="#2b3440"/>`).join('')}
+    ${front ? '<path d="M86 5h7a4 4 0 0 1 4 4v4h-11z" fill="#2b3440"/>' : '<rect x="86" y="4" width="8" height="18" rx="1.5" fill="#2b3440"/>'}
+    <circle cx="18" cy="27" r="3.4" fill="#2b2f36"/><circle cx="82" cy="27" r="3.4" fill="#2b2f36"/></g>`;
+  return `<g transform="translate(0 ${(RAIL - 30 * K).toFixed(2)}) scale(${K})">${car(-106, false)}<rect x="-7" y="16" width="8" height="3" fill="#2b2f36"/>${car(0, true)}</g>`;
+}
+
 // The station and departure board.
 export function buildStation(model) {
   const st = document.getElementById('station'), stripe = model.stripeColor;
   // The same train as on the seasons screen, at the same size and track height (that screen draws
   // its scene at .476 phone units per unit with the rail at 149.4), so it pulls in looking identical.
-  const K = .476, RAIL = 149.4;
-  const car = (x, front) => `<g transform="translate(${x} 0)"><rect width="100" height="26" rx="${front ? 7 : 5}" fill="#f5f7fa"/><rect y="15" width="100" height="3" fill="${stripe}"/>
-    ${(front ? [10, 30, 50, 70] : [8, 28, 48, 68]).map(w => `<rect x="${w}" y="5" width="13" height="8" rx="2" fill="#2b3440"/>`).join('')}
-    ${front ? '<path d="M86 5h7a4 4 0 0 1 4 4v4h-11z" fill="#2b3440"/>' : '<rect x="86" y="4" width="8" height="18" rx="1.5" fill="#2b3440"/>'}
-    <circle cx="18" cy="27" r="3.4" fill="#2b2f36"/><circle cx="82" cy="27" r="3.4" fill="#2b2f36"/></g>`;
-  const trainSvg = `<g transform="translate(0 ${(RAIL - 30 * K).toFixed(2)}) scale(${K})">${car(-106, false)}<rect x="-7" y="16" width="8" height="3" fill="#2b2f36"/>${car(0, true)}</g>`;
+  const trainSvg = trainMarkup(stripe);
   st.innerHTML = `
     <rect width="100" height="177.8" fill="#2a2f38"/>
     <rect y="0" width="100" height="40" fill="#15181e"/>
@@ -87,7 +95,7 @@ export function runStation() {
   // The lights come up as the train rolls in out of the tunnel.
   requestAnimationFrame(() => requestAnimationFrame(() => s3.classList.add('lit')));
   // The train glides in and eases to a stop at the platform.
-  const t0 = clock.now(), from = -26, to = 6.7;
+  const t0 = clock.now(), from = TRAIN_FROM, to = 6.7;
   const frame = () => {
     const p = Math.min(1, Math.max(0, (clock.now() - t0) / 2300)), e = 1 - Math.pow(1 - p, 3);
     train.setAttribute('transform', `translate(${(from + (to - from) * e).toFixed(2)} 0)`);

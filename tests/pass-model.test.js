@@ -127,6 +127,11 @@ describe('Annual Pass copy', () => {
         const old = { seasonSay: model.seasonSay, decSay: model.decSay };
         expect(seasonLines(old, () => 0.99)).toEqual(old);
     });
+    it('puts the longest and first ride on the tunnel posters', () => {
+        const model = build(trips, months);
+        expect(model.ads.map(a => a.kicker)).toEqual(expect.arrayContaining([expect.stringMatching(/^First ride of \d{4}$/)]));
+        model.ads.forEach(a => { expect(a.big).toBeTruthy(); expect(a.foot).toMatch(/\.$/); });
+    });
     it('says "your top route" for one route, and counts rides on one agency without "agencies"', () => {
         const model = build([ride(3, 6, 12)], months);
         expect(model.sumSay).toContain('this was <b>your top route</b>');

@@ -3,6 +3,8 @@ import { UI } from '../ui-utils.js';
 import { getPublicProfileUrl } from '../shared/function-urls.js';
 import { PICTURES, loadPictureFonts, renderPicture, renderLinkPreview } from './pictures.js';
 import { findStoryLink, saveStoryLink, stopStoryLink } from './story-link.js';
+import { ctx } from './ctx.js';
+import { go } from './story.js';
 
 const $ = id => document.getElementById(id);
 const toBlob = canvas => new Promise((resolve, reject) => canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('The picture could not be made'))), 'image/png'));
@@ -47,6 +49,7 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
         foot.classList.add('actions');
         for (const type of ['pointerdown', 'pointerup', 'click']) foot.addEventListener(type, e => e.stopPropagation());
         if (model.profileUser) showProfileLink(model, foot).catch(error => console.error('Profile link check failed:', error));
+        endScreen(null, () => [...foot.querySelectorAll('.storyBtn')].map(b => b.cloneNode(true)));
         return;
     }
 
@@ -133,6 +136,11 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
         if (thumbsDrawn) return;
         thumbsDrawn = true;
         await loadPictureFonts();
+        await pictureButtons(list);
+    };
+    // The share pictures as buttons; tapping one opens it full size with Share and Back.
+    const pictureButtons = async into => {
+        await loadPictureFonts();
         for (const { id, label } of PICTURES) {
             const item = document.createElement('button');
             item.type = 'button'; item.className = 'shareItem'; item.setAttribute('aria-label', `Share the ${label.toLowerCase()} picture`);
@@ -144,12 +152,38 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
                 catch (error) { console.error('Annual Pass picture failed:', error); UI.showNotification('The picture could not be made. Try again.'); }
                 finally { busy = false; item.disabled = false; }
             });
-            list.appendChild(item);
+            into.appendChild(item);
         }
     };
+    endScreen(pictureButtons, () => {
+        if (!model.profileUser) return [];
+        const link = document.createElement('a');
+        link.className = 'storyBtn'; link.href = `/user/${encodeURIComponent(model.profileUser)}`; link.textContent = 'See your profile';
+        return [link];
+    });
     button.addEventListener('click', () => (!isOpen() ? open().catch(error => { console.error(error); UI.showNotification('The pictures could not be made. Try again.'); }) : close()));
     picker.addEventListener('click', e => { if (e.target === picker) close(); });
     addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!preview.hidden) closePreview(); else close(); });
+}
+
+// The end screen: when the last screen's bar fills, the share pictures (the rider's own story only) and
+// the ways on (the profile, Get yours on a shared story) come up over it, with Watch again.
+function endScreen(pictures, links) {
+    const end = $('passEnd'), pics = $('endPics'), actions = $('endActions');
+    for (const type of ['pointerdown', 'pointerup', 'click']) end.addEventListener(type, e => e.stopPropagation());
+    let drawn = false;
+    pics.hidden = !pictures;
+    ctx.onEnd = async () => {
+        const again = document.createElement('button');
+        again.type = 'button'; again.className = 'storyBtn'; again.textContent = 'Watch again';
+        again.addEventListener('click', () => { end.classList.remove('open'); end.hidden = true; go(0); });
+        actions.replaceChildren(again, ...links());
+        end.hidden = false; void end.offsetWidth; end.classList.add('open');
+        if (pictures && !drawn) {
+            drawn = true;
+            try { await pictures(pics); } catch (error) { console.error('Annual Pass end pictures failed:', error); pics.hidden = true; }
+        }
+    };
 }
 
 // On a shared story, a button to the rider's profile, checked when the story is opened: if they have

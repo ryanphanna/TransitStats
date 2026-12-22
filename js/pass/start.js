@@ -2,7 +2,7 @@ import { profileAddress } from '../shared/short-links.js';
 import { ctx } from './ctx.js';
 import { buildDots } from './dots.js';
 import { drawSummaryList } from './summary-list.js';
-import { drawMonths, monthsPlan } from './seasons.js';
+import { drawMonths, monthsPlan, buildTunnel } from './seasons.js';
 import { buildStation, drawEcho } from './station.js';
 import { initStory, go } from './story.js';
 import { initShare } from './share.js';
@@ -40,6 +40,7 @@ export async function startPass(model, { screen = 0, uid = null, shared = false,
     ctx.screens[2].dataset.dur = monthsPlan(model).total.toFixed(1);
     buildStation(model);
     drawMonths(model);
+    buildTunnel(model);
     if (!drawSummaryList(model)) drawEcho(model);
     buildDots(model);
     $('passStatus').hidden = true; $('passRetry').hidden = true;

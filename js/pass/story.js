@@ -122,7 +122,8 @@ const AUTO = { timer:null, held:false };
 function startAuto() {
   clock.cancel(AUTO.timer);
   const sc = screens[cur], last = cur === screens.length - 1;
-  if (!last) AUTO.timer = clock.after(() => go(cur + 1), (sc.dataset.dur || 8) * 1000);
+  // When the last screen's bar fills, the end screen comes up over it (share.js).
+  AUTO.timer = clock.after(() => (last ? ctx.onEnd?.() : go(cur + 1)), (sc.dataset.dur || 8) * 1000);
 }
 
 /** Wires the screens up. Call once the markup is on the page and the model is built. */
@@ -145,7 +146,7 @@ export function initStory(model) {
   addEventListener('pointercancel', letGo);
   addEventListener('touchcancel', letGo);
   addEventListener('blur', letGo);
-  phone.addEventListener('click', e => { if (long && !e.target.closest('.shareBtn, .sharePicker')) { long = false; e.stopPropagation(); } }, true);
+  phone.addEventListener('click', e => { if (long && !e.target.closest('.shareBtn, .sharePicker, .passEnd')) { long = false; e.stopPropagation(); } }, true);
   document.getElementById('next').onclick = () => go(cur + 1);
   document.getElementById('prev').onclick = () => go(cur - 1);
   addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(cur + 1); if (e.key === 'ArrowLeft') go(cur - 1); });
