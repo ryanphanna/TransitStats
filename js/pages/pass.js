@@ -43,6 +43,7 @@ async function start() {
     const screen = DEMO ? Number(new URLSearchParams(location.search).get('screen') || 0) : 0;
     const model = buildModel({ W, facts, name: first, route });
     if (DEMO && new URLSearchParams(location.search).has('city')) model.skylineCity = new URLSearchParams(location.search).get('city');
+    if (DEMO && new URLSearchParams(location.search).has('station')) model.stationName = new URLSearchParams(location.search).get('station');
     await startPass(model, { screen });
 }
 

@@ -191,4 +191,14 @@ describe('facts', () => {
         expect(facts.recentRoute).toEqual({ key: '504', agency: 'TTC' });
         expect(facts.mainAgency).toBe('TTC');
     });
+
+    it('finds the most-used stop the app can name, and none when it is not known or used only once', () => {
+        const trip = (a, b) => ({ startTime: new Date(Date.UTC(2026, 3, 7, 16)), route: '510', agency: 'TTC', startStopName: a, endStopName: b });
+        const names = { 'Union': 'Union Station', 'Spadina': 'Spadina Station' };
+        const resolveStop = (t, side) => { const raw = side === 'boarding' ? t.startStopName : t.endStopName; return names[raw] ? { key: raw, name: names[raw] } : { key: raw, name: null }; };
+        expect(passFacts([trip('Union', 'Spadina'), trip('Union', 'X'), trip('Y', 'Union')], { resolveStop }).topStop).toEqual({ name: 'Union Station', count: 3 });
+        expect(passFacts([trip('Union', 'X')], { resolveStop }).topStop).toBe(null);
+        expect(passFacts([trip('X', 'Y'), trip('X', 'Y')], { resolveStop }).topStop).toBe(null);
+        expect(passFacts([trip('Union', 'X'), trip('Union', 'X')]).topStop).toBe(null);
+    });
 });

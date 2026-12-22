@@ -18,12 +18,35 @@ export function buildStation(model) {
     <rect y="0" width="100" height="40" fill="#15181e"/>
     ${[12, 37, 62, 87].map(x => `<rect x="${x - 6}" y="38" width="12" height="1.6" rx=".8" fill="#fff6dc" opacity=".9"/>`).join('')}
     <path d="M36 40V66.5M64 40V66.5" stroke="#5b616c" stroke-width=".6"/>
-    ${Array.from({ length:10 }, (_, i) => `<path d="M0 ${70 + i * 5}H100" stroke="#323843" stroke-width=".4"/>`).join('')}
+    ${/* tiled wall: a quiet grid */''}
+    ${Array.from({ length:17 }, (_, i) => `<path d="M0 ${68 + i * 5}H100" stroke="#323843" stroke-width=".4"/>`).join('')}
+    ${Array.from({ length:13 }, (_, i) => `<path d="M${i * 8.4 + 3} 68V149" stroke="#2f343e" stroke-width=".4"/>`).join('')}
+    <g opacity=".95">
+      <rect x="8" y="72" width="13" height="18" rx=".6" fill="#2d3947"/><circle cx="14.5" cy="79" r="3" fill="#3b4a5a"/><rect x="10.5" y="84" width="8" height="1.2" fill="#3b4a5a"/><rect x="10.5" y="86.4" width="5" height="1.2" fill="#3b4a5a"/>
+      <rect x="79" y="74" width="13" height="16" rx=".6" fill="#3a2f3a"/><rect x="81.5" y="77" width="8" height="5" fill="#4a3b4a"/><rect x="81.5" y="84" width="8" height="1.2" fill="#4a3b4a"/><rect x="81.5" y="86.4" width="4.5" height="1.2" fill="#4a3b4a"/>
+      <rect x="93.4" y="78" width="5" height="9" rx=".5" fill="#2e3a34"/><rect x="1.4" y="78" width="5" height="9" rx=".5" fill="#32353f"/>
+    </g>
+    <g id="stationSign"></g>
     <rect y="104" width="100" height="1.8" fill="#c94b3f"/>
     <rect y="${RAIL - 1}" width="100" height="1.4" fill="#2b2f36"/>
     <rect y="${RAIL + .4}" width="100" height="4" fill="#111317"/>
     <rect y="${RAIL + 4.4}" width="100" height="40" fill="#8d939c"/><rect y="${RAIL + 4.4}" width="100" height="1.4" fill="#f0c43c"/>
-    <g id="stationTrain">${trainSvg}</g>`;
+    <g id="stationTrain">${trainSvg}</g>
+    <g fill="#272b33">
+      <rect x="12.6" y="40" width="4.4" height="130"/><rect x="83" y="40" width="4.4" height="130"/>
+    </g>
+    <g fill="#363c47"><rect x="12.6" y="40" width=".9" height="130"/><rect x="83" y="40" width=".9" height="130"/></g>
+    ${[[22, 160], [60, 160]].map(([x, y]) => `<g><rect x="${x}" y="${y}" width="20" height="2" rx=".5" fill="#3c424d"/><rect x="${x + 1.5}" y="${y + 2}" width="1.2" height="5" fill="#2b2f37"/><rect x="${x + 17.3}" y="${y + 2}" width="1.2" height="5" fill="#2b2f37"/></g>`).join('')}
+    ${[[27, 153, '#4b5563', '#d2b8a0', 1], [34, 153, '#5a4b57', '#c9ad98', .8]].map(([x, y, c, h, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-2" y="0" width="4" height="7" rx="1.6" fill="${c}"/><rect x="-2" y="6" width="7" height="1.8" rx=".8" fill="${c}"/><circle cy="-2.2" r="1.7" fill="${h}"/></g>`).join('')}
+    ${[[50, 168, '#44556a', '#d2b8a0', 1.15], [57, 169, '#5a4a40', '#b99a86', .95], [72, 168, '#4a5a4d', '#d8c0aa', 1.1]].map(([x, y, c, h, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-1.5" y="-5" width="1.2" height="5" fill="#23262d"/><rect x=".3" y="-5" width="1.2" height="5" fill="#23262d"/><rect x="-2.2" y="-12" width="4.4" height="8" rx="1.8" fill="${c}"/><circle cy="-14.2" r="1.8" fill="${h}"/></g>`).join('')}`;
+  // The rider's most-used stop on a wall sign, set as text; with no known stop there is no sign.
+  if (model.stationName) {
+    const NS = 'http://www.w3.org/2000/svg', g = st.querySelector('#stationSign'), el = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
+    const name = String(model.stationName).trim(), size = name.length > 20 ? 3 : 3.6, text = el('text', { x: 50, y: 114.4, 'text-anchor': 'middle', 'font-size': size, 'font-weight': 700, fill: '#c3cdd8', 'font-family': 'Schibsted Grotesk, sans-serif' });
+    text.textContent = name;
+    if (name.length * size * .58 > 42) { text.setAttribute('textLength', 42); text.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
+    g.append(el('rect', { x: 27, y: 108, width: 46, height: 9, rx: 1, fill: '#1f3a44' }), el('rect', { x: 27, y: 108, width: 46, height: 9, rx: 1, fill: 'none', stroke: '#3b6270', 'stroke-width': .4 }), text);
+  }
   // Names and numbers reach the page as text, never as markup.
   const board = document.getElementById('board');
   board.innerHTML = `<div class="head"><span>Top routes</span><span>Rides</span></div>`;

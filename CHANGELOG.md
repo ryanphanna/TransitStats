@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
+- **Annual Pass station is no longer barren**: tiled walls, pillars, benches, posters and a few people waiting, plus a wall sign with your most-used stop (left out when it can't be named).
 - **Annual Pass copy**: a light year reads "Less than an hour on board" with a capital at the start of a sentence, and the busiest-month line no longer says "more than 1 a day" when the average is exactly that.
 - **Annual Pass: holding your finger down now freezes the whole story**, not just the progress bar (the train, seasons, copy and station used to keep going). Letting go, or an interrupted touch, carries on from the same moment, and a long press never counts as a tap.
 - **Annual Pass on iPhone: the area behind the status bar and bottom toolbar now matches the scene colour** instead of staying light grey around a dark scene; the story stays inside the safe area.

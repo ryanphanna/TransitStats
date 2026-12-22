@@ -255,8 +255,20 @@ export function passFacts(trips, { resolveStop = null } = {}) {
     const finished = finishedTrips(rides);
     const averageMinutes = finished.length ? finished.reduce((s, t) => s + t.duration, 0) / finished.length : 0;
 
+    // The stop the rider used most (boarding or leaving), by the app's own stop resolver: only a stop it can
+    // name counts, and one used just once isn't "most used".
+    const stopUse = new Map();
+    if (resolveStop) rides.forEach(trip => ['boarding', 'exit'].forEach(side => {
+        const r = resolveStop(trip, side);
+        if (!r?.name) return;
+        const e = stopUse.get(r.key) || { name: r.name, count: 0 };
+        e.count++; stopUse.set(r.key, e);
+    }));
+    const topStop = [...stopUse.values()].sort((a, b) => b.count - a.count)[0];
+
     return {
         total,
+        topStop: topStop && topStop.count >= 2 ? { name: topStop.name, count: topStop.count } : null,
         night: night.length,
         nightTop: nightTop && { key: nightTop.key, count: nightTop.count, agency: nightTop.agency },
         latest: latestRide(rides),
