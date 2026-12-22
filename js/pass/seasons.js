@@ -107,10 +107,10 @@ export function drawMonths(model) {
   const head = (dx = 0, dy = 0) => `<g transform="translate(${dx} ${dy})"><path d="M-9.5 -3.5l1.2 -4.6l3.4 2.2z M-2.6 -5.9l3.4 -2.2l1.2 4.6z" fill="#6b7078"/>
       <ellipse cx="-4" cy="-1.2" rx="6.2" ry="4.6" fill="#8b9098"/><path d="M-9.6 -2.6q5.6 -2.4 11.2 0v1.8q-5.6 1 -11.2 0z" fill="#3a3e45"/>
       <circle cx="-6.4" cy="-1.8" r=".8" fill="#fff"/><circle cx="-1.6" cy="-1.8" r=".8" fill="#fff"/><ellipse cx="-4" cy=".6" rx="1.1" ry=".8" fill="#2b2f36"/></g>`;
-  const hideout = (season, month, dy, cover) => `<g class="raccoon r-${season}" transform="translate(${(x0 + sp * month).toFixed(1)} ${track + dy})">${head()}${cover}</g>`;
+  const hideout = (season, month, dy, cover, peek = true) => `<g class="critter r-${season}" transform="translate(${(x0 + sp * month).toFixed(1)} ${track + dy})">${peek ? head() : ''}${cover}</g>`;
   const raccoon = model.mascot !== 'Raccoon' ? '' : [
     // Winter: out playing beside January's snowman. As the train pulls away it throws the snowball at him.
-    `<g class="raccoon r-winter" transform="translate(228 ${track + 50})">
+    `<g class="critter r-winter" transform="translate(228 ${track + 50})">
       <g class="rHop"><path d="M4 -4q9 -1 9 -9" fill="none" stroke="#6b7078" stroke-width="3.4" stroke-linecap="round"/><path d="M8.6 -6.2l2.6 1.6M11 -9.6l2.8 .6" stroke="#3a3e45" stroke-width="1.4"/>
       <ellipse cx="0" cy="-5" rx="5.2" ry="5" fill="#8b9098"/><ellipse cx="-.6" cy="-4" rx="3" ry="3.2" fill="#b9bec5"/>
       <g class="rArm" transform="translate(-4 -7)"><path d="M0 0l-3.4 -5" stroke="#8b9098" stroke-width="2" stroke-linecap="round"/></g>
@@ -125,10 +125,31 @@ export function drawMonths(model) {
       + '<path d="M-5.4 1.2l4.6 -1.6l.6 3.4z" fill="#f3d38a"/><path d="M-5 1.6l4.2 -1.4" stroke="#7fbb69" stroke-width=".9"/>'),
     hideout('fall', 9.6, 26, '<g class="pumpkin" transform="translate(2.5 3.5)"><ellipse rx="8.4" ry="6.2" class="pk"/><ellipse rx="3.8" ry="6.2" class="pk2"/><path d="M0 -5.9q.6 -2.6 2.4 -3.4" class="stem"/></g>'),
   ].join('');
+  // New York's bodega cat, also somewhere different each play: in the warm bodega window, stalking a
+  // butterfly, napping under a beach umbrella, or diving into a leaf pile.
+  const C = '#e0954a', CS = '#b8692c';
+  const cat = (extra = '') => `<path d="M4.5 -3q6 0 5.5 -8" fill="none" stroke="${C}" stroke-width="1.8" stroke-linecap="round"/>
+      <ellipse cx="0" cy="-5" rx="5.5" ry="4.8" fill="${C}"/><path d="M-1 -9.2v2.4M1.6 -9v2.6M3.8 -7.6v2.2" stroke="${CS}" stroke-width=".9" stroke-linecap="round"/>
+      <path d="M-7.6 -13.2l.4 -4.2l2.8 2.6z M-3.4 -14.6l2.2 -3l1.1 3.6z" fill="${C}"/><circle cx="-4.5" cy="-11" r="3.8" fill="${C}"/>
+      <circle cx="-5.9" cy="-11.4" r=".55" fill="#2b2f36"/><circle cx="-3.3" cy="-11.4" r=".55" fill="#2b2f36"/><path d="M-4.6 -10.1l-.5 .5h1z" fill="#e88a9a"/>${extra}`;
+  const bodegaCat = model.mascot !== 'Bodega' ? '' : [
+    // Winter: cats don't do cold, so it stays in the warm bodega window watching the snow.
+    hideout('winter', 1.3, 50, `<rect x="-16" y="-30" width="32" height="30" fill="#7a4a3a"/><path d="M-18 -30h36l-2.4 -5h-31.2z" fill="#d94b4b"/><path d="M-12 -35l-1 5M-4 -35v5M4 -35v5M12 -35l1 5" stroke="#fff" stroke-width="1.6" opacity=".85"/>
+      <rect x="-13" y="-25" width="17" height="15" rx="1" fill="#ffd98f"/><rect x="7" y="-25" width="6" height="25" rx=".6" fill="#3a2a24"/><path d="M-13 -10h17" stroke="#5a3a2c" stroke-width="1.6"/>
+      <g transform="translate(-3 -10.8) scale(.82)">${cat()}</g><path d="M-16 0h32" stroke="#f1f5f9" stroke-width="1.4"/><path d="M-18 -35q18 -3 36 0" stroke="#f8fbfd" stroke-width="1.6" fill="none"/>`, false),
+    hideout('spring', 3.4, 50, `<g transform="translate(0 1.5) scale(1 .8)">${cat()}</g><g class="flutter"><path d="M-10 -20q-2.2 -2.4 -2.6 .2q2.2 1 2.6 -.2zM-10 -20q2.2 -2.4 2.6 .2q-2.2 1 -2.6 -.2z" fill="#f4a3c4"/></g>`, false),
+    hideout('summer', 6.2, 44, `<path d="M10 2V-16" stroke="#5b4a3a" stroke-width="1.2"/><path d="M-4 -14a14 8 0 0 1 28 0z" fill="#3f8fc4"/><path d="M5.4 -14a4.6 8 0 0 1 9.2 0z" fill="#fff" opacity=".85"/>
+      <ellipse cx="0" cy="-2.6" rx="7" ry="3.4" fill="${C}"/><circle cx="-6.4" cy="-3.6" r="3.1" fill="${C}"/><path d="M-8.8 -5.6l.3 -3l2 1.8z M-5.6 -6.4l1.6 -2.4l.9 2.6z" fill="${C}"/>
+      <path d="M-7.6 -3.6q.6 .5 1.2 0M-5.6 -3.6q.6 .5 1.2 0" stroke="#2b2f36" stroke-width=".5" fill="none"/><path d="M6.6 -2q3 2 -1 3" stroke="${C}" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      <text class="zzz" x="-4" y="-9" font-size="4" font-weight="800" fill="#fff">z</text>`, false),
+    hideout('fall', 9.9, 50, `<g class="pile">${[[-8, 0, '#d9622b'], [-3, -2, '#e8a33c'], [3, 0, '#c94b2b'], [7, -1, '#e8a33c'], [0, 1, '#d9622b'], [-5, 2, '#c94b2b'], [5, 2, '#d9622b']].map(([x, y, c]) => `<ellipse cx="${x}" cy="${y - 2}" rx="4.4" ry="2.6" fill="${c}"/>`).join('')}</g>
+      <g transform="translate(1.5 -2)"><path d="M-7.6 -6.2l.4 -4.2l2.8 2.6z M-3.4 -7.6l2.2 -3l1.1 3.6z" fill="${C}"/><circle cx="-4.5" cy="-4" r="3.8" fill="${C}"/><circle cx="-5.9" cy="-4.4" r=".55" fill="#2b2f36"/><circle cx="-3.3" cy="-4.4" r=".55" fill="#2b2f36"/></g>
+      ${[[-6, '#e8a33c', 0], [2, '#c94b2b', .5], [7, '#d9622b', 1]].map(([x, c, d]) => `<ellipse class="leafup" cx="${x}" cy="-4" rx="1.6" ry=".9" fill="${c}" style="animation-delay:${d}s"/>`).join('')}`, false),
+  ].join('');
   // Beach umbrellas along the summer stretch of track.
   let umbrellas = '';
   for (let x = x0 + sp * 4.6; x < x0 + sp * 7.5; x += 34 + R() * 30) {
-    if (raccoon && Math.abs(x - (x0 + sp * 6.2)) < 34) continue;   // keep clear of the raccoon's picnic
+    if ((raccoon || bodegaCat) && Math.abs(x - (x0 + sp * 6.2)) < 34) continue;   // keep clear of the summer critter
     const c = ['#e05a4f', '#f2b33d', '#3f8fc4'][Math.floor(R() * 3)];
     umbrellas += `<g class="umbrella" transform="translate(${x.toFixed(1)} ${track + 34})"><path d="M0 0V-20" class="pole"/><path d="M-12 -18a12 8 0 0 1 24 0z" fill="${c}"/><path d="M-4 -18a4 8 0 0 1 8 0z" fill="#fff" opacity=".85"/><ellipse cx="7" cy="1" rx="8" ry="2.2" class="towel" fill="${c}"/></g>`;
   }
@@ -145,7 +166,7 @@ export function drawMonths(model) {
     <g id="gulls">${[[0, 128, 22, .62, 0], [1, 146, 27, .7, -9], [2, 118, 31, .56, -17]].map(([i, y, dur, flap, delay]) =>
       `<g class="gull" style="--y:${y}px;animation-duration:${dur}s;animation-delay:${delay}s"><g class="wings" style="animation-duration:${flap}s"><path d="M-5 0q2.5 -3.4 5 0q2.5 -3.4 5 0"/></g></g>`).join('')}</g>
     <g id="mid">${trees}</g>
-    <g id="near"><g transform="translate(${PEAK_X} 0)"><use href="#mtnShape"/></g>${signs}${ties}${snowmen}${pumpkins}${raccoon}${umbrellas}</g>
+    <g id="near"><g transform="translate(${PEAK_X} 0)"><use href="#mtnShape"/></g>${signs}${ties}${snowmen}${pumpkins}${raccoon}${bodegaCat}${umbrellas}</g>
     <path id="sep" d="M0 ${track - 2}H${W}" class="rail"/>
     <path class="run" pathLength="1" d="M${TRIP.trainX + 50} ${track - 2}H${W + 60}" stroke="${model.stripeColor}" stroke-width="5"/>
     <g id="train" transform="translate(${TRIP.trainX - 96} ${track - 30})">
@@ -307,7 +328,7 @@ const MONTHS_ANIM = {};
 const SHOULDER = [-4, -7], ARM = 6, THROW_AT = [-20.5, -24];
 function throwParts(svg) {
   const g = svg.querySelector('.r-winter');
-  return g && { arm: g.querySelector('.rArm'), ball: g.querySelector('.ball'), splat: g.querySelector('.splat'), hop: g.querySelector('.rHop') };
+  return g?.querySelector('.rArm') && { arm: g.querySelector('.rArm'), ball: g.querySelector('.ball'), splat: g.querySelector('.splat'), hop: g.querySelector('.rHop') };
 }
 // s: seconds since the wind-up began. The arm draws back behind the head, whips forward and lets go
 // part way through the swing; the ball flies in an arc, spinning, and bursts on the snowman's face,
@@ -341,8 +362,8 @@ export function runMonths(model) {
   const lines = seasonLines(model);
   const say = document.getElementById('seasonSay'); say.dataset.html = lines.seasonSay[0]; say.innerHTML = lines.seasonSay[0]; say.classList.remove('swap');
   setSeasonLook(0);
-  svg.dataset.raccoon = SEASONS[Math.floor(Math.random() * 4)].name;
-  A.throwParts = svg.dataset.raccoon === 'winter' ? throwParts(svg) : null;
+  svg.dataset.critter = SEASONS[Math.floor(Math.random() * 4)].name;
+  A.throwParts = svg.dataset.critter === 'winter' ? throwParts(svg) : null;
   const { camAt, script, camEnd } = monthsPlan(model, lines);
   A.camEnd = camEnd; A.camNow = 0;
   const front = svg.querySelector('#mtnFront');

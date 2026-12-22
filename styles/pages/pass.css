@@ -125,9 +125,16 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page #months .umbrella .towel { opacity:.8; }
 .pass-page #months .pumpkin { opacity:0; transition:opacity 1.2s ease; }
 .pass-page #months[data-season="fall"] .pumpkin { opacity:1; }
-.pass-page #months .raccoon { opacity:0; transition:opacity 1.2s ease; }
-.pass-page #months[data-raccoon="winter"][data-season="winter"] .r-winter, .pass-page #months[data-raccoon="spring"][data-season="spring"] .r-spring,
-.pass-page #months[data-raccoon="summer"][data-season="summer"] .r-summer, .pass-page #months[data-raccoon="fall"][data-season="fall"] .r-fall { opacity:1; }
+.pass-page #months .critter .flutter { animation:catFlutter 2.4s ease-in-out infinite; }
+@keyframes catFlutter { 25% { transform:translate(-3px, -2px); } 50% { transform:translate(1px, -3.5px); } 75% { transform:translate(3px, -1px); } }
+.pass-page #months .critter .zzz { animation:catZzz 2.2s ease-in-out infinite; }
+@keyframes catZzz { 0% { opacity:0; transform:translate(0, 0); } 30% { opacity:1; } 100% { opacity:0; transform:translate(-3px, -6px); } }
+.pass-page #months .critter .leafup { transform-box:fill-box; transform-origin:center; animation:catLeaves 1.8s ease-out infinite; }
+@keyframes catLeaves { 0% { opacity:0; transform:translate(0, 0); } 20% { opacity:1; } 100% { opacity:0; transform:translate(2px, -12px) rotate(160deg); } }
+@media (prefers-reduced-motion: reduce) { .pass-page #months .critter * { animation:none !important; } }
+.pass-page #months .critter { opacity:0; transition:opacity 1.2s ease; }
+.pass-page #months[data-critter="winter"][data-season="winter"] .r-winter, .pass-page #months[data-critter="spring"][data-season="spring"] .r-spring,
+.pass-page #months[data-critter="summer"][data-season="summer"] .r-summer, .pass-page #months[data-critter="fall"][data-season="fall"] .r-fall { opacity:1; }
 .pass-page #months .pumpkin .pk { fill:#e2742a; } .pass-page #months .pumpkin .pk2 { fill:#ef8a3a; }
 .pass-page #months .pumpkin .stem { fill:none; stroke:#4d6a2f; stroke-width:1.6; stroke-linecap:round; }
 .pass-page #months .leafdrop { fill:#e08a34; opacity:0; }
