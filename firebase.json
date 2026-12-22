@@ -111,7 +111,7 @@
           ]
         },
         {
-          "source": "/{dashboard,public}",
+          "source": "/{dashboard,public,pass,import,recap,privacy,terms}",
           "headers": [
             {
               "key": "Cache-Control",
