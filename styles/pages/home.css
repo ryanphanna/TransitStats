@@ -120,3 +120,6 @@ html { scroll-behavior: smooth; }
   .pass-fan:hover .fan-card:hover { transform: translateY(-14px) rotate(0deg) scale(1.04); z-index: 3; box-shadow: 0 44px 80px rgb(15 25 35 / 42%); }
 }
 @media (prefers-reduced-motion: reduce) { .fan-card { transition: none; } }
+
+.feature-copy .feature-soon { font-size: 1rem; }
+.feature-soon span { display: inline-block; margin-right: 6px; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--green) 14%, transparent); color: var(--green); font-size: .8rem; font-weight: 700; }
