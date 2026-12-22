@@ -30,14 +30,12 @@ describe('Settings → Account actions', () => {
         expect(document.getElementById('btn-delete-account').classList.contains('settings-danger-action')).toBe(true);
     });
 
-    it('Log out is on the Account tab and takes two taps', async () => {
+    it('Log out is on the Account tab and takes one click', async () => {
         // Never finishes, so the page doesn't try to navigate.
         const signOut = vi.spyOn(Auth, 'signOut').mockReturnValue(new Promise(() => {}));
         setupAccountSettings({ user: { email: 'a@b.ca' }, isAdmin: false, profile: { data: {} } });
         const button = document.getElementById('btn-settings-logout');
         expect(paneOf('btn-settings-logout')).toBe('account');
-        button.click();
-        expect(signOut).not.toHaveBeenCalled();
         button.click();
         expect(button.textContent).toBe('Logging out…');
         expect(button.disabled).toBe(true);

@@ -29,21 +29,9 @@ describe('Header Log out', () => {
         vi.restoreAllMocks();
     });
 
-    it('visibly changes on the first click and resets after 3 seconds', () => {
-        button.click();
-        expect(button.textContent).toBe('Tap again to confirm');
-        expect(button.classList.contains('confirming')).toBe(true);
-        expect(button.hasAttribute('aria-label')).toBe(false);
-        vi.advanceTimersByTime(3000);
-        expect(button.textContent.trim()).toBe('Log out');
-        expect(button.classList.contains('confirming')).toBe(false);
-        expect(signOut).not.toHaveBeenCalled();
-    });
-
-    it('says Logging out…, signs out once and goes home', async () => {
+    it('one click says Logging out…, signs out once and goes home', async () => {
         let finish;
         signOut.mockReturnValue(new Promise(resolve => { finish = resolve; }));
-        button.click();
         button.click();
         expect(button.textContent).toBe('Logging out…');
         expect(button.disabled).toBe(true);
@@ -61,13 +49,12 @@ describe('Header Log out', () => {
         const notify = vi.spyOn(UI, 'showNotification').mockImplementation(() => {});
         signOut.mockRejectedValue(new Error('offline'));
         button.click();
-        button.click();
         await vi.advanceTimersByTimeAsync(0);
         expect(button.textContent).toBe('Log out');
         expect(button.disabled).toBe(false);
         expect(notify).toHaveBeenCalledWith('Could not log out. Please try again.');
         expect(location.href).toBe('/dashboard');
         button.click();
-        expect(button.textContent).toBe('Tap again to confirm');
+        expect(signOut).toHaveBeenCalledTimes(2);
     });
 });
