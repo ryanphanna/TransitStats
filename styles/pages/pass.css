@@ -132,6 +132,7 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page #months .critter .leafup { transform-box:fill-box; transform-origin:center; animation:catLeaves 1.8s ease-out infinite; }
 @keyframes catLeaves { 0% { opacity:0; transform:translate(0, 0); } 20% { opacity:1; } 100% { opacity:0; transform:translate(2px, -12px) rotate(160deg); } }
 @media (prefers-reduced-motion: reduce) { .pass-page #months .critter * { animation:none !important; } }
+.pass-page #months[data-critter="winter"]:has(.carrotThief) .snowman:not(.dec) .carrot { opacity:0; }
 .pass-page #months .critter { opacity:0; transition:opacity 1.2s ease; }
 .pass-page #months[data-critter="winter"][data-season="winter"] .r-winter, .pass-page #months[data-critter="spring"][data-season="spring"] .r-spring,
 .pass-page #months[data-critter="summer"][data-season="summer"] .r-summer, .pass-page #months[data-critter="fall"][data-season="fall"] .r-fall { opacity:1; }

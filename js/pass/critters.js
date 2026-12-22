@@ -50,6 +50,26 @@ export function critterMarkup(mascot, { track, x0, sp }) {
       <g transform="translate(1.5 -2)"><path d="M-7.6 -6.2l.4 -4.2l2.8 2.6z M-3.4 -7.6l2.2 -3l1.1 3.6z" fill="${C}"/><circle cx="-4.5" cy="-4" r="3.8" fill="${C}"/><circle cx="-5.9" cy="-4.4" r=".55" fill="#2b2f36"/><circle cx="-3.3" cy="-4.4" r=".55" fill="#2b2f36"/></g>
       ${[[-6, '#e8a33c', 0], [2, '#c94b2b', .5], [7, '#d9622b', 1]].map(([x, c, d]) => `<ellipse class="leafup" cx="${x}" cy="-4" rx="1.6" ry=".9" fill="${c}" style="animation-delay:${d}s"/>`).join('')}`, false),
   ].join('');
+  // Vancouver's crow, a different scene each season: off with the snowman's carrot, up in the cherry
+  // blossoms, stealing fries at the beach, or waiting out the fall rain under an umbrella.
+  const K = '#23262e', KS = '#3d4352', B = '#4a4f5c';
+  const crow = (extra = '') => `<path d="M4.4 -5.2L12.4 -2.6L11.4 -.9L3.6 -2.6z" fill="${K}"/><path d="M-1.6 -1.6V1.4M1.4 -1.6V1.4M-3 1.4h2.6M0 1.4h2.6" stroke="${B}" stroke-width=".9" stroke-linecap="round"/>
+      <ellipse cx="0" cy="-5" rx="6.2" ry="4.3" transform="rotate(14 0 -5)" fill="${K}"/><path d="M-2.4 -7q6.4 -.6 10.2 4.4q-7 1.4 -10.2 -4.4z" fill="${KS}"/>
+      <circle cx="-5.2" cy="-9.4" r="3.5" fill="${K}"/><path d="M-8.2 -10.6L-13 -8.9L-8 -7.7z" fill="${B}"/><circle cx="-6.2" cy="-10" r=".85" fill="#fff"/><circle cx="-6.4" cy="-10" r=".4" fill="#111"/>${extra}`;
+  const petal = (x, y, r = 1.5) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f7bcd3"/>`;
+  const vancouverCrow = () => [
+    // Beside January's snowman, who has no nose while it's there (pass.css).
+    `<g class="critter r-winter carrotThief" transform="translate(238 ${track + 49})">${crow('<path d="M-10.6 -10.8l-.6 3.4l-7.2 -.5z" fill="#ee8a3c"/><path d="M-10.6 -9.8l2 -1.6M-10.7 -8.8l2.2 .3" stroke="#6faa5c" stroke-width=".7" stroke-linecap="round"/>')}</g>`,
+    hideout('spring', 3.4, 50, `<path d="M9 0V-15M9 -8L-9 -17M9 -13L17 -22M9 -15L4 -26" stroke="#5b4038" stroke-width="2" stroke-linecap="round" fill="none"/>
+      ${[[4, -28, 5.6], [12, -27, 5.8], [18, -22, 5], [9, -21, 4.6], [-10, -18, 3]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#f4a3c4"/>`).join('')}${petal(2, -30)}${petal(8, -26)}${petal(14, -29)}${petal(18, -23)}${petal(11, -21)}${petal(-10, -19, 1.1)}
+      <g transform="translate(-2 -15.4) scale(.8)">${crow()}</g>${[[-4, 0], [6, 1.1], [15, .5]].map(([x, d]) => `<ellipse class="leafup" cx="${x}" cy="-6" rx="1.3" ry=".8" fill="#f7bcd3" style="animation-delay:${d}s"/>`).join('')}`, false),
+    hideout('summer', 6.2, 46, `<path d="M-23 -7.5l1.4 8h7.2l1.4 -8z" fill="#e05a4f"/><path d="M-21.6 -7.5l-.6 -4.6M-19.6 -7.5v-5.6M-17.6 -7.5l.3 -4.8M-15.4 -7.5l.8 -5" stroke="#f2c14e" stroke-width="1.4" stroke-linecap="round"/>
+      ${crow('<path d="M-12.2 -11.8l-1 5.6" stroke="#f2c14e" stroke-width="1.4" stroke-linecap="round"/>')}`, false),
+    hideout('fall', 10.1, 50, `<path d="M5 1V-24" stroke="#5b4a3a" stroke-width="1.2" stroke-linecap="round"/><path d="M-13 -20a18 11 0 0 1 36 0q-3 -2.4 -6 0q-3 -2.4 -6 0q-3 -2.4 -6 0q-3 -2.4 -6 0q-3 -2.4 -6 0q-3 -2.4 -6 0z" fill="#3f6fa8"/><path d="M-1 -20q0 -8 6 -11q6 3 6 11q-3 -2.4 -6 0q-3 -2.4 -6 0z" fill="#5a8cc4"/>
+      <ellipse cx="-2" cy="2.2" rx="11" ry="1.6" fill="#8fb2cc" opacity=".6"/>${crow()}
+      ${[[-17, -8], [-20, -20], [27, -12], [24, -2], [-14, -30], [29, -26]].map(([x, y]) => `<path d="M${x} ${y}l-1 4" stroke="#cfe2f0" stroke-width=".9" stroke-linecap="round"/>`).join('')}`, false),
+  ].join('');
+  if (mascot === 'Umbrella') return vancouverCrow();
   if (mascot === 'Raccoon') return raccoon();
   return mascot === 'Bodega' ? bodegaCat() : '';
 }
