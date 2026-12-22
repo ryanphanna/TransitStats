@@ -59,7 +59,7 @@
 .text-thread .home-sms.me { font-size: 1.2rem; font-weight: 700; }
 
 /* See it: the words across the top, then the map as wide as the page allows. */
-.home-see { max-width: 1440px; margin: 0 auto; padding: 120px var(--gutter) 0; }
+.home-see { max-width: 1440px; margin: 0 auto; padding: 120px var(--gutter) 40px; }
 .home-see-copy { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(24px, 5vw, 80px); align-items: end; }
 .home-see-copy p:first-child { margin-top: 0; }
 .see-shot { position: relative; margin-top: 56px; }
@@ -74,7 +74,7 @@
 .see-routes i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--green); }
 
 /* Ask it: the type is the picture. */
-.home-ask { display: flex; flex-direction: column; align-items: center; max-width: 1180px; margin: 0 auto; padding: 170px var(--gutter) 130px; text-align: center; }
+.home-ask { display: flex; flex-direction: column; align-items: center; max-width: 1180px; margin: 0 auto; padding: 130px var(--gutter) 130px; text-align: center; }
 .home-ask h2 { max-width: 900px; }
 .ask-shot { display: flex; flex-direction: column; width: 100%; margin-top: 64px; text-align: left; font-family: 'Schibsted Grotesk', Inter, sans-serif; letter-spacing: -.025em; }
 .ask-q { align-self: flex-end; max-width: 76%; padding: 28px 38px; border-radius: 44px 44px 10px 44px; background: var(--green); color: #fff; font-size: clamp(1.5rem, 3.4vw, 2.9rem); font-weight: 800; line-height: 1.12; }
@@ -141,10 +141,10 @@ html { scroll-behavior: smooth; }
   .fan-ticket strong { font-size: 1.15rem; }
   .home-band { padding-top: 72px; padding-bottom: 72px; }
   .text-shot { height: auto; display: flex; flex-direction: column; }
-  .text-photo { position: relative; width: 78%; height: 400px; }
-  .text-photo .home-sms { bottom: 54px; }
+  .text-photo { position: relative; width: 92%; height: 490px; }
+  .text-photo .home-sms { bottom: 52px; max-width: 92%; font-size: .94rem; }
   .text-thread { position: relative; width: 100%; margin-top: -40px; padding: 16px; }
-  .home-see { padding-top: 80px; }
+  .home-see { padding-top: 80px; padding-bottom: 0; }
   .see-shot { margin-top: 36px; display: flex; flex-direction: column; }
   .see-map { height: 420px; border-radius: 26px; }
   .see-numbers, .see-routes { position: relative; left: auto; right: auto; top: auto; bottom: auto; width: auto; margin: 0 10px; }
