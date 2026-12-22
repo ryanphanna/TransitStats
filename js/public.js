@@ -61,6 +61,8 @@ function updatePublicNavigation(user) {
         // visitors who aren't signed in never download it.
         void Promise.all([import('./shared/header.js'), isOwnProfile(user)]).then(([{ initHeader }, own]) => {
             initHeader({ currentPage: 'dashboard', shareAction: true, showDashboard: own });
+            // The header brings its own logo; the visitor's logo underneath would show as a second one.
+            document.querySelector('.public-branding')?.remove();
             document.getElementById('btn-header-share')?.addEventListener('click', shareCurrentPage);
         }).catch((error) => console.warn('Public profile header unavailable:', error.message));
     }
