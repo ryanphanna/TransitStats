@@ -2,7 +2,8 @@
 import { ctx as story, MONTHS } from './ctx.js';
 import { rand } from './dots.js';
 import * as clock from './clock.js';
-import { RAIL, TRAIN_FROM, trainMarkup } from './station.js';
+import { critterMarkup, throwParts, throwSnowball } from './critters.js';
+import { placeTunnel, tunnelLength } from './tunnel.js';
 
 // Seasons: a train drives through the year. The scenery scrolls past (far hills slowest,
 // trees, then the track and a station sign for each month), the season changes the sky,
@@ -101,55 +102,11 @@ export function drawMonths(model) {
   const pumpkin = (x, k) => `<g class="pumpkin" transform="translate(${x.toFixed(1)} ${(track + 11 + R() * 18).toFixed(1)}) rotate(${((R() - .5) * 26).toFixed(1)}) scale(${k.toFixed(2)})">
       <ellipse rx="7.5" ry="5.6" class="pk"/><ellipse rx="3.4" ry="5.6" class="pk2"/><path d="M0 -5.2q.6 -2.6 2.4 -3.4" class="stem"/></g>`;
   let pumpkins = ''; for (let x = x0 + sp * 8.6; x < x0 + sp * 9.9; x += 18 + R() * 40) { pumpkins += pumpkin(x, .65 + R() * .65); if (R() < .3) pumpkins += pumpkin(x + 9 + R() * 4, .5 + R() * .25); }
-  // The Toronto rider's raccoon hides somewhere different each time the story plays: behind a snowbank
-  // in winter, a bush in spring, raiding a picnic in summer or behind a pumpkin in fall. All four
-  // are drawn; runMonths picks which one shows, and it fades in with its season.
-  const head = (dx = 0, dy = 0) => `<g transform="translate(${dx} ${dy})"><path d="M-9.5 -3.5l1.2 -4.6l3.4 2.2z M-2.6 -5.9l3.4 -2.2l1.2 4.6z" fill="#6b7078"/>
-      <ellipse cx="-4" cy="-1.2" rx="6.2" ry="4.6" fill="#8b9098"/><path d="M-9.6 -2.6q5.6 -2.4 11.2 0v1.8q-5.6 1 -11.2 0z" fill="#3a3e45"/>
-      <circle cx="-6.4" cy="-1.8" r=".8" fill="#fff"/><circle cx="-1.6" cy="-1.8" r=".8" fill="#fff"/><ellipse cx="-4" cy=".6" rx="1.1" ry=".8" fill="#2b2f36"/></g>`;
-  const hideout = (season, month, dy, cover, peek = true) => `<g class="critter r-${season}" transform="translate(${(x0 + sp * month).toFixed(1)} ${track + dy})">${peek ? head() : ''}${cover}</g>`;
-  const raccoon = model.mascot !== 'Raccoon' ? '' : [
-    // Winter: out playing beside January's snowman. As the train pulls away it throws the snowball at him.
-    `<g class="critter r-winter" transform="translate(228 ${track + 50})">
-      <g class="rHop"><path d="M4 -4q9 -1 9 -9" fill="none" stroke="#6b7078" stroke-width="3.4" stroke-linecap="round"/><path d="M8.6 -6.2l2.6 1.6M11 -9.6l2.8 .6" stroke="#3a3e45" stroke-width="1.4"/>
-      <ellipse cx="0" cy="-5" rx="5.2" ry="5" fill="#8b9098"/><ellipse cx="-.6" cy="-4" rx="3" ry="3.2" fill="#b9bec5"/>
-      <g class="rArm" transform="translate(-4 -7)"><path d="M0 0l-3.4 -5" stroke="#8b9098" stroke-width="2" stroke-linecap="round"/></g>
-      <rect x="-3.4" y="-1" width="2.4" height="2.2" rx="1" fill="#6b7078"/><rect x="1.2" y="-1" width="2.4" height="2.2" rx="1" fill="#6b7078"/>
-      ${head(4, -11)}</g>
-      <g class="splat" transform="translate(${THROW_AT.join(' ')})" opacity="0"><ellipse rx="3.4" ry="2.2" fill="#fbfcfe"/><circle cx="-3.6" cy="-1.8" r=".8" fill="#fbfcfe"/><circle cx="3.4" cy="1.6" r=".7" fill="#fbfcfe"/><circle cx="2.6" cy="-2.4" r=".55" fill="#fbfcfe"/></g>
-      <circle class="ball" r="2.4" fill="#fbfcfe" stroke="#cdd7e2" stroke-width=".5"/></g>`,
-    hideout('spring', 3.6, 26, '<circle cx="-2" cy="5" r="6.5" fill="#6faa5c"/><circle cx="5" cy="4" r="6" fill="#7fbb69"/><circle cx="1.5" cy="1" r="5" fill="#8cc07a"/><circle cx="-1" cy="2" r="1" fill="#f4a3c4"/><circle cx="5.5" cy="0" r="1" fill="#fff3a8"/>'),
-    // Summer: raiding someone's picnic, a sandwich already in its mouth.
-    hideout('summer', 6.2, 26, '<ellipse cx="2" cy="6" rx="15" ry="3.2" fill="#e05a4f"/><path d="M-9 4.2l3 3.6M-3 3.4l3 4.4M3 3.4l3 4.4M9 4.2l3 3.6" stroke="#fff" stroke-width="1.6" opacity=".85"/>'
-      + '<path d="M3 -3.2q5 -6 10 0" fill="none" stroke="#8a5a32" stroke-width="1.3"/><path d="M1.5 -3h13l-1.6 8h-9.8z" fill="#c08a4e"/><path d="M2.4 0h11.4" stroke="#8a5a32" stroke-width=".8"/>'
-      + '<path d="M-5.4 1.2l4.6 -1.6l.6 3.4z" fill="#f3d38a"/><path d="M-5 1.6l4.2 -1.4" stroke="#7fbb69" stroke-width=".9"/>'),
-    hideout('fall', 9.6, 26, '<g class="pumpkin" transform="translate(2.5 3.5)"><ellipse rx="8.4" ry="6.2" class="pk"/><ellipse rx="3.8" ry="6.2" class="pk2"/><path d="M0 -5.9q.6 -2.6 2.4 -3.4" class="stem"/></g>'),
-  ].join('');
-  // New York's bodega cat, also somewhere different each play: in the warm bodega window, stalking a
-  // butterfly, napping under a beach umbrella, or diving into a leaf pile.
-  const C = '#e0954a', CS = '#b8692c';
-  const cat = (extra = '') => `<path d="M4.5 -3q6 0 5.5 -8" fill="none" stroke="${C}" stroke-width="1.8" stroke-linecap="round"/>
-      <ellipse cx="0" cy="-5" rx="5.5" ry="4.8" fill="${C}"/><path d="M-1 -9.2v2.4M1.6 -9v2.6M3.8 -7.6v2.2" stroke="${CS}" stroke-width=".9" stroke-linecap="round"/>
-      <path d="M-7.6 -13.2l.4 -4.2l2.8 2.6z M-3.4 -14.6l2.2 -3l1.1 3.6z" fill="${C}"/><circle cx="-4.5" cy="-11" r="3.8" fill="${C}"/>
-      <circle cx="-5.9" cy="-11.4" r=".55" fill="#2b2f36"/><circle cx="-3.3" cy="-11.4" r=".55" fill="#2b2f36"/><path d="M-4.6 -10.1l-.5 .5h1z" fill="#e88a9a"/>${extra}`;
-  const bodegaCat = model.mascot !== 'Bodega' ? '' : [
-    // Winter: cats don't do cold, so it stays in the warm bodega window watching the snow.
-    hideout('winter', 1.3, 50, `<rect x="-16" y="-30" width="32" height="30" fill="#7a4a3a"/><path d="M-18 -30h36l-2.4 -5h-31.2z" fill="#d94b4b"/><path d="M-12 -35l-1 5M-4 -35v5M4 -35v5M12 -35l1 5" stroke="#fff" stroke-width="1.6" opacity=".85"/>
-      <rect x="-13" y="-25" width="17" height="15" rx="1" fill="#ffd98f"/><rect x="7" y="-25" width="6" height="25" rx=".6" fill="#3a2a24"/><path d="M-13 -10h17" stroke="#5a3a2c" stroke-width="1.6"/>
-      <g transform="translate(-3 -10.8) scale(.82)">${cat()}</g><path d="M-16 0h32" stroke="#f1f5f9" stroke-width="1.4"/><path d="M-18 -35q18 -3 36 0" stroke="#f8fbfd" stroke-width="1.6" fill="none"/>`, false),
-    hideout('spring', 3.4, 50, `<g transform="translate(0 1.5) scale(1 .8)">${cat()}</g><g class="flutter"><path d="M-10 -20q-2.2 -2.4 -2.6 .2q2.2 1 2.6 -.2zM-10 -20q2.2 -2.4 2.6 .2q-2.2 1 -2.6 -.2z" fill="#f4a3c4"/></g>`, false),
-    hideout('summer', 6.2, 44, `<path d="M10 2V-16" stroke="#5b4a3a" stroke-width="1.2"/><path d="M-4 -14a14 8 0 0 1 28 0z" fill="#3f8fc4"/><path d="M5.4 -14a4.6 8 0 0 1 9.2 0z" fill="#fff" opacity=".85"/>
-      <ellipse cx="0" cy="-2.6" rx="7" ry="3.4" fill="${C}"/><circle cx="-6.4" cy="-3.6" r="3.1" fill="${C}"/><path d="M-8.8 -5.6l.3 -3l2 1.8z M-5.6 -6.4l1.6 -2.4l.9 2.6z" fill="${C}"/>
-      <path d="M-7.6 -3.6q.6 .5 1.2 0M-5.6 -3.6q.6 .5 1.2 0" stroke="#2b2f36" stroke-width=".5" fill="none"/><path d="M6.6 -2q3 2 -1 3" stroke="${C}" stroke-width="1.6" fill="none" stroke-linecap="round"/>
-      <text class="zzz" x="-4" y="-9" font-size="4" font-weight="800" fill="#fff">z</text>`, false),
-    hideout('fall', 9.9, 50, `<g class="pile">${[[-8, 0, '#d9622b'], [-3, -2, '#e8a33c'], [3, 0, '#c94b2b'], [7, -1, '#e8a33c'], [0, 1, '#d9622b'], [-5, 2, '#c94b2b'], [5, 2, '#d9622b']].map(([x, y, c]) => `<ellipse cx="${x}" cy="${y - 2}" rx="4.4" ry="2.6" fill="${c}"/>`).join('')}</g>
-      <g transform="translate(1.5 -2)"><path d="M-7.6 -6.2l.4 -4.2l2.8 2.6z M-3.4 -7.6l2.2 -3l1.1 3.6z" fill="${C}"/><circle cx="-4.5" cy="-4" r="3.8" fill="${C}"/><circle cx="-5.9" cy="-4.4" r=".55" fill="#2b2f36"/><circle cx="-3.3" cy="-4.4" r=".55" fill="#2b2f36"/></g>
-      ${[[-6, '#e8a33c', 0], [2, '#c94b2b', .5], [7, '#d9622b', 1]].map(([x, c, d]) => `<ellipse class="leafup" cx="${x}" cy="-4" rx="1.6" ry=".9" fill="${c}" style="animation-delay:${d}s"/>`).join('')}`, false),
-  ].join('');
+  const critter = critterMarkup(model.mascot, TRIP);
   // Beach umbrellas along the summer stretch of track.
   let umbrellas = '';
   for (let x = x0 + sp * 4.6; x < x0 + sp * 7.5; x += 34 + R() * 30) {
-    if ((raccoon || bodegaCat) && Math.abs(x - (x0 + sp * 6.2)) < 34) continue;   // keep clear of the summer critter
+    if (critter && Math.abs(x - (x0 + sp * 6.2)) < 34) continue;   // keep clear of the summer critter
     const c = ['#e05a4f', '#f2b33d', '#3f8fc4'][Math.floor(R() * 3)];
     umbrellas += `<g class="umbrella" transform="translate(${x.toFixed(1)} ${track + 34})"><path d="M0 0V-20" class="pole"/><path d="M-12 -18a12 8 0 0 1 24 0z" fill="${c}"/><path d="M-4 -18a4 8 0 0 1 8 0z" fill="#fff" opacity=".85"/><ellipse cx="7" cy="1" rx="8" ry="2.2" class="towel" fill="${c}"/></g>`;
   }
@@ -166,7 +123,7 @@ export function drawMonths(model) {
     <g id="gulls">${[[0, 128, 22, .62, 0], [1, 146, 27, .7, -9], [2, 118, 31, .56, -17]].map(([i, y, dur, flap, delay]) =>
       `<g class="gull" style="--y:${y}px;animation-duration:${dur}s;animation-delay:${delay}s"><g class="wings" style="animation-duration:${flap}s"><path d="M-5 0q2.5 -3.4 5 0q2.5 -3.4 5 0"/></g></g>`).join('')}</g>
     <g id="mid">${trees}</g>
-    <g id="near"><g transform="translate(${PEAK_X} 0)"><use href="#mtnShape"/></g>${signs}${ties}${snowmen}${pumpkins}${raccoon}${bodegaCat}${umbrellas}</g>
+    <g id="near"><g transform="translate(${PEAK_X} 0)"><use href="#mtnShape"/></g>${signs}${ties}${snowmen}${pumpkins}${critter}${umbrellas}</g>
     <path id="sep" d="M0 ${track - 2}H${W}" class="rail"/>
     <path class="run" pathLength="1" d="M${TRIP.trainX + 50} ${track - 2}H${W + 60}" stroke="${model.stripeColor}" stroke-width="5"/>
     <g id="train" transform="translate(${TRIP.trainX - 96} ${track - 30})">
@@ -240,71 +197,13 @@ export function monthsPlan(model, lines = model) {
 }
 // The run into the tunnel, from any point of the drive. Returns how long it takes, in ms.
 const TUN_DRIVE = 1.9, TUN_DIVE = 1.35;   // seconds: the train's drive in, and when the dark starts to open out
-// Inside the tunnel the camera rides with the train: the train sits where the station's train starts
-// rolling in, and the tunnel wall (ribs, lamps, posters) streams past. It slows by each poster so it can
-// be read, then picks up speed again before the station. Wall positions are in phone units (100 wide).
-const AD_W = 72, AD_LEFT = 14, AD_FIRST_AT = 150, AD_SPACING = 170, RIB = 11, LAMP = 25;
-const tunnelKeys = n => {
-  const keys = [[0, 0]];
-  for (let i = 0; i < n; i++) {
-    const centred = AD_FIRST_AT + AD_SPACING * i - AD_LEFT;
-    keys.push([keys.length === 1 ? 1.1 : keys[keys.length - 1][0] + 1.05, centred - 5], [keys.length === 1 ? 2.5 : keys[keys.length - 1][0] + 2.4 - 1.05, centred + 5]);
-  }
-  const [lt, lo] = keys[keys.length - 1];
-  keys.push([lt + (n ? .75 : .95), lo + 80]);
-  return keys;
-};
-// A smooth curve through the keys that never runs backwards (monotone cubic), so the speed eases
-// instead of jumping between stretches.
-function smoothPath(keys) {
-  const n = keys.length, d = [], m = [];
-  for (let i = 0; i < n - 1; i++) d.push((keys[i + 1][1] - keys[i][1]) / (keys[i + 1][0] - keys[i][0]));
-  m[0] = d[0] * 1.4; m[n - 1] = d[n - 2];
-  for (let i = 1; i < n - 1; i++) {
-    const h0 = keys[i][0] - keys[i - 1][0], h1 = keys[i + 1][0] - keys[i][0];
-    m[i] = d[i - 1] * d[i] <= 0 ? 0 : 3 * (h0 + h1) / ((2 * h1 + h0) / d[i - 1] + (h1 + 2 * h0) / d[i]);   // Fritsch–Butland
-  }
-  return t => {
-    if (t <= 0) return keys[0][1] + m[0] * t;
-    let i = 0; while (i < n - 2 && t > keys[i + 1][0]) i++;
-    const [t0, y0] = keys[i], [t1, y1] = keys[i + 1], h = t1 - t0, x = Math.min(1, (t - t0) / h);
-    const h00 = 2 * x ** 3 - 3 * x ** 2 + 1, h10 = x ** 3 - 2 * x ** 2 + x, h01 = -2 * x ** 3 + 3 * x ** 2, h11 = x ** 3 - x ** 2;
-    return h00 * y0 + h10 * h * m[i] + h01 * y1 + h11 * h * m[i + 1];
-  };
-}
-const TUNNEL = { path: null, length: .95 };
-export function buildTunnel(model) {
-  const scene = document.getElementById('tunnelScene'), wall = document.getElementById('tunnelAds'), ads = model.ads || [];
-  scene.innerHTML = `
-    <rect width="100" height="177.8" fill="#0b0d10"/>
-    <rect y="34" width="100" height="${RAIL - 33}" fill="#161a20"/>
-    <g id="tunRibs">${Array.from({ length: 12 }, (_, i) => `<rect x="${i * RIB}" y="34" width="2.2" height="${RAIL - 33}" fill="#1f242c"/>`).join('')}</g>
-    <g id="tunLamps">${Array.from({ length: 6 }, (_, i) => `<rect x="${i * LAMP}" y="37" width="9" height="1.4" rx=".7" fill="#ffe3b0"/>`).join('')}</g>
-    <rect y="${RAIL - 1}" width="100" height="1.4" fill="#2b2f36"/><rect y="${RAIL + .4}" width="100" height="40" fill="#0e1013"/>
-    <g id="tunTrain" transform="translate(${TRAIN_FROM} 0)">${trainMarkup(model.stripeColor)}</g>`;
-  wall.replaceChildren(...ads.map((ad, i) => {
-    const fig = document.createElement('figure'); fig.className = `ad ad${i % 2}`; fig.dataset.at = AD_FIRST_AT + AD_SPACING * i;
-    const brand = document.createElement('span'); brand.className = 'brand'; brand.textContent = 'TransitStats';
-    fig.append(...['kicker', 'big', 'foot'].map(k => { const d = document.createElement('div'); d.className = k; d.textContent = ad[k] || ''; return d; }), brand);
-    return fig;
-  }));
-  const keys = tunnelKeys(ads.length);
-  TUNNEL.path = smoothPath(keys); TUNNEL.length = keys[keys.length - 1][0];
-}
-// Where the wall is, t seconds after the dark starts opening out.
-function placeTunnel(t) {
-  const off = TUNNEL.path ? TUNNEL.path(t) : 0, u = document.querySelector('.phone').getBoundingClientRect().width / 100;
-  document.getElementById('tunRibs')?.setAttribute('transform', `translate(${(-(off % RIB)).toFixed(2)} 0)`);
-  document.getElementById('tunLamps')?.setAttribute('transform', `translate(${(-(off % LAMP)).toFixed(2)} 0)`);
-  for (const fig of document.getElementById('tunnelAds').children) fig.style.transform = `translateX(${((+fig.dataset.at - off) * u).toFixed(1)}px)`;
-}
 export function beginTunnel() {
   const A = MONTHS_ANIM;
   if (!A.camEnd && A.camEnd !== 0) return 0;
   const cam0 = A.camNow, glide = Math.abs(A.camEnd - cam0) > 8 ? 1.3 : 0;
   A.tun = { t0: clock.now(), cam0, glide, go: glide + .35, dived: false };
   placeTunnel(0);
-  return (A.tun.go + TUN_DIVE + TUNNEL.length) * 1000;
+  return (A.tun.go + TUN_DIVE + tunnelLength()) * 1000;
 }
 // The dark opens out from the portal until it fills the screen.
 function diveInto(svg, camEnd) {
@@ -324,35 +223,6 @@ function diveInto(svg, camEnd) {
 // The drive: starts once the dawn dots have landed, pauses under the busiest month's sign, then
 // runs on through December. Tapping forward then pulls the train off the edge.
 const MONTHS_ANIM = {};
-// The winter raccoon's throw, in its own units: the shoulder, and where the snowman's face is.
-const SHOULDER = [-4, -7], ARM = 6, THROW_AT = [-20.5, -24];
-function throwParts(svg) {
-  const g = svg.querySelector('.r-winter');
-  return g?.querySelector('.rArm') && { arm: g.querySelector('.rArm'), ball: g.querySelector('.ball'), splat: g.querySelector('.splat'), hop: g.querySelector('.rHop') };
-}
-// s: seconds since the wind-up began. The arm draws back behind the head, whips forward and lets go
-// part way through the swing; the ball flies in an arc, spinning, and bursts on the snowman's face,
-// leaving a splat; the raccoon gives a little hop.
-function throwSnowball(P, s) {
-  const ease = x => x * x * (3 - 2 * x), clamp = x => Math.max(0, Math.min(1, x));
-  const UP = -34, BACK = 40, FORWARD = -95, RELEASE = .52, FLY = .5;
-  const angle = s < .45 ? UP + (BACK - UP) * ease(clamp(s / .45)) : BACK + (FORWARD - BACK) * ease(clamp((s - .45) / .18));
-  P.arm.setAttribute('transform', `translate(${SHOULDER.join(' ')}) rotate(${(angle - UP).toFixed(1)})`);
-  const handAt = a => { const r = Math.atan2(-5, -3.4) + (a - UP) * Math.PI / 180; return [SHOULDER[0] + Math.cos(r) * ARM, SHOULDER[1] + Math.sin(r) * ARM]; };
-  const hand = handAt(angle);
-  if (s < RELEASE) { P.ball.setAttribute('transform', `translate(${hand[0].toFixed(2)} ${hand[1].toFixed(2)})`); P.ball.setAttribute('opacity', 1); }
-  else {
-    const k = clamp((s - RELEASE) / FLY), from = handAt(BACK + (FORWARD - BACK) * ease(clamp((RELEASE - .45) / .18)));
-    const x = from[0] + (THROW_AT[0] - from[0]) * k, y = from[1] + (THROW_AT[1] - from[1]) * k - 9 * 4 * k * (1 - k);
-    P.ball.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)}) rotate(${(k * 540).toFixed(0)})`);
-    P.ball.setAttribute('opacity', k >= 1 ? 0 : 1);
-  }
-  const hit = s - RELEASE - FLY;
-  P.splat.setAttribute('opacity', hit > 0 ? 1 : 0);
-  P.splat.setAttribute('transform', `translate(${THROW_AT.join(' ')}) scale(${hit > 0 ? (.5 + .5 * ease(clamp(hit / .12))).toFixed(2) : .5})`);
-  const hop = hit > .05 && hit < .55 ? Math.sin(((hit - .05) / .5) * Math.PI) * 3 : 0;
-  P.hop.setAttribute('transform', `translate(0 ${(-hop).toFixed(2)})`);
-}
 export function runMonths(model) {
   const svg = document.getElementById('months'), A = MONTHS_ANIM, { start, x0, sp, trainX } = TRIP;
   A.t0 = clock.now(); A.month = -1; A.line = null; A.tun = null; A.plan = null;
