@@ -308,6 +308,11 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .passEnd { position:absolute; z-index:11; inset:0; display:flex; flex-direction:column; justify-content:center; gap:calc(var(--u) * 8); padding:calc(var(--u) * 8) calc(var(--u) * 6); box-sizing:border-box; background:rgba(10,12,16,0); opacity:0; transition:opacity .45s ease, background-color .45s ease; }
 .pass-page .passEnd.open { opacity:1; background:rgba(10,12,16,.78); }
 .pass-page .passEnd[hidden] { display:none; }
+/* Watch again takes the corner; what sits there on the last screen (Share, or a shared story's date) steps aside. */
+.pass-page .endAgain { position:absolute; top:calc(var(--u) * 5.2); right:calc(var(--u) * 6); width:calc(var(--u) * 11.4); height:calc(var(--u) * 11.4); display:grid; place-items:center; padding:0; border:0; border-radius:50%; background:rgba(255,255,255,.22); color:#fff; cursor:pointer; }
+.pass-page .endAgain:hover { background:rgba(255,255,255,.32); }
+.pass-page .endAgain svg { width:52%; height:52%; fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
+.pass-page .phone:has(.passEnd.open) :is(.shareBtn, .topDate) { opacity:0; visibility:hidden; transition:none; }
 .pass-page .endPics { display:flex; gap:calc(var(--u) * 4); margin:0 calc(var(--u) * -6); padding:0 calc(var(--u) * 6); overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding:0 calc(var(--u) * 6); scrollbar-width:none; touch-action:pan-x; }
 .pass-page .endPics::-webkit-scrollbar { display:none; }
 .pass-page .endPics .shareItem { flex:0 0 calc(var(--u) * 58); scroll-snap-align:start; }

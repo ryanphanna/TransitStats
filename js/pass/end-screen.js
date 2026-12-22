@@ -4,7 +4,8 @@ import { go } from './story.js';
 const $ = id => document.getElementById(id);
 
 // The end screen: when the last screen's bar fills, the share pictures (the rider's own story only) and
-// the ways on (the profile, Get yours on a shared story) come up over it, with Watch again.
+// the ways on (the profile, Get yours on a shared story) come up over it, with a replay
+// icon (Watch again) at the top right.
 export function endScreen(pictures, links) {
     const end = $('passEnd'), pics = $('endPics'), actions = $('endActions');
     for (const type of ['pointerdown', 'pointerup', 'click']) end.addEventListener(type, e => e.stopPropagation());
@@ -17,11 +18,9 @@ export function endScreen(pictures, links) {
     addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x; if (Math.abs(dx) > 4) { drag.moved = true; pics.style.scrollSnapType = 'none'; } pics.scrollLeft = drag.left - dx; });
     // Capture phase: the end screen stops pointerup from bubbling to the story.
     addEventListener('pointerup', () => { if (!drag) return; const moved = drag.moved; drag = null; pics.style.scrollSnapType = ''; if (moved) pics.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true }); }, true);
+    $('endAgain').addEventListener('click', () => { end.classList.remove('open'); end.hidden = true; go(0); });
     ctx.onEnd = async () => {
-        const again = document.createElement('button');
-        again.type = 'button'; again.className = 'storyBtn'; again.textContent = 'Watch again';
-        again.addEventListener('click', () => { end.classList.remove('open'); end.hidden = true; go(0); });
-        actions.replaceChildren(again, ...links());
+        actions.replaceChildren(...links());
         end.hidden = false; void end.offsetWidth; end.classList.add('open');
         if (pictures && !drawn) {
             drawn = true;
