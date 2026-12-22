@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
+- **The Annual Pass fills the whole window on a computer**: the sides take a darker shade of each screen and change with the story, instead of plain grey.
 - **Log out takes one click** and shows that it's logging out. Before, it quietly waited for a second click and looked broken.
 - **A station and its platforms now count as one stop**, so top stops and stop totals are no longer split, and platforms share the station's dot on the map.
 - **The Annual Pass tunnel now has ads on its walls**: the train rides past posters of your longest ride and your first ride of the year, then pulls into the station without a dark flash. The train keeps one steady speed, slow enough to read them. A long time stays on one line, so the route under it isn't cut off. The longest ride only counts rides you ended, and skips ones that look like a late END.
