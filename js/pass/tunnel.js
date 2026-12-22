@@ -16,7 +16,7 @@ export function buildTunnel(model) {
     <rect y="${RAIL - 1}" width="100" height="1.4" fill="#2b2f36"/><rect y="${RAIL + .4}" width="100" height="40" fill="#0e1013"/>
     <g id="tunTrain" transform="translate(${TRAIN_FROM} 0)">${trainMarkup(model.stripeColor)}</g>`;
   wall.replaceChildren(...ads.map((ad, i) => {
-    const fig = document.createElement('figure'); fig.className = `ad ad${i % 2}`; fig.dataset.at = AD_FIRST_AT + AD_SPACING * i;
+    const fig = document.createElement('figure'); fig.className = `ad ad${i % 3}`; fig.dataset.at = AD_FIRST_AT + AD_SPACING * i;
     const brand = document.createElement('span'); brand.className = 'brand'; brand.textContent = 'TransitStats';
     fig.append(...['kicker', 'big', 'foot'].map(k => { const d = document.createElement('div'); d.className = k; d.textContent = ad[k] || ''; return d; }), brand);
     // A long time ("2 h 54 min") is set smaller so it stays on one line, and the route gets its own line

@@ -206,6 +206,7 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
   background-image:linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 38%); }
 .pass-page .tunnelAds .ad0 { background-color:#ffcf3f; color:#1d2430; }
 .pass-page .tunnelAds .ad1 { background-color:#e5323b; color:#fff; }
+.pass-page .tunnelAds .ad2 { background-color:#2466b0; color:#fff; }
 .pass-page .tunnelAds .kicker { font-size:calc(var(--u) * 4.2); font-weight:700; opacity:.8; }
 .pass-page .tunnelAds .big { font-size:calc(var(--u) * 13); font-weight:800; line-height:1; margin-top:calc(var(--u) * 1.6); letter-spacing:-.02em; white-space:nowrap; }
 .pass-page .tunnelAds .big.long { font-size:calc(var(--u) * 11); }

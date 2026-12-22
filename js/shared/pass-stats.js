@@ -167,6 +167,17 @@ export function firstRide(trips) {
     return day ? { key: routeKey(first.route), agency: tripAgency(first), dayKey: day.dayKey } : null;
 }
 
+// ---- Busiest day ---------------------------------------------------------------------------
+
+export const BUSIEST_DAY_MIN = 3;
+/** The day with the most rides, the earlier one on a tie. A day of one or two rides (there and back) isn't busy: null. */
+export function busiestDay(trips) {
+    const days = new Map();
+    (trips || []).forEach(trip => { const day = tripLocalDay(trip)?.dayKey; if (day) days.set(day, (days.get(day) || 0) + 1); });
+    const [dayKey, count] = [...days].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0] || [];
+    return count >= BUSIEST_DAY_MIN ? { dayKey, count } : null;
+}
+
 // ---- Longest ride -------------------------------------------------------------------------
 
 export const LONGEST_MIN_RIDES = 10, LONGEST_MAX_MINUTES = 6 * 60;
@@ -311,6 +322,7 @@ export function passFacts(trips, { resolveStop = null } = {}) {
         recentRoute: recent && { key: routeKey(recent.route), agency: tripAgency(recent) },
         longest: longestRide(rides, resolveStop),
         firstRide: firstRide(rides),
+        busiestDay: busiestDay(rides),
         habits: {
             night: { count: night.length, of: total, place: nightTop },
             early: { count: early.length, of: total, place: topRoute(early) },

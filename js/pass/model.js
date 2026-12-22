@@ -100,14 +100,16 @@ export function buildModel({ W, facts, name, route, forFriend = false }) {
     const sumText = forPicture => `<b>${rides(W.trips)}</b>${facts.agencyCount > 1 ? ` on <b>${facts.agencyCount} agencies</b>` : ''}. <b>${hoursText(W.hours, true)}</b> on board.${W.bestStreak > 1 ? ` <b>${W.bestStreak} days</b> in a row at ${forPicture ? '' : `${yr} `}best.` : ''} And ${forPicture
         ? (k === 1 ? 'this was the <b>top route</b>' : `these were the <b>top ${k} routes</b>`)
         : (k === 1 ? `this was <b>${yr} top route</b>` : `these were <b>${yr} top ${k} routes</b>`)}.`;
-    // The posters on the tunnel wall: the longest ride and the first ride of the year. Plain text (the
+    // The posters on the tunnel wall: the longest ride, the busiest day and the first ride of the year. Plain text (the
     // page sets textContent); a route reads as on the board, without "the".
-    const L = facts.longest, F = facts.firstRide;
+    const L = facts.longest, F = facts.firstRide, D = facts.busiestDay;
+    const shortDay = key => `${MONTH_NAMES[Number(key.slice(5, 7)) - 1].slice(0, 3)} ${Number(key.slice(8, 10))}`;
     const longTime = L && (L.minutes < 60 ? `${L.minutes} min` : `${Math.floor(L.minutes / 60)} h${L.minutes % 60 ? ` ${L.minutes % 60} min` : ''}`);
     const plainRoute = r => routeLabel(r).replace(/^the /, '').replace(/\u2060/g, '');
     const ads = [
         L && { kicker: 'Longest ride', big: longTime, foot: `${plainRoute(L)}. Worth every minute.` },
-        F && { kicker: `First ride of ${YEAR}`, big: `${MONTH_NAMES[Number(F.dayKey.slice(5, 7)) - 1].slice(0, 3)} ${Number(F.dayKey.slice(8, 10))}`, foot: `${plainRoute(F)}. Where it all started.` },
+        D && { kicker: 'Busiest day', big: `${D.count} rides`, foot: `${shortDay(D.dayKey)}. Who needs a car?` },
+        F && { kicker: `First ride of ${YEAR}`, big: shortDay(F.dayKey), foot: `${plainRoute(F)}. Where it all started.` },
     ].filter(Boolean);
     const sumSay = sumText(false);
     // The ranked-list share picture: different numbers from the summary picture, so the two don't repeat.

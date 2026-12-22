@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
     boardRouteName,
     cityOfAgency,
+    busiestDay,
     firstRide,
     longestRide,
     formatNickname,
@@ -78,6 +79,21 @@ describe('seasons', () => {
     it('adds December to winter but opens the year with Jan + Feb', () => {
         const months = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120];
         expect(seasonTotals(months)).toEqual({ totals: [150, 120, 210, 300], winterSoFar: 30, december: 120, top: 3 });
+    });
+});
+
+describe('busiest day', () => {
+    const on = (day, n) => Array.from({ length: n }, (_, i) => ({ route: '510', agency: 'TTC', startTime: new Date(`2026-06-${day}T${15 + i}:00:00Z`) }));
+    it('is the day with the most rides, the earlier one on a tie', () => {
+        expect(busiestDay([...on('09', 4), ...on('07', 4), ...on('08', 3)])).toEqual({ dayKey: '2026-06-07', count: 4 });
+    });
+    it('goes by the day where the ride was, not UTC', () => {
+        const late = { route: '510', agency: 'TTC', startTime: new Date('2026-06-08T03:30:00Z') }; // 11:30 pm on June 7 in Toronto
+        expect(busiestDay([...on('07', 2), late])).toEqual({ dayKey: '2026-06-07', count: 3 });
+    });
+    it('says nothing when no day had 3 rides', () => {
+        expect(busiestDay(on('07', 2))).toBeNull();
+        expect(busiestDay([])).toBeNull();
     });
 });
 
