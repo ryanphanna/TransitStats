@@ -104,6 +104,8 @@ describe('functions/lib/ride-merge.js', () => {
 
 // The matcher as it was before it was made fast: every logged trip against
 // every imported ride. Kept here only to prove the fast one matches the same rides.
+// Each imported ride's time and agency are read once up front: converting the
+// time for every pair made this take far longer than everything else in the test.
 function matchImportedRidesAllPairs(loggedTrips, importedRides, windowMs = 30 * MIN) {
     const loggedTime = (trip) => {
         const value = trip?.startTime;
@@ -112,15 +114,14 @@ function matchImportedRidesAllPairs(loggedTrips, importedRides, windowMs = 30 * 
         return Number.isFinite(time) ? time : null;
     };
     const agencyOf = ride => normalizeRideAgency(ride?.agency || ride?.startRecord?.agency || ride?.startRecord?.agencySource);
+    const imported = (importedRides || []).map(ride => ({ importedTime: importedRideTime(ride), importedAgency: agencyOf(ride) }));
     const pairs = [];
     (loggedTrips || []).forEach((trip, loggedIndex) => {
         const time = loggedTime(trip);
         if (time === null) return;
         const loggedAgency = agencyOf(trip);
-        (importedRides || []).forEach((ride, importedIndex) => {
-            const importedTime = importedRideTime(ride);
+        imported.forEach(({ importedTime, importedAgency }, importedIndex) => {
             if (importedTime === null) return;
-            const importedAgency = agencyOf(ride);
             if (loggedAgency && importedAgency && loggedAgency !== importedAgency) return;
             const gap = Math.abs(importedTime - time);
             if (gap <= windowMs) pairs.push({ gap, loggedIndex, importedIndex });
@@ -199,7 +200,7 @@ describe('matchImportedRides, fast version', () => {
         expect(matchedSomewhere).toBeGreaterThan(1000);
         expect([...matchImportedRides(null, null)]).toEqual([]);
         expect([...matchImportedRides([logged(0)], undefined)]).toEqual([]);
-    }, 30000); // the all-pairs reference is slow; under a full parallel run it can pass 5 s
+    }, 30000); // normally well under a second; the room is for a badly overloaded machine
 
     it('agrees with the all-pairs version across a clock change', () => {
         const random = seededRandom(7);
