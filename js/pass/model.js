@@ -2,6 +2,7 @@ import { Utils } from '../utils.js';
 import { routeDisplayName } from '../stats.js';
 import {
     boardRouteName,
+    MIN_RIDES_FOR_HABIT,
     cityOfAgency,
     knowsCity,
     formatNickname,
@@ -77,10 +78,12 @@ export function buildModel({ W, facts, name, route }) {
         : nightTop.count === N ? (N === 1 ? `It was on <b>${esc(routeLabel(nightTop))}</b>` : `All of them were on <b>${esc(routeLabel(nightTop))}</b>`)
             : `More of them were on <b>${esc(routeLabel(nightTop))}</b> than any other route`;
     const late = facts.latest ? `your latest was at <b>${esc(facts.latest.at)}</b>` : '';
+    // A few rides at the start of the story or a few after dark: one "just a few" line per rider, never both.
+    const fewRides = W.trips < MIN_RIDES_FOR_HABIT, fewNight = !fewRides && N > 0 && N < 5;
     const nightSay = N === 0 ? '<b>None of your rides</b> were after dark.' // not shown: the story skips the night screen
-        : `<b>${fmt(N)} of your rides</b> ${N === 1 ? 'was' : 'were'} after dark. ${[where, late].filter(Boolean).join(', and ')}.`.replace('. your', '. Your');
+        : `<b>${fmt(N)} of your rides</b> ${N === 1 ? 'was' : 'were'} after dark. ${[where, late].filter(Boolean).join(', and ')}.${fewNight ? ' Mostly a daytime rider.' : ''}`.replace('. your', '. Your');
 
-    const introSay = `${NAME ? `<b>${esc(NAME)}</b>, this` : 'This'} was your year on transit. <b>${count(facts.routes.length, 'route', 'routes')}</b>, <b>${count(W.stops, 'stop', 'stops')}</b> and <b>${hoursText(W.hours)}</b> on board.`;
+    const introSay = `${NAME ? `<b>${esc(NAME)}</b>, this` : 'This'} was your year on transit. <b>${count(facts.routes.length, 'route', 'routes')}</b>, <b>${count(W.stops, 'stop', 'stops')}</b> and <b>${hoursText(W.hours)}</b> on board.${fewRides ? ' Just getting started.' : ''}`;
     const k = top5.length;
     // A best streak of one day isn't a streak, so it's left out.
     // One sentence for both: on the screen it speaks to the rider ("your best"); on the share picture it

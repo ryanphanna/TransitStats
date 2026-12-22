@@ -12,6 +12,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 - **Fixed being signed out at random when coming back to an open tab.** A sign-in that had gone stale for a moment was read as "not invited"; the app now renews it and checks again first.
 - **The Annual Pass can be shared**: a Share button on the last screen makes a story picture of your nickname, your year or your top routes. Admins only for now.
+- **Annual Pass notes a light year**: under 10 rides it says "Just getting started", and a few rides after dark get "Mostly a daytime rider" (never both).
 - **Annual Pass skips the night screen for riders with no rides after dark**; their number falls as the first snow of winter instead.
 - **Transit Wrapped is now the Annual Pass, at /pass.** Your year plays as a short story that ends with your transit nickname; /wrapped forwards there. Admins only for now.
 - **The sign-in page no longer flashes when you're already signed in.** Opening the site now goes straight to your dashboard.

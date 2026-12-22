@@ -35,6 +35,17 @@ describe('Annual Pass copy', () => {
     it('handles no rides after dark', () => {
         expect(build([ride(3, 6, 12)], months).nightSay).toContain('None of your rides');
     });
+    it('says "Just getting started" under 10 rides only', () => {
+        const few = [0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0];
+        expect(build([ride(3, 6, 12)], few).introSay).toContain('Just getting started.');
+        expect(build([ride(3, 6, 12)], months).introSay).not.toContain('Just getting started.');
+    });
+    it('adds the daytime line for 1 to 4 rides after dark, but not on top of "Just getting started"', () => {
+        expect(build([ride(3, 7, 23)], months).nightSay).toContain('Mostly a daytime rider.');
+        expect(build([ride(3, 7, 23)], [0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0]).nightSay).not.toContain('Mostly a daytime rider.');
+        const many = Array.from({ length: 5 }, (_, i) => ride(3, 7 + i, 23));
+        expect(build(many, months).nightSay).not.toContain('Mostly a daytime rider.');
+    });
     it('names the latest ride, or leaves that clause out', () => {
         expect(build([ride(3, 7, 23)], months).nightSay).toContain('your latest was at <b>11:00 pm</b>');
         expect(build([ride(3, 7, 23)], months).nightSay).toContain('It was on <b>the 510</b>');
