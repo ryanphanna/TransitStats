@@ -43,9 +43,10 @@ function shownChoices(names, shorten = shown) {
 
 /**
  * Short names for the stops in a rider's trips, as ASK is told them.
- * @returns {{label: Function, display: Function}} label is stopLabeler's (trip, side), so stops are
- *   counted exactly as before; display turns one of its labels into the name to show. No two labels
- *   ever get one name, so lists and object keys can't merge.
+ * @returns {{label: Function, display: Function, short: Function}} label is stopLabeler's
+ *   (trip, side), so stops are counted exactly as before. display and short turn one of its labels
+ *   into a name to show. display never gives two labels one name, for counted rows and object keys,
+ *   which must not merge; short is always the short name, for a single ride or a plain list.
  */
 function askStopNames(trips, resolveStop = null) {
   const label = stopLabeler(trips, resolveStop);
@@ -63,7 +64,7 @@ function askStopNames(trips, resolveStop = null) {
   const uses = new Map();
   names.forEach(name => uses.set(name, (uses.get(name) || 0) + 1));
   const shownAs = new Map(labels.map((full, i) => [full, uses.get(names[i]) > 1 ? full : names[i]]));
-  return { label, display: full => shownAs.get(full) ?? full };
+  return { label, display: full => shownAs.get(full) ?? full, short: shorten };
 }
 
 module.exports = { shown, spaced, shownChoices, askStopNames };

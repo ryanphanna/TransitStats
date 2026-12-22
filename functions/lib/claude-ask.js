@@ -404,16 +404,16 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
     },
     get_stop_pair_stats: async ({ start_stop, end_stop }) => {
       const [trips, resolveStop] = await Promise.all([allRides(), stopResolver()]);
-      const { label, display } = await stopNames();
-      // A stop matches when the asked name is part of its full name, the short
-      // name tools report or how it was typed, or resolves to the same stop.
+      const { label, display, short } = await stopNames();
+      // A stop matches when the asked name is part of its full name, a name
+      // tools report or how it was typed, or resolves to the same stop.
       const matchesStop = (trip, side, asked) => {
         if (!asked) return true;
         const stop = label(trip, side);
         if (!stop) return false;
         const typed = side === 'boarding' ? boardingStop(trip) : exitStop(trip);
         const query = asked.toLowerCase();
-        const names = [stop.label, display(stop.label), typed].flatMap(name => [name, spaced(name)]);
+        const names = [stop.label, display(stop.label), short(stop.label), typed].flatMap(name => [name, spaced(name)]);
         if (names.some(name => String(name).toLowerCase().includes(query))) return true;
         const askedStop = resolveStop({ agency: trip.agency, startStopName: asked }, 'boarding');
         return !!askedStop && askedStop.key === stop.key;
@@ -466,10 +466,11 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
       return { date, count: trips.length };
     },
     get_trip_details_for_date: async ({ date }) => {
-      const [dayRides, { label, display }] = await Promise.all([ridesBetween(date, date), stopNames()]);
+      const [dayRides, { label, short }] = await Promise.all([ridesBetween(date, date), stopNames()]);
+      // Single rides, not rows to count, so always the short name.
       const stopName = (trip, side) => {
         const stop = label(trip, side);
-        return stop ? display(stop.label) : null;
+        return stop ? short(stop.label) : null;
       };
       const trips = dayRides
         .map((trip) => ({ trip, startTime: tripStartDate(trip) }))

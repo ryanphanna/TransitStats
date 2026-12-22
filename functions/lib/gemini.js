@@ -87,7 +87,8 @@ async function retryWithBackoff(fn, maxRetries = 3, baseDelay = 1000, traceId = 
  */
 function aggregateTripStats(trips, defaultTimezone = 'America/Toronto', resolveStop = null) {
   // Only ASK reads these stats, so stops carry the names it is told (stop-display.js).
-  const { label, display } = askStopNames(trips, resolveStop);
+  const { label, display, short } = askStopNames(trips, resolveStop);
+  const recentStops = new Set();
   const stopName = (trip, side) => {
     const stop = label(trip, side);
     return stop ? display(stop.label) : 'Unknown';
@@ -104,6 +105,10 @@ function aggregateTripStats(trips, defaultTimezone = 'America/Toronto', resolveS
   trips.forEach((trip) => {
     const route = trip.route || 'Unknown';
     const dur = trip.duration || 0;
+    ['boarding', 'exit'].forEach((side) => {
+      const stop = label(trip, side);
+      if (stop) recentStops.add(short(stop.label));
+    });
     const startStop = stopName(trip, 'boarding');
     const endStop = stopName(trip, 'exit');
     const pairKey = `${startStop} → ${endStop}`;
@@ -175,10 +180,8 @@ function aggregateTripStats(trips, defaultTimezone = 'America/Toronto', resolveS
     else timeOfDay.night += count;
   });
 
-  const allStops = Array.from(new Set([
-    ...Object.keys(boardingStopMap),
-    ...Object.keys(exitStopMap),
-  ])).sort();
+  // A plain list with no counts, so it always takes the short names.
+  const allStops = Array.from(recentStops).sort();
 
   return {
     total: trips.length,

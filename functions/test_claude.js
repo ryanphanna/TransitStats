@@ -1205,8 +1205,8 @@ test('ASK tools report short stop names without merging stops', async () => {
     assert.deepEqual(details.map((trip) => [trip.from, trip.to]), [
       ['Finch Station', 'Union Station'],
       ['Spadina Ave at Nassau St', 'St. Clair West Station'],
-      ['College Station - Northbound Platform', null],
-      ['College Station - Southbound Platform', null],
+      ['College Station', null],
+      ['College Station', null],
       ['Spadina Ave at Nassau St', 'Finch Station'],
     ]);
 
@@ -1241,10 +1241,11 @@ test('the ASK prompt stats use short stop names and keep the same counts', async
   const { aggregateTripStats } = require('./lib/gemini');
   try {
     const stats = aggregateTripStats(SHORT_NAME_TRIPS, 'America/Toronto', await claude.loadAskStopResolver(SHORT_NAME_LIBRARY));
-    assert.equal(stats.allStops.length, 6);
-    assert.ok(stats.allStops.includes('College Station - Northbound Platform'));
-    assert.ok(stats.allStops.includes('College Station - Southbound Platform'));
-    assert.doesNotMatch(JSON.stringify([stats.allStops.filter((name) => !name.startsWith('College')),
+    assert.deepEqual(stats.allStops,
+      ['College Station', 'Finch Station', 'Spadina Ave at Nassau St', 'St. Clair West Station', 'Union Station']);
+    // Counted rows keep the two platforms apart.
+    assert.equal(stats.boardingStops.filter((row) => row.stop.startsWith('College Station - ')).length, 2);
+    assert.doesNotMatch(JSON.stringify([stats.allStops,
       stats.boardingStops.filter((row) => !row.stop.startsWith('College')), stats.exitStops]), /Platform|Subway|South Side|St\.Clair/);
     assert.ok(stats.pairStats.some((pair) => pair.pair === 'Finch Station → Union Station' && pair.count === 1));
     assert.equal(stats.pairStats.reduce((sum, pair) => sum + pair.count, 0), SHORT_NAME_TRIPS.length);
@@ -1266,4 +1267,22 @@ test('short ASK stop names keep the agency and never give two stops one name', (
   ], byAgency), ['Union Station (TTC)', 'Union Station (GO Transit)']);
   assert.deepEqual(names([{ startStopName: 'St.Clair West Station' }, { startStopName: 'St. Clair West Station' }]),
     ['St.Clair West Station', 'St. Clair West Station']);
+});
+
+test('one ride reads short in trip details even when counted rows must keep the full name', async () => {
+  const { claude, restore } = loadClaude();
+  try {
+    const { db } = fakeTripsDb([
+      SHORT_NAME_RIDE({ startStopName: 'Finch Station', endStopName: 'Union Station' }),
+      SHORT_NAME_RIDE({ startTime: toronto('2026-09-13T09:00:00'), startStopName: 'Finch Station - Northbound Platform', endStopName: 'Union Station' }),
+    ]);
+    const tools = claude.buildQueryToolExecutors(db, 'user-1', 'America/Toronto');
+    const details = (await tools.get_trip_details_for_date({ date: '2026-09-13' })).trips;
+    assert.deepEqual(details.map((trip) => [trip.from, trip.to]), [['Finch Station', 'Union Station']]);
+    assert.deepEqual((await tools.get_all_time_stop_stats()).topBoardingStops,
+      [['Finch Station', 1], ['Finch Station - Northbound Platform', 1]]);
+    assert.equal((await tools.get_stop_pair_stats({ start_stop: 'Finch Station', end_stop: 'Union Station' })).total, 2);
+  } finally {
+    restore();
+  }
 });
