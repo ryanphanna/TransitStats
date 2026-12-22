@@ -101,8 +101,6 @@ html[data-theme="dark"] .header {
     border-color: var(--pass-deep);
     background: var(--pass-deep);
     color: #fff;
-    /* A thin lit top edge, like a card. */
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 28%), var(--control-shadow);
     backdrop-filter: none;
 }
 
@@ -126,7 +124,7 @@ html[data-theme="dark"] .header {
 /* One soft shine across the pill. Its own box clips it, so the pill keeps its taller tap target. */
 .header-pass-shine {
     position: absolute;
-    inset: 0;
+    inset: -1px; /* out over the border, to the pill's real edge */
     overflow: hidden;
     border-radius: inherit;
     pointer-events: none;
