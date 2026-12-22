@@ -3,6 +3,7 @@ import { buildDots } from './dots.js';
 import { drawMonths, monthsPlan } from './seasons.js';
 import { buildStation, drawEcho } from './station.js';
 import { initStory, go } from './story.js';
+import { initShare } from './share.js';
 
 const $ = id => document.getElementById(id);
 
@@ -29,6 +30,7 @@ export async function startPass(model, { screen = 0 } = {}) {
     $('ticket').style.setProperty('--band', model.stripeColor);
 
     initStory(model);
+    initShare(model);
     ctx.screens[2].dataset.dur = monthsPlan(model).total.toFixed(1);
     buildStation(model);
     drawMonths(model);

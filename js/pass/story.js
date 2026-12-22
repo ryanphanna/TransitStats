@@ -134,7 +134,7 @@ export function initStory(model) {
   phone.addEventListener('pointerdown', () => { pressT = performance.now(); AUTO.held = true; pauseAuto(); phone.classList.add('held'); });
   addEventListener('pointerup', () => { if (!AUTO.held) return; AUTO.held = false; phone.classList.remove('held'); resumeAuto(); });
   // A long press only pauses; it doesn't also count as a tap.
-  phone.addEventListener('click', e => { if (performance.now() - pressT > 350) e.stopPropagation(); }, true);
+  phone.addEventListener('click', e => { if (!e.target.closest('.shareBtn, .sharePicker') && performance.now() - pressT > 350) e.stopPropagation(); }, true);
   document.getElementById('next').onclick = () => go(cur + 1);
   document.getElementById('prev').onclick = () => go(cur - 1);
   addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(cur + 1); if (e.key === 'ArrowLeft') go(cur - 1); });

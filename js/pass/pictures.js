@@ -1,0 +1,245 @@
+import { badgeText, pathD, project } from './shapes.js';
+
+// The Annual Pass share pictures: 1080 x 1920 story pictures drawn on a canvas from the model. Everything is
+// laid out in "u" (1% of the width, like the page), so the sizes match the story screens and the mockup.
+export const PICTURES = [
+    { id: 'nickname', label: 'Nickname' },
+    { id: 'summary', label: 'Your year' },
+    { id: 'board', label: 'Top routes' },
+];
+const FONT = "'Schibsted Grotesk', Inter, system-ui, sans-serif";
+const EMOJI_FONT = "'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif";
+const H_U = 100 * 16 / 9;
+const FOOT_RIGHT = 'Annual Pass';
+const BG = { nickname: '#4a3d5c', summary: '#b06a5c', board: '#1b1f27' };
+const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five'];
+
+/** The web fonts the pictures use must be loaded before anything is drawn on a canvas. */
+export async function loadPictureFonts() {
+    try {
+        await Promise.all([500, 600, 700, 800].map(w => document.fonts.load(`${w} 20px 'Schibsted Grotesk'`)));
+        await document.fonts.ready;
+    } catch { /* the fallback font draws instead */ }
+}
+
+const font = (c, weight, size) => { c.font = `${weight} ${size}px ${FONT}`; };
+const spacing = (c, em, size) => { if ('letterSpacing' in c) c.letterSpacing = `${em * size}px`; };
+const bgOf = kind => document.querySelector({ nickname: '.sk', summary: '.s4', board: '.s3' }[kind])?.dataset.bg || BG[kind];
+const mixWhite = (hex, share) => '#' + [1, 3, 5].map(i => Math.round(255 * share + parseInt(hex.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('');
+
+/** Draws text whose line box starts at `top` and is `lh` tall, so it sits where the page's CSS would put it. */
+function textAt(c, text, x, top, lh) {
+    const m = c.measureText('Hg'); // the same line metrics for every string of one font
+    const asc = m.fontBoundingBoxAscent ?? lh * .8, desc = m.fontBoundingBoxDescent ?? lh * .2;
+    c.textBaseline = 'alphabetic';
+    c.fillText(text, x, top + (lh - (asc + desc)) / 2 + asc);
+}
+/** The text cut to fit `maxW` with an ellipsis. */
+function fit(c, text, maxW) {
+    if (c.measureText(text).width <= maxW) return text;
+    let s = text;
+    while (s.length > 1 && c.measureText(`${s.trimEnd()}…`).width > maxW) s = s.slice(0, -1);
+    return `${s.trimEnd()}…`;
+}
+/** The largest size (down to `min`) at which every text fits `maxW`. */
+function fitSize(c, texts, weight, size, min, maxW, em = 0) {
+    let s = size;
+    for (; s > min; s -= .2) {
+        font(c, weight, s); spacing(c, em, s);
+        if (texts.every(t => c.measureText(t).width <= maxW)) break;
+    }
+    return Math.max(s, min);
+}
+const roundRect = (c, x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
+
+// Rich text: [{ text, bold }] runs that wrap word by word.
+function layoutRich(c, runs, maxW, { weight, boldWeight, size, em }) {
+    const words = [[]];
+    for (const run of runs) {
+        for (const ch of run.text) {
+            if (/\s/.test(ch)) { if (words.at(-1).length) words.push([]); continue; }
+            const word = words.at(-1), last = word.at(-1);
+            if (last && last.bold === run.bold) last.text += ch; else word.push({ text: ch, bold: run.bold });
+        }
+        // Whitespace inside a run already split the word; a run's end never glues two words together.
+    }
+    const lines = [];
+    let line = null;
+    const measure = word => word.reduce((w, r) => { font(c, r.bold ? boldWeight : weight, size); spacing(c, em, size); return w + c.measureText(r.text).width; }, 0);
+    font(c, weight, size); spacing(c, em, size);
+    const space = c.measureText(' ').width;
+    for (const word of words.filter(w => w.length)) {
+        const w = measure(word);
+        if (line && line.width + space + w <= maxW) { line.words.push({ word, x: line.width + space }); line.width += space + w; }
+        else { line = { words: [{ word, x: 0 }], width: w }; lines.push(line); }
+    }
+    return lines;
+}
+function drawRich(c, lines, x, top, lh, { weight, boldWeight, size, em, color, boldColor }) {
+    lines.forEach((line, i) => {
+        for (const { word, x: wx } of line.words) {
+            let dx = x + wx;
+            for (const r of word) {
+                font(c, r.bold ? boldWeight : weight, size); spacing(c, em, size);
+                c.fillStyle = r.bold ? boldColor : color;
+                textAt(c, r.text, dx, top + i * lh, lh);
+                dx += c.measureText(r.text).width;
+            }
+        }
+    });
+}
+const runsOfHtml = html => String(html).split(/<\/?b>/).map((text, i) => ({ text, bold: i % 2 === 1 })).filter(r => r.text);
+
+function foot(c, kind, model) {
+    const summary = kind === 'summary', x = summary ? 6 : 8, size = 3.4, lh = size * 1.2;
+    font(c, summary ? 600 : 700, size); spacing(c, 0, size);
+    c.fillStyle = '#fff'; c.globalAlpha = summary ? 1 : .75;
+    const top = H_U - (summary ? 6 : 8) - lh;
+    c.textAlign = 'left'; textAt(c, 'transitstats.fyi', x, top, lh);
+    c.textAlign = 'right'; textAt(c, (summary && model.through) || FOOT_RIGHT, 100 - x, top, lh);
+    c.textAlign = 'left'; c.globalAlpha = 1;
+}
+function label(c, text, model) {
+    font(c, 800, 5); spacing(c, 0, 5);
+    c.fillStyle = '#fff'; c.globalAlpha = .85; c.textAlign = 'left';
+    textAt(c, fit(c, text, 84), 8, 10, 6); c.globalAlpha = 1;
+}
+
+function drawNickname(c, model, u) {
+    label(c, model.picLabel, model);
+    // The emoji for the nickname, over the ticket.
+    c.font = `36px ${EMOJI_FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.shadowColor = 'rgba(0,0,0,.3)'; c.shadowBlur = 3 * u; c.shadowOffsetY = 2 * u; c.fillStyle = '#000';
+    c.fillText(model.nickEmoji, 50, 24 + 18.5);
+    c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0; c.textAlign = 'left';
+
+    const x = 8, y = 72, w = 84, padX = 6, inner = w - padX * 2;
+    // The nickname shrinks, rather than overflowing, when a line is long.
+    const lines = model.nickname.lines;
+    const nameSize = fitSize(c, lines, 800, 9.6, 5, inner, -.02);
+    const say = layoutRich(c, model.ticketParts, inner - 21, { weight: 600, boldWeight: 800, size: 4, em: 0 });
+    const sayLh = 4 * 1.3, topLh = 3.2 * 1.2;
+    const sayTop = 2.2 + 4 + topLh + 3 + lines.length * nameSize + 4.2 + .3 + 3.4;
+    const h = sayTop + say.length * sayLh + 4 + topLh + 4.4;
+
+    c.save();
+    c.translate(x + w / 2, y + h / 2); c.rotate(-2 * Math.PI / 180); c.translate(-w / 2, -h / 2);
+    c.shadowColor = 'rgba(0,0,0,.22)'; c.shadowBlur = 3 * u; c.shadowOffsetY = 1.6 * u;
+    c.fillStyle = '#f4ecd8'; roundRect(c, 0, 0, w, h, 1.6); c.fill();
+    c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0;
+    c.save(); roundRect(c, 0, 0, w, h, 1.6); c.clip();
+    c.fillStyle = model.stripeColor; c.fillRect(0, 0, w, 2.2);
+    c.restore();
+
+    c.fillStyle = '#8a7f6c'; font(c, 700, 3.2); spacing(c, 0, 3.2);
+    textAt(c, 'Transit nickname', padX, 2.2 + 4, topLh);
+    c.fillStyle = '#2a2230';
+    font(c, 800, nameSize); spacing(c, -.02, nameSize);
+    const nameTop = 2.2 + 4 + topLh + 3;
+    lines.forEach((line, i) => textAt(c, fit(c, line, inner), padX, nameTop + i * nameSize, nameSize));
+    const ruleY = nameTop + lines.length * nameSize + 4.2 + .15;
+    c.strokeStyle = '#cbbfa6'; c.lineWidth = .55; c.setLineDash([1.1, 1.1]);
+    c.beginPath(); c.moveTo(padX, ruleY); c.lineTo(w - padX, ruleY); c.stroke(); c.setLineDash([]);
+    drawRich(c, say, padX, sayTop, sayLh, { weight: 600, boldWeight: 800, size: 4, em: 0, color: '#5b5160', boldColor: '#2a2230' });
+    c.fillStyle = '#8a7f6c'; font(c, 700, 3.2); spacing(c, 0, 3.2);
+    textAt(c, `No. ${model.ticketNo}`, padX, sayTop + say.length * sayLh + 4, topLh);
+
+    // The Validated stamp.
+    c.save(); c.translate(w - 3 - 13.5, h - 3 - 13.5); c.rotate(-14 * Math.PI / 180);
+    c.fillStyle = '#b06a5c'; c.beginPath(); c.arc(0, 0, 13.5, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#f4ecd8'; c.textAlign = 'center';
+    font(c, 800, 4.1); spacing(c, .01, 4.1); textAt(c, 'Validated', 0, -2.76, 4.92);
+    c.globalAlpha = .85; font(c, 700, 3); spacing(c, 0, 3); textAt(c, String(model.YEAR), 0, 2.16, 3.6);
+    c.restore();
+    c.restore();
+    foot(c, 'nickname', model);
+}
+
+function drawSummary(c, model) {
+    const bg = bgOf('summary');
+    c.textAlign = 'left'; c.fillStyle = '#fff';
+    font(c, 600, 3.8); spacing(c, 0, 3.8);
+    textAt(c, fit(c, model.picLabel, 88), 6, 17, 3.8 * 1.2);
+    const opts = { weight: 700, boldWeight: 700, size: 7.6, em: -.025, color: mixWhite(bg, .48), boldColor: '#fff' };
+    const lines = layoutRich(c, runsOfHtml(model.sumPic), 88, opts);
+    drawRich(c, lines, 6, 17 + 3.8 * 1.2 + 3, 7.6 * 1.14, opts);
+
+    // The route map: the same square, in the same place, as the story screen.
+    const ranked = model.order.filter(n => model.shapes[n]);
+    if (ranked.length) {
+        const side = H_U * .44, size = 400, f = project(ranked.map(n => model.shapes[n].pts), size, size, 22);
+        const max = model.rideCounts[ranked[0]];
+        c.save();
+        c.translate(50 - side / 2, H_U - 13 - side); c.scale(side / size, side / size);
+        c.strokeStyle = '#fff'; c.miterLimit = 4;
+        for (const n of [...ranked].reverse()) {
+            const share = model.rideCounts[n] / max;
+            c.lineWidth = 2 + share * 4; c.globalAlpha = .4 + share * .6;
+            c.stroke(new Path2D(pathD(model.shapes[n].pts, f)));
+        }
+        c.restore();
+    }
+    foot(c, 'summary', model);
+}
+
+function drawBoard(c, model, u) {
+    label(c, model.picLabel, model);
+    const rows = model.top5, x = 6, y = 30, w = 88, pad = 4, innerW = w - pad * 2;
+    const headLh = 3.4 * 1.2, rowsTop = y + pad + headLh + 2.2 + .1 + 1;
+    const h = rowsTop + rows.length * 11 + 2 - y;
+
+    c.shadowColor = 'rgba(0,0,0,.4)'; c.shadowBlur = 4 * u; c.shadowOffsetY = 2 * u;
+    c.fillStyle = '#0d0f13'; roundRect(c, x, y, w, h, 2); c.fill();
+    c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0;
+    c.save(); roundRect(c, x, y, w, h, 2); c.clip();
+    c.strokeStyle = '#2b2f37'; c.lineWidth = 1.6; roundRect(c, x, y, w, h, 2); c.stroke();
+    c.restore();
+
+    c.fillStyle = '#c98a2e'; font(c, 700, 3.4); spacing(c, 0, 3.4);
+    c.textAlign = 'left'; textAt(c, 'Top routes', x + pad, y + pad, headLh);
+    c.textAlign = 'right'; textAt(c, 'Rides', x + w - pad, y + pad, headLh);
+    c.fillStyle = '#262a31'; c.fillRect(x + pad, y + pad + headLh + 2.2, innerW, .1);
+
+    rows.forEach((r, i) => {
+        const top = rowsTop + i * 11, first = i === 0;
+        if (i < rows.length - 1) { c.fillStyle = '#1b1e24'; c.fillRect(x + pad, top + 10.9, innerW, .1); }
+        // A named line (Lakeshore West) gets its initials on the badge and its full name beside it.
+        const tag = /^[A-Za-z]/.test(r.key) && r.key.length > 4 ? r.key.split(/\s+/).map(wd => wd[0]).join('').toUpperCase() : r.key;
+        const bx = x + pad, bw = 11;
+        c.fillStyle = r.color; roundRect(c, bx, top + 2, bw, 7, 1.4); c.fill();
+        const tagSize = fitSize(c, [tag], 800, 3.8, 2, bw - 1.6);
+        font(c, 800, tagSize); spacing(c, 0, tagSize);
+        c.fillStyle = badgeText(r.color); c.textAlign = 'center'; textAt(c, tag, bx + bw / 2, top + 2, 7);
+        font(c, 700, 4.4); spacing(c, 0, 4.4);
+        const countText = String(r.count), countW = c.measureText(countText).width;
+        if (first) { c.shadowColor = 'rgba(255,170,60,.6)'; c.shadowBlur = 2 * u; }
+        c.textAlign = 'left'; c.fillStyle = first ? '#ffd98f' : '#ffbf57';
+        textAt(c, fit(c, r.name, innerW - bw - 3 - 3 - countW), bx + bw + 3, top, 11);
+        c.textAlign = 'right'; c.fillStyle = first ? '#ffd98f' : '#ffcf7a';
+        textAt(c, countText, x + w - pad, top, 11);
+        c.shadowColor = 'transparent'; c.shadowBlur = 0; c.textAlign = 'left';
+    });
+
+    // "145 routes in all, and these five came out on top." (left out when there is only one route)
+    if (model.routeCount > 1 && rows.length) {
+        const k = rows.length, these = k <= 5 ? NUMBER_WORDS[k] : String(k);
+        const html = `<b>${model.routeCount} routes</b> in all, and these ${these} came out on top.`;
+        const opts = { weight: 600, boldWeight: 800, size: 6.2, em: 0, color: '#fff', boldColor: '#fff' };
+        const lines = layoutRich(c, runsOfHtml(html), 84, opts);
+        drawRich(c, lines, 8, y + h + 11, 6.2 * 1.2, opts);
+    }
+    foot(c, 'board', model);
+}
+
+/** One picture as a canvas, `width` px wide (1080 for the file, smaller for a thumbnail). Fonts should be loaded first. */
+export function renderPicture(model, kind, width = 1080) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = Math.round(width * 16 / 9);
+    const c = canvas.getContext('2d'), u = width / 100;
+    c.fillStyle = bgOf(kind); c.fillRect(0, 0, width, canvas.height);
+    c.scale(u, u);
+    if (kind === 'nickname') drawNickname(c, model, u);
+    else if (kind === 'summary') drawSummary(c, model);
+    else drawBoard(c, model, u);
+    return canvas;
+}

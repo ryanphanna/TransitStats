@@ -80,4 +80,23 @@ describe('Annual Pass copy', () => {
         expect(wanted.map(w => w.key).sort()).toEqual(['29', '510']);
         expect([...shapesFor].sort()).toEqual(['29', '510']);
     });
+    it('words the share picture for viewers: never "your", same facts as the screen', () => {
+        const many = Array.from({ length: 6 }, (_, n) => ride(3, 6, 12, String(10 + n)));
+        const two = [ride(3, 6, 12, '510'), { ...ride(3, 6, 12, '7'), agency: 'GO Transit' }];
+        for (const set of [[ride(3, 6, 12)], many, two]) {
+            for (const over of [{}, { bestStreak: 1 }, { bestStreak: 49 }]) {
+                const model = build(set, months, over);
+                expect(model.sumPic.toLowerCase()).not.toContain('your');
+                expect(model.sumPic.replace(/<\/?b>/g, '')).toBe(model.sumSay.replace(/<\/?b>/g, '').replace('your best', 'best').replace(/your top/, 'the top'));
+            }
+        }
+        expect(build([ride(3, 6, 12)], months).sumPic).toContain('And this was the <b>top route</b>.');
+        expect(build(many, months).sumPic).toContain('in a row at best.');
+        expect(build(many, months).sumPic).toContain('And these were the <b>top 5 routes</b>.');
+    });
+    it('picks the picture emoji from the city, or from the habit where the city has no flavour', () => {
+        expect(build([ride(3, 7, 23)], months).nickEmoji).toBe('🦝');
+        const plain = buildModel({ W: wrapped(months), facts: passFacts([{ ...ride(3, 7, 23), agency: 'Some Town Transit' }]), name: 'Sam', route });
+        expect(plain.nickEmoji).toBe('🚌');
+    });
 });

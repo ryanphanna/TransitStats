@@ -228,3 +228,14 @@ body.pass-page { display:flex; align-items:center; justify-content:center; overf
 /* Shown only while the rides load, or if they can't. */
 .pass-page .status { position:absolute; z-index:11; left:calc(var(--u) * 6); right:calc(var(--u) * 6); top:50%; text-align:center; font-weight:600; font-size:calc(var(--u) * 4); color:rgba(255,255,255,.85); }
 .pass-page .status:empty, .pass-page .status[hidden] { display:none; }
+
+/* Share: a button on the last screen, and a sheet with the three pictures to pick from. */
+.pass-page .shareBtn { position:absolute; z-index:8; top:calc(var(--u) * 7); right:calc(var(--u) * 6); padding:calc(var(--u) * 1.6) calc(var(--u) * 4.4); border:0; border-radius:calc(var(--u) * 6); background:rgba(255,255,255,.22); color:#fff; font:700 calc(var(--u) * 3.8) 'Schibsted Grotesk', sans-serif; cursor:pointer; opacity:0; visibility:hidden; transition:opacity .5s ease, visibility 0s linear .5s; }
+.pass-page .phone.noYear:not(.irising) .shareBtn { opacity:1; visibility:visible; transition:opacity .6s ease .6s, visibility 0s; }
+.pass-page .shareBtn:hover { background:rgba(255,255,255,.32); }
+.pass-page .sharePicker { position:absolute; z-index:12; inset:0; display:flex; align-items:flex-end; background:rgba(10,12,16,.55); }
+.pass-page .sharePicker[hidden] { display:none; }
+.pass-page .shareList { width:100%; display:flex; gap:calc(var(--u) * 3); justify-content:center; padding:calc(var(--u) * 5) calc(var(--u) * 4) calc(var(--u) * 7); background:#1b1f27; border-radius:calc(var(--u) * 4) calc(var(--u) * 4) 0 0; }
+.pass-page .shareItem { flex:1; min-width:0; padding:0; border:0; border-radius:calc(var(--u) * 2); overflow:hidden; background:none; cursor:pointer; box-shadow:0 0 0 1px rgba(255,255,255,.18); }
+.pass-page .shareItem:disabled { opacity:.5; cursor:default; }
+.pass-page .shareItem canvas { display:block; width:100%; height:auto; }
