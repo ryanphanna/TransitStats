@@ -69,7 +69,30 @@ export function critterMarkup(mascot, { track, x0, sp }) {
       <ellipse cx="-2" cy="2.2" rx="11" ry="1.6" fill="#8fb2cc" opacity=".6"/>${crow()}
       ${[[-17, -8], [-20, -20], [27, -12], [24, -2], [-14, -30], [29, -26]].map(([x, y]) => `<path d="M${x} ${y}l-1 4" stroke="#cfe2f0" stroke-width=".9" stroke-linecap="round"/>`).join('')}`, false),
   ].join('');
+  // San Francisco's sea lion: balancing a snowball, napping on the pier among the poppies, balancing a
+  // beach ball, or beside a sourdough bowl of chowder in the fog.
+  const F = '#7a5238', FD = '#5d3c28', FL = '#98704f';
+  const lion = (extra = '') => `<path d="M9 -2.4q5 -.6 7.4 -3.6q.8 2.4 -.8 4q2 .4 2.4 2.2q-4.6 .8 -9.4 -.4z" fill="${FD}"/>
+      <path d="M-4.6 -19q-3.2 2.6 -2.2 8.4q.6 4.8 -.6 8.6q-.4 1.8 1.6 1.9h12.6q5.4 -.3 5 -3q-.7 -4 -6.4 -6.4q-4.6 -2.2 -4.8 -6.6q-.2 -3.8 -2.4 -4.4z" fill="${F}"/>
+      <path d="M-5.6 -11q.4 5.4 -.4 9.4q3.6 -.4 4 -4.4q.2 -3.4 -3.6 -5z" fill="${FL}"/>
+      <path d="M-1.4 -7.6q3.6 2.8 1.4 7.8l-5.6 .1q-.6 -1.4 1.6 -2q1.8 -2 2.6 -5.9z" fill="${FD}"/>
+      <path d="M-.4 -19.6q-.4 -3.6 -4 -3.4q-1.8 .1 -3 -1l-2.6 -1.4q-1.4 -.2 -1.5 1.2l.8 2.6q1.8 4.8 6 5.2q3.6 0 4.3 -3.2z" fill="${F}"/>
+      <ellipse cx="-10.6" cy="-24.4" rx="1.1" ry=".9" fill="#2b2018"/><circle cx="-5.6" cy="-20.9" r=".85" fill="#1c1510"/><circle cx="-5.9" cy="-21.2" r=".28" fill="#fff"/><path d="M-1.8 -20.4q1.6 .4 1.4 2" stroke="${FD}" stroke-width=".9" fill="none" stroke-linecap="round"/>
+      <path d="M-9 -21.4l-2.6 .9M-8.6 -20.6l-2 1.6" stroke="#e8d9c4" stroke-width=".35" stroke-linecap="round"/>${extra}`;
+  const nap = `<path d="M12 -2.6q5 -1.6 7 -4.4q1 2.6 -.8 4.2q1.8 .8 1.8 2.4q-4.4 .4 -8.6 -.6z" fill="${FD}"/><path d="M-13.6 -.2q-3.4 -.4 -3.2 -3q.4 -2.8 3.8 -3.4q3 -.2 4.4 .4q5 -3.8 11.6 -2.8q7.6 1.4 10.4 6.6q.6 2 -1.6 2.2z" fill="${F}"/>
+      <path d="M-4 -3.6q3.8 1.6 3 3.9l-6 0q.2 -2.2 3 -3.9z" fill="${FD}"/><path d="M-13.4 -3.6q.8 .8 1.7 .1" stroke="#1c1510" stroke-width=".55" fill="none" stroke-linecap="round"/><ellipse cx="-16.6" cy="-2.9" rx=".9" ry=".7" fill="#2b2018"/>`;
+  const seaLion = () => [
+    `<g class="critter r-winter" transform="translate(248 ${track + 49})">${lion('<circle cx="-11.6" cy="-29.2" r="4.2" fill="#fbfcfe" stroke="#cdd7e2" stroke-width=".5"/><path d="M-13.6 -30.6q.9 -1.6 2.6 -1.6" stroke="#dfe7ef" stroke-width=".7" fill="none" stroke-linecap="round"/>')}</g>`,
+    hideout('spring', 3.4, 46, `<path d="M-15 -2V6M0 -2V6M15 -2V6" stroke="#5a4030" stroke-width="2.6"/><rect x="-22" y="-4" width="44" height="3.6" rx=".6" fill="#8a6444"/><path d="M-11 -4v3.6M0 -4v3.6M11 -4v3.6" stroke="#6d4d34" stroke-width=".6"/>
+      <g transform="translate(0 -3.8)">${nap}<text class="zzz" x="-15" y="-9" font-size="4.4" font-weight="800" fill="#fff">z</text></g>
+      ${[[-26, 5], [-21, 7], [23, 6], [27, 4]].map(([x, y]) => `<path d="M${x} ${y}v-5" stroke="#5c8a4c" stroke-width=".8"/><path d="M${x - 2.2} ${y - 7.4}q2.2 1.6 4.4 0q.2 3.4 -2.2 3.6q-2.4 -.2 -2.2 -3.6z" fill="#f28c28"/>`).join('')}`, false),
+    hideout('summer', 6.2, 50, lion('<circle cx="-11.8" cy="-30.6" r="5.6" fill="#fff"/><path d="M-11.8 -36.2a5.6 5.6 0 0 0 -4.9 8.3q3.6 -2 4.9 -8.3z" fill="#e05a4f"/><path d="M-11.8 -36.2q4.6 1 5.5 5.1q-.1 2.2 -1.2 3.8q-3.6 -2.6 -4.3 -8.9z" fill="#3f8fc4"/><path d="M-14.4 -25.6q2.6 -1.6 4.8 .1q-2.2 .9 -4.8 -.1z" fill="#f2b33d"/>'), false),
+    hideout('fall', 10.1, 50, `${lion()}<path d="M-29 -5.6q6.4 -2.6 12.8 0l-.8 4q-5.6 2.8 -11.2 0z" fill="#c98f4e"/><ellipse cx="-22.6" cy="-5.8" rx="6.4" ry="2.1" fill="#a86f38"/><ellipse cx="-22.6" cy="-5.8" rx="5" ry="1.4" fill="#f6ecd6"/><circle cx="-24" cy="-6" r=".5" fill="#e8a33c"/><circle cx="-21.4" cy="-5.5" r=".5" fill="#7fbb69"/>
+      <path d="M-24.4 -8.6q-1.4 -1.6 0 -3.2q1.4 -1.6 0 -3.2M-20.8 -8.6q-1.4 -1.6 0 -3.2q1.4 -1.6 0 -3.2" stroke="#fff" stroke-width=".8" fill="none" stroke-linecap="round" opacity=".75"/>
+      <g fill="#fff" opacity=".28"><rect x="-34" y="-1.5" width="40" height="3.4" rx="1.7"/><rect x="-8" y="1.6" width="36" height="3" rx="1.5"/><rect x="4" y="-6" width="26" height="2.8" rx="1.4"/></g>`, false),
+  ].join('');
   if (mascot === 'Umbrella') return vancouverCrow();
+  if (mascot === 'Sourdough') return seaLion();
   if (mascot === 'Raccoon') return raccoon();
   return mascot === 'Bodega' ? bodegaCat() : '';
 }
