@@ -20,7 +20,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Schibsted+Grotesk:wght@600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles/main.css">
     <link rel="stylesheet" href="styles/pages/home.css">
-    <!-- Signed in before? Hide the sign-in form until js/pages/login.js confirms there's no user,
+    <!-- Signed in before? Hide the page until js/pages/login.js confirms there's no user,
          so returning riders don't see it flash before going to the dashboard (PLA-695). -->
     <script>
         (function () {
@@ -174,8 +174,21 @@
             </div>
         </section>
 
-        <section class="home-signin" id="sign-in">
-            <h2>Start your log.</h2>
+        <section class="home-start">
+            <h2>Start <span>your log.</span></h2>
+            <a href="#sign-in" class="home-cta">Get started</a>
+            <p class="auth-invite-note"><i data-lucide="lock-keyhole" aria-hidden="true"></i> Invite-only for now.</p>
+        </section>
+
+        <footer class="home-footer">
+            <a href="/terms">Terms</a>
+            <span aria-hidden="true">·</span>
+            <a href="/privacy">Privacy</a>
+        </footer>
+        <!-- The sign-in card, in a panel over the page. A native dialog: it holds focus, closes on
+             Escape and keeps whatever was typed. js/pages/login.js runs the card itself. -->
+        <dialog class="signin-panel" id="sign-in" aria-labelledby="auth-heading">
+            <button type="button" class="signin-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
             <div class="auth-card card">
     <div class="auth-card-heading">
         <div>
@@ -240,14 +253,52 @@
     <div id="auth-turnstile" class="auth-turnstile"></div>
     <div id="auth-status" class="status-msg hidden" role="status" aria-live="polite"></div>
 </div>
-            <p class="auth-invite-note"><i data-lucide="lock-keyhole" aria-hidden="true"></i> Invite-only for now.</p>
-        </section>
-
-        <footer class="home-footer">
-            <a href="/terms">Terms</a>
-            <span aria-hidden="true">·</span>
-            <a href="/privacy">Privacy</a>
-        </footer>
+        </dialog>
+        <noscript><style>.signin-panel:target { display: block; position: fixed; inset: 12px 0 auto; z-index: 10; } .signin-close { display: none; }</style></noscript>
+        <!-- Not part of the module below, so the buttons open the panel even if that is slow or fails.
+             The address keeps #sign-in while it is open, so a reload part-way through lands back in it.
+             /?next=… (a page that needs sign-in) opens it too. -->
+        <script>
+            (function () {
+                var panel = document.getElementById('sign-in');
+                if (!panel.showModal) return;
+                var opener = null, pressedOutside = false;
+                function address(hash) { history.replaceState(history.state, '', location.pathname + location.search + hash); }
+                function focusStep() {
+                    var field = panel.querySelector('.auth-step-frame > div:not(.hidden) input');
+                    if (field) field.focus();
+                }
+                function open(from) {
+                    if (panel.open) return;
+                    opener = from || null;
+                    panel.showModal();
+                    if (location.hash !== '#sign-in') address('#sign-in');
+                    focusStep();
+                }
+                document.addEventListener('click', function (event) {
+                    var link = event.target.closest && event.target.closest('a[href="#sign-in"]');
+                    if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    open(link);
+                });
+                panel.querySelector('.signin-close').addEventListener('click', function () { panel.close(); });
+                // A click on the dimmed page lands on the dialog itself; dragging out of a field doesn't count.
+                panel.addEventListener('pointerdown', function (event) { pressedOutside = event.target === panel; });
+                panel.addEventListener('click', function (event) { if (pressedOutside && event.target === panel) panel.close(); });
+                panel.addEventListener('close', function () {
+                    if (location.hash === '#sign-in') address('');
+                    if (opener) opener.focus();
+                });
+                window.addEventListener('hashchange', function () { if (location.hash === '#sign-in') open(); });
+                // While a returning rider is being checked the page is hidden and can't take focus.
+                new MutationObserver(function () {
+                    if (panel.open && !document.documentElement.classList.contains('auth-pending')) focusStep();
+                }).observe(document.documentElement, { attributeFilter: ['class'] });
+                if (location.hash === '#sign-in' || new URLSearchParams(location.search).has('next')) open();
+                // Loading an address ending in #sign-in moves focus to the panel itself, after this runs.
+                window.addEventListener('load', function () { if (panel.open) setTimeout(focusStep); });
+            })();
+        </script>
     </div>
     </main>
 

@@ -158,7 +158,7 @@ describe('requireAuth grace period only when a session may exist', () => {
         await vi.advanceTimersByTimeAsync(30 * 1000);
         expect(location.href).toBe('http://localhost/dashboard');
         await vi.advanceTimersByTimeAsync(40 * 1000);
-        expect(location.href).toBe('/');
+        expect(location.href).toBe('/#sign-in');
     });
 
     it('keeps waiting when the cookie check fails transiently', async () => {
@@ -167,13 +167,13 @@ describe('requireAuth grace period only when a session may exist', () => {
         await vi.advanceTimersByTimeAsync(30 * 1000);
         expect(location.href).toBe('http://localhost/dashboard');
         await vi.advanceTimersByTimeAsync(40 * 1000);
-        expect(location.href).toBe('/');
+        expect(location.href).toBe('/#sign-in');
     });
 
     it('redirects immediately when nothing is persisted and the cookie check finds no session', async () => {
         restoreOutcome = 'none';
         await run();
         await vi.advanceTimersByTimeAsync(2000);
-        expect(location.href).toBe('/');
+        expect(location.href).toBe('/#sign-in');
     });
 });

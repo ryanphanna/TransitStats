@@ -104,11 +104,14 @@
 .fan-ticket strong { margin-top: 8px; font: 800 1.5rem/1.05 'Schibsted Grotesk', Inter, sans-serif; }
 .fan-ticket em { margin-top: 10px; font-size: .78rem; font-style: normal; opacity: .7; }
 
-/* Sign-in at the end. */
-.home-signin { display: flex; flex-direction: column; align-items: center; padding: 110px var(--gutter) 60px; scroll-margin-top: 20px; }
-.home-signin .auth-card { max-width: 460px; }
-.home-signin .auth-invite-note { margin-top: 18px; }
-.home-footer { display: flex; justify-content: center; gap: 10px; padding: 24px 0 max(28px, env(safe-area-inset-bottom)); color: var(--text-muted); font-size: .85rem; }
+/* The end of the page: one line, very large, and the way in. */
+.home-start { display: flex; flex-direction: column; align-items: center; padding: clamp(96px, 14vw, 200px) var(--gutter) clamp(72px, 9vw, 130px); background: #066b4b; color: #fff; text-align: center; }
+.home-start h2 { margin: 0; font-size: clamp(3.6rem, 13vw, 11.5rem); font-weight: 900; line-height: .94; letter-spacing: -.045em; text-wrap: balance; }
+.home-start h2 span { color: rgb(255 255 255 / 55%); }
+.home-start .home-cta { margin-top: 52px; padding: 20px 44px; background: #fff; color: #066b4b; font-size: 1.2rem; }
+.home .home-start .auth-invite-note { margin-top: 22px; color: rgb(255 255 255 / 85%); font-size: .9rem; }
+.home-start a:focus-visible, .home-start + .home-footer a:focus-visible { outline-color: #fff; }
+.home-footer { display: flex; justify-content: center; gap: 10px; padding: 24px 0 max(28px, env(safe-area-inset-bottom)); border-top: 1px solid rgb(255 255 255 / 16%); background: #066b4b; color: rgb(255 255 255 / 80%); font-size: .85rem; }
 .home-footer a { color: inherit; text-decoration: none; }
 
 html { scroll-behavior: smooth; }
@@ -157,7 +160,6 @@ html { scroll-behavior: smooth; }
   .ask-q { max-width: 92%; padding: 18px 22px; border-radius: 28px 28px 8px 28px; }
   .ask-a { max-width: 100%; margin-top: 12px; padding: 22px 24px 26px; border-radius: 30px 30px 30px 8px; }
 }
-.home-signin > h2 { margin: 0 0 34px; font-size: clamp(2rem, 3.6vw, 3rem); font-weight: 900; letter-spacing: -.03em; }
 
 /* On a mouse, the story card you point at straightens, lifts and comes to the front. */
 @media (hover: hover) and (pointer: fine) {
@@ -165,3 +167,19 @@ html { scroll-behavior: smooth; }
   .pass-fan:hover .fan-card:hover { transform: translateY(-14px) rotate(0deg) scale(1.04); z-index: 3; box-shadow: 0 44px 80px rgb(15 25 35 / 42%); }
 }
 @media (prefers-reduced-motion: reduce) { .fan-card { transition: none; } }
+
+/* The sign-in panel. */
+.signin-panel { width: min(460px, calc(100% - 24px)); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); padding: 0; border: 0; border-radius: 22px; background: transparent; color: var(--text-primary); overflow: auto; overscroll-behavior: contain; }
+.signin-panel::backdrop { background: rgb(10 30 30 / 62%); backdrop-filter: blur(4px); }
+.signin-panel .auth-card { margin: 0; border: 0; box-shadow: none; }
+.signin-panel .auth-card-heading { min-height: 32px; align-items: center; padding-right: 40px; }
+.signin-close { position: absolute; top: 12px; right: 12px; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.signin-close:hover { background: var(--bg-muted); color: var(--text-primary); }
+.signin-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+html:has(.signin-panel[open]) { overflow: hidden; }
+/* At the top on a phone, so the keyboard doesn't cover it. */
+@media (max-width: 560px) { .signin-panel { margin-top: max(12px, env(safe-area-inset-top)); } }
+@media (prefers-reduced-motion: no-preference) {
+  .signin-panel[open] { animation: signin-in .18s ease-out; }
+  @keyframes signin-in { from { opacity: 0; transform: translateY(10px); } }
+}

@@ -30,11 +30,12 @@ async function startServerIfNeeded() {
     throw new Error(`Vite did not become ready at ${baseUrl}`);
 }
 
-async function assertSignedOutRedirect(page, path, expected = '/') {
+async function assertSignedOutRedirect(page, path, expected = '/#sign-in') {
     await page.goto(`${baseUrl}${path}`, { waitUntil: 'domcontentloaded' });
     await page.waitForURL(`${baseUrl}${expected}`, { timeout: 20_000 });
     const url = new URL(page.url());
-    assert.equal(url.pathname + url.search, expected);
+    assert.equal(url.pathname + url.search + url.hash, expected);
+    await page.locator('#auth-phone').waitFor();
 }
 
 await startServerIfNeeded();
@@ -51,12 +52,40 @@ try {
     }));
     await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded' });
     await assertSignedOutRedirect(page, '/dashboard');
-    await assertSignedOutRedirect(page, '/recap', '/?next=%2Frecap');
+    await assertSignedOutRedirect(page, '/recap', '/?next=%2Frecap#sign-in');
 
+    // The sign-in card stays out of the way until asked for.
     await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded' });
-    await page.locator('#auth-phone').waitFor();
-    await page.locator('#btn-auth-request-code').waitFor();
-    assert.equal(await page.locator('#auth-phone').getAttribute('type'), 'tel');
+    const phone = page.locator('#auth-phone');
+    assert.equal(await phone.isVisible(), false);
+
+    // Every button opens it, focus goes in and comes back, and typed text survives closing.
+    for (const [opener, close] of [
+        ['.home-login', () => page.keyboard.press('Escape')],
+        ['.home-hero .home-cta', () => page.mouse.click(5, 300)],
+        ['.home-start .home-cta', () => page.locator('.signin-close').click()],
+    ]) {
+        await page.locator(opener).click();
+        await phone.waitFor();
+        assert.equal(await page.evaluate(() => document.activeElement.id), 'auth-phone');
+        assert.equal(new URL(page.url()).hash, '#sign-in');
+        await phone.fill('416555');
+        await close();
+        await phone.waitFor({ state: 'hidden' });
+        await page.waitForFunction(() => location.hash === ''); // the dialog's close event comes a tick later
+        assert.equal(await page.evaluate(selector => document.activeElement === document.querySelector(selector), opener), true);
+        assert.equal(await phone.inputValue(), '416555');
+    }
+
+    // Direct links, and a reload part-way through, land in the panel.
+    for (const path of ['/#sign-in', '/?next=%2Frecap']) {
+        await page.goto(`${baseUrl}/privacy`, { waitUntil: 'domcontentloaded' });
+        await page.goto(`${baseUrl}${path}`, { waitUntil: 'domcontentloaded' });
+        await page.waitForFunction(() => document.activeElement?.id === 'auth-phone');
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await page.waitForFunction(() => document.activeElement?.id === 'auth-phone');
+    }
+    assert.equal(await phone.getAttribute('type'), 'tel');
     assert.match(await page.locator('#btn-auth-request-code').textContent(), /Text me a code/);
     console.log('Browser smoke checks passed.');
 } finally {

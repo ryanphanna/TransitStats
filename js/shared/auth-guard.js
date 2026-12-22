@@ -172,7 +172,7 @@ if (window.TransitTheme) window.TransitTheme.apply();
 else document.body.classList.remove('dark');
 
 /**
- * Resolves when auth is confirmed. Redirects to / if not authed or not whitelisted.
+ * Resolves when auth is confirmed. Redirects to the homepage sign-in if not authed or not whitelisted.
  * @param {object} options
  * @param {boolean} options.returnToPage — send the visitor back to this page after sign-in
  * @param {boolean} options.adminOnly — redirect to /dashboard if user is not admin
@@ -189,11 +189,13 @@ export function requireAuth(options = {}) {
     let resolved = false;
     return new Promise((resolve) => {
         const listen = () => auth.onAuthStateChanged(async (user) => {
-            const loginUrl = options.returnToPage ? loginUrlFor(window.location.pathname) : '/';
+            // The homepage opens its sign-in panel for both of these.
+            const loginUrl = options.returnToPage ? loginUrlFor(window.location.pathname) : '/#sign-in';
             // After the page is up, a sign-out (another tab, a revoked session)
             // must leave the page instead of showing an empty dashboard.
             if (resolved) {
-                if (!user && !await waitForRestoredUser(null)) window.location.href = loginUrl;
+                // Signing out lands on the homepage itself, without the panel.
+                if (!user && !await waitForRestoredUser(null)) window.location.href = options.returnToPage ? loginUrl : '/';
                 return;
             }
             if (checking) return;
