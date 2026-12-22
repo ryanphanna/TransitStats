@@ -39,6 +39,8 @@ async function start() {
     const { wanted, shapesFor } = routesWanted(facts);
     // Route lines and names are nice to have: without them the story still plays, with plain badges.
     const route = await loadRouteData(wanted, { shapesFor }).catch(() => ({ shapes: {}, names: {} }));
+    // Dev only: ?noshape=501,2 drops those map lines, to check the screens without them.
+    if (DEMO) (new URLSearchParams(location.search).get('noshape') || '').split(',').filter(Boolean).forEach(k => { delete route.shapes[k]; });
     const first = String(DEMO ? 'Sam' : Profile.getDisplayName?.(currentUser()) || '').trim().split(/\s+/)[0];
     const screen = DEMO ? Number(new URLSearchParams(location.search).get('screen') || 0) : 0;
     const model = buildModel({ W, facts, name: first, route });

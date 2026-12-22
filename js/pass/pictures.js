@@ -166,9 +166,11 @@ function drawSummary(c, model) {
     const lines = layoutRich(c, runsOfHtml(model.sumPic), 88, opts);
     drawRich(c, lines, 6, 17 + 3.8 * 1.2 + 3, 7.6 * 1.14, opts);
 
-    // The route map: the same square, in the same place, as the story screen.
+    // The route map: the same square, in the same place, as the story screen. When a top route has
+    // no map line, the ranked list stands in for the map, as it does on the screen.
     const ranked = model.order.filter(n => model.shapes[n]);
-    if (ranked.length) {
+    if (model.top5.length && !model.top5.every(r => r.hasShape)) drawRows(c, model.top5, bg, H_U - 20);
+    else if (ranked.length) {
         const side = H_U * .44, size = 400, f = project(ranked.map(n => model.shapes[n].pts), size, size, 22);
         const max = model.rideCounts[ranked[0]];
         c.save();
@@ -277,7 +279,13 @@ function drawList(c, model) {
     const opts = { weight: 700, boldWeight: 700, size: 7.6, em: -.025, color: mixWhite(bg, .55), boldColor: '#fff' };
     drawRich(c, layoutRich(c, runsOfHtml(model.listPic), 88, opts), 6, 17 + 3.8 * 1.2 + 3, 7.6 * 1.14, opts);
 
-    const rows = model.top5, rowH = 11.7, x = 6, w = 88, top0 = H_U - 28 - rows.length * rowH;
+    drawRows(c, model.top5, bg, H_U - 28);
+    foot(c, 'summary', model);
+}
+
+/** The ranked routes as rows (badge, name, ride count), ending at `bottom`. */
+function drawRows(c, rows, bg, bottom) {
+    const rowH = 11.7, x = 6, w = 88, top0 = bottom - rows.length * rowH;
     rows.forEach((r, i) => {
         const top = top0 + i * rowH;
         if (i) { c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(x, top, w, .25); }
@@ -294,7 +302,6 @@ function drawList(c, model) {
         textAt(c, countText, x + w, top, rowH);
     });
     c.textAlign = 'left';
-    foot(c, 'summary', model);
 }
 
 /** One picture as a canvas, `width` px wide (1080 for the file, smaller for a thumbnail). Fonts should be loaded first. */

@@ -1,5 +1,6 @@
 import { ctx } from './ctx.js';
 import { buildDots } from './dots.js';
+import { drawSummaryList } from './summary-list.js';
 import { drawMonths, monthsPlan } from './seasons.js';
 import { buildStation, drawEcho } from './station.js';
 import { initStory, go } from './story.js';
@@ -34,7 +35,7 @@ export async function startPass(model, { screen = 0 } = {}) {
     ctx.screens[2].dataset.dur = monthsPlan(model).total.toFixed(1);
     buildStation(model);
     drawMonths(model);
-    drawEcho(model);
+    if (!drawSummaryList(model)) drawEcho(model);
     buildDots(model);
     $('passStatus').hidden = true;
     requestAnimationFrame(() => go(screen));
