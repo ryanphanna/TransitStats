@@ -2,12 +2,25 @@
  * Stop lookup and GTFS route mapping
  */
 const { db, FieldValue } = require('./core');
+const {
+  loadStopsCache: _loadStopsCache,
+  getStopsLibrary,
+  invalidateStopsLibrary,
+  resetStopsLibraryForTests,
+} = require('./stops-cache');
+const {
+  _findCornerCandidates,
+  _findStopCandidates,
+  _resolveCandidates,
+  _normalizeRouteKey,
+  _servesRoute,
+  _directionMatches,
+  _preferCandidatesByRouteMode,
+} = require('./stop-matching');
 const { AGENCY_CITY } = require('../constants');
-const { getConnectionGroup, areConnectedStops, normalizeStopName } = require('../transfer-connections');
-const { getStopCandidateDirection, collapseEquivalentStopCandidates, stopNameKey } = require('../utils');
+const { getStopCandidateDirection, stopNameKey } = require('../utils');
 const { findAtlasStopByCode } = require('../atlas-enrich');
 const { usableAliases } = require('../stop-code-alias');
-const { cornerStreets, sameCorner } = require('../stop-typo');
 const { AGENCY_ALIASES, canonicalAgency } = require('../agency-aliases');
 const TopologyConstraints = require('../topology-constraints');
 let _topology = null;
@@ -336,83 +349,6 @@ async function getRouteStops(agency, route) {
   }
 }
 
-// The whole stops collection (~1,100 docs) is read at most about once an hour per instance and
-// shared by every caller (#345): reading it on every trip start and end pushed the texting
-// function past its memory limit. Concurrent callers share one in-flight read. The cache holds
-// plain records, never Firestore snapshots, and getStopsLibrary returns the same frozen array
-// until the next load, so callers must treat it as read-only.
-//
-// Writes from this process that change what the cache holds (a new stop, an agencies label)
-// invalidate it. Writes to fields the library does not return (routes, source) do not, or the
-// cache would reload on nearly every trip; a stale routes/source in a fallback record only
-// repeats an idempotent union/promotion write. Writes from other instances wait for the TTL.
-const STOPS_LIBRARY_TTL_MS = 60 * 60 * 1000;
-let _stopsCache = null; // { records: [{ id, data }], library: [...], loadedAt }
-let _stopsInflight = null;
-let _stopsGeneration = 0;
-
-function _projectLibraryEntry(data) {
-  return Object.freeze({
-    name: data.name,
-    aliases: Object.freeze([...(data.aliases || [])]),
-    code: data.code || null,
-    agency: data.agency || null,
-    agencies: Object.freeze([...(data.agencies || [])]),
-    lat: data.lat ?? data.location?.lat ?? null,
-    lng: data.lng ?? data.lon ?? data.location?.lng ?? data.location?.lon ?? null,
-    routes: Object.freeze([...(data.routes || [])]),
-    direction: data.direction || null,
-  });
-}
-
-async function _loadStopsCache() {
-  if (_stopsCache && Date.now() - _stopsCache.loadedAt < STOPS_LIBRARY_TTL_MS) return _stopsCache;
-  if (_stopsInflight) return _stopsInflight;
-  const generation = _stopsGeneration;
-  const load = (async () => {
-    try {
-      const snapshot = await db.collection('stops').get();
-      const records = snapshot.docs.map(doc => ({ id: doc.id, data: doc.data() }));
-      const cache = {
-        records,
-        library: Object.freeze(records.map(record => _projectLibraryEntry(record.data))),
-        loadedAt: Date.now(),
-      };
-      // A load that started before an invalidation may hold pre-write data: hand it to the
-      // callers already waiting on it, but don't keep it.
-      if (generation === _stopsGeneration) _stopsCache = cache;
-      return cache;
-    } catch (error) {
-      // Keep serving the last good library if a refresh fails; with nothing cached, fail as before.
-      if (_stopsCache) {
-        console.warn('Stops library refresh failed; serving the cached copy:', error.message);
-        return _stopsCache;
-      }
-      throw error;
-    } finally {
-      if (_stopsInflight === load) _stopsInflight = null;
-    }
-  })();
-  _stopsInflight = load;
-  return load;
-}
-
-/** The shared stops library. Read-only: the array and its entries are frozen and shared. */
-async function getStopsLibrary() {
-  return (await _loadStopsCache()).library;
-}
-
-/** Drops the cached library so the next read reloads it (after a write that changes it). */
-function invalidateStopsLibrary() {
-  _stopsGeneration += 1;
-  _stopsCache = null;
-  _stopsInflight = null;
-}
-
-function resetStopsLibraryForTests() {
-  invalidateStopsLibrary();
-}
-
 /**
  * Find all stops within an agency matching a name or alias (case-insensitive).
  * Returns up to 5 candidates. Used for stop disambiguation before trip start.
@@ -434,220 +370,6 @@ async function findMatchingStops(stopName, agency, route = null, direction = nul
     .filter(c => !route || _servesRoute(c.routes, route))
     .filter(c => !direction || !getStopCandidateDirection(c) || _directionMatches(getStopCandidateDirection(c), direction));
   return (corner.length > 0 ? corner : byName).slice(0, 5);
-}
-
-/**
- * Stops of the agency at the same corner as the typed name, in any street order (RYN-926):
- * "King / Yonge" finds "King St West at Yonge St West Side - King Station". See cornerStreets.
- */
-function _findCornerCandidates(stopName, docs) {
-  const typed = cornerStreets(stopName);
-  if (!typed) return [];
-  const found = [];
-  for (const doc of docs) {
-    const data = doc.data();
-    if (!data?.name) continue;
-    if (![data.name, ...(data.aliases || [])].some(label => sameCorner(typed, cornerStreets(label)))) continue;
-    found.push({
-      id: doc.id,
-      ...data,
-      stopCode: data.code,
-      stopName: data.name,
-      routes: data.routes || [],
-      direction: data.direction || null,
-    });
-  }
-  return found;
-}
-
-function _findStopCandidates(stopName, docs) {
-  const lowerName = stopName.toLowerCase();
-  const inputKey = stopNameKey(stopName);
-  // Texted variants (typos, stop-code prefixes) live as aliases in the stops library, so
-  // connection groups resolve through the candidate docs' names and aliases.
-  const library = docs.map(doc => doc.data()).filter(data => data && data.name);
-  const inputGroup = getConnectionGroup(stopName, library);
-  const normalizedInput = normalizeStopName(stopName);
-  const literalMatches = [];
-  const keyedMatches = [];
-  const connectedMatches = [];
-  const seen = new Set();
-
-  for (const doc of docs) {
-    const data = doc.data();
-    const candidate = {
-      id: doc.id,
-      ...data,
-      stopCode: data.code,
-      stopName: data.name,
-      routes: data.routes || [],
-      direction: data.direction || null,
-    };
-    const names = [data.name, ...usableAliases(data.aliases, data.code)].filter(Boolean);
-    // Literal name match first; the station-key match (punctuation twins, platform records of the
-    // same station) is only a fallback, so a directional platform asked for by its full name never
-    // resolves to its opposite-direction twin.
-    const literal = names.some(name => name.toLowerCase() === lowerName);
-    const keyed = !literal && inputKey && names.some(name => stopNameKey(name) === inputKey);
-    if (literal || keyed) {
-      if (!seen.has(doc.id)) {
-        seen.add(doc.id);
-        (literal ? literalMatches : keyedMatches).push(candidate);
-      }
-      continue;
-    }
-    if (!inputGroup) continue;
-    const connected = names.some(name =>
-      getConnectionGroup(name, library) === inputGroup ||
-      areConnectedStops(name, stopName, library) ||
-      normalizeStopName(name) === normalizedInput
-    );
-    if (connected && !seen.has(doc.id)) {
-      seen.add(doc.id);
-      connectedMatches.push(candidate);
-    }
-  }
-
-  return [...(literalMatches.length ? literalMatches : keyedMatches), ...connectedMatches];
-}
-
-async function _resolveCandidates(candidates, agency, route, direction, rawStopName, { corner = false } = {}) {
-  // Fold duplicate records of one station (platform children, punctuation twins) before the
-  // route check, so a duplicate can't make a single station look ambiguous or unconfirmed.
-  candidates = collapseEquivalentStopCandidates(candidates, { strict: true, direction });
-  if (corner && !route) return candidates.length === 1 ? candidates[0] : null;
-  if (!route || (!corner && candidates.length === 1)) return candidates[0];
-
-  // A corner match is only trusted on a stop the route is known to serve (a branch like "504A"
-  // counts its base route "504"); a name match keeps the older, looser rule.
-  const routeResult = await _filterCandidatesByRoute(candidates, agency, route, { matchBase: corner });
-  if (corner && !routeResult.confirmed) return null;
-  let narrowed = routeResult.candidates;
-  // ... and never on the other side's stop: a corner record marked for another direction is out
-  // even when it is the only one the route confirms (its own direction's stop may be missing).
-  if (corner && direction) {
-    narrowed = narrowed.filter(c => !getStopCandidateDirection(c) || _directionMatches(getStopCandidateDirection(c), direction));
-    if (narrowed.length === 0) return null;
-  }
-  if (routeResult.confirmed) narrowed = collapseEquivalentStopCandidates(narrowed, { direction });
-  if (narrowed.length === 0) {
-    if (candidates.length === 1) return candidates[0];
-    console.warn(`lookupStop: ${candidates.length} stops named "${rawStopName}" but none confirmed for route ${route} via stopRoutes`);
-    return null;
-  }
-
-  if (narrowed.length === 1) return narrowed[0];
-
-  if (direction) {
-    const dirFiltered = narrowed.filter(c => _directionMatches(getStopCandidateDirection(c), direction));
-    if (dirFiltered.length === 1) return dirFiltered[0];
-    if (dirFiltered.length > 1) narrowed = dirFiltered;
-  }
-
-  const modePreferred = _preferCandidatesByRouteMode(narrowed, agency, route);
-  if (modePreferred.length === 1) return modePreferred[0];
-  if (modePreferred.length > 1 && modePreferred.length < narrowed.length) narrowed = modePreferred;
-
-  // Keep ambiguity explicit unless route+direction leave only one valid stop.
-  return narrowed.length === 1 ? narrowed[0] : null;
-}
-
-async function _filterCandidatesByRoute(candidates, agency, route, { matchBase = false } = {}) {
-  const normRoute = _normalizeRouteKey(route);
-  const serves = routes => (matchBase
-    ? _servesRoute(routes, route)
-    : routes.some(r => _normalizeRouteKey(r) === normRoute));
-  const confirmed = [];
-  const fallback = [];
-
-  for (const candidate of candidates) {
-    const localRoutes = Array.isArray(candidate.routes) ? candidate.routes : [];
-    if (serves(localRoutes)) {
-      confirmed.push(candidate);
-      continue;
-    }
-    if (candidate.stopCode) {
-      const docId = `${agency}_${candidate.stopCode}`.replace(/[^a-zA-Z0-9_-]/g, '_');
-      try {
-        const srDoc = await db.collection('stopRoutes').doc(docId).get();
-        if (srDoc.exists) {
-          const routes = srDoc.data().routes || [];
-          if (serves(routes)) {
-            confirmed.push(candidate);
-            continue;
-          }
-        }
-      } catch (_) { /* non-fatal */ }
-    }
-    if (localRoutes.length === 0) fallback.push(candidate);
-  }
-
-  return confirmed.length > 0
-    ? { candidates: confirmed, confirmed: true }
-    : { candidates: fallback, confirmed: false };
-}
-
-function _normalizeRouteKey(route) {
-  return route?.toString().replace(/\s+/g, '').toLowerCase() || '';
-}
-
-/** Whether a routes list serves the route, a branch ("504A") also counting its base route ("504"). */
-function _servesRoute(routes, route) {
-  const routeKey = _normalizeRouteKey(route);
-  if (!routeKey || !Array.isArray(routes)) return false;
-  const baseKey = routeKey.replace(/^(\d+)[a-z]+$/, '$1');
-  return routes.some(r => {
-    const key = _normalizeRouteKey(r);
-    return key === routeKey || key === baseKey;
-  });
-}
-
-function _directionMatches(candidateDirection, requestedDirection) {
-  if (!candidateDirection || !requestedDirection) return false;
-  const normalize = value => value.toString().trim().toLowerCase().replace(/bound$/, '');
-  return normalize(candidateDirection) === normalize(requestedDirection);
-}
-
-function _preferCandidatesByRouteMode(candidates, agency, route) {
-  if (!Array.isArray(candidates) || candidates.length <= 1) return candidates;
-
-  const routeMode = _inferRouteMode(route, agency);
-  if (routeMode === 'unknown') return candidates;
-
-  const preferred = candidates.filter(candidate => _candidateMatchesRouteMode(candidate, routeMode));
-  return preferred.length > 0 ? preferred : candidates;
-}
-
-function _inferRouteMode(route, agency) {
-  const routeStr = route?.toString().trim();
-  if (!routeStr) return 'unknown';
-
-  if (agency === 'TTC') {
-    if (/^[1-6]$/.test(routeStr)) return 'rapid';
-    if (/^5\d\d/.test(routeStr)) return 'surface';
-    if (/^\d+/.test(routeStr)) return 'surface';
-  }
-
-  return 'unknown';
-}
-
-function _candidateMatchesRouteMode(candidate, routeMode) {
-  const stopName = candidate?.stopName?.toString() || '';
-  const hasDirection = !!candidate?.direction;
-  const isStationLike = /\bstation\b/i.test(stopName);
-  const isSurfaceNamed = /\/| at |&/i.test(stopName);
-
-  if (routeMode === 'rapid') {
-    return isStationLike || !hasDirection;
-  }
-
-  if (routeMode === 'surface') {
-    if (hasDirection) return true;
-    if (isSurfaceNamed) return true;
-    return !isStationLike;
-  }
-
-  return true;
 }
 
 module.exports = {

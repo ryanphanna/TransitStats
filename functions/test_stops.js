@@ -8,8 +8,10 @@ const assert = require('node:assert/strict');
 const Module = require('node:module');
 
 function loadStopsModule({ stops = [], stopRoutes = {}, failQueries = false, scans = [], writes = [], createError = null } = {}) {
-  const stopsPath = require.resolve('./lib/db/stops');
-  delete require.cache[stopsPath];
+  // stops.js and the modules it is split into, loaded fresh (so the cache starts empty) with the fakes.
+  const stopsPaths = ['./lib/db/stops', './lib/db/stops-cache', './lib/db/stop-matching']
+    .map(path => require.resolve(path));
+  stopsPaths.forEach(path => delete require.cache[path]);
 
   const wrapDoc = (id, data) => ({
     id,
@@ -68,7 +70,7 @@ function loadStopsModule({ stops = [], stopRoutes = {}, failQueries = false, sca
 
   const originalLoad = Module._load;
   Module._load = function patchedLoad(request, parent, isMain) {
-    if (parent && parent.id === stopsPath) {
+    if (parent && stopsPaths.includes(parent.id)) {
       if (request === './core') return { db: fakeDb, FieldValue: { arrayUnion: (...v) => ({ _op: 'arrayUnion', values: v }) } };
       if (request === '../constants') return { AGENCY_CITY: { TTC: 'Toronto' } };
       if (request === 'firebase-admin') {
