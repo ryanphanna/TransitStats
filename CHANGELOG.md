@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
+- **Annual Pass hides your nickname's mascot in the story**: a raccoon peeking out from behind the fall pumpkins, a bagel stand, bodega cat, sourdough loaf or umbrella in the station, or a small Bean by the summer lake. Only your own, and riders with no city mascot see nothing extra.
 - **Annual Pass station is no longer barren**: tiled walls, pillars, benches, posters and a few people waiting, plus a wall sign with your most-used stop (left out when it can't be named).
 - **Annual Pass copy**: a light year reads "Less than an hour on board" with a capital at the start of a sentence, and the busiest-month line no longer says "more than 1 a day" when the average is exactly that.
 - **Annual Pass: holding your finger down now freezes the whole story**, not just the progress bar (the train, seasons, copy and station used to keep going). Letting go, or an interrupted touch, carries on from the same moment, and a long press never counts as a tap.
@@ -20,6 +21,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **The Annual Pass can be shared**: a Share button on the last screen makes a story picture of your nickname, your year or your top routes. Admins only for now.
 - **On phones, the stats card now sits at the bottom on both the dashboard and profiles** as a panel like Apple Maps', with a small gap around it, so the map gets the top of the screen.
 - **Fixed two overlapping logos** on your profile when you're signed in.
+- **On iPhone the December train now drives into the tunnel mouth**, instead of passing behind the mountain.
 - **The Annual Pass night-to-winter change is slower**: the city fades and the snow falls at an easier pace before the train sets off.
 - **The Annual Pass names numbered routes in full** ("the 510 Spadina"), and the Share panel slides up instead of popping in.
 - **The Annual Pass nickname line trails off ("it'd be…")** before the name appears.

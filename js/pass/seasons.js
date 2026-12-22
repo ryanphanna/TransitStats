@@ -30,19 +30,21 @@ export function setSeasonLook(i) {
   svg.dataset.season = S.name;
   document.getElementById('snowfall').classList.toggle('on', S.name === 'winter');
 }
-// The December mountain: a snowy peak on the horizon past December, with an arched portal at track level
+// The December mountain: a snowy peak on the horizon past December, with a stone portal standing out at track level
 // sized to the train. Drawn twice from one shape: behind the train, and again in front of it (everything
-// right of the portal's left edge except the opening), so the train is hidden once it drives in.
+// right of the portal's left edge except the opening), so the train is hidden once it drives in. The clip
+// is one outline with the opening notched out: Safari ignores clip-rule there, so evenodd can't cut it.
 // Coordinates are the screen's at the December camera; PEAK_X puts them in the track's own distances.
 const PEAK_X = TRIP.x0 + TRIP.sp * 11 - TRIP.trainX + 48;
 const ARCH = 'M176 233V206a13 13 0 0 1 26 0V233Z';
 function mountainDefs(track) {
   const pine = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M0 0L-7 0L0 -17L7 0Z" fill="#5d7389"/><path d="M0 -8L-5.5 -8L0 -22L5.5 -8Z" fill="#5d7389"/><path d="M0 -22L-3.2 -15L0 -16L3.2 -15Z" fill="#f1f5f9"/></g>`;
-  return `<g id="mtnShape">
+  // The mountain sits with its left foot just short of the portal, so the train meets the portal, not the slope.
+  return `<g id="mtnShape"><g transform="translate(40 0)">
       <path d="M110 233L190 110L300 233Z" fill="#9db1c6"/><path d="M190 110L300 233L212 233Z" fill="#8399b0"/>
       <path d="M190 110L170.3 140L177 135L183 143L190 134L197 144L204 136L217 140Z" fill="#f1f5f9"/>
-      ${pine(128, 206, .9)}${pine(141, 186, .8)}${pine(156, 163, .9)}${pine(222, 146, .8)}${pine(244, 174, .9)}</g>
-    <clipPath id="mtnClip"><path clip-rule="evenodd" d="M175 165H400V233H175Z ${ARCH}"/></clipPath>
+      ${pine(128, 206, .9)}${pine(141, 186, .8)}${pine(156, 163, .9)}${pine(222, 146, .8)}${pine(244, 174, .9)}</g></g>
+    <clipPath id="mtnClip"><path d="M171 165H400V233H202V206A13 13 0 0 0 176 206V233H171Z"/></clipPath>
     <linearGradient id="mtnDark" gradientUnits="userSpaceOnUse" x1="172" x2="188"><stop offset="0" stop-color="#0b0d10" stop-opacity="0"/><stop offset="1" stop-color="#0b0d10"/></linearGradient>`;
 }
 export function drawMonths(model) {
@@ -94,6 +96,12 @@ export function drawMonths(model) {
   const pumpkin = (x, k) => `<g class="pumpkin" transform="translate(${x.toFixed(1)} ${track + 18}) scale(${k.toFixed(2)})">
       <ellipse rx="7.5" ry="5.6" class="pk"/><ellipse rx="3.4" ry="5.6" class="pk2"/><path d="M0 -5.2q.6 -2.6 2.4 -3.4" class="stem"/></g>`;
   let pumpkins = ''; for (let x = x0 + sp * 7.3; x < x0 + sp * 11; x += 22 + R() * 40) pumpkins += pumpkin(x, .8 + R() * .5);
+  // The Toronto rider's raccoon peeks out from behind a fall pumpkin (it fades in with the fall pumpkins).
+  const raccoon = model.mascot !== 'Raccoon' ? '' : `<g class="pumpkin" transform="translate(${(x0 + sp * 9.6).toFixed(1)} ${track + 26})">
+      <path d="M-9.5 -3.5l1.2 -4.6l3.4 2.2z M-2.6 -5.9l3.4 -2.2l1.2 4.6z" fill="#6b7078"/>
+      <ellipse cx="-4" cy="-1.2" rx="6.2" ry="4.6" fill="#8b9098"/><path d="M-9.6 -2.6q5.6 -2.4 11.2 0v1.8q-5.6 1 -11.2 0z" fill="#3a3e45"/>
+      <circle cx="-6.4" cy="-1.8" r=".8" fill="#fff"/><circle cx="-1.6" cy="-1.8" r=".8" fill="#fff"/><ellipse cx="-4" cy=".6" rx="1.1" ry=".8" fill="#2b2f36"/>
+      <g transform="translate(2.5 3.5)"><ellipse rx="8.4" ry="6.2" class="pk"/><ellipse rx="3.8" ry="6.2" class="pk2"/><path d="M0 -5.9q.6 -2.6 2.4 -3.4" class="stem"/></g></g>`;
   // Beach umbrellas along the summer stretch of track.
   let umbrellas = '';
   for (let x = x0 + sp * 4.6; x < x0 + sp * 7.5; x += 34 + R() * 30) {
@@ -108,11 +116,12 @@ export function drawMonths(model) {
     <rect x="0" y="${track}" width="${W}" height="${H - track}" class="ground"/>
     <g id="lake"><rect x="0" y="${track - 34}" width="${W}" height="34" class="water"/>
       ${[0, 1, 2, 3].map(k => `<path d="M${60 + k * 48} ${track - 22 + (k % 2) * 9}h14" class="ripple"/>`).join('')}
+      ${model.mascot === 'Bean' ? `<g transform="translate(192 ${track - 33})"><ellipse cx="0" cy="1.2" rx="6.4" ry=".9" fill="#2f6a8f" opacity=".5"/><path d="M-6 0.4q0 -5.6 6 -5.6t6 5.6q0 1.2 -2.4 1.2q-3.6 -2 -7.2 0q-2.4 0 -2.4 -1.2z" fill="#c6ced6"/><path d="M-3.8 -2.6q2.6 -1.8 5.4 -.8" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round" opacity=".8"/></g>` : ''}
       <g class="boat"><path d="M0 0h18l-3 4h-12z" class="hull"/><path d="M9 -1v-15l8 14z" class="sail"/><path d="M8 -1v-11l-6 10z" class="sail2"/></g></g>
     <g id="gulls">${[[0, 128, 22, .62, 0], [1, 146, 27, .7, -9], [2, 118, 31, .56, -17]].map(([i, y, dur, flap, delay]) =>
       `<g class="gull" style="--y:${y}px;animation-duration:${dur}s;animation-delay:${delay}s"><g class="wings" style="animation-duration:${flap}s"><path d="M-5 0q2.5 -3.4 5 0q2.5 -3.4 5 0"/></g></g>`).join('')}</g>
     <g id="mid">${trees}</g>
-    <g id="near"><g transform="translate(${PEAK_X} 0)"><use href="#mtnShape"/></g>${signs}${ties}${snowmen}${pumpkins}${umbrellas}</g>
+    <g id="near"><g transform="translate(${PEAK_X} 0)"><use href="#mtnShape"/></g>${signs}${ties}${snowmen}${pumpkins}${raccoon}${umbrellas}</g>
     <path id="sep" d="M0 ${track - 2}H${W}" class="rail"/>
     <path class="run" pathLength="1" d="M${TRIP.trainX + 50} ${track - 2}H${W + 60}" stroke="${model.stripeColor}" stroke-width="5"/>
     <g id="train" transform="translate(${TRIP.trainX - 96} ${track - 30})">
@@ -127,7 +136,7 @@ export function drawMonths(model) {
       <circle cx="97.5" cy="18.5" r="2.2" class="lamp" filter="url(#lampGlow)"/>
       <circle cx="18" cy="27" r="3.4" class="wheel"/><circle cx="82" cy="27" r="3.4" class="wheel"/>
     </g>
-    <g id="mtnFront"><use href="#mtnShape" clip-path="url(#mtnClip)"/><path d="${ARCH}" fill="url(#mtnDark)"/><path d="${ARCH}" class="portal"/></g>`;
+    <g id="mtnFront"><use href="#mtnShape" clip-path="url(#mtnClip)"/><path d="M171 233V205A18 18 0 0 1 207 205V233H202V206A13 13 0 0 0 176 206V233Z" fill="#7f95ab"/><path d="M172.5 203.5A16.5 16.5 0 0 1 205.5 203.5" fill="none" stroke="#f1f5f9" stroke-width="3" stroke-linecap="round"/><path d="${ARCH}" fill="url(#mtnDark)"/><path d="${ARCH}" class="portal"/></g>`;
   document.getElementById('snowfall').innerHTML = Array.from({ length:70 }, () => {
     const size = (.6 + R() * .9).toFixed(2), dur = (6 + R() * 5).toFixed(1);
     return `<i style="left:${(R() * 104).toFixed(1)}%;width:calc(var(--u) * ${size});height:calc(var(--u) * ${size});animation-duration:${dur}s;animation-delay:-${(R() * 11).toFixed(1)}s"></i>`;

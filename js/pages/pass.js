@@ -46,6 +46,8 @@ async function start() {
     const model = buildModel({ W, facts, name: first, route });
     if (DEMO && new URLSearchParams(location.search).has('city')) model.skylineCity = new URLSearchParams(location.search).get('city');
     if (DEMO && new URLSearchParams(location.search).has('station')) model.stationName = new URLSearchParams(location.search).get('station');
+    // Dev only: ?mascot=Raccoon (Bagel, Bodega, Sourdough, Umbrella, Bean) previews that rider's mascot.
+    if (DEMO && new URLSearchParams(location.search).has('mascot')) model.mascot = new URLSearchParams(location.search).get('mascot') || null;
     await startPass(model, { screen });
 }
 

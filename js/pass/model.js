@@ -125,6 +125,7 @@ export function buildModel({ W, facts, name, route }) {
     const ticketSay = stat.map(p => (p.bold ? `<b>${esc(p.text)}</b>` : esc(p.text))).join('');
 
     return {
+        mascot: city.flavour || null,
         stationName: facts.topStop ? facts.topStop.name : null,
         YEAR, NAME, total: W.trips, night: N, months: m, BUSY,
         order, top5, rideCounts, stripeKey, stripeColor, shapes,

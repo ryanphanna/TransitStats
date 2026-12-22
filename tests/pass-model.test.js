@@ -142,6 +142,11 @@ describe('Annual Pass copy', () => {
         expect(build(many, months).sumPic).toContain('in a row at best.');
         expect(build(many, months).sumPic).toContain('And these were the <b>top 5 routes</b>.');
     });
+    it('exposes only the rider\'s own mascot, and none for an unknown city', () => {
+        expect(build([ride(3, 7, 23)], months).mascot).toBe('Raccoon');
+        const plain = buildModel({ W: wrapped(months), facts: passFacts([{ ...ride(3, 7, 23), agency: 'Some Town Transit' }]), name: 'Sam', route });
+        expect(plain.mascot).toBe(null);
+    });
     it('picks the picture emoji from the city, or from the habit where the city has no flavour', () => {
         expect(build([ride(3, 7, 23)], months).nickEmoji).toBe('🦝');
         const plain = buildModel({ W: wrapped(months), facts: passFacts([{ ...ride(3, 7, 23), agency: 'Some Town Transit' }]), name: 'Sam', route });

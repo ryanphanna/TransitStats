@@ -2,6 +2,21 @@ import { ctx as story, TOPROUTES } from './ctx.js';
 import * as clock from './clock.js';
 import { badgeText, pathD, project } from './shapes.js';
 
+// The rider's own mascot, small and quiet, somewhere in the station. Anyone without one (an unknown city)
+// gets nothing extra, and nobody gets another city's.
+function stationMascot(name) {
+  switch (name) {
+    case 'Bagel': return `<g><rect x="89.6" y="159" width="8.8" height="11" rx=".6" fill="#3a3f49"/><path d="M88.6 159l.9 -4h8.6l.9 4z" fill="#5b4a3f"/><path d="M91 159l.4 -4M94 159l.1 -4M97 159l-.3 -4" stroke="#7a6454" stroke-width=".7"/>
+      <rect x="90.8" y="162.4" width="6.4" height="3.6" rx=".5" fill="#252932"/><circle cx="94" cy="152.6" r="2" fill="none" stroke="#b58a52" stroke-width="1.2"/></g>`;
+    case 'Bodega': return `<g transform="translate(66 158.4)"><ellipse rx="4" ry="2.1" fill="#9a6b3e"/><path d="M-3.4 -1.2l-.4 -2.6l1.6 1.1z M-.4 -1.8l.5 -2.5l1.4 1.5z" fill="#9a6b3e" transform="translate(-1.2 .2)"/>
+      <circle cx="-3.2" cy="-.6" r="1.7" fill="#a8774a"/><path d="M3.6 .8q2.2 .4 2 -1.6" fill="none" stroke="#9a6b3e" stroke-width="1" stroke-linecap="round"/><path d="M-1 -1.8q.8 1.6 0 3.4M1.2 -1.9q.8 1.6 0 3.4" stroke="#7a5230" stroke-width=".5" fill="none"/></g>`;
+    case 'Sourdough': return `<g><path d="M52.4 158.4q1.2 -1.4 3 -.6" fill="none" stroke="#2f343d" stroke-width=".5"/><rect x="52" y="157.4" width="4.8" height="5.8" rx="1" fill="#6a5646"/>
+      <g transform="rotate(-30 54.6 156.6)"><ellipse cx="54.6" cy="156.6" rx="3" ry="1.5" fill="#c99a5e"/><path d="M53.4 155.7l.8 1.7M55 155.5l.8 1.8" stroke="#e8cc98" stroke-width=".45"/></g></g>`;
+    case 'Umbrella': return `<g><path d="M81.6 173.6L85 154.5" stroke="#4c556a" stroke-width=".9" stroke-linecap="round"/><path d="M85 154.5l-1.2 -3.6q-2.4 1.4 -3 4.8z" fill="#5a6b8c"/><path d="M81.6 173.6q-.1 1.6 -1.4 1.2" fill="none" stroke="#6a7384" stroke-width=".8" stroke-linecap="round"/></g>`;
+    default: return '';
+  }
+}
+
 // The station and departure board.
 export function buildStation(model) {
   const st = document.getElementById('station'), stripe = model.stripeColor;
@@ -38,7 +53,8 @@ export function buildStation(model) {
     <g fill="#363c47"><rect x="12.6" y="40" width=".9" height="130"/><rect x="83" y="40" width=".9" height="130"/></g>
     ${[[22, 160], [60, 160]].map(([x, y]) => `<g><rect x="${x}" y="${y}" width="20" height="2" rx=".5" fill="#3c424d"/><rect x="${x + 1.5}" y="${y + 2}" width="1.2" height="5" fill="#2b2f37"/><rect x="${x + 17.3}" y="${y + 2}" width="1.2" height="5" fill="#2b2f37"/></g>`).join('')}
     ${[[27, 153, '#4b5563', '#d2b8a0', 1], [34, 153, '#5a4b57', '#c9ad98', .8]].map(([x, y, c, h, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-2" y="0" width="4" height="7" rx="1.6" fill="${c}"/><rect x="-2" y="6" width="7" height="1.8" rx=".8" fill="${c}"/><circle cy="-2.2" r="1.7" fill="${h}"/></g>`).join('')}
-    ${[[50, 168, '#44556a', '#d2b8a0', 1.15], [57, 169, '#5a4a40', '#b99a86', .95], [72, 168, '#4a5a4d', '#d8c0aa', 1.1]].map(([x, y, c, h, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-1.5" y="-5" width="1.2" height="5" fill="#23262d"/><rect x=".3" y="-5" width="1.2" height="5" fill="#23262d"/><rect x="-2.2" y="-12" width="4.4" height="8" rx="1.8" fill="${c}"/><circle cy="-14.2" r="1.8" fill="${h}"/></g>`).join('')}`;
+    ${[[50, 168, '#44556a', '#d2b8a0', 1.15], [57, 169, '#5a4a40', '#b99a86', .95], [72, 168, '#4a5a4d', '#d8c0aa', 1.1]].map(([x, y, c, h, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-1.5" y="-5" width="1.2" height="5" fill="#23262d"/><rect x=".3" y="-5" width="1.2" height="5" fill="#23262d"/><rect x="-2.2" y="-12" width="4.4" height="8" rx="1.8" fill="${c}"/><circle cy="-14.2" r="1.8" fill="${h}"/></g>`).join('')}
+    ${stationMascot(model.mascot)}`;
   // The rider's most-used stop on a wall sign, set as text; with no known stop there is no sign.
   if (model.stationName) {
     const NS = 'http://www.w3.org/2000/svg', g = st.querySelector('#stationSign'), el = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
