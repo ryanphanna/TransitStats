@@ -181,6 +181,22 @@ test('runPostEndFinalization skips an incomplete trip even when forced', async (
   assert.equal(calls.docUpdates.length, 0);
 });
 
+test('a forced finalization of a trip with an unknown exit grades nothing but still looks for a journey', async () => {
+  let historyReads = 0;
+  const { finalization, calls } = loadFinalization({
+    dbModule: { getRecentCompletedTrips: async () => { historyReads++; return []; } },
+  });
+  await finalization.runPostEndFinalization({
+    id: 't-unknown', userId: 'u1', route: '510', agency: 'TTC', startStopName: 'Stop A',
+    endStopName: null, endStopCode: null, endStopUnknown: true, duration: 10,
+    endStopPrediction: { stop: 'X', confidence: 80 },
+  }, { force: true });
+  assert.equal(calls.collectionAdds.filter(a => a.collection === 'predictionStats').length, 0);
+  assert.ok(historyReads >= 2, 'habit rebuild and journey detection still read history');
+  const finalWrite = calls.docUpdates.find(u => u.data.finalization);
+  assert.ok(!finalWrite.data.finalization.steps.includes('grading'));
+});
+
 // --- learning is awaited, and one failure does not stop the other ---
 
 test('triggerPostEndLearning waits for both learning steps and logs a failure without throwing', async () => {
