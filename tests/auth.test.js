@@ -74,6 +74,30 @@ describe('Auth.checkWhitelist permission-denied', () => {
         expect(result.retryable).toBeUndefined();
     });
 
+    it('renews a stale sign-in token and asks again before saying no', async () => {
+        const denied = Object.assign(new Error('denied'), { code: 'permission-denied' });
+        const allowed = { exists: () => true, data: () => ({ isAdmin: true }) };
+        snapshots.set('allowedUsers/stale@example.com', denied);
+        getIdToken.mockClear();
+        getIdToken.mockImplementationOnce(async () => { snapshots.set('allowedUsers/stale@example.com', allowed); return 'fresh'; });
+        globalThis.__authCurrentUser = { uid: 'u', getIdToken };
+        const result = await Auth.checkWhitelist('stale@example.com');
+        globalThis.__authCurrentUser = null;
+        expect(getIdToken).toHaveBeenCalledWith(true);
+        expect(result).toEqual({ allowed: true, isAdmin: true, pilot: null });
+    });
+
+    it('still says no when the renewed token is denied too', async () => {
+        const denied = Object.assign(new Error('denied'), { code: 'permission-denied' });
+        snapshots.set('allowedUsers/notinvited@example.com', denied);
+        getIdToken.mockClear();
+        globalThis.__authCurrentUser = { uid: 'u', getIdToken };
+        const result = await Auth.checkWhitelist('notinvited@example.com');
+        globalThis.__authCurrentUser = null;
+        expect(getIdToken).toHaveBeenCalledTimes(1);
+        expect(result).toEqual({ allowed: false, error: 'Access denied. This app is invite-only.' });
+    });
+
     it('still marks other failures as retryable', async () => {
         snapshots.set('allowedUsers/flaky@example.com', new Error('network'));
         const result = await Auth.checkWhitelist('flaky@example.com');

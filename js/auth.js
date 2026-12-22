@@ -73,14 +73,14 @@ export const Auth = {
 
     // --- Whitelist Check ---
     async checkWhitelist(email, userId = null) {
-        try {
+        const denied = { allowed: false, error: 'Access denied. This app is invite-only.' };
+        const lookup = async () => {
             if (email) {
                 const doc = await db.collection('allowedUsers').doc(email.toLowerCase()).get();
-                if (!doc.exists()) return { allowed: false, error: 'Access denied. This app is invite-only.' };
+                if (!doc.exists()) return denied;
                 return { allowed: true, isAdmin: doc.data().isAdmin === true, pilot: doc.data().pilot || null };
             }
-
-            if (!userId) return { allowed: false, error: 'Access denied. This app is invite-only.' };
+            if (!userId) return denied;
             // Phone-authenticated users arrive with a Firebase custom token and
             // no email. The phoneNumbers collection is intentionally not
             // readable by regular users, so use the signed-in user's profile
@@ -91,37 +91,29 @@ export const Auth = {
                 isAdmin: profile.exists() && profile.data().isAdmin === true,
                 pilot: (profile.exists() && profile.data().pilot) || null,
             };
-        } catch (err) {
-            // Rules deny the read when the email isn't verified or invited. That is
-            // an answer, not a network failure, so don't retry it.
-            if (err?.code === 'permission-denied') {
-                return { allowed: false, error: 'Access denied. This app is invite-only.' };
-            }
-            console.error('Whitelist check failed, retrying:', err);
-            // Retry once before giving up — guards against transient network errors
-            // on page load signing out valid users.
+        };
+        let refreshed = false;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
             try {
-                if (email) {
-                    const doc = await db.collection('allowedUsers').doc(email.toLowerCase()).get();
-                    if (!doc.exists()) return { allowed: false, error: 'Access denied. This app is invite-only.' };
-                    return { allowed: true, isAdmin: doc.data().isAdmin === true, pilot: doc.data().pilot || null };
+                return await lookup();
+            } catch (err) {
+                if (err?.code === 'permission-denied') {
+                    // Rules deny the read when the email isn't verified or invited, but also
+                    // for a moment when the sign-in token the request carried is stale (e.g. a
+                    // tab coming back after a while). Renew the token once and ask again before
+                    // treating it as an answer: a stale token must never sign out a real rider.
+                    if (refreshed || !auth.currentUser) return denied;
+                    refreshed = true;
+                    try { await auth.currentUser.getIdToken(true); } catch { /* the retry decides */ }
+                    attempt -= 1; // the renewal retry doesn't use up the network retry
+                    continue;
                 }
-
-                if (!userId) return { allowed: false, error: 'Access denied. This app is invite-only.' };
-                const profile = await db.collection('profiles').doc(userId).get();
-                return {
-                    allowed: true,
-                    isAdmin: profile.exists() && profile.data().isAdmin === true,
-                    pilot: (profile.exists() && profile.data().pilot) || null,
-                };
-            } catch (retryErr) {
-                if (retryErr?.code === 'permission-denied') {
-                    return { allowed: false, error: 'Access denied. This app is invite-only.' };
-                }
-                console.error('Whitelist check failed after retry:', retryErr);
-                return { allowed: false, retryable: true, error: 'Verification failed. Try again.' };
+                // Retry once before giving up — guards against transient network errors
+                // on page load signing out valid users.
+                console.error(attempt ? 'Whitelist check failed after retry:' : 'Whitelist check failed, retrying:', err);
             }
         }
+        return { allowed: false, retryable: true, error: 'Verification failed. Try again.' };
     },
 
     // --- Core Methods ---
