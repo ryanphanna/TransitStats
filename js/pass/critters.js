@@ -112,7 +112,32 @@ export function critterMarkup(mascot, { track, x0, sp }) {
       ${[[-15, 1, '#d9422b', 20], [-10, 3, '#e8a33c', -30], [9, 2, '#d9422b', 50], [15, 0.4, '#e27a2c', 10], [20, 3, '#d9422b', -20], [-20, 3.4, '#e27a2c', 70], [2, 4, '#e8a33c', 0]].map(a => leaf(...a)).join('')}
       <circle cx="12" cy="-1" r="2.5" fill="#c9342c"/><circle cx="16" cy="-.8" r="2.4" fill="#d9542c"/><circle cx="14" cy="-4.4" r="2.4" fill="#c9342c"/>`, false),
   ].join('');
+  // Chicago's coyote, out all year: howling in the snow, with its pups in May (when they first leave the den),
+  // off with a hot dog at the beach, or eyeing a deep-dish pizza.
+  const Y = '#a8916f', YD = '#6f5c46', YL = '#e6d8bf', YR = '#b9764a';
+  const yHead = `<path d="M-1.6 -3l-.6 -6.4l4 4z" fill="${YR}"/><path d="M1.4 -3.2l2.6 -6l1.8 6.6z" fill="${YR}"/><path d="M-1.2 -4.2l-.2 -3l1.8 2z M2.6 -4l1.5 -3.2l.7 3.4z" fill="${YL}"/>
+      <path d="M-3.8 -2.4q2.4 -2.6 6 -1.8q4 1 3.8 4.2q-.4 3.6 -4.2 3.8q-2.6 .2 -4.4 -.8l-4.9 -.3q-1.6 -.3 -1.4 -1.5q.2 -1 1.4 -1.2z" fill="${Y}"/>
+      <path d="M-2.4 3q-2.4 .2 -5 -.3q-1.4 -.2 -1.6 -1.2q3.4 .6 6 -.4q2 1.6 4.8 1.2q-1.4 1.8 -4.2 .7z" fill="${YL}"/><ellipse cx="-8.8" cy=".4" rx="1" ry=".85" fill="#2b2018"/>
+      <circle cx="-2.2" cy="-1.2" r=".8" fill="#1c1510"/><circle cx="-2.5" cy="-1.5" r=".27" fill="#fff"/>`;
+  const yote = (extra = '', head = yHead) => `<path d="M6 -2.6q6 1 9.6 -2.6q1.6 -1.4 2.6 -.4q.4 3.4 -3.4 5.2q-4.6 1.8 -9 .4z" fill="${YD}"/><path d="M15.6 -5.2q1.6 -1.4 2.6 -.4q.2 1.6 -.7 3q-1.4 -.8 -1.9 -2.6z" fill="#2f2823"/>
+      <path d="M-4.6 -14q3 -2.6 6 0q5.4 4.6 6.6 9.6q.8 4 -1.8 4.4h-8.6z" fill="${Y}"/><path d="M.6 -14.4q5.8 4.6 7.2 9.4q-4.4 -2.6 -7.2 -9.4z" fill="${YD}"/>
+      <path d="M-5 -14q-1.6 4 -.4 7.4q1.6 .8 3 -.6q1 -4 .6 -7z" fill="${YL}"/><path d="M-3.6 -8v7.6M-.8 -8v7.6" stroke="${YR}" stroke-width="1.9" stroke-linecap="round"/>
+      <path d="M1 -.1q-.6 -5 3.4 -5.4q3.4 .4 3 5.4z" fill="${Y}"/><ellipse cx="2" cy="-.2" rx="2.6" ry="1" fill="${YR}"/><ellipse cx="-4.2" cy="-.1" rx="1.6" ry=".9" fill="${YR}"/>
+      <g transform="translate(-2.4 -16.6)">${head}</g>${extra}`;
+  const pup = (x, y, s = .5) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M4 -3q5 -.4 6 -4q2 4 -1.4 6z" fill="${YD}"/><ellipse cx="1" cy="-4.6" rx="5.6" ry="4.8" fill="${YD}"/><ellipse cx="-1.6" cy="-3.6" rx="2.6" ry="3.4" fill="${YL}"/><g transform="translate(-1.6 -11) scale(1.05)">${yHead}</g></g>`;
+  const fallen = (x, y, c, r = 0) => `<ellipse cx="${x}" cy="${y}" rx="2.4" ry="1.2" fill="${c}" transform="rotate(${r} ${x} ${y})"/>`;
+  const coyote = () => [
+    `<g class="critter r-winter" transform="translate(250 ${track + 49})">${`${yote('', `<g transform="rotate(48)">${yHead}</g>`)}<path d="M-16 .6q5 -2.4 10 -.6q6 1.4 12 -.2q6 -1.4 11 .8q1 3 -3 3.2h-27q-4 -.2 -3 -3.2z" fill="#f8fbfd"/>
+      <path d="M-14.6 -27.6q-1.8 -1.6 -1.4 -4M-17.6 -26q-2.8 -2.4 -2.2 -6.2" stroke="#fff" stroke-width=".9" fill="none" stroke-linecap="round" opacity=".8"/>`}</g>`,
+    hideout('spring', 4.2, 47, `${yote()}${pup(-17, 3)}${pup(-8, 5, .46)}${[[-26, 4], [14, 4], [21, 3]].map(([x, y]) => `<path d="M${x} ${y}v-4" stroke="#4f8a45" stroke-width=".8"/><circle cx="${x}" cy="${y - 4.6}" r="1.5" fill="#f2d14e"/>`).join('')}`, false),
+    hideout('summer', 6.2, 49, yote(`<g transform="translate(-10.4 -12.2) rotate(-8)"><rect x="-6" y="-1" width="12" height="3.6" rx="1.8" fill="#e3b06a"/><rect x="-7" y="-2" width="14" height="2.6" rx="1.3" fill="#b8432f"/><path d="M-5 -1.4l1.6 .9l1.6 -.9l1.6 .9l1.6 -.9l1.6 .9l1.6 -.9" stroke="#f2c62e" stroke-width=".7" fill="none"/><circle cx="-3" cy="-1.9" r=".6" fill="#5fa04a"/><circle cx="2.6" cy="-1.9" r=".6" fill="#5fa04a"/></g>`), false),
+    hideout('fall', 10.1, 47, `${[[-24, 3, '#d9622b', 20], [12, 3, '#e8a33c', -20], [19, 1, '#c94b2b', 30], [24, 4, '#d9622b', 0], [-9, 4.4, '#e8a33c', 10], [4, 4, '#c94b2b', -10]].map(a => fallen(...a)).join('')}${yote()}
+      <path d="M-28 -2v2.6a10 3.6 0 0 0 20 0v-2.6z" fill="#3a3a40"/><ellipse cx="-18" cy="-2" rx="10" ry="3.8" fill="#dba662"/><ellipse cx="-18" cy="-2" rx="8.4" ry="2.9" fill="#c9402c"/><path d="M-18 -2L-12.6 1.2A10 3.8 0 0 0 -8.2 -1.2z" fill="#3a3a40"/>
+      ${[[-23, -2.4], [-19.6, -3.8], [-14.6, -3.4], [-20.4, -.6], [-17, -2.8]].map(([x, y]) => `<ellipse cx="${x}" cy="${y}" rx="1.3" ry=".7" fill="#f6dc8a"/>`).join('')}<path d="M-22 -3.4l1.4 .4M-16.6 -.4l1 -.6" stroke="#5fa04a" stroke-width=".8" stroke-linecap="round"/>
+      <path d="M-20 -7q-1.2 -1.4 0 -2.8M-16.4 -7q-1.2 -1.4 0 -2.8" stroke="#fff" stroke-width=".8" fill="none" stroke-linecap="round" opacity=".75"/>`, false),
+  ].join('');
   if (mascot === 'Umbrella') return vancouverCrow();
+  if (mascot === 'Bean') return coyote();
   if (mascot === 'Bagel') return groundhog();
   if (mascot === 'Sourdough') return seaLion();
   if (mascot === 'Raccoon') return raccoon();
