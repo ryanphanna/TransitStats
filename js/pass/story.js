@@ -79,8 +79,12 @@ export function go(n) {
     clock.after(() => {
       busy = false;
       phone.classList.add('cutscreens');
+      // The tunnel stays up under the station for a moment: Safari can take a frame to draw the station,
+      // and without this that frame showed as a black flash.
+      screens[MONTHS].classList.add('linger');
       show(n);
       requestAnimationFrame(() => requestAnimationFrame(() => phone.classList.remove('cutscreens')));
+      clock.after(() => screens[MONTHS].classList.remove('linger'), 400);
     }, ms || 1650);
     return;
   }

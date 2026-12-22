@@ -191,6 +191,7 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .tunnelAds .brand { position:absolute; right:calc(var(--u) * 3.6); bottom:calc(var(--u) * 2.8); font-size:calc(var(--u) * 2.8); font-weight:800; opacity:.6; }
 .pass-page #months .portal { fill:none; stroke:#eef3f8; stroke-width:2.4; stroke-linejoin:round; }
 .pass-page .cutscreens .screen { transition:none !important; }
+.pass-page .screen.linger { opacity:1; visibility:visible; transition:none; }
 .pass-page .cutscreens { transition:none !important; }
 /* After the board: the view pans down to a fare machine, which prints the nickname ticket. */
 .pass-page .s3 .rig { position:absolute; inset:0; z-index:3; transition:transform 1.2s cubic-bezier(.6,0,.3,1); }

@@ -136,15 +136,17 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
         if (thumbsDrawn) return;
         thumbsDrawn = true;
         await loadPictureFonts();
-        await pictureButtons(list);
+        await pictureButtons(list, list.getBoundingClientRect().width / PICTURES.length);
     };
     // The share pictures as buttons; tapping one opens it full size with Share and Back.
-    const pictureButtons = async into => {
+    // Drawn at the size it shows on this screen (times its pixel density), so it's sharp, not stretched.
+    const pictureButtons = async (into, shownWidth = 120) => {
         await loadPictureFonts();
+        const width = Math.min(1080, Math.ceil(shownWidth * (devicePixelRatio || 1)));
         for (const { id, label } of PICTURES) {
             const item = document.createElement('button');
             item.type = 'button'; item.className = 'shareItem'; item.setAttribute('aria-label', `Share the ${label.toLowerCase()} picture`);
-            item.appendChild(renderPicture(model, id, 270));
+            item.appendChild(renderPicture(model, id, width));
             item.addEventListener('click', async () => {
                 if (busy) return;
                 busy = true; item.disabled = true;
@@ -198,7 +200,7 @@ function endScreen(pictures, links) {
         end.hidden = false; void end.offsetWidth; end.classList.add('open');
         if (pictures && !drawn) {
             drawn = true;
-            try { await pictures(pics); } catch (error) { console.error('Annual Pass end pictures failed:', error); pics.hidden = true; }
+            try { await pictures(pics, pics.getBoundingClientRect().width * .75); } catch (error) { console.error('Annual Pass end pictures failed:', error); pics.hidden = true; }
         }
     };
 }
