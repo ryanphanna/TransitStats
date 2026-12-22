@@ -30,16 +30,13 @@ async function sharePicture(file) {
 }
 
 /**
- * The Share button on the last screen and the sheet it opens: a link to the story, and the pictures.
- * On someone else's shared story the button is "Get yours" and leads to the homepage instead.
+ * What the end screen offers: the share pictures, a link to the story and the way to the profile. On someone
+ * else's shared story it's "Get yours" and their profile, which also sit along the bottom of the last screen.
  */
 export function initShare(model, { uid = null, shared = false, friendModel = null } = {}) {
-    const button = $('shareBtn'), picker = $('sharePicker'), list = $('shareList');
-    let thumbsDrawn = false, busy = false;
     if (shared) {
-        // Someone else's story: the date takes the Share button's place at the top, and the bottom of the
-        // last screen gets the way in (Get yours) and, for a public profile, the way to the rider.
-        button.hidden = true;
+        // The date goes to the top, and the bottom of the last screen gets the way in (Get yours) and, for a
+        // public profile, the way to the rider.
         $('topDate').textContent = model.through || '';
         const foot = document.querySelector('.s4 .foot');
         const get = document.createElement('a');
@@ -51,14 +48,26 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
         endScreen(null, () => [...foot.querySelectorAll('.storyBtn')].map(b => b.cloneNode(true)));
         return;
     }
+    const shareLink = uid ? storyLinkButton(model, { uid, friendModel }) : null;
+    endScreen(pictureRow(model), () => {
+        const out = shareLink ? [shareLink] : [];
+        if (model.profileUser) {
+            const link = document.createElement('a');
+            link.className = 'storyBtn'; link.href = `/user/${encodeURIComponent(model.profileUser)}`; link.textContent = 'See your profile';
+            out.push(link);
+        }
+        return out;
+    });
+}
 
-    // The link is made only when the rider taps it: nothing about their story is public before that.
-    // Once there is one, Stop sharing turns it off (two taps, like every other destructive button).
-    const linkBtn = $('shareLink'), stopBtn = $('stopShare');
-    linkBtn.hidden = !uid;
+// "Share story link". The link is made only when the rider taps it: nothing about their story is public
+// before that. Once there is one, Stop sharing turns it off (two taps, like every other destructive button).
+function storyLinkButton(model, { uid, friendModel }) {
+    const linkBtn = document.createElement('button'), stopBtn = $('stopShare');
+    linkBtn.type = 'button'; linkBtn.className = 'storyBtn primary'; linkBtn.textContent = 'Share story link';
     let linkId = null, armTimer = 0;
     const showStop = id => { linkId = id; stopBtn.hidden = !id; stopBtn.classList.remove('armed'); stopBtn.textContent = 'Stop sharing your link'; };
-    if (uid) findStoryLink(uid, model.YEAR).then(showStop).catch(error => console.error('Annual Pass link check failed:', error));
+    findStoryLink(uid, model.YEAR).then(showStop).catch(error => console.error('Annual Pass link check failed:', error));
     stopBtn.addEventListener('click', async () => {
         if (!stopBtn.classList.contains('armed')) {
             stopBtn.classList.add('armed'); stopBtn.textContent = 'Tap again to stop sharing';
@@ -89,11 +98,12 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
             UI.showNotification('The link could not be made. Try again.');
         } finally { linkBtn.disabled = false; }
     });
+    return linkBtn;
+}
 
-    // Taps here are not taps on the story: no prev/next, no hold-to-pause.
-    for (const el of [button, picker]) {
-        for (const type of ['pointerdown', 'pointerup', 'click']) el.addEventListener(type, e => e.stopPropagation());
-    }
+/** The share pictures: tap one to see it full size, or its corner icon to share it straight away. */
+function pictureRow(model) {
+    let busy = false;
     // Tapping a picture shows it full size, with Share and Back under it.
     // The picture is shown as its own canvas: the site's security rules don't allow blob: images.
     const preview = $('sharePreview'), previewPic = $('sharePreviewPic');
@@ -115,53 +125,12 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
     $('sharePreviewBack').addEventListener('click', closePreview);
     $('sharePreviewShare').addEventListener('click', async () => {
         if (!previewFile) return;
-        try { await sharePicture(previewFile); closePreview(); close(); }
+        try { await sharePicture(previewFile); closePreview(); }
         catch (error) { console.error('Annual Pass share failed:', error); UI.showNotification('The picture could not be shared. Try again.'); }
     });
+    addEventListener('keydown', e => { if (e.key === 'Escape' && !preview.hidden) closePreview(); });
 
-    // The panel slides up over a fading backdrop, and back down on close.
-    let hideTimer = 0;
-    const isOpen = () => picker.classList.contains('open');
-    const close = () => {
-        if (!isOpen()) return;
-        picker.classList.remove('open');
-        hideTimer = setTimeout(() => { picker.hidden = true; }, 320);
-    };
-    const open = async () => {
-        clearTimeout(hideTimer);
-        picker.hidden = false;
-        void picker.offsetWidth; // start from the closed state so the slide runs
-        picker.classList.add('open');
-        if (thumbsDrawn) return;
-        thumbsDrawn = true;
-        await loadPictureFonts();
-        await pictureButtons(list, list.getBoundingClientRect().width / PICTURES.length);
-    };
-    // The share pictures as buttons; tapping one opens it full size with Share and Back.
-    // Drawn at the size it shows on this screen (times its pixel density), so it's sharp, not stretched.
-    // On the end screen each picture also gets a share icon in its corner, which shares it straight away.
-    const pictureButtons = async (into, shownWidth = 120, { shareIcons = false } = {}) => {
-        await loadPictureFonts();
-        const width = Math.min(1080, Math.ceil(shownWidth * (devicePixelRatio || 1)));
-        for (const { id, label } of PICTURES) {
-            const item = document.createElement('button');
-            item.type = 'button'; item.className = 'shareItem'; item.setAttribute('aria-label', `${shareIcons ? 'Open' : 'Share'} the ${label.toLowerCase()} picture`);
-            item.appendChild(renderPicture(model, id, width));
-            item.addEventListener('click', async () => {
-                if (busy) return;
-                busy = true; item.disabled = true;
-                try { await openPreview(id, label); }
-                catch (error) { console.error('Annual Pass picture failed:', error); UI.showNotification('The picture could not be made. Try again.'); }
-                finally { busy = false; item.disabled = false; }
-            });
-            if (!shareIcons) { into.appendChild(item); continue; }
-            const frame = document.createElement('div');
-            frame.className = 'endPic'; frame.append(item, shareIcon(id, label));
-            into.appendChild(frame);
-        }
-        // Made ahead, one at a time: the phone only opens its share sheet straight from the tap.
-        if (shareIcons) for (const { id } of PICTURES) await readyFile(id).catch(() => {});
-    };
+    // The full-size files are made ahead, so an icon can open the share sheet straight from the tap.
     const files = new Map();
     const readyFile = id => {
         if (!files.has(id)) files.set(id, pictureFile(model, id).then(({ file }) => file).catch(error => { files.delete(id); throw error; }));
@@ -180,25 +149,27 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
         });
         return icon;
     };
-    endScreen((into, width) => pictureButtons(into, width, { shareIcons: true }), () => {
-        const out = [];
-        // The same link as the share sheet's "Share a link to your story".
-        if (uid) {
-            const share = document.createElement('button');
-            share.type = 'button'; share.className = 'storyBtn primary'; share.textContent = 'Share story link';
-            share.addEventListener('click', () => linkBtn.click());
-            out.push(share);
+    // Drawn at the size it shows on this screen (times its pixel density), so it's sharp, not stretched.
+    return async (into, shownWidth) => {
+        await loadPictureFonts();
+        const width = Math.min(1080, Math.ceil(shownWidth * (devicePixelRatio || 1)));
+        for (const { id, label } of PICTURES) {
+            const item = document.createElement('button');
+            item.type = 'button'; item.className = 'shareItem'; item.setAttribute('aria-label', `Open the ${label.toLowerCase()} picture`);
+            item.appendChild(renderPicture(model, id, width));
+            item.addEventListener('click', async () => {
+                if (busy) return;
+                busy = true; item.disabled = true;
+                try { await openPreview(id, label); }
+                catch (error) { console.error('Annual Pass picture failed:', error); UI.showNotification('The picture could not be made. Try again.'); }
+                finally { busy = false; item.disabled = false; }
+            });
+            const frame = document.createElement('div');
+            frame.className = 'endPic'; frame.append(item, shareIcon(id, label));
+            into.appendChild(frame);
         }
-        if (model.profileUser) {
-            const link = document.createElement('a');
-            link.className = 'storyBtn'; link.href = `/user/${encodeURIComponent(model.profileUser)}`; link.textContent = 'See your profile';
-            out.push(link);
-        }
-        return out;
-    });
-    button.addEventListener('click', () => (!isOpen() ? open().catch(error => { console.error(error); UI.showNotification('The pictures could not be made. Try again.'); }) : close()));
-    picker.addEventListener('click', e => { if (e.target === picker) close(); });
-    addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!preview.hidden) closePreview(); else close(); });
+        for (const { id } of PICTURES) await readyFile(id).catch(() => {});
+    };
 }
 
 // On a shared story, a button to the rider's profile, checked when the story is opened: if they have

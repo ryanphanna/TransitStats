@@ -126,7 +126,7 @@ const AUTO = { timer:null, held:false };
 function startAuto() {
   clock.cancel(AUTO.timer);
   const sc = screens[cur], last = cur === screens.length - 1;
-  // When the last screen's bar fills, the end screen comes up over it (share.js).
+  // When the last screen's bar fills, the end screen comes up over it (end-screen.js).
   AUTO.timer = clock.after(() => (last ? ctx.onEnd?.() : go(cur + 1)), (sc.dataset.dur || 8) * 1000);
 }
 
@@ -150,10 +150,15 @@ export function initStory(model) {
   addEventListener('pointercancel', letGo);
   addEventListener('touchcancel', letGo);
   addEventListener('blur', letGo);
-  phone.addEventListener('click', e => { if (long && !e.target.closest('.shareBtn, .sharePicker, .passEnd')) { long = false; e.stopPropagation(); } }, true);
-  document.getElementById('next').onclick = () => go(cur + 1);
+  phone.addEventListener('click', e => { if (long && !e.target.closest('.passEnd')) { long = false; e.stopPropagation(); } }, true);
+  // Past the last screen is the end screen, without waiting for its bar.
+  const forward = () => {
+    if (cur < screens.length - 1) go(cur + 1);
+    else if (!busy) { clock.cancel(AUTO.timer); ctx.onEnd?.(); }
+  };
+  document.getElementById('next').onclick = forward;
   document.getElementById('prev').onclick = () => go(cur - 1);
-  addEventListener('keydown', e => { if (e.key === 'ArrowRight') go(cur + 1); if (e.key === 'ArrowLeft') go(cur - 1); });
+  addEventListener('keydown', e => { if (e.key === 'ArrowRight') forward(); if (e.key === 'ArrowLeft') go(cur - 1); });
   
 }
 

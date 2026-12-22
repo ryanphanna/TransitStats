@@ -3,7 +3,7 @@ import { go } from './story.js';
 
 const $ = id => document.getElementById(id);
 
-// The end screen: when the last screen's bar fills, the share pictures (the rider's own story only) and
+// The end screen: when the last screen's bar fills or it is tapped, the share pictures (the rider's own story only) and
 // the ways on (the profile, Get yours on a shared story) come up over it, with a replay
 // icon (Watch again) at the top right.
 export function endScreen(pictures, links) {
@@ -20,6 +20,7 @@ export function endScreen(pictures, links) {
     addEventListener('pointerup', () => { if (!drag) return; const moved = drag.moved; drag = null; pics.style.scrollSnapType = ''; if (moved) pics.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); }, { capture: true, once: true }); }, true);
     $('endAgain').addEventListener('click', () => { end.classList.remove('open'); end.hidden = true; go(0); });
     ctx.onEnd = async () => {
+        if (!end.hidden) return;
         actions.replaceChildren(...links());
         end.hidden = false; void end.offsetWidth; end.classList.add('open');
         if (pictures && !drawn) {

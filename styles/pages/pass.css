@@ -269,19 +269,7 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .retry[hidden] { display:none; }
 .pass-page .status:empty, .pass-page .status[hidden] { display:none; }
 
-/* Share: a button on the last screen, and a sheet with the three pictures to pick from. */
-.pass-page .shareBtn { position:absolute; z-index:8; top:calc(var(--u) * 7); right:calc(var(--u) * 6); padding:calc(var(--u) * 1.6) calc(var(--u) * 4.4); border:0; border-radius:calc(var(--u) * 6); background:rgba(255,255,255,.22); color:#fff; font:700 calc(var(--u) * 3.8) 'Schibsted Grotesk', sans-serif; cursor:pointer; opacity:0; visibility:hidden; transition:opacity .5s ease, visibility 0s linear .5s; }
-.pass-page .phone.noYear:not(.irising) .shareBtn { opacity:1; visibility:visible; transition:opacity .6s ease .6s, visibility 0s; }
-.pass-page .shareBtn:hover { background:rgba(255,255,255,.32); }
-.pass-page .sharePicker { position:absolute; z-index:12; inset:0; display:flex; align-items:flex-end; background:rgba(10,12,16,0); transition:background-color .3s ease; }
-.pass-page .sharePicker.open { background:rgba(10,12,16,.55); }
-.pass-page .sharePicker[hidden] { display:none; }
-.pass-page .shareSheet { transform:translateY(100%); transition:transform .32s cubic-bezier(.2,.8,.2,1); width:100%; padding:calc(var(--u) * 5) calc(var(--u) * 4) calc(var(--u) * 7); background:#1b1f27; border-radius:calc(var(--u) * 4) calc(var(--u) * 4) 0 0; }
-.pass-page .shareList { display:flex; gap:calc(var(--u) * 3); justify-content:center; }
-.pass-page .sharePicker.open .shareSheet { transform:none; }
-.pass-page .shareLink { display:block; width:100%; margin:0 0 calc(var(--u) * 4); padding:calc(var(--u) * 3.2); border:0; border-radius:calc(var(--u) * 3); background:#fff; color:#1b1f27; font:700 calc(var(--u) * 4) 'Schibsted Grotesk', sans-serif; cursor:pointer; }
-.pass-page .shareLink:disabled { opacity:.6; cursor:default; }
-@media (prefers-reduced-motion: reduce) { .pass-page .sharePicker, .pass-page .shareSheet { transition:none; } }
+/* A share picture shown full size, with Back and Share under it. */
 .pass-page .sharePreview { position:absolute; z-index:13; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:calc(var(--u) * 5); padding:calc(var(--u) * 8) calc(var(--u) * 8) calc(var(--u) * 6); background:rgba(10,12,16,.94); opacity:0; transition:opacity .25s ease; }
 .pass-page .sharePreview[hidden] { display:none; }
 .pass-page .sharePreview.open { opacity:1; }
@@ -301,20 +289,18 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .landing { position:absolute; inset:0; z-index:13; display:flex; flex-direction:column; justify-content:center; gap:calc(var(--u) * 10); padding:0 calc(var(--u) * 6); background:#7f93a6; --bg:#7f93a6; }
 .pass-page .landing[hidden] { display:none; }
 .pass-page .landingBtn { align-self:flex-start; padding:calc(var(--u) * 3.4) calc(var(--u) * 7); border-radius:calc(var(--u) * 8); background:#fff; color:#2b3a48; font-weight:700; font-size:calc(var(--u) * 4.4); text-decoration:none; }
-.pass-page .shareLink[hidden] { display:none; }
-.pass-page .stopShare { display:block; margin:calc(var(--u) * -2) auto calc(var(--u) * 4); padding:calc(var(--u) * 1.5) calc(var(--u) * 3); border:0; background:none; color:rgba(255,255,255,.7); font:600 calc(var(--u) * 3.4) 'Schibsted Grotesk', sans-serif; cursor:pointer; }
+.pass-page .stopShare { display:block; margin:calc(var(--u) * -4) auto 0; padding:calc(var(--u) * 1.5) calc(var(--u) * 3); border:0; background:none; color:rgba(255,255,255,.7); font:600 calc(var(--u) * 3.4) 'Schibsted Grotesk', sans-serif; cursor:pointer; }
 .pass-page .stopShare[hidden] { display:none; }
 .pass-page .stopShare.armed { color:#ff6b6b; }
-.pass-page .shareBtn[hidden] { display:none; }
 /* The end screen, over the last screen once its bar fills. */
 .pass-page .passEnd { position:absolute; z-index:11; inset:0; display:flex; flex-direction:column; justify-content:center; gap:calc(var(--u) * 8); padding:calc(var(--u) * 8) calc(var(--u) * 6); box-sizing:border-box; background:rgba(10,12,16,0); opacity:0; transition:opacity .45s ease, background-color .45s ease; }
 .pass-page .passEnd.open { opacity:1; background:rgba(10,12,16,.78); }
 .pass-page .passEnd[hidden] { display:none; }
-/* Watch again takes the corner; what sits there on the last screen (Share, or a shared story's date) steps aside. */
+/* Watch again takes the corner; a shared story's date, there on the last screen, steps aside. */
 .pass-page .endAgain { position:absolute; top:calc(var(--u) * 5.2); right:calc(var(--u) * 6); width:calc(var(--u) * 11.4); height:calc(var(--u) * 11.4); display:grid; place-items:center; padding:0; border:0; border-radius:50%; background:rgba(255,255,255,.22); color:#fff; cursor:pointer; }
 .pass-page .endAgain:hover { background:rgba(255,255,255,.32); }
 .pass-page :is(.endAgain, .endPicShare) svg { width:52%; height:52%; fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
-.pass-page .phone:has(.passEnd.open) :is(.shareBtn, .topDate) { opacity:0; visibility:hidden; transition:none; }
+.pass-page .phone:has(.passEnd.open) .topDate { opacity:0; visibility:hidden; transition:none; }
 .pass-page .endPics { display:flex; gap:calc(var(--u) * 4); margin:0 calc(var(--u) * -6); padding:0 calc(var(--u) * 6); overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding:0 calc(var(--u) * 6); scrollbar-width:none; touch-action:pan-x; }
 .pass-page .endPics::-webkit-scrollbar { display:none; }
 .pass-page .endPic { position:relative; flex:0 0 calc(var(--u) * 58); scroll-snap-align:start; }
