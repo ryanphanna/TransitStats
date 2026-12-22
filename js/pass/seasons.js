@@ -124,7 +124,7 @@ export function drawMonths(model) {
 //   the train reaches the chapter's first month. The busiest-month line comes right after its
 //   chapter's line, never before that line has had SEASON_MIN seconds, and the train waits at the
 //   busiest month until it has shown for HOLD seconds. Then the drive goes on to December.
-const SEASON_MIN = 4.5, HOLD = 5.5, PER = 11 / 8;
+const SEASON_MIN = 4.5, HOLD = 5.5, PER = 1.75;  // PER: seconds per month while driving
 const CHAPTERS = [[0, 0], [2, 1], [5, 2], [8, 3], [11, 'dec']];  // [first month, season index or 'dec']
 // Steady speed the whole way, easing in and out over the first and last 0.9 s only, so every month
 // (and every season) gets the same time on screen whatever the length of the drive.
