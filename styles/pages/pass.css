@@ -194,8 +194,9 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .tunnelAds .ad0 { background-color:#ffcf3f; color:#1d2430; }
 .pass-page .tunnelAds .ad1 { background-color:#e5323b; color:#fff; }
 .pass-page .tunnelAds .kicker { font-size:calc(var(--u) * 4.2); font-weight:700; opacity:.8; }
-.pass-page .tunnelAds .big { font-size:calc(var(--u) * 13); font-weight:800; line-height:1; margin-top:calc(var(--u) * 1.6); letter-spacing:-.02em; }
-.pass-page .tunnelAds .foot { font-size:calc(var(--u) * 3.9); font-weight:600; margin-top:calc(var(--u) * 2.6); }
+.pass-page .tunnelAds .big { font-size:calc(var(--u) * 13); font-weight:800; line-height:1; margin-top:calc(var(--u) * 1.6); letter-spacing:-.02em; white-space:nowrap; }
+.pass-page .tunnelAds .big.long { font-size:calc(var(--u) * 11); }
+.pass-page .tunnelAds .foot { font-size:calc(var(--u) * 3.9); font-weight:600; line-height:1.2; margin-top:calc(var(--u) * 2.2); white-space:pre-line; }
 .pass-page .tunnelAds .brand { position:absolute; right:calc(var(--u) * 3.6); bottom:calc(var(--u) * 2.8); font-size:calc(var(--u) * 2.8); font-weight:800; opacity:.6; }
 .pass-page #months .portal { fill:none; stroke:#eef3f8; stroke-width:2.4; stroke-linejoin:round; }
 .pass-page .cutscreens .screen { transition:none !important; }

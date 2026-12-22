@@ -47,6 +47,11 @@ export function buildTunnel(model) {
     const fig = document.createElement('figure'); fig.className = `ad ad${i % 2}`; fig.dataset.at = AD_FIRST_AT + AD_SPACING * i;
     const brand = document.createElement('span'); brand.className = 'brand'; brand.textContent = 'TransitStats';
     fig.append(...['kicker', 'big', 'foot'].map(k => { const d = document.createElement('div'); d.className = k; d.textContent = ad[k] || ''; return d; }), brand);
+    // A long time ("2 h 54 min") is set smaller so it stays on one line, and the route gets its own line
+    // above the closing words, clear of the brand in the corner.
+    const [big, foot] = [fig.querySelector('.big'), fig.querySelector('.foot')], cut = foot.textContent.lastIndexOf('. ', foot.textContent.length - 2);
+    big.classList.toggle('long', big.textContent.length > 8);
+    if (cut > 0) foot.textContent = `${foot.textContent.slice(0, cut + 1)}\n${foot.textContent.slice(cut + 2)}`;
     return fig;
   }));
   const keys = tunnelKeys(ads.length);
