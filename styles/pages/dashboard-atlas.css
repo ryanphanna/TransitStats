@@ -547,6 +547,11 @@ body.dark .dashboard-map-wash {
   .atlas-fact span { font-size: 0.56rem; }
 }
 
+/* In a narrow window, Log out's longer second-step and progress text takes the wordmark's room. */
+@media (max-width: 560px) {
+  .dashboard-surface .header-container:has(.header-logout:is(.confirming, :disabled)) .logo-text { display: none; }
+}
+
 /* Touchscreens pinch to zoom, so the map stays clear of buttons there. */
 @media (hover: none) and (pointer: coarse) {
   .atlas-zoom-control { display: none; }

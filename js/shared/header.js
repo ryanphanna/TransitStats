@@ -1,6 +1,6 @@
-import { Auth } from '../auth.js';
 import { openSettingsPanel } from '../settings/panel.js';
 import { refreshIcons } from './icons.js';
+import { setupLogoutButton } from './logout-button.js';
 
 /**
  * Shared Header Component
@@ -44,7 +44,7 @@ function _render(currentPage, profileHref, shareAction, showPass, showDashboard)
                     <button id="btn-header-settings" class="header-action-link" title="Settings" type="button">
                         <span>Settings</span>
                     </button>
-                    <button id="btn-header-logout" class="header-action-link header-logout" title="Log out" aria-label="Log out">
+                    <button id="btn-header-logout" class="header-action-link header-logout" type="button">
                         <span>Log out</span>
                     </button>
                 </div>
@@ -57,27 +57,5 @@ function _render(currentPage, profileHref, shareAction, showPass, showDashboard)
 
     document.getElementById('btn-header-settings')?.addEventListener('click', () => openSettingsPanel());
 
-    const logout = document.getElementById('btn-header-logout');
-    let armed = false;
-    let timer = null;
-    logout?.addEventListener('click', async () => {
-        if (!armed) {
-            armed = true;
-            logout.classList.add('confirming');
-            logout.setAttribute('aria-label', 'Tap again to sign out');
-            logout.title = 'Tap again to sign out';
-            timer = setTimeout(() => {
-                armed = false;
-                logout.classList.remove('confirming');
-                logout.setAttribute('aria-label', 'Sign out');
-                logout.title = 'Sign out';
-            }, 3000);
-            return;
-        }
-
-        clearTimeout(timer);
-        logout.disabled = true;
-        await Auth.signOut();
-        window.location.href = '/';
-    });
+    setupLogoutButton(document.getElementById('btn-header-logout'));
 }

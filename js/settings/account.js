@@ -7,6 +7,7 @@ import { normalizePhone } from '../profile/phone-fields.js';
 import { linkedPhoneDisplay } from '../profile/fields.js';
 import { downloadMyData } from '../shared/data-export.js';
 import { createTurnstileClient } from '../shared/turnstile.js';
+import { setupLogoutButton } from '../shared/logout-button.js';
 import { armTwoTap, initDeleteAccountFlow } from './delete-account-flow.js';
 
 export function accountPaneMarkup() {
@@ -336,16 +337,7 @@ function setupPhoneLink(user, profile) {
 
 // Shown only on phones, where the header has no room for Log out.
 function setupLogout() {
-    const button = document.getElementById('btn-settings-logout');
-    if (!button) return;
-    armTwoTap(button, {
-        label: 'Log out',
-        onConfirm: async () => {
-            button.disabled = true;
-            await Auth.signOut();
-            window.location.href = '/';
-        },
-    });
+    setupLogoutButton(document.getElementById('btn-settings-logout'));
 }
 
 function setupDownloadData(user) {

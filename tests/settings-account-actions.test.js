@@ -39,7 +39,8 @@ describe('Settings → Account actions', () => {
         button.click();
         expect(signOut).not.toHaveBeenCalled();
         button.click();
-        await Promise.resolve();
+        expect(button.textContent).toBe('Logging out…');
+        expect(button.disabled).toBe(true);
         expect(signOut).toHaveBeenCalledTimes(1);
         signOut.mockRestore();
     });

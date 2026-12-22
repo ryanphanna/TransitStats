@@ -82,6 +82,7 @@ html[data-theme="dark"] .header {
     font-size: var(--pill-font-size);
     font-weight: var(--pill-font-weight);
     text-decoration: none;
+    white-space: nowrap;
 }
 
 .header-action-link::before {
@@ -118,9 +119,10 @@ html[data-theme="dark"] .header {
     color: var(--text-primary);
 }
 
-.header-logout.confirming {
-    color: var(--danger);
-    border-color: var(--danger);
+/* The same red as Settings' armed Log out, specific enough to beat the dashboard's header pills. */
+.header .header-action-link.header-logout.confirming {
+    color: var(--destructive);
+    border-color: var(--destructive);
 }
 
 /* --- Mobile Header --- */
