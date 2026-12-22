@@ -3,6 +3,7 @@
  * Breaks down the complex SMS handling logic into manageable flows.
  */
 
+const { trackText } = require('./sms-budget');
 const logger = require('./logger');
 
 /** Local short trace ID generator (tests sometimes mock the logger module) */
@@ -186,6 +187,9 @@ async function dispatchMessage(phoneNumber, body, messageSid, media, traceId, ma
   // Twilio acts on them whatever we do next, so record them before the rate
   // limit and duplicate checks below can drop the message (CIV-348).
   await syncOptOutKeyword(phoneNumber, upperBody);
+
+  // Every incoming text costs money too: count it toward the monthly alert (lib/sms-budget.js).
+  await trackText('in', (to, text) => require('./twilio').deliverSms(to, text));
 
   // 2. Pre-auth Checks
   if (await isRateLimited(phoneNumber)) {

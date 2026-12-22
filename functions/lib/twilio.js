@@ -1,3 +1,4 @@
+const { trackText } = require('./sms-budget');
 const logger = require('./logger');
 const twilio = require('twilio');
 const { defineSecret } = require('firebase-functions/params');
@@ -124,11 +125,13 @@ async function deliverSms(to, message, { endButtons = 0 } = {}) {
       const via = await deliverReply(client, { from, to, message, endButtons, rcsConfig });
       console.log(`Message sent via ${via === 'card' ? 'RCS button card' : 'direct SMS'}`);
       await logOutboundMessage(message);
+      await trackText('out', deliverSms);
       return true;
     }
     await client.messages.create(msgParams);
     console.log(`Message sent via ${messagingServiceSid ? 'Messaging Service (RCS/SMS)' : 'direct SMS'}`);
     await logOutboundMessage(message);
+    await trackText('out', deliverSms);
     return true;
   } catch (error) {
     logger.error('Error sending message', { error: error?.message, code: error?.code ?? null });
@@ -230,6 +233,7 @@ function validateTwilioSignature(req) {
 }
 
 module.exports = {
+  deliverSms,
   getTwilioClient,
   getTwilioPhoneNumber,
   getMessagingServiceSid,
