@@ -144,7 +144,7 @@ function tick() {
   // The dots wait for "That's" to appear first.
   if (DOTS.fill < 1 && now > (DOTS.holdUntil || 0)) DOTS.fill = Math.min(1, DOTS.fill + dt / 3);
   // Dawn: night to the months screen. The moon and buildings sink, the lit windows fly to the stops.
-  DOTS.dawn += Math.sign(DOTS.dawnTarget - DOTS.dawn) * Math.min(Math.abs(DOTS.dawnTarget - DOTS.dawn), dt / 2.4);
+  DOTS.dawn += Math.sign(DOTS.dawnTarget - DOTS.dawn) * Math.min(Math.abs(DOTS.dawnTarget - DOTS.dawn), dt / 3.4);
   const { ctx, PW, PH, r, u } = DOTS, t = DOTS.t;
   // Dawn: the sky slowly brightens to winter blue while the city and moon fade where they stand.
   const dn = ease(DOTS.dawn), sink = 0;
@@ -184,15 +184,15 @@ function tick() {
         // Some windows just switch off; the rest cool to white and fall from where they are as snow.
         const el = (now - DOTS.dawnStart) / 1000 - d.lag;
         if (!d.toFlake) {
-          const off = Math.max(0, Math.min(1, el / 1.1));
+          const off = Math.max(0, Math.min(1, el / 1.6));
           if (off >= 1) continue;
           w = k * (1 - off); alpha = 1 - off;
         } else {
-          const cool = Math.max(0, Math.min(1, el / 1.2)), fall = Math.max(0, el - .6);
+          const cool = Math.max(0, Math.min(1, el / 1.7)), fall = Math.max(0, el - .9);
           w = k * (1 - cool); rad = r * (1 + .25 * w) + (d.flakeR - r) * cool;
           fx = x + Math.sin(fall * 1.3 + d.phase) * u * 1.6 * Math.min(1, fall);
           fy = y + fall * fall * u * 2 + fall * u * d.speed * .5;
-          alpha = 1 - Math.max(0, Math.min(1, (el - 3.5) / 2));
+          alpha = 1 - Math.max(0, Math.min(1, (el - 5) / 2.5));
         }
       }
       ctx.globalAlpha = alpha;
@@ -223,11 +223,11 @@ export function startDawn(dots, { fromNumber = false } = {}) {
   DOTS.pts.filter(d => d.night).forEach(d => {
     d.skyY = box.height * (.04 + Math.random() * .5); d.drift = (Math.random() - .5) * 60;
     d.flakeR = DOTS.u * (.3 + Math.random() * .45); d.speed = 14 + Math.random() * 12;
-    d.phase = Math.random() * 7; d.lag = Math.random() * .8; d.toFlake = Math.random() < .45;
+    d.phase = Math.random() * 7; d.lag = Math.random() * 1.2; d.toFlake = Math.random() < .45;
   });
   DOTS.dawnStart = clock.now();
   DOTS.dawn = 0; DOTS.dawnTarget = 1;
   dots.classList.remove('off');
   // Once the flakes have faded into the real snow, hide the canvas.
-  DOTS.dawnTimer = clock.after(() => dots.classList.add("off"), 10000);
+  DOTS.dawnTimer = clock.after(() => dots.classList.add("off"), 13000);
 }

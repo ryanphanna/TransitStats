@@ -13,7 +13,7 @@ export const SEASONS = [
   { name:'fall',   bg:'#ad6c4c', ground:'#c49a64', hills:'#9c7a52', leaf:'#e08a34', trunk:'#4a3a2c', cabin:'#c9a35a', glow:.5 },
 ];
 export const seasonOfMonth = m => m <= 1 || m === 11 ? 0 : m <= 4 ? 1 : m <= 7 ? 2 : 3;
-export const TRIP = { W:300, H:290, track:232, trainX:150, x0:300, sp:150, start:2.5, drive:11 };
+export const TRIP = { W:300, H:290, track:232, trainX:150, x0:300, sp:150, start:3.5, drive:11 };
 function setSeasonCopy(html) {
   const el = document.getElementById('seasonSay');
   if (el.dataset.html === html) return;

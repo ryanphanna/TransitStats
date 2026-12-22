@@ -20,6 +20,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **The Annual Pass can be shared**: a Share button on the last screen makes a story picture of your nickname, your year or your top routes. Admins only for now.
 - **On phones, the stats card now sits at the bottom on both the dashboard and profiles** as a panel like Apple Maps', with a small gap around it, so the map gets the top of the screen.
 - **Fixed two overlapping logos** on your profile when you're signed in.
+- **The Annual Pass night-to-winter change is slower**: the city fades and the snow falls at an easier pace before the train sets off.
 - **The Annual Pass names numbered routes in full** ("the 510 Spadina"), and the Share panel slides up instead of popping in.
 - **The Annual Pass nickname line trails off ("it'd be…")** before the name appears.
 - **Pages opened by their short address (like /pass) pick up a new release straight away**, instead of the phone showing the old version for up to an hour.
