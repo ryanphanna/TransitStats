@@ -226,8 +226,8 @@ test('end-stop choices keep the qualifier when dropping it would make two choice
     'Spadina Ave at Nassau St South Side', 'Spadina Ave at Nassau St North Side', 'Spadina Ave at College St South Side',
   ]);
   assert.match(list, /1\. Spadina Ave at Nassau St South Side\n2\. Spadina Ave at Nassau St North Side\n3\. Spadina Ave at College St\n/);
-  // Other replies are not touched by the qualifier rule.
-  assert.match(smsText.tripStarted('510', 'Spadina Ave at Nassau St South Side', ''), /South Side/);
+  // A single stop name has nothing to be told apart from.
+  assert.match(smsText.tripStarted('510', 'Spadina Ave at Nassau St South Side', ''), /from Spadina Ave at Nassau St\./);
 });
 
 test('end-stop suggestions drop a trailing "- Subway" after a station name (#528)', () => {
@@ -243,9 +243,9 @@ test('end-stop suggestions drop a trailing "- Subway" after a station name (#528
   assert.match(list, /Where to\?\n1\. Vaughan Metropolitan Centre Station\n2\. Union Station\n3\. Finch Station\n\nEND 1, END 2, or END 3 to end\./);
 });
 
-test('end-stop choices keep "- Subway" when dropping it would make two choices identical (#528)', () => {
+test('end-stop choices keep the full name when dropping "- Subway" would make two identical (#528)', () => {
   const list = smsText.endStopPrompt(['Union Station - Subway Platform', 'Union Station', 'Finch Station - Subway']);
-  assert.match(list, /1\. Union Station - Subway\n2\. Union Station\n3\. Finch Station\n\nEND 1, END 2, or END 3 to end\./);
+  assert.match(list, /1\. Union Station - Subway Platform\n2\. Union Station\n3\. Finch Station\n\nEND 1, END 2, or END 3 to end\./);
 });
 
 test('"Subway" that is part of a stop name, and a directional platform, read as before (#528)', () => {
@@ -256,4 +256,59 @@ test('"Subway" that is part of a stop name, and a directional platform, read as 
     smsText.endStopPrompt(["Queen's Park Station - Northbound Platform"]),
     /Heading to Queen's Park Station\? END 1 to end\./
   );
+});
+
+// Every reply that names a stop, and how to hand it one. The first test below fails when an export
+// takes a stop and is missing here.
+const STOP_REPLIES = {
+  activeTripStatus: stop => smsText.activeTripStatus('504 King', stop, '8:05 AM', 12),
+  tripStarted: stop => smsText.tripStarted('504 King', stop, ''),
+  startedAfterIncomplete: stop => smsText.startedAfterIncomplete('501 Queen', '504 King', stop, ''),
+  activeTripConflict: stop => smsText.activeTripConflict(false, '501 Queen', stop, 30, '504 King', stop),
+  endStopPrompt: stop => smsText.endStopPrompt([stop]),
+  agencyChoicePrompt: stop => smsText.agencyChoicePrompt(stop, 'GO Transit', 'TTC'),
+  stopMatchesMultiple: stop => smsText.stopMatchesMultiple('504 King', stop, [{ name: stop, code: '1234' }]),
+  stopSet: stop => smsText.stopSet(stop),
+  routeTypoPrompt: stop => smsText.routeTypoPrompt('51', stop, '', ['510', '51']),
+  stopTypoQuestion: stop => smsText.stopTypoQuestion(stop),
+  endStopSet: stop => smsText.endStopSet(stop),
+  newTripCancelled: stop => smsText.newTripCancelled('501 Queen', stop),
+  activeSavedNewCancelled: stop => smsText.activeSavedNewCancelled('501 Queen', stop),
+  mmsMultipleRoutes: stop => smsText.mmsMultipleRoutes(stop, ['504', '510']),
+  tripEndedBasic: stop => smsText.tripEndedBasic('504 King', stop, 22),
+  tripEnded: stop => smsText.tripEnded('504 King', stop, '', 22, ''),
+};
+
+test('the stop-reply table covers every export that takes a stop (#529)', () => {
+  const takesStop = Object.keys(smsText).filter(name => typeof smsText[name] === 'function'
+    && /stop/i.test(String(smsText[name]).match(/^[^(]*\(([^)]*)\)/)[1]));
+  assert.deepEqual(takesStop.sort(), Object.keys(STOP_REPLIES).sort());
+});
+
+test('every reply shortens a stop name the same way (#529)', () => {
+  const cases = [
+    ['Finch Station - Northbound Platform', 'Finch Station'],
+    ['Finch Station - Subway Platform', 'Finch Station'],
+    ['Finch Station - Subway', 'Finch Station'],
+    ['Spadina Ave at Nassau St South Side', 'Spadina Ave at Nassau St'],
+    ['St.Clair West Station', 'St. Clair West Station'],
+  ];
+  for (const [full, short] of cases) {
+    for (const [name, reply] of Object.entries(STOP_REPLIES)) {
+      const message = reply(full);
+      assert.ok(message.includes(short), `${name}: ${message}`);
+      assert.doesNotMatch(message, /Platform|Subway|South Side|St\.Clair/, `${name}: ${message}`);
+    }
+  }
+});
+
+test('both choice lists tell apart two platforms of one station, and keep their order (#529)', () => {
+  const names = ['St.Clair Station - Northbound Platform', 'Union Station - Subway', 'St.Clair Station - Southbound Platform'];
+  const lines = /1\. St\. Clair Station - Northbound Platform( \(1\))?\n2\. Union Station( \(2\))?\n3\. St\. Clair Station - Southbound Platform( \(3\))?\n/;
+  assert.match(smsText.endStopPrompt(names), lines);
+  const matches = smsText.stopMatchesMultiple('1', 'St.Clair Station', names.map((name, i) => ({ name, code: String(i + 1) })));
+  assert.match(matches, lines);
+  assert.match(matches, /Northbound Platform \(1\)\n2\. Union Station \(2\)/);
+  // Names that are identical even in full stay, one line each.
+  assert.match(smsText.endStopPrompt(['Union Station', 'Union Station']), /1\. Union Station\n2\. Union Station\n/);
 });

@@ -10,15 +10,38 @@
 
 const { stationBaseName } = require('./utils');
 
+// "Spadina Ave at Nassau St South Side": the side of the street is noise in a text (#516).
+const SIDE_QUALIFIER = /\s+(?:North|South|East|West|Far|Near)\s+Side$/i;
+
+// "Vaughan Metropolitan Centre Station - Subway": the mode tag left once "Platform" is dropped (#528).
+// Only after "Station" and a dash, so a name like "Main St Subway" is left alone.
+const SUBWAY_QUALIFIER = /(?<=\bStation)\s*[-\u2013\u2014]\s*Subway$/i;
+
+/** The stop library spells one station "St.Clair West Station"; read it as "St. Clair" (#514). */
+function spaced(name) {
+  if (typeof name !== 'string') return name;
+  return name.replace(/([A-Za-z]{2,})\.(?=[A-Z][a-z])/g, '$1. ');
+}
+
 /**
- * A stop name as a rider reads it in a text: the station, without a platform or direction suffix
- * ("Queen's Park Station - Northbound Platform" -> "Queen's Park Station"). Display only; the saved
- * trip keeps the exact platform. Every reply that shows a stop name goes through this (#449).
+ * A stop name as a rider reads it in a text: no platform or direction suffix, subway tag or side
+ * of street ("Queen's Park Station - Northbound Platform" -> "Queen's Park Station"). Display only,
+ * and kept here rather than in stationBaseName, which stop matching shares; the saved trip keeps
+ * the exact platform. Every reply that shows a stop name goes through this (#449, #529).
  */
 function shown(name) {
   if (typeof name !== 'string') return name;
-  // The stop library spells one station "St.Clair West Station"; read it as "St. Clair" (#514).
-  return stationBaseName(name).replace(/([A-Za-z]{2,})\.(?=[A-Z][a-z])/g, '$1. ');
+  return spaced(stationBaseName(name).replace(SIDE_QUALIFIER, '').replace(SUBWAY_QUALIFIER, '').trim());
+}
+
+/**
+ * Stop names for a numbered list, in the order given. Choices that would read the same when
+ * shortened keep their full names, so the rider can tell them apart.
+ */
+function shownChoices(names) {
+  const short = names.map(shown);
+  const keys = short.map(label => String(label).toLowerCase());
+  return names.map((name, i) => (keys.indexOf(keys[i]) === keys.lastIndexOf(keys[i]) ? short[i] : spaced(name)));
 }
 
 // --- Help and status ---
@@ -210,35 +233,8 @@ FORGOT to save as incomplete. DISCARD to cancel new trip.`;
 }
 
 /** End-of-reply prompt after a trip start, listing up to three likely end stops. */
-// "Spadina Ave at Nassau St South Side": the side of the street is noise in a destination choice.
-const SIDE_QUALIFIER = /\s+(?:North|South|East|West|Far|Near)\s+Side$/i;
-
-// "Vaughan Metropolitan Centre Station - Subway": the mode tag left once "Platform" is dropped (#528).
-// Only after "Station" and a dash, so a name like "Main St Subway" is left alone.
-const SUBWAY_QUALIFIER = /(?<=\bStation)\s*[-\u2013\u2014]\s*Subway$/i;
-
-/**
- * Destination choices without the trailing street-side qualifier (#516) or subway tag (#528).
- * Display only, and kept in this layer rather than stationBaseName, which stop matching shares. A
- * qualifier stays when dropping it would make two choices read the same.
- */
-function withoutQualifiers(labels) {
-  const stripped = labels.map(label => (typeof label === 'string'
-    ? label.replace(SIDE_QUALIFIER, '').replace(SUBWAY_QUALIFIER, '').trim()
-    : label));
-  const count = new Map();
-  for (const label of stripped) {
-    const key = typeof label === 'string' ? label.toLowerCase() : label;
-    count.set(key, (count.get(key) || 0) + 1);
-  }
-  return labels.map((label, i) => {
-    const key = typeof stripped[i] === 'string' ? stripped[i].toLowerCase() : stripped[i];
-    return stripped[i] && count.get(key) === 1 ? stripped[i] : label;
-  });
-}
-
 function endStopPrompt(stops) {
-  stops = withoutQualifiers((stops || []).map(shown));
+  stops = shownChoices(stops || []);
   if (stops.length === 0) {
     return '\n\nEND [stop] to finish. FORGOT if forgot to end.';
   }
@@ -289,11 +285,9 @@ Reply 1, 2, or SKIP to use default.`;
 /** candidates: [{ name, code }] in the order they are numbered. */
 function stopMatchesMultiple(routeDisplay, stopDisplay, candidates) {
   stopDisplay = shown(stopDisplay);
-  // Directional platforms of one station keep their full names, or the lines would look identical.
-  const stripped = candidates.map(candidate => shown(candidate.name));
-  const distinct = new Set(stripped.map(n => String(n).toLowerCase())).size === stripped.length;
+  const names = shownChoices(candidates.map(candidate => candidate.name));
   const candidateList = candidates
-    .map((candidate, index) => `${index + 1}. ${distinct ? stripped[index] : candidate.name}${candidate.code ? ` (${candidate.code})` : ''}`)
+    .map((candidate, index) => `${index + 1}. ${names[index]}${candidate.code ? ` (${candidate.code})` : ''}`)
     .join('\n');
   return `${routeDisplay} started from ${stopDisplay}, which matches more than one stop:\n\n${candidateList}\n\nReply with a number to set the stop, SKIP to leave it unverified, or DISCARD to cancel the trip.`;
 }
@@ -308,7 +302,6 @@ function stopSet(stopName) {
  * options: [suggestedRoute, textedRoute], in the order they are numbered.
  */
 function routeTypoPrompt(routeDisplay, stopDisplay, agencySuffix, options) {
-  stopDisplay = shown(stopDisplay);
   const list = options.map((route, i) => `${i + 1}. Route ${route}`).join('\n');
   return `${tripStarted(routeDisplay, stopDisplay, agencySuffix)}\n\nDid you mean ${options[0]}?\n${list}\nReply with a number to set the route, or ignore to keep ${options[options.length - 1]}.`;
 }
@@ -368,6 +361,7 @@ function mmsStopNeeded(routes) {
 }
 
 function mmsMultipleRoutes(stopLabel, routes) {
+  stopLabel = shown(stopLabel);
   return `Multiple routes at ${stopLabel}:\n\n${numberedRouteList(routes)}\n\nWhich route? Reply with a number, or DISCARD to cancel.`;
 }
 
