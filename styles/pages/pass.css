@@ -237,7 +237,6 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 @media (prefers-reduced-motion: reduce) { .pass-page *, .pass-page .on .draw { transition:none !important; } }
 /* Shown only while the rides load, or if they can't. */
 .pass-page .status { position:absolute; z-index:11; left:calc(var(--u) * 6); right:calc(var(--u) * 6); top:50%; text-align:center; font-weight:600; font-size:calc(var(--u) * 4); color:rgba(255,255,255,.85); }
-.pass-page .loadDots { z-index:3; }
 .pass-page .retry { position:absolute; z-index:12; left:50%; top:calc(50% + var(--u) * 12); transform:translateX(-50%); padding:calc(var(--u) * 2.4) calc(var(--u) * 6); border:0; border-radius:calc(var(--u) * 6); background:rgba(255,255,255,.2); color:#fff; font:inherit; font-weight:700; font-size:calc(var(--u) * 3.8); cursor:pointer; }
 .pass-page .retry[hidden] { display:none; }
 .pass-page .status:empty, .pass-page .status[hidden] { display:none; }
@@ -266,3 +265,8 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .shareItem { flex:1; min-width:0; padding:0; border:0; border-radius:calc(var(--u) * 2); overflow:hidden; background:none; cursor:pointer; box-shadow:0 0 0 1px rgba(255,255,255,.18); }
 .pass-page .shareItem:disabled { opacity:.5; cursor:default; }
 .pass-page .shareItem canvas { display:block; width:100%; height:auto; }
+
+/* Signed-out landing: the intro screen's colour and type, with a way to sign in. */
+.pass-page .landing { position:absolute; inset:0; z-index:13; display:flex; flex-direction:column; justify-content:center; gap:calc(var(--u) * 10); padding:0 calc(var(--u) * 6); background:#7f93a6; --bg:#7f93a6; }
+.pass-page .landing[hidden] { display:none; }
+.pass-page .landingBtn { align-self:flex-start; padding:calc(var(--u) * 3.4) calc(var(--u) * 7); border-radius:calc(var(--u) * 8); background:#fff; color:#2b3a48; font-weight:700; font-size:calc(var(--u) * 4.4); text-decoration:none; }

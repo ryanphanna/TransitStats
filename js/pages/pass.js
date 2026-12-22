@@ -1,6 +1,7 @@
 import '../shared/error-report.js';
 import { requireAuth, leaveIfNotAdmin } from '../shared/auth-guard.js';
 import { currentUser } from '../shared/session.js';
+import { loginUrlFor } from '../shared/return-path.js';
 import { Profile } from '../profile/profile.js';
 import { Stats } from '../stats.js';
 import { PredictionEngine } from '../predict.js';
@@ -99,12 +100,22 @@ retryEl.addEventListener('click', () => { load().catch(fail); });
 
 async function init() {
     if (DEMO) { await load(); return; }
-    const auth = await requireAuth({ returnToPage: true });
+    const auth = await requireAuth({ returnToPage: true, onSignedOut: true });
+    if (!auth.user) { showLanding(); return; }
     if (leaveIfNotAdmin(auth.isAdmin)) return;
     user = auth.user;
     setStatus('Loading your trips…');
     await Profile.load(user);
     await load();
+}
+
+// Signed out: what the Pass is and a way in. Sign-in brings the rider back here.
+function showLanding() {
+    setStatus('');
+    const year = new Date().getFullYear();
+    document.getElementById('landingYear').textContent = year;
+    document.getElementById('landingSignIn').href = loginUrlFor('/pass');
+    document.getElementById('passLanding').hidden = false;
 }
 
 function fail(error) {

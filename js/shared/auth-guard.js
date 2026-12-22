@@ -204,6 +204,13 @@ export function requireAuth(options = {}) {
             // real sign-out.
             if (!user) setAuthRestoring(true);
             let sessionUser = await waitForRestoredUser(user);
+            // A page with its own signed-out view (the Annual Pass landing) shows it instead of the login page.
+            if (!sessionUser && options.onSignedOut) {
+                setAuthRestoring(false);
+                resolved = true;
+                resolve({ user: null, isAdmin: false });
+                return;
+            }
             if (!sessionUser) {
                 console.warn('[auth-guard] Redirecting without a restored session.', {
                     path: window.location.pathname,

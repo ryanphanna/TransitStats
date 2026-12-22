@@ -102,10 +102,13 @@
   </section>
 
   <canvas class="dots" id="dots" aria-hidden="true"></canvas>
-  <canvas class="dots loadDots" id="loadDots" aria-hidden="true"></canvas>
   <button type="button" class="shareBtn" id="shareBtn">Share</button>
   <div class="sharePicker" id="sharePicker" hidden><div class="shareList" id="shareList"></div></div>
   <div class="sharePreview" id="sharePreview" hidden><div class="sharePreviewPic" id="sharePreviewPic"></div><div class="sharePreviewActions"><button type="button" class="spBack" id="sharePreviewBack">Back</button><button type="button" class="spShare" id="sharePreviewShare">Share</button></div></div>
+  <section class="landing" id="passLanding" hidden>
+    <p class="say">Your <b><span id="landingYear"></span> on transit</b>, told as a story: your rides, your routes and your hours on board.</p>
+    <a class="landingBtn" id="landingSignIn" href="/">Sign in to see yours</a>
+  </section>
   <p id="passStatus" class="status" role="status">Checking your sign-in…</p>
   <button id="passRetry" class="retry" type="button" hidden>Try again</button>
   <div class="tap prev" id="prev"></div><div class="tap next" id="next"></div>

@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
+- **Signed-out visitors to the Annual Pass see a landing page** with a sign-in button that brings them back to their Pass, instead of being sent straight to the login page.
 - **The Annual Pass has a Try again button when trips can't load**, and a late connection error no longer replaces a story that's already playing.
 - **Annual Pass hides your nickname's mascot in the story**: a raccoon peeking out from behind the fall pumpkins, a bagel stand, bodega cat, sourdough loaf or umbrella in the station, or a small Bean by the summer lake. Only your own, and riders with no city mascot see nothing extra.
 - **Annual Pass station is no longer barren**: tiled walls, pillars, benches, posters and a few people waiting, plus a wall sign with your most-used stop (left out when it can't be named).
