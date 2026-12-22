@@ -8,41 +8,7 @@
  * test_sms_text.js also fails if a handler sends an inline string literal.
  */
 
-const { stationBaseName } = require('./utils');
-
-// "Spadina Ave at Nassau St South Side": the side of the street is noise in a text (#516).
-const SIDE_QUALIFIER = /\s+(?:North|South|East|West|Far|Near)\s+Side$/i;
-
-// "Vaughan Metropolitan Centre Station - Subway": the mode tag left once "Platform" is dropped (#528).
-// Only after "Station" and a dash, so a name like "Main St Subway" is left alone.
-const SUBWAY_QUALIFIER = /(?<=\bStation)\s*[-\u2013\u2014]\s*Subway$/i;
-
-/** The stop library spells one station "St.Clair West Station"; read it as "St. Clair" (#514). */
-function spaced(name) {
-  if (typeof name !== 'string') return name;
-  return name.replace(/([A-Za-z]{2,})\.(?=[A-Z][a-z])/g, '$1. ');
-}
-
-/**
- * A stop name as a rider reads it in a text: no platform or direction suffix, subway tag or side
- * of street ("Queen's Park Station - Northbound Platform" -> "Queen's Park Station"). Display only,
- * and kept here rather than in stationBaseName, which stop matching shares; the saved trip keeps
- * the exact platform. Every reply that shows a stop name goes through this (#449, #529).
- */
-function shown(name) {
-  if (typeof name !== 'string') return name;
-  return spaced(stationBaseName(name).replace(SIDE_QUALIFIER, '').replace(SUBWAY_QUALIFIER, '').trim());
-}
-
-/**
- * Stop names for a numbered list, in the order given. Choices that would read the same when
- * shortened keep their full names, so the rider can tell them apart.
- */
-function shownChoices(names) {
-  const short = names.map(shown);
-  const keys = short.map(label => String(label).toLowerCase());
-  return names.map((name, i) => (keys.indexOf(keys[i]) === keys.lastIndexOf(keys[i]) ? short[i] : spaced(name)));
-}
+const { shown, shownChoices } = require('./stop-display');
 
 // --- Help and status ---
 

@@ -4,6 +4,7 @@
 const logger = require('./logger');
 const { ASK_FAILED } = require('./sms-text');
 const { buildPrestoTrips } = require('./presto-trips');
+const { askStopNames, spaced } = require('./stop-display');
 const {
   boardingStop,
   countAgencies,
@@ -15,7 +16,6 @@ const {
   ridingStreaks,
   sortedCounts,
   stopIdentityResolver,
-  stopLabeler,
   storedTripTimeZone,
   tripAgency,
   tripLocalDay,
@@ -324,6 +324,11 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
     const [trips, resolveStop] = await Promise.all([allRides(), stopResolver()]);
     return tripsByStop(trips, resolveStop);
   };
+  // The names tools report, worked out over all rides so every tool names a stop alike.
+  const stopNames = async () => {
+    const [trips, resolveStop] = await Promise.all([allRides(), stopResolver()]);
+    return askStopNames(trips, resolveStop);
+  };
   /** Counted rides on the local calendar days start to end, inclusive. */
   const ridesBetween = async (startDate, endDate) => {
     const from = requireDate(startDate);
@@ -346,8 +351,9 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
       };
     },
     get_all_time_stop_stats: async () => {
-      const stops = await ridesByStop();
-      return { topBoardingStops: stops.boarding.slice(0, 20), topExitStops: stops.exit.slice(0, 20) };
+      const [stops, { display }] = await Promise.all([ridesByStop(), stopNames()]);
+      const top = rows => rows.slice(0, 20).map(([stop, count]) => [display(stop), count]);
+      return { topBoardingStops: top(stops.boarding), topExitStops: top(stops.exit) };
     },
     get_all_time_route_stats: async () => {
       const trips = await allRides();
@@ -370,7 +376,8 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
       return { by_day_of_week: dates.byWeekday, ...dateTotals(trips, dates) };
     },
     get_unique_stops: async () => {
-      const stops = (await ridesByStop()).all.map(([stop]) => stop);
+      const [byStop, { display }] = await Promise.all([ridesByStop(), stopNames()]);
+      const stops = byStop.all.map(([stop]) => display(stop));
       return { unique_stop_count: stops.length, stops: stops.sort() };
     },
     get_busiest_weeks: async () => {
@@ -397,16 +404,17 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
     },
     get_stop_pair_stats: async ({ start_stop, end_stop }) => {
       const [trips, resolveStop] = await Promise.all([allRides(), stopResolver()]);
-      const label = stopLabeler(trips, resolveStop);
-      // A stop matches when the asked name is part of its shown name or of how
-      // it was typed, or when the asked name resolves to the same stop.
+      const { label, display } = await stopNames();
+      // A stop matches when the asked name is part of its full name, the short
+      // name tools report or how it was typed, or resolves to the same stop.
       const matchesStop = (trip, side, asked) => {
         if (!asked) return true;
         const stop = label(trip, side);
         if (!stop) return false;
         const typed = side === 'boarding' ? boardingStop(trip) : exitStop(trip);
         const query = asked.toLowerCase();
-        if (stop.label.toLowerCase().includes(query) || String(typed).toLowerCase().includes(query)) return true;
+        const names = [stop.label, display(stop.label), typed].flatMap(name => [name, spaced(name)]);
+        if (names.some(name => String(name).toLowerCase().includes(query))) return true;
         const askedStop = resolveStop({ agency: trip.agency, startStopName: asked }, 'boarding');
         return !!askedStop && askedStop.key === stop.key;
       };
@@ -458,7 +466,12 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
       return { date, count: trips.length };
     },
     get_trip_details_for_date: async ({ date }) => {
-      const trips = (await ridesBetween(date, date))
+      const [dayRides, { label, display }] = await Promise.all([ridesBetween(date, date), stopNames()]);
+      const stopName = (trip, side) => {
+        const stop = label(trip, side);
+        return stop ? display(stop.label) : null;
+      };
+      const trips = dayRides
         .map((trip) => ({ trip, startTime: tripStartDate(trip) }))
         .sort((a, b) => a.startTime - b.startTime)
         .map(({ trip, startTime }) => ({
@@ -468,8 +481,8 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
           agency: tripAgency(trip),
           route: trip.route || 'Unknown',
           direction: trip.direction || null,
-          from: boardingStop(trip) || 'Unknown',
-          to: exitStop(trip),
+          from: stopName(trip, 'boarding') || 'Unknown',
+          to: stopName(trip, 'exit'),
           duration_min: trip.duration || null,
           // An imported PRESTO ride has only a time and an agency.
           ...(trip.imported ? { source: 'PRESTO import' } : {}),

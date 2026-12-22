@@ -5,7 +5,7 @@
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const { defineSecret } = require('firebase-functions/params');
 const logger = require('./logger');
-const { stopLabeler } = require('./trip-stats');
+const { askStopNames } = require('./stop-display');
 const { timezoneForAgency } = require('./agency-timezones');
 
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
@@ -86,7 +86,12 @@ async function retryWithBackoff(fn, maxRetries = 3, baseDelay = 1000, traceId = 
  * @returns {object} Aggregated stats
  */
 function aggregateTripStats(trips, defaultTimezone = 'America/Toronto', resolveStop = null) {
-  const stopLabel = stopLabeler(trips, resolveStop);
+  // Only ASK reads these stats, so stops carry the names it is told (stop-display.js).
+  const { label, display } = askStopNames(trips, resolveStop);
+  const stopName = (trip, side) => {
+    const stop = label(trip, side);
+    return stop ? display(stop.label) : 'Unknown';
+  };
   const routeMap = {};
   const pairMap = {};
   const boardingStopMap = {};
@@ -99,8 +104,8 @@ function aggregateTripStats(trips, defaultTimezone = 'America/Toronto', resolveS
   trips.forEach((trip) => {
     const route = trip.route || 'Unknown';
     const dur = trip.duration || 0;
-    const startStop = stopLabel(trip, 'boarding')?.label || 'Unknown';
-    const endStop = stopLabel(trip, 'exit')?.label || 'Unknown';
+    const startStop = stopName(trip, 'boarding');
+    const endStop = stopName(trip, 'exit');
     const pairKey = `${startStop} → ${endStop}`;
 
     // Respect per-trip timezone, then the agency's, then the provided default
