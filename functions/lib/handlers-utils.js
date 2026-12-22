@@ -60,7 +60,7 @@ async function promptAgencyChoice(
     options,
     agencyOptions: [lastAgency, defaultAgency],
   });
-  await sendSmsReply(phoneNumber, text.agencyChoicePrompt(stopDisplay, lastAgency, defaultAgency));
+  await sendSmsReply(phoneNumber, text.agencyChoicePrompt(stopDisplay, lastAgency, defaultAgency), { rideNotSaved: true });
 }
 
 async function resolveTripAgency(
@@ -267,7 +267,7 @@ async function maybeHandleStopDisambiguation({
       });
     } catch (err) {
       console.error('createTrip failed during stop disambiguation', err.message);
-      await sendSmsReply(phoneNumber, text.TRIP_START_FAILED);
+      await sendSmsReply(phoneNumber, text.TRIP_START_FAILED, { rideNotSaved: true });
       return { handled: true };
     }
     await setPendingState(phoneNumber, {

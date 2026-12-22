@@ -4,6 +4,14 @@
 const crypto = require('crypto');
 const { db, FieldValue, Timestamp } = require('./core');
 const logger = require('../logger');
+const { tripDayKey } = require('../trip-stats');
+
+// Reply texts one number can draw per Toronto calendar day. A single "limit
+// reached" notice follows the last one. Admins are exempt (lib/reply-limit.js).
+const DAILY_REPLY_LIMIT = 50;
+// Extra replies per day past that limit, only for a text that started or ended
+// no ride, so the rider knows to answer or retry. Bounded so it can't be farmed.
+const DAILY_UNSAVED_RIDE_REPLY_LIMIT = 10;
 
 async function isRateLimited(phoneNumber) {
   if (process.env.TS_TEST_MODE) return false;
@@ -14,22 +22,24 @@ async function isRateLimited(phoneNumber) {
   const windowMs = 60 * 1000;
   const maxRequests = 8;
 
+  // The doc also holds the daily reply count (countReply), so writes here merge,
+  // and it can exist without this window's fields.
   if (!doc.exists) {
     await rateLimitRef.set({
       count: 1,
       resetAt: Timestamp.fromDate(new Date(now.getTime() + windowMs)),
-    });
+    }, { merge: true });
     return false;
   }
 
   const data = doc.data();
-  const resetAt = data.resetAt.toDate();
+  const resetAt = data.resetAt?.toDate();
 
-  if (now >= resetAt) {
+  if (!resetAt || now >= resetAt) {
     await rateLimitRef.set({
       count: 1,
       resetAt: Timestamp.fromDate(new Date(now.getTime() + windowMs)),
-    });
+    }, { merge: true });
     return false;
   }
 
@@ -40,6 +50,34 @@ async function isRateLimited(phoneNumber) {
 
   await rateLimitRef.update({ count: FieldValue.increment(1) });
   return false;
+}
+
+/**
+ * Count one reply text to a number for today (Toronto). In a transaction, so
+ * of any number of overlapping replies exactly one gets 'last'.
+ * @param {string} phoneNumber
+ * @param {object} [options]
+ * @param {boolean} [options.rideNotSaved] - no ride was started or ended without
+ *   this reply, so it may use the extra allowance past the limit
+ * @returns {Promise<'send'|'last'|'mute'>} 'last' for the reply that reaches
+ *   the limit, 'mute' once nothing more may be sent
+ */
+async function countReply(phoneNumber, { rideNotSaved = false, now = new Date() } = {}) {
+  const ref = db.collection('rateLimits').doc(phoneNumber);
+  const day = tripDayKey(now, 'America/Toronto');
+  return db.runTransaction(async (tx) => {
+    const data = (await tx.get(ref)).data() || {};
+    const sameDay = data.replyDay === day;
+    const used = sameDay ? data.replyCount || 0 : 0;
+    const extra = sameDay ? data.extraReplyCount || 0 : 0;
+    if (used < DAILY_REPLY_LIMIT) {
+      tx.set(ref, { replyDay: day, replyCount: used + 1, extraReplyCount: extra }, { merge: true });
+      return used + 1 < DAILY_REPLY_LIMIT ? 'send' : 'last';
+    }
+    if (!rideNotSaved || extra >= DAILY_UNSAVED_RIDE_REPLY_LIMIT) return 'mute'; // writes nothing
+    tx.set(ref, { extraReplyCount: extra + 1 }, { merge: true });
+    return 'send';
+  });
 }
 
 async function isGeminiRateLimited(phoneNumber, isPremium = false, isAdmin = false) {
@@ -178,6 +216,9 @@ async function releaseDedupeMarkers(messageSid, phoneNumber, body, { sid = true,
 }
 
 module.exports = {
+  DAILY_REPLY_LIMIT,
+  DAILY_UNSAVED_RIDE_REPLY_LIMIT,
+  countReply,
   releaseDedupeMarkers,
   isRateLimited,
   isGeminiRateLimited,

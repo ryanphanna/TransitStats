@@ -136,7 +136,7 @@ async function handleMmsTrip(phoneNumber, user, mediaUrl, receivedAt, traceId = 
 
     if (parsedUrl.protocol !== 'https:' || !isTwilioHost) {
       console.warn(`Rejected untrusted MMS media URL: ${parsedUrl.hostname}`);
-      await sendSmsReply(phoneNumber, text.PHOTO_LOAD_FAILED);
+      await sendSmsReply(phoneNumber, text.PHOTO_LOAD_FAILED, { rideNotSaved: true });
       return;
     }
 
@@ -155,7 +155,7 @@ async function handleMmsTrip(phoneNumber, user, mediaUrl, receivedAt, traceId = 
     imageBase64 = Buffer.from(buffer).toString('base64');
   } catch (err) {
     console.error('MMS image fetch failed', err.message);
-    await sendSmsReply(phoneNumber, text.PHOTO_LOAD_FAILED);
+    await sendSmsReply(phoneNumber, text.PHOTO_LOAD_FAILED, { rideNotSaved: true });
     return;
   }
 
@@ -165,12 +165,12 @@ async function handleMmsTrip(phoneNumber, user, mediaUrl, receivedAt, traceId = 
     parsed = await parseStopSignImage(imageBase64, mimeType, traceId);
   } catch (err) {
     console.error('MMS vision parsing failed', err.message);
-    await sendSmsReply(phoneNumber, text.STOP_SIGN_UNREADABLE);
+    await sendSmsReply(phoneNumber, text.STOP_SIGN_UNREADABLE, { rideNotSaved: true });
     return;
   }
 
   if (!parsed || !parsed.routes || parsed.routes.length === 0) {
-    await sendSmsReply(phoneNumber, text.NO_STOP_IN_PHOTO);
+    await sendSmsReply(phoneNumber, text.NO_STOP_IN_PHOTO, { rideNotSaved: true });
     return;
   }
 
@@ -191,7 +191,7 @@ async function handleMmsTrip(phoneNumber, user, mediaUrl, receivedAt, traceId = 
       defaultAgency: defaultAgency2,
       receivedAt,
     });
-    await sendSmsReply(phoneNumber, text.mmsStopNeeded(candidates.map(r => r.route)));
+    await sendSmsReply(phoneNumber, text.mmsStopNeeded(candidates.map(r => r.route)), { rideNotSaved: true });
     return;
   }
 
@@ -239,7 +239,7 @@ async function handleMmsTrip(phoneNumber, user, mediaUrl, receivedAt, traceId = 
     defaultAgency,
     receivedAt,
   });
-  await sendSmsReply(phoneNumber, text.mmsMultipleRoutes(stopLabel, candidates.map(r => r.route)));
+  await sendSmsReply(phoneNumber, text.mmsMultipleRoutes(stopLabel, candidates.map(r => r.route)), { rideNotSaved: true });
 }
 
 module.exports = {

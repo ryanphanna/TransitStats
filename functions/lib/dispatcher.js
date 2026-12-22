@@ -39,6 +39,7 @@ const { parseMultiLineTripFormat, parseSingleLineTripFormat, parseCasualTripForm
 const { isValidRoute, normalizeDirection, getRouteDisplay, getStopDisplay, normalizeAgency, generateVerificationCode } = require('./utils');
 const { getConfiguredPrimaryAgency } = require('./primary-agency');
 const handlers = require('./handlers');
+const { limitReplies, withoutReplyLimit } = require('./reply-limit');
 const { createInviteHandlers } = require('./sms-invite');
 const { getAuth } = require('firebase-admin/auth');
 const { isPhoneConfirmed } = require('./phone-confirmation');
@@ -126,8 +127,13 @@ async function promptUnlock(phoneNumber, link) {
  */
 async function dispatch(phoneNumber, body, messageSid, media = {}, traceId = null) {
   const marks = { sid: false, content: false };
+  const run = () => dispatchMessage(phoneNumber, body, messageSid, media, traceId, marks);
+  // HELP is a compliance reply and is always sent. A web or app request sends no
+  // texts, so there is nothing to limit.
+  const isHelp = String(body || '').toUpperCase() === 'HELP';
   try {
-    return await dispatchMessage(phoneNumber, body, messageSid, media, traceId, marks);
+    if (media.apiOwner) return await run();
+    return await (isHelp ? withoutReplyLimit(run) : limitReplies(run));
   } catch (err) {
     // Processing failed: free the dedupe markers so Twilio's retry (same MessageSid) and the
     // rider's resend (same text) get processed instead of silently dropped.
@@ -403,7 +409,7 @@ async function handleTripFlow(phoneNumber, user, body, receivedAt = Date.now(), 
       await handlers.handleEndTrip(phoneNumber, user, stopInput, endTripData?.route, endTripData?.notes, trace);
     } catch (err) {
       logger.error('handleEndTrip failed', { error: err.message, stack: err.stack, traceId: trace }, trace);
-      await sendSmsReply(phoneNumber, text.END_TRIP_FAILED);
+      await sendSmsReply(phoneNumber, text.END_TRIP_FAILED, { rideNotSaved: true });
     }
     return true;
   }
@@ -506,7 +512,7 @@ async function handleFallback(phoneNumber, user, body) {
   // prompt whose pending state expired. Explain instead of "Could not
   // understand", and don't log a junk needs_review trip for it.
   if (/^\d{1,2}$/.test(body.trim())) {
-    await sendSmsReply(phoneNumber, text.CHOICE_EXPIRED);
+    await sendSmsReply(phoneNumber, text.CHOICE_EXPIRED, { rideNotSaved: true });
     return;
   }
 
@@ -518,7 +524,7 @@ async function handleFallback(phoneNumber, user, body) {
     source: 'sms_fallback',
   });
 
-  await sendSmsReply(phoneNumber, text.NOT_UNDERSTOOD);
+  await sendSmsReply(phoneNumber, text.NOT_UNDERSTOOD, { rideNotSaved: true });
 }
 
 /**

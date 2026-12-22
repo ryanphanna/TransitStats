@@ -180,12 +180,12 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
   if (unconfirmed) options = { ...options, unconfirmed: true };
   const activeTrip = await getActiveTrip(user.userId);
   if (unconfirmed && activeTrip) {
-    await sendSmsReply(phoneNumber, text.LOCKED_TRIP_TEXT);
+    await sendSmsReply(phoneNumber, text.LOCKED_TRIP_TEXT, { rideNotSaved: true });
     return;
   }
   let parsedStop = parseStopInput(stopInput);
   if (!parsedStop.stopCode && !parsedStop.stopName) {
-    await sendSmsReply(phoneNumber, text.BOARDING_STOP_UNKNOWN);
+    await sendSmsReply(phoneNumber, text.BOARDING_STOP_UNKNOWN, { rideNotSaved: true });
     return;
   }
   let stopDisplay = getStopDisplay(parsedStop.stopCode, parsedStop.stopName);
@@ -203,7 +203,7 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
   );
   if (handled) return;
   if (!resolvedAgency) {
-    await sendSmsReply(phoneNumber, text.AGENCY_UNKNOWN);
+    await sendSmsReply(phoneNumber, text.AGENCY_UNKNOWN, { rideNotSaved: true });
     return;
   }
 
@@ -279,7 +279,7 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
       stale, activeTripRouteDisplay, activeTripStopDisplay, elapsedMin, newTripRouteDisplay, stopDisplay
     );
 
-    await sendSmsReply(phoneNumber, message);
+    await sendSmsReply(phoneNumber, message, { rideNotSaved: true });
     return;
   }
 
@@ -420,7 +420,7 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
     });
   } catch (err) {
     console.error('createTrip failed', err.message, err.stack);
-    await sendSmsReply(phoneNumber, text.TRIP_START_FAILED);
+    await sendSmsReply(phoneNumber, text.TRIP_START_FAILED, { rideNotSaved: true });
     return;
   }
 
@@ -487,7 +487,7 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
 async function handleConfirmStart(phoneNumber, user, state, traceId = null) {
   // Starting over would mark the owner's active trip incomplete.
   if (!isPhoneConfirmed(user)) {
-    await sendSmsReply(phoneNumber, text.LOCKED_TRIP_TEXT);
+    await sendSmsReply(phoneNumber, text.LOCKED_TRIP_TEXT, { rideNotSaved: true });
     return;
   }
   const activeTrip = state.activeTrip;
@@ -634,19 +634,19 @@ async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification 
   // An unconfirmed number can only end a trip it started itself; anything else
   // gets the same neutral reply, so it can't tell whether a trip exists.
   if (unconfirmed && (!activeTrip || !tripStartedByPhone(activeTrip, phoneNumber))) {
-    await sendSmsReply(phoneNumber, text.LOCKED_TRIP_TEXT);
+    await sendSmsReply(phoneNumber, text.LOCKED_TRIP_TEXT, { rideNotSaved: true });
     return;
   }
 
   if (!activeTrip) {
-    await sendSmsReply(phoneNumber, text.NO_ACTIVE_TRIP_TO_END);
+    await sendSmsReply(phoneNumber, text.NO_ACTIVE_TRIP_TO_END, { rideNotSaved: true });
     return;
   }
 
   const routeDisplay = getRouteDisplay(activeTrip.route, activeTrip.direction);
 
   if (routeVerification && !endRouteMatches(activeTrip.route, routeVerification)) {
-    await sendSmsReply(phoneNumber, text.routeMismatch(routeDisplay, routeVerification));
+    await sendSmsReply(phoneNumber, text.routeMismatch(routeDisplay, routeVerification), { rideNotSaved: true });
     return;
   }
 
@@ -671,7 +671,7 @@ async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification 
   // A bare 1-3 is a choice number, never a stop code: if no numbered choices were offered for
   // this trip (or the number is not one of them), ask instead of guessing a stop (#448).
   if (bareChoiceNumber && !choiceResolved) {
-    await sendSmsReply(phoneNumber, text.endStopNotUnderstood(routeDisplay));
+    await sendSmsReply(phoneNumber, text.endStopNotUnderstood(routeDisplay), { rideNotSaved: true });
     return;
   }
 
@@ -712,7 +712,7 @@ async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification 
 
   // A stop typed as a code must be on this route, heading the same way; otherwise keep the trip open.
   if (parsedEndStop.stopCode && endStopData && await endStopOffTrip(endStopData, tripRoute, tripDirection, agency)) {
-    await sendSmsReply(phoneNumber, text.endStopNotUnderstood(routeDisplay));
+    await sendSmsReply(phoneNumber, text.endStopNotUnderstood(routeDisplay), { rideNotSaved: true });
     return;
   }
 

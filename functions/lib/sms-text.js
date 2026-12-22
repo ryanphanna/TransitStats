@@ -322,6 +322,10 @@ function endStopSet(stopName) {
   return `End stop set to ${stopName}.`;
 }
 
+// --- Daily reply limit (twilio.js). Straight apostrophes keep it one plain-SMS segment. ---
+
+const REPLY_LIMIT_NOTICE = 'You\'ve reached today\'s text limit. Replies are off until tomorrow, but your trips are still being saved.';
+
 // --- Pending prompts (dispatcher.js) ---
 
 const TRIP_CANCELLED = 'Trip cancelled.';
@@ -546,6 +550,8 @@ module.exports = {
   routeSet,
   stopTypoQuestion,
   endStopSet,
+  // Daily reply limit
+  REPLY_LIMIT_NOTICE,
   // Pending prompts
   TRIP_CANCELLED,
   CHOICE_EXPIRED,

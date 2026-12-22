@@ -264,7 +264,7 @@ function createPendingHandlers({
           defaultAgency: state.defaultAgency,
           receivedAt: state.receivedAt,
         });
-        await sendSmsReply(phoneNumber, text.mmsWhichRoute(state.routeCandidates.map(r => r.route)));
+        await sendSmsReply(phoneNumber, text.mmsWhichRoute(state.routeCandidates.map(r => r.route)), { rideNotSaved: true });
       }
     }
     return true;

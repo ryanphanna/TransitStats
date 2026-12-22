@@ -4,6 +4,8 @@ const { defineSecret } = require('firebase-functions/params');
 const { escapeXml } = require('./utils');
 const { AsyncLocalStorage } = require('async_hooks');
 const { createRcsConfigReader, deliverReply } = require('./rcs-buttons');
+const { replyVerdict } = require('./reply-limit');
+const { REPLY_LIMIT_NOTICE } = require('./sms-text');
 
 let _rcsConfigReader = null;
 async function getRcsConfig() {
@@ -68,9 +70,12 @@ function getMessagingServiceSid() {
  * @param {number} [options.endButtons] - Number of numbered end-stop choices in the
  *   message (1-3). When config/rcsButtons allows it, the reply goes out as an RCS
  *   card with END 1..END n tap buttons; otherwise (or on any card failure) plain SMS.
- * @returns {Promise<boolean>} success status
+ * @param {boolean} [options.rideNotSaved] - set when no ride was started or ended
+ *   without this reply (a blocking question or a rejection), so it may still go
+ *   out past the daily limit (lib/reply-limit.js)
+ * @returns {Promise<boolean>} success status (true when muted by the daily limit)
  */
-async function sendSmsReply(to, message, { endButtons = 0 } = {}) {
+async function sendSmsReply(to, message, options = {}) {
   // Check if we are running in an API request context
   const apiContext = apiContextStorage.getStore();
   if (apiContext && apiContext.isApiRequest) {
@@ -79,6 +84,18 @@ async function sendSmsReply(to, message, { endButtons = 0 } = {}) {
     return true;
   }
 
+  const verdict = await replyVerdict(to, options);
+  if (verdict === 'mute') {
+    logger.info('Reply muted: daily limit', { to: logger.maskPhone(to) });
+    return true;
+  }
+  const sent = await deliverSms(to, message, options);
+  if (verdict === 'last') await deliverSms(to, REPLY_LIMIT_NOTICE);
+  return sent;
+}
+
+/** Put one text on the wire (or capture it in test mode). */
+async function deliverSms(to, message, { endButtons = 0 } = {}) {
   if (process.env.TS_TEST_MODE) {
     _testReplies.push({ to, message });
     return true;
