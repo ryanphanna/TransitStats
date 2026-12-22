@@ -30,7 +30,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **transitstats.fyi/r goes to Ryan's profile**, and his Annual Pass prints that shorter address.
 - **With a public profile, the Annual Pass shows your profile address** (transitstats.fyi/user/…) on its last screen and share pictures, and a shared story links to it.
 - **Stop sharing your Annual Pass link**: one button in the share sheet turns the link off.
-- **A new homepage that shows what TransitStats does**: logging by text, plain words or a stop-sign photo, your map, your numbers, questions by text, journeys, public profiles, PRESTO import and the Annual Pass, with sign-in at the end.
+- **A new homepage that shows what TransitStats does**: log a ride by text or stop-sign photo, see your map and numbers, ask questions about your riding, and the Annual Pass. Log in opens over the page.
 - **The Annual Pass summary's "Ryan's 2026" sits where the year does on every other screen.**
 - **Share a link to your Annual Pass story**: anyone with the link can watch it, no sign-in needed. Nothing is public until you tap Share a link, and viewers get a button to make their own.
 - **Signed-out visitors to the Annual Pass see a landing page** with a sign-in button that brings them back to their Pass, instead of being sent straight to the login page.
