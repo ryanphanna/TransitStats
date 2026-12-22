@@ -4,12 +4,14 @@ import { RAIL, TRAIN_FROM, trainMarkup } from './station.js';
 // Inside the tunnel the camera rides with the train: the train sits where the station's train starts
 // rolling in, and the tunnel wall (ribs, lamps, posters) streams past. It slows by each poster so it can
 // be read, then picks up speed again before the station. Wall positions are in phone units (100 wide).
+// READ: seconds each poster stays nearly still in the middle, long enough to read all of it.
+const READ = 2.6;
 const AD_W = 72, AD_LEFT = 14, AD_FIRST_AT = 150, AD_SPACING = 170, RIB = 11, LAMP = 25;
 const tunnelKeys = n => {
   const keys = [[0, 0]];
   for (let i = 0; i < n; i++) {
     const centred = AD_FIRST_AT + AD_SPACING * i - AD_LEFT;
-    keys.push([keys.length === 1 ? 1.1 : keys[keys.length - 1][0] + 1.05, centred - 5], [keys.length === 1 ? 2.5 : keys[keys.length - 1][0] + 2.4 - 1.05, centred + 5]);
+    keys.push([keys.length === 1 ? 1.1 : keys[keys.length - 1][0] + 1.05, centred - 5], [(keys.length === 1 ? 1.1 : keys[keys.length - 1][0] + 1.05) + READ, centred + 5]);
   }
   const [lt, lo] = keys[keys.length - 1];
   keys.push([lt + (n ? .75 : .95), lo + 80]);
