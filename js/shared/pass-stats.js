@@ -189,7 +189,7 @@ export function seasonTotals(months) {
 
 export const HABIT_BARS = {
     night: 0.3,       // share of rides after dark
-    early: 0.2,       // share of rides starting before 7 am
+    early: 0.2,       // share of rides starting 4 to 7 am
     weekend: 0.4,     // share of rides on Saturday or Sunday
     commuting: 0.4,   // share of weekday rides on the same stop pair
     loyal: 0.5,       // share of rides on one route
@@ -236,7 +236,8 @@ export function passFacts(trips, { resolveStop = null } = {}) {
     rides.forEach(trip => { const a = tripAgency(trip); if (a) byAgency.set(a, (byAgency.get(a) || 0) + 1); });
     const mainAgency = [...byAgency].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
 
-    const early = rides.filter(trip => { const h = tripLocalHour(trip); return h !== null && h < 7; });
+    // Early is 4 to 7 am: anything before 4 am is still last night (the same cutoff as the latest ride).
+    const early = rides.filter(trip => { const h = tripLocalHour(trip); return h !== null && h >= 4 && h < 7; });
     const weekend = rides.filter(trip => { const d = tripLocalDay(trip)?.weekday; return d === DAY_NAMES[0] || d === DAY_NAMES[6]; });
     const weekday = rides.filter(trip => { const d = tripLocalDay(trip)?.weekday; return d && d !== DAY_NAMES[0] && d !== DAY_NAMES[6]; });
     const pairs = new Map();

@@ -93,6 +93,10 @@ describe('nickname', () => {
         const trips = [...plain(14), ...Array.from({ length: 6 }, () => summer(7, 6, 0, { route: '501' }))];
         expect(pick(trips)).toMatchObject({ habit: 'early', place: { key: '501' } });
     });
+    it('early does not count rides after midnight', () => {
+        const trips = [...plain(14), ...Array.from({ length: 6 }, () => summer(7, 1, 0, { route: '501' }))];
+        expect(pick(trips).habit).not.toBe('early');
+    });
     it('weekend: 40% on Sat/Sun', () => {
         const trips = [...plain(12), ...Array.from({ length: 8 }, () => summer(11, 13, 0, { route: '504' }))]; // July 11 is a Saturday
         expect(pick(trips)).toMatchObject({ habit: 'weekend', place: { key: '504' } });
