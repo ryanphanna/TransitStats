@@ -4,6 +4,9 @@
    cross-fade while the background colour blends from one to the next. */
 .pass-page *, .pass-page *::before, .pass-page *::after { box-sizing:border-box; margin:0; padding:0; }
 html, body.pass-page { height:100%; background:#f2f2f4; }
+/* On phones the page's bottom half (behind Safari's toolbar) takes the colour at the scene's bottom edge. */
+body.pass-page::before { content:''; position:fixed; left:0; right:0; bottom:0; height:50%; background:var(--edge-bottom, transparent); transition:background-color .9s cubic-bezier(.4,0,.2,1); pointer-events:none; }
+.pass-page .phone { z-index:1; }
 body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); display:flex; align-items:center; justify-content:center; overflow:hidden; font-family:'Schibsted Grotesk', sans-serif; -webkit-font-smoothing:antialiased; color:#fff; }
 .pass-page .phone.dawn { transition:background-color 2.4s cubic-bezier(.4,0,.2,1); }
 /* Holding to pause must not start a text selection or the copy/share callout on phones. */

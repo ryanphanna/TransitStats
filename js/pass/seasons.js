@@ -24,6 +24,7 @@ function setSeasonCopy(html) {
 export function setSeasonLook(i) {
   const S = SEASONS[i], svg = document.getElementById('months');
   story.phone.style.setProperty('--bg', S.bg);
+  story.phone.style.setProperty('--edgeBottom', S.ground);
   for (const k of ['ground', 'hills', 'leaf', 'trunk', 'cabin']) svg.style.setProperty('--' + k, S[k]);
   // Headlight: on in winter, dimmer in spring and fall, off in summer.
   svg.style.setProperty('--glow', S.glow);

@@ -112,6 +112,7 @@ function show(n) {
   phone.classList.toggle('ticketed', cur === NICK);
   // The summary has its own "Ryan's 2026" label, so the year tag steps aside there.
   phone.classList.toggle('noYear', cur === SUMMARY);
+  if (cur !== MONTHS) phone.style.removeProperty('--edgeBottom');
 }
 // Auto-advance: each screen moves on when its bar fills; the last screen stays. Holding a finger down pauses the bar and the timer.
 const AUTO = { timer:null, held:false };
@@ -164,6 +165,9 @@ function edgesFollowScene() {
       el.style.transition = narrow.matches ? getComputedStyle(phone).transition : '';  // fades in step with the scene
       el.style.backgroundColor = narrow.matches ? bg : '';
     }
+    // The bottom half follows what's at the scene's bottom edge: the ground on the seasons screen.
+    const bottom = phone.style.getPropertyValue('--edgeBottom').trim() || bg;
+    document.body.style.setProperty('--edge-bottom', narrow.matches ? bottom : 'transparent');
   };
   new MutationObserver(sync).observe(phone, { attributes: true, attributeFilter: ['style'] });
   sync();
