@@ -535,7 +535,7 @@ function endRouteMatches(activeRoute, typedRoute) {
   const typed = String(typedRoute ?? '').trim().toLowerCase();
   if (!active || !typed) return false;
   if (active === typed) return true;
-  return /^\d+$/.test(typed) && PredictionEngineV3._baseRoute(active) === typed;
+  return /^\d+$/.test(typed) && PredictionEngineV3.baseRoute(active) === typed;
 }
 
 /**

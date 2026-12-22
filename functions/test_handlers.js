@@ -245,8 +245,8 @@ function loadHandlers(overrides = {}) {
       getMedianDuration: () => null,
       getConnectionsAtStop: async () => ({}),
       getConnectionLabels: async () => ({}),
-      _key: (s) => s.toString().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''),
-      _docId: (userId, agency, route) => [userId, agency, route].join('_'),
+      key: (s) => s.toString().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''),
+      docId: (userId, agency, route) => [userId, agency, route].join('_'),
       ...(overrides.network?.NetworkEngine || {}),
     },
   };
@@ -1666,7 +1666,7 @@ test('handleEndTrip: next-leg suggestion appended when transfer index has known 
         getMedianDuration: () => null,
         getConnectionsAtStop: async () => ({ '510_to_2': 4, '510_to_504': 1 }),
         getConnectionLabels: async () => ({ '510_to_2': '2', '510_to_504': '504' }),
-        _key: (s) => s.toString().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''),
+        key: (s) => s.toString().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''),
       },
     },
   });
@@ -1707,7 +1707,7 @@ test('handleEndTrip: next-leg suggestion suppressed when connection count below 
         getMedianDuration: () => null,
         getConnectionsAtStop: async () => ({ '510_to_2': 1 }), // below threshold
         getConnectionLabels: async () => ({ '510_to_2': '2' }),
-        _key: (s) => s.toString().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''),
+        key: (s) => s.toString().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''),
       },
     },
   });
@@ -1765,7 +1765,7 @@ test('handleEndTrip: transfer scoring uses network connections and observe recei
         getMedianDuration: () => null,
         getConnectionsAtStop: async () => ({ '2_to_1': 3 }),
         getConnectionLabels: async () => ({}),
-        _key: (s) => s.toString().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''),
+        key: (s) => s.toString().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''),
       },
     },
     transfer: {
@@ -1889,7 +1889,7 @@ test('handleEndTrip: final journey reconciliation prefers provisional previous t
         getMedianDuration: () => null,
         getConnectionsAtStop: async () => ({}),
         getConnectionLabels: async () => ({}),
-        _key: (s) => s.toString().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''),
+        key: (s) => s.toString().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''),
       },
     },
     transfer: { TransferEngine },
@@ -1951,7 +1951,7 @@ test('handleEndTrip: anomaly note appended when trip duration >= 2x hour-specifi
     getMedianDuration: () => 10,
     getConnectionsAtStop: async () => ({}),
     getConnectionLabels: async () => ({}),
-    _key: (s) => s.toString().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''),
+    key: (s) => s.toString().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''),
   });
 
   try {
@@ -1986,7 +1986,7 @@ test('handleEndTrip: anomaly note suppressed when duration is within normal rang
     getMedianDuration: () => 38,
     getConnectionsAtStop: async () => ({}),
     getConnectionLabels: async () => ({}),
-    _key: (s) => s.toString().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''),
+    key: (s) => s.toString().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, ''),
   });
 
   try {

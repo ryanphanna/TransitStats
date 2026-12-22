@@ -72,8 +72,8 @@ function loadFinalization(overrides = {}) {
       getConnectionLabels: async () => ({}),
       getEdgeMedianDuration: () => null,
       observe: async () => {},
-      _key: (s) => s.toString().toLowerCase(),
-      _docId: (userId, agency, route) => [userId, agency, route].join('_'),
+      key: (s) => s.toString().toLowerCase(),
+      docId: (userId, agency, route) => [userId, agency, route].join('_'),
       ...(overrides.network?.NetworkEngine || {}),
     },
   };

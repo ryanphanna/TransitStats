@@ -88,8 +88,8 @@ const PredictionEngineV3 = {
     if (candidates.length === 0) return null;
 
     if (context.routesAtStop && context.routesAtStop.length > 0) {
-      const validFamilies = new Set(context.routesAtStop.map(r => this._baseRoute(r.toString())));
-      const filtered = candidates.filter(t => validFamilies.has(this._baseRoute(t.route)));
+      const validFamilies = new Set(context.routesAtStop.map(r => this.baseRoute(r.toString())));
+      const filtered = candidates.filter(t => validFamilies.has(this.baseRoute(t.route)));
       if (filtered.length > 0) candidates = filtered;
     }
 
@@ -111,7 +111,7 @@ const PredictionEngineV3 = {
 
       const normDir = this._normalizeDirection(trip.direction);
       // Group by route family so 510, 510a, 510b pool votes rather than splitting signal.
-      const family = this._baseRoute(trip.route);
+      const family = this.baseRoute(trip.route);
       const key = `${family}|${normDir || ''}`;
       const weight =
         this._recencyWeight(ridesAfterMap.get(trip) || 0) *
@@ -175,7 +175,7 @@ const PredictionEngineV3 = {
     if (!history || history.length === 0) return [];
 
     const now = context.time instanceof Date ? context.time : new Date(context.time);
-    const routeFamily = this._baseRoute(context.route);
+    const routeFamily = this.baseRoute(context.route);
     const normDir = context.direction ? this._normalizeDirection(context.direction) : null;
     const startStopName = context.startStopName ? context.startStopName.trim().toLowerCase() : null;
 
@@ -188,7 +188,7 @@ const PredictionEngineV3 = {
     });
 
     const sameStart = t => this._stopMatch(t.startStopName, startStopName, t.agency, context.agency);
-    const sameFamily = t => this._baseRoute(t.route) === routeFamily;
+    const sameFamily = t => this.baseRoute(t.route) === routeFamily;
     const preferDirection = list => {
       if (!normDir) return list;
       const withDir = list.filter(t => {
@@ -290,7 +290,7 @@ const PredictionEngineV3 = {
    * Only strips suffixes when the route starts with a digit, so numeric routes pool correctly
    * ("510a" → "510", "52g" → "52") while word-based routes like "Line 1" are left as-is.
    */
-  _baseRoute: function (route) {
+  baseRoute: function (route) {
     const s = route.toString().trim();
     // Only strip suffixes if it starts with a digit. 
     // This allows pooling "510a" and "510 Shuttle" into data for "510".
@@ -505,7 +505,7 @@ const PredictionEngineV3 = {
       const filtered = NetworkEngine.filterCandidates(candidates, this.networkGraph, boardingStop, direction);
       candidates = filtered !== null
         ? TopologyConstraints.filterCandidatesByPlatform(filtered, _topology, route, direction, {
-          baseRoute: this._baseRoute.bind(this),
+          baseRoute: this.baseRoute.bind(this),
           getStopName: t => t.endStopName,
         })
         : candidates;
@@ -551,13 +551,13 @@ const PredictionEngineV3 = {
     if (!normDir) return { source: 'none', legalStops: null };
 
     const topologyConstraint = TopologyConstraints.getConstraint(_topology, { route, startStopName: boardingStop, direction }, {
-      baseRoute: this._baseRoute.bind(this),
+      baseRoute: this.baseRoute.bind(this),
       canonicalizeStop: name => this._canonicalizeStop(name, context.agency),
     });
 
     if (this.networkGraph) {
-      const augGraph = NetworkEngine._withTransitiveEdges(this.networkGraph);
-      const reachable = NetworkEngine._getReachableStops(augGraph, boardingStop, normDir);
+      const augGraph = NetworkEngine.withTransitiveEdges(this.networkGraph);
+      const reachable = NetworkEngine.getReachableStops(augGraph, boardingStop, normDir);
       if (reachable) {
         if (topologyConstraint.source === 'topology') {
           return { ...topologyConstraint, source: 'topology+network', networkStops: reachable };

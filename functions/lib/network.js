@@ -149,7 +149,7 @@ const NetworkEngine = {
     await Promise.all([
       // Per-user graph — personal analytics and preference-based predictions
       writeGraph(
-        db.collection('networkGraph').doc(this._docId(userId, agency, route)),
+        db.collection('networkGraph').doc(this.docId(userId, agency, route)),
         { userId, agency, route: route.toString() }
       ),
       // Global graph — cold-start and shared trip-observed network facts
@@ -172,7 +172,7 @@ const NetworkEngine = {
   async load(db, userId, agency, route) {
     if (!userId || !agency || !route) return null;
     const [personal, global] = await Promise.all([
-      db.collection('networkGraph').doc(this._docId(userId, agency, route)).get(),
+      db.collection('networkGraph').doc(this.docId(userId, agency, route)).get(),
       db.collection('networkGraph').doc(this._globalDocId(agency, route)).get(),
     ]);
 
@@ -209,7 +209,7 @@ const NetworkEngine = {
    */
   async getRoutesAtStop(db, agency, stopName) {
     if (!agency || !stopName) return {};
-    const key = `${this._key(agency)}_${this._key(stopName)}`;
+    const key = `${this.key(agency)}_${this.key(stopName)}`;
     const doc = await db.collection('routeStopIndex').doc(key).get();
     return doc.exists ? (doc.data().routes || {}) : {};
   },
@@ -225,7 +225,7 @@ const NetworkEngine = {
    */
   async getConnectionsAtStop(db, agency, stopName) {
     if (!agency || !stopName) return {};
-    const key = `${this._key(agency)}_${this._key(stopName)}`;
+    const key = `${this.key(agency)}_${this.key(stopName)}`;
     const doc = await db.collection('transferIndex').doc(key).get();
     return doc.exists ? (doc.data().connections || {}) : {};
   },
@@ -237,7 +237,7 @@ const NetworkEngine = {
    */
   async getConnectionLabels(db, agency, stopName) {
     if (!agency || !stopName) return {};
-    const key = `${this._key(agency)}_${this._key(stopName)}`;
+    const key = `${this.key(agency)}_${this.key(stopName)}`;
     const doc = await db.collection('transferIndex').doc(key).get();
     return doc.exists ? (doc.data().toLabels || {}) : {};
   },
@@ -292,8 +292,8 @@ const NetworkEngine = {
     const normDir = this._normalizeDirection(direction);
     if (!normDir) return null;
 
-    const augGraph = this._withTransitiveEdges(graph);
-    const reachable = this._getReachableStops(augGraph, boardingStop, normDir, this.MIN_TRIPS, now);
+    const augGraph = this.withTransitiveEdges(graph);
+    const reachable = this.getReachableStops(augGraph, boardingStop, normDir, this.MIN_TRIPS, now);
     if (!reachable) return null; // Insufficient data — don't filter
 
     const filtered = candidates.filter(t => {
@@ -313,7 +313,7 @@ const NetworkEngine = {
    *
    * @private
    */
-  _getReachableStops(graph, boardingStop, normDir, minTrips = this.MIN_TRIPS, now = Date.now()) {
+  getReachableStops(graph, boardingStop, normDir, minTrips = this.MIN_TRIPS, now = Date.now()) {
     const normBoarding = this._normalize(boardingStop);
     const reachable = new Set();
     let hasConfidentEdge = false;
@@ -394,8 +394,8 @@ const NetworkEngine = {
     if (!graph || !boardingStop || !direction) return null;
     const normDir = this._normalizeDirection(direction);
     if (!normDir) return null;
-    const augGraph = this._withTransitiveEdges(graph);
-    const reachable = this._getReachableStops(augGraph, boardingStop, normDir, minTrips, now);
+    const augGraph = this.withTransitiveEdges(graph);
+    const reachable = this.getReachableStops(augGraph, boardingStop, normDir, minTrips, now);
     if (!reachable) return null;
     return classes.map(cls => {
       const norm = this._normalize(cls);
@@ -450,7 +450,7 @@ const NetworkEngine = {
   inferStopSequence(graph, direction) {
     if (!graph) return null;
     const normDir = this._normalizeDirection(direction);
-    const augmented = this._withTransitiveEdges(graph);
+    const augmented = this.withTransitiveEdges(graph);
 
     const stops = new Set();
     const distSum = {}, distCount = {};
@@ -577,7 +577,7 @@ const NetworkEngine = {
    *
    * @private
    */
-  _withTransitiveEdges(graph) {
+  withTransitiveEdges(graph) {
     if (!graph) return graph;
     const inferred = this._getTransitiveEdges(graph);
     const augmentedEdges = { ...graph.edges };
@@ -592,8 +592,8 @@ const NetworkEngine = {
 
   async _writeRouteStopIndex(db, agency, stopName, route) {
     if (!agency || !stopName || !route) return;
-    const key = `${this._key(agency)}_${this._key(stopName)}`;
-    const routeKey = this._key(route);
+    const key = `${this.key(agency)}_${this.key(stopName)}`;
+    const routeKey = this.key(route);
     const ref = db.collection('routeStopIndex').doc(key);
     await runFreshTransaction(db, ref.path, async tx => {
       const doc = await tx.get(ref);
@@ -606,8 +606,8 @@ const NetworkEngine = {
 
   async _writeTransferIndex(db, agency, stopName, fromRoute, toRoute) {
     if (!agency || !stopName || !fromRoute || !toRoute) return;
-    const key = `${this._key(agency)}_${this._key(stopName)}`;
-    const connKey = `${this._key(fromRoute)}_to_${this._key(toRoute)}`;
+    const key = `${this.key(agency)}_${this.key(stopName)}`;
+    const connKey = `${this.key(fromRoute)}_to_${this.key(toRoute)}`;
     const ref = db.collection('transferIndex').doc(key);
     await runFreshTransaction(db, ref.path, async tx => {
       const doc = await tx.get(ref);
@@ -620,11 +620,11 @@ const NetworkEngine = {
     });
   },
 
-  _key(s) {
+  key(s) {
     return s.toString().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
   },
 
-  _docId(userId, agency, route) {
+  docId(userId, agency, route) {
     const n = s => s.toString().toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '');
     return `${userId}_${n(agency)}_${n(this._baseRoute(route))}`;
   },
@@ -687,5 +687,10 @@ const NetworkEngine = {
       : sorted[mid];
   },
 };
+
+// Old names, still used by tests.
+NetworkEngine._docId = NetworkEngine.docId;
+NetworkEngine._key = NetworkEngine.key;
+NetworkEngine._withTransitiveEdges = NetworkEngine.withTransitiveEdges;
 
 module.exports = { NetworkEngine, runFreshTransaction };

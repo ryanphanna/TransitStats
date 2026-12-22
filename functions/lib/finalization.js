@@ -138,7 +138,7 @@ async function detectAnomaly(activeTrip, endStopNameFinal, duration, agency) {
     // Use personal graph only — the global (all-users) graph would flag anomalies
     // based on other people's trips, not the user's own history.
     const personalDoc = await db.collection('networkGraph')
-      .doc(NetworkEngine._docId(activeTrip.userId, agency, activeTrip.route))
+      .doc(NetworkEngine.docId(activeTrip.userId, agency, activeTrip.route))
       .get();
     if (!personalDoc.exists) return '';
     const graph = personalDoc.data();
@@ -165,7 +165,7 @@ async function getNextLegSuggestion(activeTrip, endStopNameFinal, agency, journe
       NetworkEngine.getConnectionsAtStop(db, agency, endStopNameFinal),
       NetworkEngine.getConnectionLabels(db, agency, endStopNameFinal),
     ]);
-    const fromKey = NetworkEngine._key(activeTrip.route.toString());
+    const fromKey = NetworkEngine.key(activeTrip.route.toString());
     const prefix = `${fromKey}_to_`;
     let bestConnKey = null;
     let bestCount = 0;
