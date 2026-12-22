@@ -178,8 +178,42 @@ function drawSummary(c, model) {
             c.stroke(new Path2D(pathD(model.shapes[n].pts, f)));
         }
         c.restore();
+        routeTags(c, model, ranked, p => { const [px, py] = f(p); return [50 - side / 2 + px * side / size, H_U - 13 - side + py * side / size]; });
     }
     foot(c, 'summary', model);
+}
+
+// The board's badge text: a named line (Lakeshore West) gets its initials.
+const tagOf = key => /^[A-Za-z]/.test(key) && key.length > 4 ? key.split(/\s+/).map(wd => wd[0]).join('').toUpperCase() : key;
+
+/** A route-number badge at one end of each line on the summary map, nudged so no two overlap. */
+function routeTags(c, model, ranked, toPic) {
+    const colorOf = key => model.top5.find(r => r.key === key)?.color || '#5b6472';
+    const h = 5, size = 3.2, placed = [], all = ranked.flatMap(k => model.shapes[k].pts.map(toPic)), mid = all.reduce((t, p) => t + p[1], 0) / all.length;
+    const hits = (a, b) => a.x < b.x + b.w + .8 && b.x < a.x + a.w + .8 && a.y < b.y + b.h + .8 && b.y < a.y + a.h + .8;
+    font(c, 800, size); spacing(c, 0, size);
+    for (const key of ranked) {
+        const pts = model.shapes[key].pts, tag = tagOf(key), w = c.measureText(tag).width + 2.6;
+        // Try both ends of the line, then step the badge up and down until it is clear of the others.
+        // The outer end first: it is the one least likely to sit on another line.
+        const ends = [pts[0], pts[pts.length - 1]].map(toPic).sort((a, b) => Math.hypot(b[0] - 50, b[1] - mid) - Math.hypot(a[0] - 50, a[1] - mid));
+        let spot = null;
+        for (let step = 0; step < 12 && !spot; step++) {
+            const dy = step === 0 ? 0 : Math.ceil(step / 2) * (h + .8) * (step % 2 ? -1 : 1);
+            for (const [ex, ey] of ends) {
+                const r = { x: Math.max(4, Math.min(96 - w, ex - w / 2)), y: ey - h / 2 + dy, w, h };
+                if (!placed.some(o => hits(r, o))) { spot = r; break; }
+            }
+        }
+        if (!spot) continue;
+        placed.push(spot);
+        const color = colorOf(key);
+        const px = c.getTransform().a; c.shadowColor = 'rgba(0,0,0,.25)'; c.shadowBlur = .8 * px; c.shadowOffsetY = .3 * px;
+        c.fillStyle = color; roundRect(c, spot.x, spot.y, spot.w, spot.h, 1.2); c.fill();
+        c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0;
+        c.fillStyle = badgeText(color); c.textAlign = 'center'; textAt(c, tag, spot.x + spot.w / 2, spot.y, spot.h);
+    }
+    c.textAlign = 'left';
 }
 
 function drawBoard(c, model, u) {
@@ -204,7 +238,7 @@ function drawBoard(c, model, u) {
         const top = rowsTop + i * 11, first = i === 0;
         if (i < rows.length - 1) { c.fillStyle = '#1b1e24'; c.fillRect(x + pad, top + 10.9, innerW, .1); }
         // A named line (Lakeshore West) gets its initials on the badge and its full name beside it.
-        const tag = /^[A-Za-z]/.test(r.key) && r.key.length > 4 ? r.key.split(/\s+/).map(wd => wd[0]).join('').toUpperCase() : r.key;
+        const tag = tagOf(r.key);
         const bx = x + pad, bw = 11;
         c.fillStyle = r.color; roundRect(c, bx, top + 2, bw, 7, 1.4); c.fill();
         const tagSize = fitSize(c, [tag], 800, 3.8, 2, bw - 1.6);

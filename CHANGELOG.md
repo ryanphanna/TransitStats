@@ -15,6 +15,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **The Annual Pass can be shared**: a Share button on the last screen makes a story picture of your nickname, your year or your top routes. Admins only for now.
 - **On phones, the stats card now sits at the bottom on both the dashboard and profiles** as a panel like Apple Maps', with a small gap around it, so the map gets the top of the screen.
 - **Fixed two overlapping logos** on your profile when you're signed in.
+- **The Annual Pass summary picture labels its route lines** with their route numbers.
 - **The dashboard's Recap button is now Pass**, opening the Annual Pass. Admins only for now.
 - **Annual Pass notes a light year**: under 10 rides it says "Just getting started", and a few rides after dark get "Mostly a daytime rider" (never both).
 - **Annual Pass skips the night screen for riders with no rides after dark**; their number falls as the first snow of winter instead.
