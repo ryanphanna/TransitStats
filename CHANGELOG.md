@@ -12,6 +12,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 - **Reno (RTC Washoe) trips no longer pick up Quebec City stop data**, and Culver CityBus is now a known agency on Los Angeles time.
 - **Fixed background updates being lost when many trips changed at once**: the server ran out of memory rebuilding your profile once per trip, and now rebuilds take turns.
+- **The Annual Pass summary's "Ryan's 2026" sits where the year does on every other screen.**
 - **Share a link to your Annual Pass story**: anyone with the link can watch it, no sign-in needed. Nothing is public until you tap Share a link, and viewers get a button to make their own.
 - **Signed-out visitors to the Annual Pass see a landing page** with a sign-in button that brings them back to their Pass, instead of being sent straight to the login page.
 - **The Annual Pass has a Try again button when trips can't load**, and a late connection error no longer replaces a story that's already playing.

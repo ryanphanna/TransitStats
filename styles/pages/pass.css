@@ -211,7 +211,8 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 @keyframes punchJolt { 40% { translate:0 calc(var(--u) * .8); rotate:-.6deg; } }
 .pass-page .cutscreens #ticketWrap, .pass-page .cutscreens #ticket { transition:none !important; }
 .pass-page .year { transition:opacity .5s ease; }
-.pass-page .noYear .year { opacity:0; }
+/* The summary's label lives in the year tag, so the copy's own label is not shown. */
+.pass-page #sumLabel { display:none; }
 /* Ticket to summary: the camera flies into the Validated stamp; its ink is the summary colour. */
 .pass-page .phone.keepTicket #ticketWrap { opacity:1; }
 .pass-page .phone.irising .sk { opacity:1 !important; visibility:visible !important; transition:none !important; }

@@ -110,8 +110,10 @@ function show(n) {
   if (cur === MONTHS && prev !== MONTHS) runMonths(M);
   if (cur === TOPROUTES && prev !== TOPROUTES) runStation();
   phone.classList.toggle('ticketed', cur === NICK);
-  // The summary has its own "Ryan's 2026" label, so the year tag steps aside there.
+  // On the summary the year tag reads "Ryan's 2026", in the same spot as the plain year on the others.
   phone.classList.toggle('noYear', cur === SUMMARY);
+  const tag = document.getElementById('yearTag');
+  if (tag.dataset.year && tag.dataset.summary) tag.textContent = cur === SUMMARY ? tag.dataset.summary : tag.dataset.year;
   if (cur !== MONTHS) phone.style.removeProperty('--edgeBottom');
 }
 // Auto-advance: each screen moves on when its bar fills; the last screen stays. Holding a finger down pauses the bar and the timer.

@@ -17,6 +17,7 @@ export async function startPass(model, { screen = 0, uid = null, shared = false,
     try { await document.fonts.load("800 100px 'Schibsted Grotesk'"); } catch { /* the fallback font draws instead */ }
 
     $('yearTag').textContent = model.YEAR;
+    $('yearTag').dataset.year = model.YEAR; $('yearTag').dataset.summary = model.sumLabel;
     $('stampYear').textContent = model.YEAR;
     $('introSay').innerHTML = model.introSay;
     $('nightSay').innerHTML = model.nightSay;
