@@ -173,8 +173,11 @@ html { scroll-behavior: smooth; }
 .signin-panel::backdrop { background: rgb(10 30 30 / 62%); backdrop-filter: blur(4px); }
 .signin-panel .auth-card { margin: 0; border: 0; box-shadow: none; }
 .signin-panel .auth-card-heading { min-height: 32px; align-items: center; padding-right: 40px; }
-.signin-close { position: absolute; top: 12px; right: 12px; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--text-secondary); cursor: pointer; }
+.signin-close { position: absolute; top: 21px; right: 12px; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: transparent; color: var(--text-secondary); cursor: pointer; }
 .signin-close:hover { background: var(--bg-muted); color: var(--text-primary); }
+/* Level with the heading at each of the card's paddings (auth.css). */
+@media (max-width: 860px) { .signin-close { top: 17px; } }
+@media (min-width: 861px) and (max-height: 920px) { .signin-close { top: 6px; } }
 .signin-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 html:has(.signin-panel[open]) { overflow: hidden; }
 /* At the top on a phone, so the keyboard doesn't cover it. */

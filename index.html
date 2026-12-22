@@ -268,6 +268,11 @@
                     var field = panel.querySelector('.auth-step-frame > div:not(.hidden) input');
                     if (field) field.focus();
                 }
+                // For the automatic retries: never pull focus away from something already being used.
+                function claimFocus() {
+                    var at = document.activeElement;
+                    if (panel.open && !(at !== panel && panel.contains(at))) focusStep();
+                }
                 function open(from) {
                     if (panel.open) return;
                     opener = from || null;
@@ -291,12 +296,18 @@
                 });
                 window.addEventListener('hashchange', function () { if (location.hash === '#sign-in') open(); });
                 // While a returning rider is being checked the page is hidden and can't take focus.
-                new MutationObserver(function () {
-                    if (panel.open && !document.documentElement.classList.contains('auth-pending')) focusStep();
-                }).observe(document.documentElement, { attributeFilter: ['class'] });
+                var root = document.documentElement;
+                if (root.classList.contains('auth-pending')) {
+                    var checked = new MutationObserver(function () {
+                        if (root.classList.contains('auth-pending')) return;
+                        checked.disconnect();
+                        claimFocus();
+                    });
+                    checked.observe(root, { attributeFilter: ['class'] });
+                }
                 if (location.hash === '#sign-in' || new URLSearchParams(location.search).has('next')) open();
                 // Loading an address ending in #sign-in moves focus to the panel itself, after this runs.
-                window.addEventListener('load', function () { if (panel.open) setTimeout(focusStep); });
+                window.addEventListener('load', function () { setTimeout(claimFocus); });
             })();
         </script>
     </div>
