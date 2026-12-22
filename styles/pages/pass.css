@@ -311,11 +311,14 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 /* Watch again takes the corner; what sits there on the last screen (Share, or a shared story's date) steps aside. */
 .pass-page .endAgain { position:absolute; top:calc(var(--u) * 5.2); right:calc(var(--u) * 6); width:calc(var(--u) * 11.4); height:calc(var(--u) * 11.4); display:grid; place-items:center; padding:0; border:0; border-radius:50%; background:rgba(255,255,255,.22); color:#fff; cursor:pointer; }
 .pass-page .endAgain:hover { background:rgba(255,255,255,.32); }
-.pass-page .endAgain svg { width:52%; height:52%; fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
+.pass-page :is(.endAgain, .endPicShare) svg { width:52%; height:52%; fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
 .pass-page .phone:has(.passEnd.open) :is(.shareBtn, .topDate) { opacity:0; visibility:hidden; transition:none; }
 .pass-page .endPics { display:flex; gap:calc(var(--u) * 4); margin:0 calc(var(--u) * -6); padding:0 calc(var(--u) * 6); overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding:0 calc(var(--u) * 6); scrollbar-width:none; touch-action:pan-x; }
 .pass-page .endPics::-webkit-scrollbar { display:none; }
-.pass-page .endPics .shareItem { flex:0 0 calc(var(--u) * 58); scroll-snap-align:start; }
+.pass-page .endPic { position:relative; flex:0 0 calc(var(--u) * 58); scroll-snap-align:start; }
+.pass-page .endPic .shareItem { display:block; width:100%; }
+.pass-page .endPicShare { position:absolute; top:calc(var(--u) * 2); right:calc(var(--u) * 2); width:calc(var(--u) * 11.4); height:calc(var(--u) * 11.4); display:grid; place-items:center; padding:0; border:0; border-radius:50%; background:rgba(255,255,255,.24); color:#fff; cursor:pointer; }
+.pass-page .endPicShare:hover { background:rgba(255,255,255,.34); }
 .pass-page .endPics[hidden] { display:none; }
 .pass-page .endActions { display:flex; flex-wrap:wrap; justify-content:center; gap:calc(var(--u) * 3); }
 .pass-page .endActions .storyBtn { cursor:pointer; border:0; }

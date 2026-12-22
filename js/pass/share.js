@@ -139,12 +139,13 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
     };
     // The share pictures as buttons; tapping one opens it full size with Share and Back.
     // Drawn at the size it shows on this screen (times its pixel density), so it's sharp, not stretched.
-    const pictureButtons = async (into, shownWidth = 120) => {
+    // On the end screen each picture also gets a share icon in its corner, which shares it straight away.
+    const pictureButtons = async (into, shownWidth = 120, { shareIcons = false } = {}) => {
         await loadPictureFonts();
         const width = Math.min(1080, Math.ceil(shownWidth * (devicePixelRatio || 1)));
         for (const { id, label } of PICTURES) {
             const item = document.createElement('button');
-            item.type = 'button'; item.className = 'shareItem'; item.setAttribute('aria-label', `Share the ${label.toLowerCase()} picture`);
+            item.type = 'button'; item.className = 'shareItem'; item.setAttribute('aria-label', `${shareIcons ? 'Open' : 'Share'} the ${label.toLowerCase()} picture`);
             item.appendChild(renderPicture(model, id, width));
             item.addEventListener('click', async () => {
                 if (busy) return;
@@ -153,15 +154,38 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
                 catch (error) { console.error('Annual Pass picture failed:', error); UI.showNotification('The picture could not be made. Try again.'); }
                 finally { busy = false; item.disabled = false; }
             });
-            into.appendChild(item);
+            if (!shareIcons) { into.appendChild(item); continue; }
+            const frame = document.createElement('div');
+            frame.className = 'endPic'; frame.append(item, shareIcon(id, label));
+            into.appendChild(frame);
         }
+        // Made ahead, one at a time: the phone only opens its share sheet straight from the tap.
+        if (shareIcons) for (const { id } of PICTURES) await readyFile(id).catch(() => {});
     };
-    endScreen(pictureButtons, () => {
+    const files = new Map();
+    const readyFile = id => {
+        if (!files.has(id)) files.set(id, pictureFile(model, id).then(({ file }) => file).catch(error => { files.delete(id); throw error; }));
+        return files.get(id);
+    };
+    const shareIcon = (id, label) => {
+        const icon = document.createElement('button');
+        icon.type = 'button'; icon.className = 'endPicShare'; icon.setAttribute('aria-label', `Share the ${label.toLowerCase()} picture now`);
+        icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M7.5 7.5L12 3.5l4.5 4M8 11H5.5v9.5h13V11H16"/></svg>';
+        icon.addEventListener('click', async () => {
+            if (busy) return;
+            busy = true;
+            try { await sharePicture(await readyFile(id)); }
+            catch (error) { console.error('Annual Pass share failed:', error); UI.showNotification('The picture could not be shared. Try again.'); }
+            finally { busy = false; }
+        });
+        return icon;
+    };
+    endScreen((into, width) => pictureButtons(into, width, { shareIcons: true }), () => {
         const out = [];
         // The same link as the share sheet's "Share a link to your story".
         if (uid) {
             const share = document.createElement('button');
-            share.type = 'button'; share.className = 'storyBtn primary'; share.textContent = 'Share your story';
+            share.type = 'button'; share.className = 'storyBtn primary'; share.textContent = 'Share story link';
             share.addEventListener('click', () => linkBtn.click());
             out.push(share);
         }
