@@ -31,31 +31,57 @@
 .shot-pass p { margin: 0; font: 700 1.3rem/1.1 'Schibsted Grotesk', Inter, sans-serif; color: rgb(255 255 255 / 55%); }
 .shot-pass b { color: #fff; }
 
-/* Text bubbles, used in the hero and in How it works. */
+/* Text bubbles, used in the hero and in Text it. */
 .home-sms { max-width: 80%; padding: 11px 15px; border-radius: 20px; font-size: .94rem; line-height: 1.35; }
 .home-sms.me { align-self: flex-end; background: var(--green); color: #fff; border-bottom-right-radius: 6px; }
 .home-sms.them { align-self: flex-start; background: var(--bg-muted); color: var(--ink); border-bottom-left-radius: 6px; }
 .home-sms.photo { width: 62%; padding: 4px; }
 .home-sms.photo svg { display: block; width: 100%; height: auto; border-radius: 16px; }
 
-/* One section per feature: the words beside an example, sides alternating. */
-.home-features { display: flex; flex-direction: column; gap: clamp(64px, 8vw, 110px); max-width: 1180px; margin: 0 auto; padding: 72px var(--gutter) 120px; }
-.feature { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 6vw, 96px); align-items: center; }
-.feature:nth-child(even) .feature-copy { order: 2; }
-.feature h2 { margin: 0; font-size: clamp(1.9rem, 3.4vw, 2.8rem); font-weight: 900; line-height: 1.04; letter-spacing: -.03em; }
-.feature-copy p { max-width: 460px; margin: 18px 0 0; color: var(--muted); font-size: 1.1rem; line-height: 1.6; }
-.feature-card { display: flex; flex-direction: column; gap: 10px; padding: clamp(20px, 3vw, 30px); background: var(--bg-card); border: 1px solid var(--border); border-radius: 26px; box-shadow: 0 24px 56px rgb(20 40 40 / 10%); }
-.feature-card svg { width: 100%; height: auto; }
-.feature-map { padding: 0; overflow: hidden; background: var(--bg-muted); }
-.feature-map svg { display: block; }
-.feature-card .shot-rows { margin-top: 10px; }
-.feature-profile svg { border-radius: 14px; background: var(--bg-muted); }
-.profile-head { display: flex; align-items: center; gap: 12px; }
-.profile-head b, .profile-head span { display: block; }
-.profile-head span { color: var(--text-muted); font-size: .85rem; }
-.profile-avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--bg-muted); font-size: 1.4rem; }
-.feature-import b { font: 800 1.9rem 'Schibsted Grotesk', Inter, sans-serif; letter-spacing: -.02em; }
-.feature-import span { color: var(--muted); }
+/* Three big sections between the hero and the Pass, each composed its own way. */
+.home-text h2, .home-see h2, .home-ask h2 { margin: 0; font-size: clamp(2.6rem, 5.4vw, 5rem); font-weight: 900; line-height: 1; letter-spacing: -.035em; text-wrap: balance; }
+.home-text h2 span, .home-see h2 span, .home-ask h2 span { display: block; }
+.home-see h2 span, .home-ask h2 span { color: var(--text-muted); }
+.home-text p, .home-see p, .home-ask > p { margin: 26px 0 0; font-size: 1.15rem; line-height: 1.6; color: var(--muted); }
+.home .home-aside { margin-top: 18px; font-size: .95rem; }
+
+/* Text it: a deep band, the messages on the left and the words on the right. */
+.home-band { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(32px, 5vw, 80px); align-items: center; padding: 110px max(var(--gutter), calc((100% - 1440px) / 2 + var(--gutter))); background: #102a2a; color: #fff; overflow: hidden; }
+.home-text-copy { order: 2; }
+.home-text h2 span { color: rgb(255 255 255 / 50%); }
+.home-text p { max-width: 460px; color: rgb(255 255 255 / 82%); }
+.text-shot { position: relative; width: 100%; max-width: 720px; height: 660px; }
+.text-photo { position: absolute; left: 0; top: 0; width: 50%; height: 560px; transform: rotate(-4deg); border-radius: 30px; overflow: hidden; box-shadow: 0 40px 80px rgb(0 0 0 / 40%); }
+.text-photo svg { display: block; width: 100%; height: 100%; }
+.text-photo .home-sms { position: absolute; left: 16px; bottom: 18px; max-width: 76%; background: #fff; color: #102a2a; font-size: 1rem; font-weight: 600; }
+.text-thread { position: absolute; right: 0; bottom: 0; width: 54%; display: flex; flex-direction: column; gap: 12px; padding: 24px; border-radius: 32px; background: var(--bg-card); box-shadow: 0 40px 90px rgb(0 0 0 / 45%); }
+.text-thread .home-sms { max-width: 88%; font-size: 1.02rem; }
+.text-thread .home-sms.me { font-size: 1.2rem; font-weight: 700; }
+
+/* See it: the words across the top, then the map as wide as the page allows. */
+.home-see { max-width: 1440px; margin: 0 auto; padding: 120px var(--gutter) 0; }
+.home-see-copy { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(24px, 5vw, 80px); align-items: end; }
+.home-see-copy p:first-child { margin-top: 0; }
+.see-shot { position: relative; margin-top: 56px; }
+.see-map { height: 700px; border: 1px solid var(--border); border-radius: 34px; overflow: hidden; box-shadow: 0 30px 70px rgb(20 40 40 / 14%); }
+.see-map svg { display: block; width: 100%; height: 100%; }
+.see-numbers, .see-routes { position: absolute; background: var(--bg-card); border-radius: 26px; box-shadow: 0 30px 70px rgb(20 40 40 / 22%); }
+.see-numbers { left: -12px; bottom: -40px; display: flex; gap: clamp(24px, 4vw, 60px); padding: 30px 40px; }
+.see-numbers b { display: block; font: 900 clamp(3rem, 6.4vw, 6rem)/1 'Schibsted Grotesk', Inter, sans-serif; letter-spacing: -.04em; white-space: nowrap; }
+.see-numbers span { color: var(--muted); font-size: 1.05rem; font-weight: 600; }
+.see-routes { right: -12px; top: 36px; width: 330px; display: flex; flex-direction: column; gap: 18px; padding: 24px; font-weight: 700; }
+.see-routes div { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 12px; align-items: center; }
+.see-routes i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--green); }
+
+/* Ask it: the type is the picture. */
+.home-ask { display: flex; flex-direction: column; align-items: center; max-width: 1180px; margin: 0 auto; padding: 170px var(--gutter) 130px; text-align: center; }
+.home-ask h2 { max-width: 900px; }
+.ask-shot { display: flex; flex-direction: column; width: 100%; margin-top: 64px; text-align: left; font-family: 'Schibsted Grotesk', Inter, sans-serif; letter-spacing: -.025em; }
+.ask-q { align-self: flex-end; max-width: 76%; padding: 28px 38px; border-radius: 44px 44px 10px 44px; background: var(--green); color: #fff; font-size: clamp(1.5rem, 3.4vw, 2.9rem); font-weight: 800; line-height: 1.12; }
+.ask-a { align-self: flex-start; max-width: 84%; margin-top: -6px; padding: 34px 46px 40px; border: 1px solid var(--border); border-radius: 48px 48px 48px 10px; background: var(--bg-card); box-shadow: 0 40px 90px rgb(20 40 40 / 16%); color: var(--muted); font-size: clamp(1.5rem, 3.4vw, 2.9rem); font-weight: 700; line-height: 1.15; }
+.ask-a b { display: block; color: var(--ink); font-size: clamp(3.2rem, 10vw, 8.5rem); font-weight: 900; line-height: 1; letter-spacing: -.045em; }
+.home .home-soon { max-width: 620px; margin-top: 52px; font-size: .95rem; }
+.home-soon span { display: inline-block; margin-right: 6px; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: #086b4a; font-size: .8rem; font-weight: 700; }
 
 /* The Annual Pass, on its own colours. */
 .home-pass { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; padding: 110px max(var(--gutter), calc((100% - 1440px) / 2 + var(--gutter))); background: var(--pass); color: #fff; overflow: hidden; }
@@ -92,8 +118,10 @@ html { scroll-behavior: smooth; }
   .home-hero, .home-pass { grid-template-columns: 1fr; }
   .home-hero { min-height: 0; padding-top: 32px; }
   .home-shot { height: 560px; max-width: 560px; width: 100%; margin: 0 auto; }
-  .feature { grid-template-columns: 1fr; }
-  .feature:nth-child(even) .feature-copy { order: 0; }
+  .home-band, .home-see-copy { grid-template-columns: 1fr; }
+  .home-text-copy { order: 0; }
+  .text-shot { margin: 0 auto; }
+  .see-routes { width: 280px; }
   .pass-fan { max-width: 560px; width: 100%; margin: 0 auto; }
 }
 @media (max-width: 560px) {
@@ -111,6 +139,23 @@ html { scroll-behavior: smooth; }
   .fan-summary { left: calc(50% - 88px); }
   .fan-card p { font-size: 1rem; }
   .fan-ticket strong { font-size: 1.15rem; }
+  .home-band { padding-top: 72px; padding-bottom: 72px; }
+  .text-shot { height: auto; display: flex; flex-direction: column; }
+  .text-photo { position: relative; width: 78%; height: 400px; }
+  .text-photo .home-sms { bottom: 54px; }
+  .text-thread { position: relative; width: 100%; margin-top: -40px; padding: 16px; }
+  .home-see { padding-top: 80px; }
+  .see-shot { margin-top: 36px; display: flex; flex-direction: column; }
+  .see-map { height: 420px; border-radius: 26px; }
+  .see-numbers, .see-routes { position: relative; left: auto; right: auto; top: auto; bottom: auto; width: auto; margin: 0 10px; }
+  .see-numbers { justify-content: space-between; gap: 10px; margin-top: -48px; padding: 20px 18px; }
+  .see-numbers b { font-size: 2.3rem; }
+  .see-numbers span { font-size: .85rem; }
+  .see-routes { margin-top: 14px; padding: 20px; }
+  .home-ask { padding-top: 100px; padding-bottom: 90px; }
+  .ask-shot { margin-top: 40px; }
+  .ask-q { max-width: 92%; padding: 18px 22px; border-radius: 28px 28px 8px 28px; }
+  .ask-a { max-width: 100%; margin-top: 12px; padding: 22px 24px 26px; border-radius: 30px 30px 30px 8px; }
 }
 .home-signin > h2 { margin: 0 0 34px; font-size: clamp(2rem, 3.6vw, 3rem); font-weight: 900; letter-spacing: -.03em; }
 
@@ -120,6 +165,3 @@ html { scroll-behavior: smooth; }
   .pass-fan:hover .fan-card:hover { transform: translateY(-14px) rotate(0deg) scale(1.04); z-index: 3; box-shadow: 0 44px 80px rgb(15 25 35 / 42%); }
 }
 @media (prefers-reduced-motion: reduce) { .fan-card { transition: none; } }
-
-.feature-copy .feature-soon { font-size: 1rem; }
-.feature-soon span { display: inline-block; margin-right: 6px; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--green) 14%, transparent); color: var(--green); font-size: .8rem; font-weight: 700; }
