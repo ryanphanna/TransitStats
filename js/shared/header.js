@@ -41,6 +41,7 @@ function _render(currentPage, profileHref, shareAction, showPass, showDashboard)
                             <i data-lucide="party-popper" class="header-pass-icon" aria-hidden="true"></i>
                             <span>Your ${passYear}</span>
                             <span class="header-pass-shine" aria-hidden="true"></span>
+                            <span class="header-pass-confetti" aria-hidden="true">${'<i></i>'.repeat(8)}</span>
                         </a>` : ''}
                     ${profileHref ? `
                         <a href="${profileHref}" class="header-action-link ${currentPage === 'profile' ? 'active' : ''}" title="Profile">
@@ -63,6 +64,16 @@ function _render(currentPage, profileHref, shareAction, showPass, showDashboard)
     // The shine crosses once: removing it afterwards means nothing can replay it.
     const shine = root.querySelector('.header-pass-shine');
     shine?.addEventListener('animationend', () => shine.remove());
+
+    // One pop per hover. The class stays until the confetti is gone, so leaving
+    // can't cut it off and coming straight back can't start another.
+    const pass = root.querySelector('.header-pass');
+    const pop = () => pass.classList.add('popping');
+    pass?.addEventListener('pointerenter', pop);
+    pass?.addEventListener('focus', () => { if (pass.matches(':focus-visible')) pop(); });
+    pass?.addEventListener('animationend', (event) => {
+        if (event.animationName === 'passConfetti') pass.classList.remove('popping');
+    });
 
     document.getElementById('btn-header-settings')?.addEventListener('click', () => openSettingsPanel());
 

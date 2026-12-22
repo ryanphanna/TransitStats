@@ -161,6 +161,55 @@ html[data-theme="dark"] .header {
     100% { opacity: 1; transform: translateX(170%); }
 }
 
+/* On hover the popper wiggles and throws confetti from its mouth, in the dashboard's stat colours. */
+.header-pass-confetti {
+    position: absolute;
+    left: 17px;
+    top: 11px;
+    pointer-events: none;
+}
+
+.header-pass-confetti i {
+    position: absolute;
+    width: 3px;
+    height: 6px;
+    margin: -3px 0 0 -1.5px;
+    border-radius: 1px;
+    background: var(--c);
+    opacity: 0;
+}
+
+.header-pass-confetti i:nth-child(even) { width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; }
+.header-pass-confetti i:nth-child(1) { --x: -3px; --y: -24px; --turn: -140deg; --c: #7c5ce6; --d: 0.11s; }
+.header-pass-confetti i:nth-child(2) { --x: 9px; --y: -31px; --turn: 0deg; --c: #d06455; --d: 0.07s; }
+.header-pass-confetti i:nth-child(3) { --x: 19px; --y: -22px; --turn: 200deg; --c: #c58b22; --d: 0.05s; }
+.header-pass-confetti i:nth-child(4) { --x: 31px; --y: -29px; --turn: 0deg; --c: #0b9f6e; --d: 0.09s; }
+.header-pass-confetti i:nth-child(5) { --x: 43px; --y: -19px; --turn: 160deg; --c: #147f9a; --d: 0.06s; }
+.header-pass-confetti i:nth-child(6) { --x: 17px; --y: -14px; --turn: 0deg; --c: #0b9f6e; --d: 0.14s; }
+.header-pass-confetti i:nth-child(7) { --x: 56px; --y: -26px; --turn: 240deg; --c: #d06455; --d: 0.08s; }
+.header-pass-confetti i:nth-child(8) { --x: 68px; --y: -16px; --turn: 0deg; --c: #7c5ce6; --d: 0.12s; }
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    /* The cone's tip is bottom left, so it swings from there. */
+    .header-pass.popping .header-pass-icon { transform-origin: 10% 90%; animation: passWiggle 0.5s ease-in-out; }
+    /* Each starts at its own moment and all land together, at 0.86 s. */
+    .header-pass.popping .header-pass-confetti i { animation: passConfetti calc(0.86s - var(--d)) var(--d); }
+}
+
+@keyframes passWiggle {
+    20% { transform: rotate(-16deg) scale(1.08); }
+    45% { transform: rotate(10deg) scale(1.08); }
+    70% { transform: rotate(-7deg); }
+    85% { transform: rotate(3deg); }
+}
+
+/* Out fast, then a little fall as it fades. */
+@keyframes passConfetti {
+    0% { opacity: 1; transform: translate(0, 0) scale(0.5); animation-timing-function: cubic-bezier(0.15, 0.7, 0.35, 1); }
+    45% { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--turn)); animation-timing-function: cubic-bezier(0.45, 0, 0.9, 0.6); }
+    100% { opacity: 0; transform: translate(calc(var(--x) * 1.15), calc(var(--y) + 15px)) rotate(calc(var(--turn) * 1.6)) scale(0.8); }
+}
+
 .logo-icon {
     width: 29px;
     height: 29px;

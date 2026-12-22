@@ -93,6 +93,35 @@ describe('header Pass link', () => {
         expect(link.getAttribute('aria-label')).toMatch(/^Your \d{4} Annual Pass$/);
     });
 
+    it('pops the confetti once per hover, and not again until it has finished', () => {
+        initHeader({ currentPage: 'dashboard', showPass: true });
+        const link = document.querySelector('a[href="/pass"]');
+        const confetti = link.querySelector('.header-pass-confetti');
+        expect(confetti.getAttribute('aria-hidden')).toBe('true');
+        expect(confetti.children).toHaveLength(8);
+        const ended = (name) => {
+            const event = new Event('animationend', { bubbles: true });
+            event.animationName = name;
+            confetti.firstElementChild.dispatchEvent(event);
+        };
+
+        link.dispatchEvent(new Event('pointerenter'));
+        expect(link.classList.contains('popping')).toBe(true);
+        link.dispatchEvent(new Event('pointerleave'));
+        ended('passWiggle');
+        expect(link.classList.contains('popping')).toBe(true); // leaving doesn't cut it off
+        ended('passConfetti');
+        expect(link.classList.contains('popping')).toBe(false);
+    });
+
+    it('only animates the confetti for a mouse, with motion allowed', () => {
+        const css = read('styles/components/header.css');
+        const gated = css.split('@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {')[1].split('\n}')[0];
+        expect(gated).toContain('passWiggle');
+        expect(gated).toContain('passConfetti');
+        expect(css.match(/animation: pass(Wiggle|Confetti)/g)).toHaveLength(2);
+    });
+
     it('drops the shine once it has crossed, so it cannot replay', () => {
         initHeader({ currentPage: 'dashboard', showPass: true });
         const shine = document.querySelector('.header-pass-shine');
