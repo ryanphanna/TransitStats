@@ -45,7 +45,8 @@ export function buildDots(model) {
   }
   // The rider's city gets its landmark among the buildings, so the skyline reads as home.
   const mark = landmarkFor(model.skylineCity, { PW, PH, u, top: skyTop(c) });
-  if (mark) buildings.push(...mark.blocks);
+  // Clear the plain buildings off its footprint so the landmark stands out whole.
+  if (mark) buildings.splice(0, buildings.length, ...buildings.filter(([bx, , bw]) => bx + bw < mark.span[0] || bx > mark.span[1]), ...mark.blocks);
   for (let i = windows.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [windows[i], windows[j]] = [windows[j], windows[i]]; }
   // Nothing moves: dots that sit over a building become its windows (187 of them lit, at
   // random), and dots over open sky switch off.
@@ -129,7 +130,8 @@ export function landmarkFor(city, { PW, PH, u, top }) {
     [[0, 52], [14, 70], [26, 58], [40, 80], [55, 62], [68, 74], [84, 56], [100, 66]].forEach(([x, y]) => far.lineTo(x * PW / 100, Y(y)));
     far.lineTo(PW, PH); far.closePath();
   }
-  return { shape, blocks, far, lights: (L.lights || []).map(([x, y]) => [X(x), Y(y)]) };
+  const xs = pts.map(p => X(p[0]));
+  return { span: [Math.min(...xs) - u, Math.max(...xs) + u], shape, blocks, far, lights: (L.lights || []).map(([x, y]) => [X(x), Y(y)]) };
 }
 
 export const ease = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;

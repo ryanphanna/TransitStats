@@ -41,7 +41,9 @@ async function start() {
     const route = await loadRouteData(wanted, { shapesFor }).catch(() => ({ shapes: {}, names: {} }));
     const first = String(DEMO ? 'Sam' : Profile.getDisplayName?.(currentUser()) || '').trim().split(/\s+/)[0];
     const screen = DEMO ? Number(new URLSearchParams(location.search).get('screen') || 0) : 0;
-    await startPass(buildModel({ W, facts, name: first, route }), { screen });
+    const model = buildModel({ W, facts, name: first, route });
+    if (DEMO && new URLSearchParams(location.search).has('city')) model.skylineCity = new URLSearchParams(location.search).get('city');
+    await startPass(model, { screen });
 }
 
 async function init() {
