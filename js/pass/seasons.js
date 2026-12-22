@@ -35,8 +35,9 @@ export function setSeasonLook(i) {
 }
 // The December mountain: a snowy peak on the horizon past December, with a stone portal standing out at track level
 // sized to the train. Drawn twice from one shape: behind the train, and again in front of it from the
-// opening's far side on, with the dark of the opening over it (a crisp edge, not a long fade, which read as a
-// smudge). So the train passes in front of the portal's near side, vanishes into the dark as it goes in, and is gone by the far side: it drives in, not behind the portal.
+// opening's far side on. So the train passes over the portal's near side, crosses the dark opening in full
+// view and goes behind the far stone edge. Nothing dark is drawn over the train: a fade there read as a
+// smudge, and a hard edge looked like the train was driving into a black line.
 // Coordinates are the screen's at the December camera; PEAK_X puts them in the track's own distances.
 const PEAK_X = TRIP.x0 + TRIP.sp * 11 - TRIP.trainX + 48;
 const ARCH = 'M176 233V199a13 13 0 0 1 26 0V233Z';   // tall enough that the whole train fits under the arch
@@ -49,8 +50,7 @@ function mountainDefs(track) {
       ${pine(128, 206, .9)}${pine(141, 186, .8)}${pine(156, 163, .9)}${pine(222, 146, .8)}${pine(244, 174, .9)}</g>
       <path d="M170 233V199A19 19 0 0 1 208 199V233H202V199A13 13 0 0 0 176 199V233Z" fill="#7f95ab"/><path d="${ARCH}" fill="#0b0d10"/>
       <path d="M171.5 197.5A17.5 17.5 0 0 1 206.5 197.5" fill="none" stroke="#f1f5f9" stroke-width="3" stroke-linecap="round"/></g>
-    <clipPath id="mtnClip"><path d="M202 165H400V233H202Z"/></clipPath>
-    <linearGradient id="mtnDark" gradientUnits="userSpaceOnUse" x1="175.6" x2="177.4"><stop offset="0" stop-color="#0b0d10" stop-opacity="0"/><stop offset="1" stop-color="#0b0d10"/></linearGradient>`;
+    <clipPath id="mtnClip"><path d="M202 165H400V233H202Z"/></clipPath>`;
 }
 export function drawMonths(model) {
   const svg = document.getElementById('months'), { W, H, track, x0, sp } = TRIP, R = rand(11);
@@ -138,7 +138,7 @@ export function drawMonths(model) {
       <circle cx="97.5" cy="18.5" r="2.2" class="lamp" filter="url(#lampGlow)"/>
       <circle cx="18" cy="27" r="3.4" class="wheel"/><circle cx="82" cy="27" r="3.4" class="wheel"/>
     </g>
-    <g id="mtnFront"><use href="#mtnShape" clip-path="url(#mtnClip)"/><path d="${ARCH}" fill="url(#mtnDark)"/></g>`;
+    <g id="mtnFront"><use href="#mtnShape" clip-path="url(#mtnClip)"/></g>`;
   document.getElementById('snowfall').innerHTML = Array.from({ length:70 }, () => {
     const size = (.6 + R() * .9).toFixed(2), dur = (6 + R() * 5).toFixed(1);
     return `<i style="left:${(R() * 104).toFixed(1)}%;width:calc(var(--u) * ${size});height:calc(var(--u) * ${size});animation-duration:${dur}s;animation-delay:-${(R() * 11).toFixed(1)}s"></i>`;
