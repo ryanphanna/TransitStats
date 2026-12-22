@@ -45,7 +45,11 @@ export function buildModel({ W, facts, name, route }) {
     // A route as it reads in a sentence: "Line 1", or "the 510".
     const routeLabel = ({ key, agency }) => {
         const shown = routeDisplayName(key, agency || agencyOf(key));
-        return shown !== key ? shown : `the ${key}`;
+        if (shown !== key) return shown;
+        // A numbered route gets its name too ("the 510 Spadina"), so people who don't know the number follow.
+        // Word joiners keep "Bloor–Danforth" on one line.
+        const name = boardRouteName(names[key]).replace(/–/g, '\u2060–\u2060');
+        return name && name !== key ? `the ${key} ${name}` : `the ${key}`;
     };
     const colorOf = key => shapes[key]?.color || NEUTRAL_ROUTE;
     const stripeKey = facts.recentRoute?.key || null;
@@ -99,7 +103,7 @@ export function buildModel({ W, facts, name, route }) {
         `<b>${count(facts.routes.length, 'route', 'routes')}</b> ridden.`,
         avg > 0 ? `<b>${count(avg, 'minute', 'minutes')}</b> a ride on average.` : '',
         W.busiestMonth.count > 0 ? `<b>${MONTH_NAMES[BUSY]}</b> was the busiest month.` : '',
-        top && facts.routes.length > 1 ? `And ${topShown !== top.key ? `<b>${esc(topShown)}</b>` : `the <b>${esc(top.key)}</b>`} came out on top.` : '',
+        top && facts.routes.length > 1 ? `And ${topShown !== top.key ? `<b>${esc(topShown)}</b>` : `the <b>${esc(routeLabel(top).replace(/^the /, ''))}</b>`} came out on top.` : '',
     ].filter(Boolean).join(' ');
     const through = W.throughMonthIndex === 11 && W.throughDay === 31 ? '' : `${MONTH_NAMES[W.throughMonthIndex].slice(0, 3)} ${W.throughDay}`;
 

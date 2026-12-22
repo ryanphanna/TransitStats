@@ -30,9 +30,19 @@ export function initShare(model) {
     for (const el of [button, picker]) {
         for (const type of ['pointerdown', 'pointerup', 'click']) el.addEventListener(type, e => e.stopPropagation());
     }
-    const close = () => { picker.hidden = true; };
+    // The panel slides up over a fading backdrop, and back down on close.
+    let hideTimer = 0;
+    const isOpen = () => picker.classList.contains('open');
+    const close = () => {
+        if (!isOpen()) return;
+        picker.classList.remove('open');
+        hideTimer = setTimeout(() => { picker.hidden = true; }, 320);
+    };
     const open = async () => {
+        clearTimeout(hideTimer);
         picker.hidden = false;
+        void picker.offsetWidth; // start from the closed state so the slide runs
+        picker.classList.add('open');
         if (thumbsDrawn) return;
         thumbsDrawn = true;
         await loadPictureFonts();
@@ -50,7 +60,7 @@ export function initShare(model) {
             list.appendChild(item);
         }
     };
-    button.addEventListener('click', () => (picker.hidden ? open().catch(error => { console.error(error); UI.showNotification('The pictures could not be made. Try again.'); }) : close()));
+    button.addEventListener('click', () => (!isOpen() ? open().catch(error => { console.error(error); UI.showNotification('The pictures could not be made. Try again.'); }) : close()));
     picker.addEventListener('click', e => { if (e.target === picker) close(); });
     addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 }

@@ -45,6 +45,11 @@ describe('Annual Pass copy', () => {
         expect(m.listPic).not.toContain('hours');
         expect(build([ride(3, 6, 12)], few).listPic).not.toContain('came out on top');
     });
+    it('names a numbered route in a sentence: "the 510 Spadina"', () => {
+        const named = { shapes: {}, names: { 510: 'Spadina' } };
+        const m = buildModel({ W: wrapped(months), facts: passFacts([ride(3, 7, 23)]), name: 'Sam', route: named });
+        expect(m.nightSay).toContain('the 510 Spadina');
+    });
     it('says "Just getting started" under 10 rides only', () => {
         const few = [0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 0];
         expect(build([ride(3, 6, 12)], few).introSay).toContain('Just getting started.');
