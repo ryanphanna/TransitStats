@@ -97,7 +97,8 @@ function foot(c, kind, model) {
     font(c, summary ? 600 : 700, size); spacing(c, 0, size);
     c.fillStyle = '#fff'; c.globalAlpha = summary ? 1 : .75;
     const top = H_U - (summary ? 6 : 8) - lh;
-    c.textAlign = 'left'; textAt(c, 'transitstats.fyi', x, top, lh);
+    // A public profile's address, so someone who sees the picture can find the rider.
+    c.textAlign = 'left'; textAt(c, model.profileUser ? `transitstats.fyi/user/${model.profileUser}` : 'transitstats.fyi', x, top, lh);
     c.textAlign = 'right'; textAt(c, (summary && model.through) || FOOT_RIGHT, 100 - x, top, lh);
     c.textAlign = 'left'; c.globalAlpha = 1;
 }

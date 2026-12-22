@@ -62,9 +62,10 @@ async function start() {
     // Dev only: ?demo=1&s=demo plays the sample story the way a shared link would.
     if (DEMO && SHARED_ID === 'demo') { await startPass(cleanModel(JSON.parse(JSON.stringify({ ...buildModel({ W, facts, name: first, route, forFriend: true }), profileUser: demoParam('profile') }))), { screen, shared: true }); storyShown = true; return; }
     // What a shared link plays: the same story, worded for a friend ("Ryan's rides").
-    const friendModel = { ...buildModel({ W, facts, name: first, route, forFriend: true }), skylineCity: model.skylineCity, stationName: model.stationName, mascot: model.mascot,
-        // A public profile gets a link from the shared story; a private one's username is never saved.
-        profileUser: Profile.data?.isPublic && Profile.data?.username ? Profile.data.username : null };
+    // A public profile's address goes on the last screen, the pictures and the shared story; a private
+    // profile's username is never shown or saved.
+    model.profileUser = Profile.data?.isPublic && Profile.data?.username ? Profile.data.username : null;
+    const friendModel = { ...buildModel({ W, facts, name: first, route, forFriend: true }), skylineCity: model.skylineCity, stationName: model.stationName, mascot: model.mascot, profileUser: model.profileUser };
     await startPass(model, { screen, uid: user?.uid || null, friendModel });
     storyShown = true;
 }

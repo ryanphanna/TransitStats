@@ -28,6 +28,7 @@ export async function startPass(model, { screen = 0, uid = null, shared = false,
     if (model.nickIntro) $('nickIntro').innerHTML = model.nickIntro;
     if (shared) $('board').setAttribute('aria-label', 'Top routes');
     $('through').textContent = model.through;
+    if (model.profileUser && !shared) $('footSite').textContent = `transitstats.fyi/user/${model.profileUser}`;
     const name = $('ticketName');
     name.replaceChildren(...model.nickname.lines.flatMap((line, i) => (i ? [document.createElement('br'), line] : [line])));
     $('ticketWrap').setAttribute('aria-label', `Your transit nickname: ${model.nickname.text}`);

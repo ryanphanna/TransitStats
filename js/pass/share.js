@@ -141,8 +141,8 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
     addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!preview.hidden) closePreview(); else close(); });
 }
 
-// On a shared story, the summary's footer links to the rider's profile, checked when the story is
-// opened: if they have made their profile private since, the footer stays as it was.
+// On a shared story, the summary's footer shows the rider's profile address as a link, checked when the
+// story is opened: if they have made their profile private since, it stays transitstats.fyi.
 async function showProfileLink(model) {
     const user = model.profileUser;
     const res = await fetch(`${getPublicProfileUrl()}?user=${encodeURIComponent(user)}`);
@@ -152,7 +152,7 @@ async function showProfileLink(model) {
     const link = document.createElement('a');
     link.className = 'profileLink';
     link.href = `/user/${encodeURIComponent(user)}`;
-    link.textContent = model.NAME ? `See ${model.NAME}'s profile` : 'See their profile';
+    link.textContent = `transitstats.fyi/user/${user}`;
     for (const type of ['pointerdown', 'pointerup', 'click']) link.addEventListener(type, e => e.stopPropagation());
     spot.replaceChildren(link);
 }
