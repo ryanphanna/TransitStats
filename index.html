@@ -166,21 +166,31 @@
                 if (!window.IntersectionObserver || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
                 [['.text-thread', 2100], ['.see-map', 1500], ['.ask-shot', 1100]].forEach(function (picture) {
                     var el = document.querySelector(picture[0]);
-                    function finish() { seen.disconnect(); ready.disconnect(); el.classList.remove('wait', 'play'); }
-                    // Held back only once it starts to show, so anything further down (and a full-page
-                    // picture of the page) is complete.
-                    var seen = new IntersectionObserver(function (entries) {
-                        var showing = entries[entries.length - 1].isIntersecting;
-                        if (!el.classList.contains('play')) el.classList.toggle('wait', showing);
-                    });
-                    // Plays when its top is well up the screen.
-                    var ready = new IntersectionObserver(function (entries) {
-                        if (!entries[entries.length - 1].isIntersecting) return;
+                    var wait = null;
+                    function finish() { el.classList.remove('wait', 'play'); }
+                    function play() {
+                        if (!seen) return; // once
+                        clearTimeout(wait);
                         seen.disconnect();
                         ready.disconnect();
+                        seen = null;
                         el.classList.remove('wait');
                         el.classList.add('play');
                         setTimeout(finish, picture[1] + 100);
+                    }
+                    // Held back only once it starts to show, so anything further down (and a full-page
+                    // picture of the page) is complete.
+                    var seen = new IntersectionObserver(function (entries) {
+                        if (!seen) return;
+                        var showing = entries[entries.length - 1].isIntersecting;
+                        el.classList.toggle('wait', showing);
+                        clearTimeout(wait);
+                        // Someone who stops with it low on the screen still gets it.
+                        if (showing) wait = setTimeout(play, 700);
+                    });
+                    // Plays at once when its top is well up the screen.
+                    var ready = new IntersectionObserver(function (entries) {
+                        if (entries[entries.length - 1].isIntersecting) play();
                     }, { rootMargin: '0px 0px -30% 0px' });
                     seen.observe(el);
                     ready.observe(el);
