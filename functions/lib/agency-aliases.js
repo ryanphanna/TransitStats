@@ -48,6 +48,9 @@ const AGENCY_ALIASES = {
   // Big Blue Bus
   'big blue bus': 'Big Blue Bus',
   'bbb': 'Big Blue Bus',
+  // Culver CityBus
+  'culver citybus': 'Culver CityBus',
+  'culver city bus': 'Culver CityBus',
   // BART
   'bart': 'BART',
   'bay area rapid transit': 'BART',

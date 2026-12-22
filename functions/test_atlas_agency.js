@@ -10,6 +10,7 @@ const DIRECTORY = [
   { slug: "brampton", name: "Brampton Transit" },
   { slug: "caltrain", name: "Caltrain" },
   { slug: "cta", name: "Chicago Transit Authority (CTA)" },
+  { slug: "culvercitybus", name: "Culver City Bus" },
   { slug: "drt", name: "Durham Region Transit" },
   { slug: "durango-transit", name: "Durango Transit" },
   { slug: "go", name: "GO Transit" },
@@ -64,6 +65,7 @@ const EXPECTED = {
   'UP Express': 'upexpress',
   DRT: 'drt',
   YRT: 'yrt',
+  'Culver CityBus': 'culvercitybus',
   RTC: 'rtc',
   'RTC Washoe': 'rtcwashoe',
 };
@@ -73,6 +75,12 @@ for (const [label, slug] of Object.entries(EXPECTED)) {
     assert.equal(chooseMatch(DIRECTORY, label), slug);
   });
 }
+
+test('atlas agency: Culver CityBus is a known Los Angeles-area agency with its own timezone', () => {
+  const { timezoneForAgency } = require('./lib/constants');
+  assert.equal(timezoneForAgency('Culver CityBus'), 'America/Los_Angeles');
+  assert.equal(timezoneForAgency('culver city bus'), 'America/Los_Angeles');
+});
 
 test('a failed agency-directory fetch is remembered briefly instead of retried on every call', async () => {
   const { resolveAtlasAgency, resetAgencyCachesForTests } = require('./atlas-agency');

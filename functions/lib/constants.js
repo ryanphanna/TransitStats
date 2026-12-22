@@ -26,6 +26,7 @@ exports.KNOWN_AGENCIES = [
   'NYC MTA',
   'LADOT',
   'Big Blue Bus',
+  'Culver CityBus',
   // SF Bay Area
   'BART',
   'Muni',
@@ -98,6 +99,7 @@ exports.AGENCY_TIMEZONE = {
   'LA Metro': 'America/Los_Angeles',
   'LADOT': 'America/Los_Angeles',
   'Big Blue Bus': 'America/Los_Angeles',
+  'Culver CityBus': 'America/Los_Angeles',
   // SF Bay Area and North Bay
   'BART': 'America/Los_Angeles',
   'Muni': 'America/Los_Angeles',
@@ -144,6 +146,7 @@ exports.AGENCY_CITY = {
   'LA Metro': 'Los Angeles',
   'LADOT': 'Los Angeles',
   'Big Blue Bus': 'Santa Monica',
+  'Culver CityBus': 'Culver City',
   'BART': 'Bay Area',
   'Muni': 'San Francisco',
   'Caltrain': 'Bay Area',
