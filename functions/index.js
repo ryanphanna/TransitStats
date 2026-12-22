@@ -149,10 +149,20 @@ async function markPublicProfileChanged(userId, options) {
 }
 
 // Recomputes the rider's saved public profile right away so the next view is fast.
-// Only runs while the copy is still marked changed (a burst of triggers that lands after
-// another one already rebuilt it does nothing). Never throws: a failed rebuild leaves the
-// copy marked and the next view recomputes it.
-async function rebuildPublicProfileNow(userId) {
+// One rebuild at a time per instance: each loads the rider's whole history, so a burst of
+// trip changes (a bulk edit) running one each ran the instance out of memory and lost the
+// events it was handling. Events arriving while one runs share a single follow-up.
+// Never throws: a failed rebuild leaves the copy marked and the next view recomputes it.
+let profileRebuildQueue = null;
+function rebuildPublicProfileNow(userId) {
+  if (!profileRebuildQueue) {
+    profileRebuildQueue = require('./lib/coalesce').createCoalescedQueue(rebuildPublicProfileIfStale);
+  }
+  return profileRebuildQueue(userId);
+}
+
+// Only rebuilds while the copy is still marked changed (an earlier rebuild may have covered it).
+async function rebuildPublicProfileIfStale(userId) {
   try {
     const { isPublicProfileCacheStale } = require('./lib/public-profile-cache');
     if (!(await isPublicProfileCacheStale(getFirestore(), userId))) return;
