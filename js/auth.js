@@ -172,6 +172,23 @@ export const Auth = {
         await auth.linkEmailPassword(email.toLowerCase(), password);
     },
 
+    // A new person's invite code: puts their email on the invite list (functions/lib/invite-codes.js).
+    async redeemInvite(code, email, turnstileToken) {
+        let response;
+        try {
+            response = await fetch(this.phoneApiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'redeem_invite', code, email, turnstileToken }),
+            });
+        } catch {
+            throw new Error('Could not reach TransitStats. Please check your connection and try again.');
+        }
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Could not use that invite code.');
+        return data;
+    },
+
     async requestPhoneCode(phoneNumber, turnstileToken) {
         const controller = new AbortController();
         const timeout = window.setTimeout(() => controller.abort(), 15000);

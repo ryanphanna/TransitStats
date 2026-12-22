@@ -6,10 +6,11 @@
 const { onRequest } = require('firebase-functions/v2/https');
 const { initializeApp, getApps } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
-const { getFirestore } = require('firebase-admin/firestore');
+const { getFirestore, FieldValue } = require('firebase-admin/firestore');
 const { dispatch } = require('./lib/dispatcher');
 const { apiContextStorage, sendSmsReply } = require('./lib/twilio');
 const { createOtpHandlers } = require('./lib/otp');
+const { createInviteCodeHandler } = require('./lib/invite-codes');
 const { verifyTurnstile, turnstileSecretKey, createTurnstileModeReader } = require('./lib/turnstile');
 const { createCommandHandler } = require('./lib/api-command');
 const { createPhoneLinkHandlers } = require('./lib/phone-link');
@@ -55,6 +56,8 @@ const handleClientError = createClientErrorHandler({ logger });
 
 const phoneLink = createPhoneLinkHandlers({ db, passesTurnstile, sendLimitedCode, logger });
 
+const handleRedeemInvite = createInviteCodeHandler({ db, FieldValue, passesTurnstile, logger });
+
 // Settings → Account phone actions. Each acts only on the caller's own uid, taken
 // from the verified ID token.
 async function handleAccountAction(action, req, res, caller) {
@@ -86,6 +89,11 @@ async function handleApiRequest(req, res) {
     }
     if (action === 'verify_otp') {
       await handleVerifyOtp(req, res, traceId);
+      return;
+    }
+    // Sign-in card: a new person's invite code puts their email on the invite list.
+    if (action === 'redeem_invite') {
+      await handleRedeemInvite(req, res, traceId);
       return;
     }
     // Browser error reports: no sign-in, so the public profile page can report too.

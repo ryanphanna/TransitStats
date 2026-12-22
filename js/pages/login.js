@@ -27,6 +27,12 @@ const DOM = {
     verifyCode: document.getElementById('btn-auth-verify-code'),
     resendCode: document.getElementById('btn-auth-resend-code'),
     changeNumber: document.getElementById('btn-auth-change-number'),
+    inviteStep: document.getElementById('auth-invite-step'),
+    inviteMode: document.getElementById('btn-auth-invite-mode'),
+    inviteCode: document.getElementById('auth-invite-code'),
+    inviteEmail: document.getElementById('auth-invite-email'),
+    inviteRedeem: document.getElementById('btn-auth-invite-redeem'),
+    inviteBack: document.getElementById('btn-auth-invite-back'),
     status: document.getElementById('auth-status'),
     turnstile: document.getElementById('auth-turnstile')
 };
@@ -209,7 +215,39 @@ function showEmailStep() {
     DOM.emailInput.focus();
 }
 
+function showInviteStep() {
+    clearStatus();
+    DOM.phoneStep.classList.add('hidden');
+    DOM.emailStep.classList.add('hidden');
+    DOM.codeStep.classList.add('hidden');
+    DOM.inviteStep.classList.remove('hidden');
+    DOM.heading.textContent = 'Join with an invite code';
+    DOM.inviteCode.focus();
+}
+
+// An invite code puts the email on the invite list; the sign-in link then proves the email is theirs.
+async function redeemInvite() {
+    const code = DOM.inviteCode.value.trim();
+    const email = DOM.inviteEmail.value.trim();
+    if (!code || !email) {
+        setStatus('Enter your invite code and email.');
+        return;
+    }
+    clearStatus();
+    setBusy(DOM.inviteRedeem, true, 'Checking…', 'Email me a sign-in link');
+    try {
+        await Auth.redeemInvite(code, email, await turnstile.getToken());
+        await Auth.sendMagicLink(email, '/import');
+        setStatus(`Check ${email} for your sign-in link.`, 'success');
+    } catch (error) {
+        setStatus(error.message || 'Could not use that invite code.');
+    } finally {
+        setBusy(DOM.inviteRedeem, false, '', 'Email me a sign-in link');
+    }
+}
+
 function showPhoneStep() {
+    DOM.inviteStep.classList.add('hidden');
     DOM.emailStep.classList.add('hidden');
     DOM.codeStep.classList.add('hidden');
     DOM.phoneStep.classList.remove('hidden');
@@ -379,6 +417,12 @@ function setupListeners() {
     DOM.verifyCode.addEventListener('click', verifyCode);
     DOM.resendCode.addEventListener('click', requestCode);
     DOM.changeNumber.addEventListener('click', changeNumber);
+    DOM.inviteMode.addEventListener('click', showInviteStep);
+    DOM.inviteBack.addEventListener('click', showPhoneStep);
+    DOM.inviteRedeem.addEventListener('click', redeemInvite);
+    DOM.inviteEmail.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') redeemInvite();
+    });
 }
 
 function init() {

@@ -859,6 +859,11 @@ describe('firestore.rules: shared Annual Pass stories', () => {
 
     const share = (ownerId) => ({ ownerId, year: 2026, model: '{}', updatedAt: 1 });
 
+    test('nobody can read or change invite codes from the app', async () => {
+        await assertFails(getDoc(doc(authedDb('u1', 'u1@example.com'), 'inviteCodes/FRIENDS')));
+        await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'inviteCodes/FRIENDS')));
+        await assertFails(setDoc(doc(authedDb('u1', 'u1@example.com'), 'inviteCodes/FRIENDS'), { usesLeft: 99 }));
+    });
     test('the owner can save a JPEG preview picture with the story, and nothing else in its place', async () => {
         await assertSucceeds(setDoc(doc(authedDb('u1', 'u1@example.com'), 'passShares/prev1prev'), { ...share('u1'), preview: 'data:image/jpeg;base64,AAAA' }));
         await assertFails(setDoc(doc(authedDb('u1', 'u1@example.com'), 'passShares/prev2prev'), { ...share('u1'), preview: 'javascript:alert(1)' }));

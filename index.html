@@ -238,6 +238,22 @@
             </div>
             <button id="btn-auth-request-code" class="btn btn-primary full-width">Text me a code <i data-lucide="arrow-right" aria-hidden="true"></i></button>
             <button id="btn-auth-email-mode" class="btn btn-link full-width hidden" type="button">Use email instead</button>
+            <button id="btn-auth-invite-mode" class="btn btn-link full-width" type="button">Have an invite code?</button>
+        </div>
+
+        <div id="auth-invite-step" class="hidden">
+            <label class="sr-only" for="auth-invite-code">Invite code</label>
+            <div class="auth-input-wrap">
+                <i data-lucide="ticket" aria-hidden="true"></i>
+                <input type="text" id="auth-invite-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Invite code">
+            </div>
+            <label class="sr-only" for="auth-invite-email">Email address</label>
+            <div class="auth-input-wrap">
+                <i data-lucide="mail" aria-hidden="true"></i>
+                <input type="email" id="auth-invite-email" autocomplete="email" placeholder="Email address">
+            </div>
+            <button id="btn-auth-invite-redeem" class="btn btn-primary full-width" type="button">Email me a sign-in link <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+            <button id="btn-auth-invite-back" class="btn btn-link full-width" type="button">Back to log in</button>
         </div>
 
         <div id="auth-email-step" class="hidden">
