@@ -5,10 +5,14 @@ import { runMonths } from './seasons.js';
 import { runStation } from './station.js';
 
 let phone, screens, bars, cur = -1, M = null;
+const NIGHT = 1;
+const skipNight = () => M && M.night === 0;
 
 let busy = false;
 export function go(n) {
   n = Math.max(0, Math.min(screens.length - 1, n));
+  // No rides after dark: there is no night screen, so the story steps over it both ways.
+  if (n === NIGHT && skipNight()) n = cur < NIGHT ? MONTHS : 0;
   if (busy || n === cur) return;
   if (cur === NICK && n === SUMMARY) {
     busy = true; clearTimeout(AUTO.timer);
@@ -93,7 +97,9 @@ function show(n) {
   // The dots live on screens 1 and 2 only.
   const dots = document.getElementById('dots');
   clearTimeout(DOTS.dawnTimer);
-  if (cur === MONTHS && prev === 1) startDawn(dots);
+  if (cur === MONTHS && prev === NIGHT) startDawn(dots);
+  // Straight from the number: its dots fall as the first snow of winter.
+  else if (cur === MONTHS && prev === 0 && skipNight()) startDawn(dots, { fromNumber: true });
   else { DOTS.dawn = DOTS.dawnTarget = 0; DOTS.dawnStart = 0; dots.classList.toggle('off', cur > 1); }
   if (cur === 0 && prev !== 1) { DOTS.fill = 0; DOTS.holdUntil = performance.now() + 2900; }
   DOTS.target = cur === 1 ? 1 : 0;
@@ -130,6 +136,7 @@ export function initStory(model) {
   screens = ctx.screens = [...document.querySelectorAll('.screen')];
   bars = document.getElementById('bars');
   bars.innerHTML = screens.map(() => '<i><b></b></i>').join('');
+  if (skipNight()) bars.children[NIGHT].hidden = true;
   let pressT = 0;
   phone.addEventListener('pointerdown', () => { pressT = performance.now(); AUTO.held = true; pauseAuto(); phone.classList.add('held'); });
   addEventListener('pointerup', () => { if (!AUTO.held) return; AUTO.held = false; phone.classList.remove('held'); resumeAuto(); });

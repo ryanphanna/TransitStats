@@ -137,10 +137,12 @@ function tick(now) {
 }
 
 // Pair each lit window with a stop on the month lines, top rows to top rows, and start dawn.
-export function startDawn(dots) {
+export function startDawn(dots, { fromNumber = false } = {}) {
   const phone = story.phone;
   const box = phone.getBoundingClientRect(), moon = document.querySelector('.sn .moon').getBoundingClientRect();
-  DOTS.moon = { x:moon.left - box.left + moon.width / 2, y:moon.top - box.top + moon.height / 2, r:moon.width / 2 };
+  DOTS.moon = fromNumber ? null : { x:moon.left - box.left + moon.width / 2, y:moon.top - box.top + moon.height / 2, r:moon.width / 2 };
+  // With no night screen (no rides after dark), every dot of the number cools and falls as snow instead.
+  if (fromNumber) DOTS.pts.forEach(d => { d.night = true; });
   // Each lit window gets a spot in the sky to lift to, a size, a fall speed and a sway.
   DOTS.pts.filter(d => d.night).forEach(d => {
     d.skyY = box.height * (.04 + Math.random() * .5); d.drift = (Math.random() - .5) * 60;

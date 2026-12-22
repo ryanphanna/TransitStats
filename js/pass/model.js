@@ -77,7 +77,7 @@ export function buildModel({ W, facts, name, route }) {
         : nightTop.count === N ? (N === 1 ? `It was on <b>${esc(routeLabel(nightTop))}</b>` : `All of them were on <b>${esc(routeLabel(nightTop))}</b>`)
             : `More of them were on <b>${esc(routeLabel(nightTop))}</b> than any other route`;
     const late = facts.latest ? `your latest was at <b>${esc(facts.latest.at)}</b>` : '';
-    const nightSay = N === 0 ? '<b>None of your rides</b> were after dark. You were home before the lights came on.'
+    const nightSay = N === 0 ? '<b>None of your rides</b> were after dark.' // not shown: the story skips the night screen
         : `<b>${fmt(N)} of your rides</b> ${N === 1 ? 'was' : 'were'} after dark. ${[where, late].filter(Boolean).join(', and ')}.`.replace('. your', '. Your');
 
     const introSay = `${NAME ? `<b>${esc(NAME)}</b>, this` : 'This'} was your year on transit. <b>${count(facts.routes.length, 'route', 'routes')}</b>, <b>${count(W.stops, 'stop', 'stops')}</b> and <b>${hoursText(W.hours)}</b> on board.`;
