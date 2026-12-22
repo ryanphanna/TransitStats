@@ -1,0 +1,230 @@
+
+/* One muted colour per screen, a sentence with the key words bright, and one transit
+   picture in the bottom half that draws itself in as the screen opens. Screens
+   cross-fade while the background colour blends from one to the next. */
+.pass-page *, .pass-page *::before, .pass-page *::after { box-sizing:border-box; margin:0; padding:0; }
+html, body.pass-page { height:100%; background:#f2f2f4; }
+body.pass-page { display:flex; align-items:center; justify-content:center; overflow:hidden; font-family:'Schibsted Grotesk', sans-serif; -webkit-font-smoothing:antialiased; color:#fff; }
+.pass-page .phone.dawn { transition:background-color 2.4s cubic-bezier(.4,0,.2,1); }
+.pass-page .phone { --u:calc(min(100vw, 100vh * 9 / 16) / 100); --bg:#7f93a6; position:relative; width:calc(var(--u) * 100); height:calc(var(--u) * 177.8); overflow:hidden; background:var(--bg); transition:background-color .9s cubic-bezier(.4,0,.2,1); }
+.pass-page .screen { position:absolute; inset:0; overflow:hidden; opacity:0; visibility:hidden; transition:opacity .5s ease, visibility 0s linear .5s; }
+.pass-page .screen.on { opacity:1; visibility:visible; transition:opacity .7s ease .15s, visibility 0s; }
+.pass-page .bars { position:absolute; z-index:10; top:calc(var(--u) * 3.4); left:calc(var(--u) * 4); right:calc(var(--u) * 4); display:flex; gap:calc(var(--u) * 1.2); }
+.pass-page .bars i { flex:1; height:3px; border-radius:2px; background:rgba(255,255,255,.35); overflow:hidden; }
+/* The current screen's bar fills over that screen's running time, like a story. */
+.pass-page .bars i b { display:block; height:100%; width:0; background:#fff; }
+.pass-page .bars i.done b { width:100%; }
+.pass-page .bars i.on b { animation:barFill var(--dur, 8s) linear forwards; }
+.pass-page .held .bars i.on b { animation-play-state:paused; }
+@keyframes barFill { from { width:0; } to { width:100%; } }
+.pass-page .year { position:absolute; z-index:10; top:calc(var(--u) * 7); left:calc(var(--u) * 6); font-weight:700; font-size:calc(var(--u) * 4); }
+.pass-page .tap { position:absolute; z-index:4; top:0; bottom:0; }
+.pass-page .tap.prev { left:0; width:30%; } .pass-page .tap.next { right:0; width:70%; }
+.pass-page .copy { position:absolute; z-index:3; left:calc(var(--u) * 6); right:calc(var(--u) * 6); top:calc(var(--u) * 17); transform:translateY(calc(var(--u) * 3)); opacity:0; transition:transform .9s cubic-bezier(.2,.8,.2,1), opacity .7s ease; }
+.pass-page .on .copy { transform:none; opacity:1; transition-delay:.25s; }
+.pass-page .label { font-weight:600; font-size:calc(var(--u) * 3.8); margin-bottom:calc(var(--u) * 3); }
+.pass-page .say { font-weight:700; font-size:calc(var(--u) * 7.6); line-height:1.14; letter-spacing:-.025em; color:color-mix(in srgb, #fff 48%, var(--bg)); transition:color .9s; }
+.pass-page .say b { font-weight:700; color:#fff; }
+/* Screen 1: "That's" above the dotted number and "rides on transit" below it, placed by the script. */
+.pass-page .say.frame { position:absolute; z-index:3; left:calc(var(--u) * 6); opacity:0; transition:opacity .9s ease; }
+.pass-page .s1.on .say.frame { opacity:1; transition-delay:2.1s; }
+.pass-page .s1.on #numBelow { transition-delay:6s; }
+.pass-page #numBelow { left:auto; right:calc(var(--u) * 6); text-align:right; }
+.pass-page .dim { color:color-mix(in srgb, #fff 48%, var(--bg)); }
+.pass-page .pic { position:absolute; left:0; right:0; bottom:0; height:52%; overflow:hidden; }
+.pass-page svg { display:block; width:100%; height:100%; }
+/* Lines that draw themselves: every .draw path has pathLength=1. */
+.pass-page .draw { fill:none; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1; stroke-dashoffset:1; }
+.pass-page .on .draw { transition:stroke-dashoffset var(--t, 1.6s) cubic-bezier(.65,0,.35,1) var(--d, .4s); stroke-dashoffset:0; }
+.pass-page .fadein { opacity:0; }
+.pass-page .on .fadein { transition:opacity .6s ease var(--d, 1.8s); opacity:1; }
+
+/* 1 and 2: one canvas over the phone holds the 1,393 ride dots. On screen 1 they form the
+   number; on screen 2 the night rides fly into a skyline as lit windows and the rest fade. */
+.pass-page .dots { position:absolute; inset:0; z-index:2; width:100%; height:100%; pointer-events:none; transition:opacity .6s ease; }
+.pass-page .dots.off { opacity:0; }
+
+/* Night: a pale full moon rises from behind the buildings as it gets dark. */
+.pass-page .sn .moon { position:absolute; z-index:1; right:calc(var(--u) * 13); top:44%; width:calc(var(--u) * 15); aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(circle at 34% 30%, #f4f0e4 0 38%, #e2ddce 70%, #cfc9b8 100%);
+  box-shadow:0 0 calc(var(--u) * 6) rgba(240,232,210,.35), 0 0 calc(var(--u) * 18) rgba(240,232,210,.12);
+  opacity:0; transform:translateY(calc(var(--u) * 62)); transition:opacity .3s ease, transform 0s linear .3s; }
+/* It waits behind the right-hand towers until they're solid, then rises out from behind them. */
+.pass-page .sn.on .moon { opacity:.85; transform:none; transition:opacity .2s ease 1.3s, transform 3.4s cubic-bezier(.25,.6,.25,1) 1.4s; }
+
+/* Seasons: the copy swaps as the train passes into a new season. */
+.pass-page #seasonSay { transition:opacity .35s ease, color .9s; }
+.pass-page #seasonSay.swap { opacity:0; }
+@property --ground { syntax:'<color>'; inherits:true; initial-value:#e6ecf2; }
+@property --hills { syntax:'<color>'; inherits:true; initial-value:#a9b9ca; }
+@property --leaf { syntax:'<color>'; inherits:true; initial-value:transparent; }
+@property --trunk { syntax:'<color>'; inherits:true; initial-value:#3d4a5a; }
+@property --cabin { syntax:'<color>'; inherits:true; initial-value:#ffd27a; }
+@property --glow { syntax:'<number>'; inherits:true; initial-value:1; }
+.pass-page .sm .pic { height:54%; }
+.pass-page #months { width:100%; height:100%; display:block; transition:--ground 1.4s ease, --hills 1.4s ease, --leaf 1.4s ease, --trunk 1.4s ease, --cabin 1.4s ease, --glow 1.4s ease; }
+.pass-page #months .hills { fill:var(--hills); opacity:.55; }
+.pass-page #months .ground { fill:var(--ground); }
+.pass-page #months .trunk { fill:none; stroke:var(--trunk); stroke-width:2.2; stroke-linecap:round; }
+.pass-page #months .snowcap { fill:#fff; opacity:0; transition:opacity 1.2s ease; }
+.pass-page #months[data-season="winter"] .snowcap { opacity:.95; }
+/* Winter: soft dot snow falling over the whole screen, fading in and out with the season. */
+.pass-page .snowfall { position:absolute; inset:0; z-index:1; pointer-events:none; opacity:0; transition:opacity 1.2s ease; }
+.pass-page .snowfall.on { opacity:1; }
+.pass-page .snowfall i { position:absolute; top:calc(var(--u) * -4); border-radius:50%; background:#fff; opacity:.85; animation:snowFall linear infinite; }
+@keyframes snowFall { to { transform:translate(calc(var(--u) * -6), calc(var(--u) * 186)); } }
+.pass-page #months .snowman { opacity:0; transition:opacity 1.2s ease; }
+.pass-page #months[data-season="winter"] .snowman { opacity:1; }
+.pass-page #months .snowman .snow { fill:#fbfcfe; stroke:#cdd7e2; stroke-width:.6; }
+.pass-page #months .snowman .coal { fill:#2b2f36; }
+.pass-page #months .snowman .shine { fill:#fff; }
+.pass-page #months .snowman .blush { fill:#f4a3a8; opacity:.8; }
+.pass-page #months .snowman .smile { fill:none; stroke:#2b2f36; stroke-width:.8; stroke-linecap:round; }
+.pass-page #months .snowman .carrot { fill:#f08a3a; }
+.pass-page #months .snowman .scarf { fill:#d94b4b; }
+.pass-page #months .snowman .beanie { fill:#d94b4b; }
+.pass-page #months .snowman .pom { fill:#fff; stroke:#e7d9d9; stroke-width:.5; }
+.pass-page #months .snowman .arm { stroke:#6b5240; stroke-width:1.4; stroke-linecap:round; fill:none; }
+.pass-page #months .snowman .wave { transform-origin:10px -17px; }
+/* Two waves each, then the arm rests. */
+.pass-page #months.waving .snowman.dec .wave { animation:wave .5s ease-in-out 2; }
+.pass-page #months.waving .snowman.friend .wave { animation-delay:.12s; animation-duration:.45s; }
+@keyframes wave { 0%, 100% { transform:rotate(0); } 25% { transform:rotate(-28deg); } 75% { transform:rotate(18deg); } }
+/* Summer: the train runs along a beach, with the lake behind and umbrellas on the sand. */
+.pass-page #months #lake { opacity:0; transition:opacity 1.4s ease; }
+.pass-page #months[data-season="summer"] #lake { opacity:1; }
+.pass-page #months[data-season="summer"] .hills { opacity:0; }
+.pass-page #months #mid { transition:opacity 1.4s ease; }
+.pass-page #months[data-season="summer"] #mid { opacity:0; }
+.pass-page #months .hills { transition:opacity 1.4s ease; }
+.pass-page #months .water { fill:#5aa7cf; }
+.pass-page #months .ripple { stroke:#fff; stroke-width:1.2; stroke-linecap:round; opacity:.55; }
+.pass-page #months .boat { animation:sail 26s linear infinite; }
+.pass-page #months .boat .hull { fill:#f4f6f8; } .pass-page #months .boat .sail { fill:#fff; } .pass-page #months .boat .sail2 { fill:#e05a4f; }
+@keyframes sail { from { transform:translate(250px, 210px); } to { transform:translate(20px, 210px); } }
+/* Summer: a few seagulls flapping slowly across the sky over the lake. */
+.pass-page #months #gulls { opacity:0; transition:opacity 1.4s ease; }
+.pass-page #months[data-season="summer"] #gulls { opacity:1; }
+.pass-page #months .gull { animation:gullDrift linear infinite; }
+.pass-page #months .gull path { fill:none; stroke:#3a4048; stroke-width:1.3; stroke-linecap:round; stroke-linejoin:round; }
+.pass-page #months .gull .wings { animation:flap ease-in-out infinite alternate; }
+@keyframes gullDrift { from { transform:translate(262px, var(--y)); } to { transform:translate(28px, calc(var(--y) - 8px)); } }
+@keyframes flap { from { transform:scale(1, 1); } to { transform:scale(1, -.45); } }
+.pass-page #months .umbrella { opacity:0; transition:opacity 1.2s ease; }
+.pass-page #months[data-season="summer"] .umbrella { opacity:1; }
+.pass-page #months .umbrella .pole { stroke:#6b5240; stroke-width:1.2; }
+.pass-page #months .umbrella .towel { opacity:.8; }
+.pass-page #months .pumpkin { opacity:0; transition:opacity 1.2s ease; }
+.pass-page #months[data-season="fall"] .pumpkin { opacity:1; }
+.pass-page #months .pumpkin .pk { fill:#e2742a; } .pass-page #months .pumpkin .pk2 { fill:#ef8a3a; }
+.pass-page #months .pumpkin .stem { fill:none; stroke:#4d6a2f; stroke-width:1.6; stroke-linecap:round; }
+.pass-page #months .leafdrop { fill:#e08a34; opacity:0; }
+.pass-page #months .leafdrop { animation:leafFall 2.4s linear infinite; }
+@keyframes leafFall { 0% { opacity:0; transform:translate(0, 0); } 15% { opacity:1; } 100% { opacity:0; transform:translate(10px, 42px) rotate(90deg); } }
+.pass-page #months .post { stroke:rgba(255,255,255,.75); stroke-width:2; }
+.pass-page #months .plate { fill:rgba(255,255,255,.88); }
+.pass-page #months .sign text { text-anchor:middle; fill:#1e2733; font-weight:700; }
+.pass-page #months .sm1 { font-size:11px; } .pass-page #months .sm2 { font-size:8.5px; font-weight:600; opacity:.75; }
+.pass-page #months .sign.big .plate { fill:#fff; }
+.pass-page #months .sign.big .sm1 { font-size:13px; }
+.pass-page #months .tie { fill:rgba(40,30,25,.35); }
+.pass-page #months .rail { stroke:#2b2f36; stroke-width:2.5; }
+.pass-page #months .body { fill:#f5f7fa; }
+.pass-page #months .win { fill:#2b3440; }
+/* Headlight: on in winter, dimmer in spring and fall, off in summer. */
+.pass-page #months .beam { opacity:calc(var(--glow) * .85); }
+.pass-page #months .lamp { fill:#fff3c4; opacity:calc(.25 + var(--glow) * .75); }
+.pass-page #months .wheel { fill:#2b2f36; }
+.pass-page #train { transform:translate(54px, 202px); transition:transform .75s cubic-bezier(.55,0,.9,.5); }
+.pass-page .sm.running #train { transform:translate(300px, 202px); }
+.pass-page .run { fill:none; stroke-linecap:round; stroke-dasharray:1; stroke-dashoffset:1; }
+.pass-page .sm.running .run { transition:stroke-dashoffset .7s cubic-bezier(.5,0,.9,.6); stroke-dashoffset:0; }
+
+/* 2: every route ridden, glowing */
+/* Arriving from the train screen: the other routes and the moving lights wait for the train to draw Line 1. */
+/* 3: top routes. The train pulls into a station, the view zooms in on the departure board, and
+   the rows flip in from 5th to 1st. The station and the board share one zoom point so they move as one. */
+.pass-page .s3 .station { position:absolute; inset:0; width:100%; height:100%; transform-origin:50% 45%; }
+.pass-page .s3 .board { position:absolute; z-index:3; left:calc(var(--u) * 6); width:calc(var(--u) * 88); top:calc(var(--u) * 46); transform-origin:50% 50%; transform:scale(.4);
+  background:#0c0e12; border-radius:calc(var(--u) * 1.6); box-shadow:0 0 0 calc(var(--u) * .8) #2b2f37, 0 calc(var(--u) * 2) calc(var(--u) * 8) rgba(0,0,0,.5);
+  padding:calc(var(--u) * 3.4) calc(var(--u) * 4) calc(var(--u) * 2.4); perspective:calc(var(--u) * 80); color:#ffb547; }
+.pass-page .s3.zoom .station { transform:scale(2.5); opacity:.0; transition:transform 1.5s cubic-bezier(.6,0,.2,1), opacity 1s ease .7s; }
+.pass-page .s3.zoom .board { transform:scale(1); transition:transform 1.5s cubic-bezier(.6,0,.2,1); }
+.pass-page .board .head { display:flex; justify-content:space-between; font-weight:700; font-size:calc(var(--u) * 3.4); color:#c98a2e; padding-bottom:calc(var(--u) * 2.2); border-bottom:1px solid #262a31; margin-bottom:calc(var(--u) * 1); }
+.pass-page .board .row { display:grid; grid-template-columns:calc(var(--u) * 11) 1fr auto; align-items:center; gap:calc(var(--u) * 3); height:calc(var(--u) * 11); border-bottom:1px solid #1b1e24;
+  font-weight:700; font-size:calc(var(--u) * 4.4); transform-origin:50% 0; transform:rotateX(-90deg); opacity:0; transition:transform .55s cubic-bezier(.3,1.4,.5,1), opacity .2s ease; }
+.pass-page .board .row:last-child { border-bottom:0; }
+.pass-page .board .row.in { transform:none; opacity:1; }
+.pass-page .board .row .badge { display:flex; align-items:center; justify-content:center; height:calc(var(--u) * 7); border-radius:calc(var(--u) * 1.4); font-size:calc(var(--u) * 3.8); font-weight:800; }
+.pass-page .board .row .n { color:#ffcf7a; font-variant-numeric:tabular-nums; }
+.pass-page .board .row.first.in { color:#ffd98f; text-shadow:0 0 calc(var(--u) * 2) rgba(255,170,60,.6); }
+.pass-page .s3 .dark { position:absolute; inset:0; z-index:4; background:#0b0d10; pointer-events:none; }
+.pass-page .s3.lit .dark { opacity:0; transition:opacity 1.1s ease .1s; }
+/* The tunnel: a snowy hillside that slides in over the seasons screen; its dark inside fills the screen. */
+.pass-page .tunnelFace { position:absolute; top:0; left:0; width:calc(var(--u) * 240); height:calc(var(--u) * 177.8); z-index:6; pointer-events:none; transform:translateX(calc(var(--u) * 102)); }
+.pass-page .sm.tunnel .tunnelFace { transform:translateX(calc(var(--u) * -66)); transition:transform 1.6s cubic-bezier(.5,0,.4,1); }
+.pass-page .cutscreens .screen { transition:none !important; }
+.pass-page .cutscreens { transition:none !important; }
+/* After the board: the view pans down to a fare machine, which prints the nickname ticket. */
+.pass-page .s3 .rig { position:absolute; inset:0; z-index:3; transition:transform 1.2s cubic-bezier(.6,0,.3,1); }
+.pass-page .s3.pan .rig { transform:translateY(calc(var(--u) * -110)); }
+.pass-page .s3.away .rig { transform:translateY(calc(var(--u) * -260)); transition-duration:1.3s; }
+.pass-page .machine { position:absolute; left:calc(var(--u) * 6); width:calc(var(--u) * 88); top:calc(var(--u) * 185); height:calc(var(--u) * 120); background:linear-gradient(#4a505b, #353a43); border-radius:calc(var(--u) * 3) calc(var(--u) * 3) 0 0; box-shadow:inset 0 0 0 calc(var(--u) * .6) #5a616d; }
+.pass-page .m-screen { margin:calc(var(--u) * 5) calc(var(--u) * 10) 0; height:calc(var(--u) * 14); border-radius:calc(var(--u) * 1.4); background:#1d3a52; color:#9fd2ff; font-weight:700; font-size:calc(var(--u) * 4); display:flex; align-items:center; justify-content:center; box-shadow:0 0 calc(var(--u) * 4) rgba(110,180,255,.25); }
+.pass-page .m-slot { position:absolute; left:calc(var(--u) * 3); right:calc(var(--u) * 3); top:calc(var(--u) * 28); height:calc(var(--u) * 2.4); border-radius:calc(var(--u) * 1.2); background:#0b0d10; box-shadow:0 calc(var(--u) * .4) 0 #6a717d; }
+.pass-page .m-keys { position:absolute; left:calc(var(--u) * 26); top:calc(var(--u) * 80); display:grid; grid-template-columns:repeat(3, calc(var(--u) * 10)); gap:calc(var(--u) * 2.4); }
+.pass-page .m-keys i { height:calc(var(--u) * 6); border-radius:calc(var(--u) * 1); background:#2a2e35; }
+.pass-page #ticketWrap { position:absolute; z-index:6; left:calc(var(--u) * 10); width:calc(var(--u) * 80); top:calc(var(--u) * 62); padding-bottom:calc(var(--u) * 4); overflow:hidden; opacity:0; pointer-events:none; transition:opacity .6s ease; }
+.pass-page #ticket { position:relative; background:#f4ecd8; color:#2a2230; border-radius:calc(var(--u) * 1.6); border-top:calc(var(--u) * 2.2) solid var(--band, #da291c); padding:calc(var(--u) * 4) calc(var(--u) * 6) calc(var(--u) * 4.4); box-shadow:0 calc(var(--u) * 1.6) calc(var(--u) * 3) rgba(0,0,0,.22); transform:translateY(-101%);
+  -webkit-mask:radial-gradient(circle at 0 66%, #0000 calc(var(--u) * 2.6), #000 calc(var(--u) * 2.6 + .5px)) left / 51% 100% no-repeat, radial-gradient(circle at 100% 66%, #0000 calc(var(--u) * 2.6), #000 calc(var(--u) * 2.6 + .5px)) right / 51% 100% no-repeat;
+          mask:radial-gradient(circle at 0 66%, #0000 calc(var(--u) * 2.6), #000 calc(var(--u) * 2.6 + .5px)) left / 51% 100% no-repeat, radial-gradient(circle at 100% 66%, #0000 calc(var(--u) * 2.6), #000 calc(var(--u) * 2.6 + .5px)) right / 51% 100% no-repeat; }
+.pass-page .t-top, .pass-page .t-foot { display:flex; justify-content:space-between; font-weight:700; font-size:calc(var(--u) * 3.2); color:#8a7f6c; }
+.pass-page .t-name { margin:calc(var(--u) * 3) 0 calc(var(--u) * 4.2); font-weight:800; font-size:calc(var(--u) * 9.6); line-height:1; letter-spacing:-.02em; }
+.pass-page .t-rule { border-top:calc(var(--u) * .5) dashed #cdbfa3; margin:0 calc(var(--u) * -2) calc(var(--u) * 3.6); }
+.pass-page .t-say { font-weight:600; font-size:calc(var(--u) * 4); line-height:1.3; color:#5b5160; padding-right:calc(var(--u) * 21); }  /* clear of the stamp */
+.pass-page .t-say b { color:#2a2230; }
+.pass-page .t-foot { margin-top:calc(var(--u) * 4); }
+.pass-page .t-foot .num { font-variant-numeric:tabular-nums; }
+.pass-page .stamp { position:absolute; right:calc(var(--u) * 3); bottom:calc(var(--u) * 3); width:calc(var(--u) * 27); height:calc(var(--u) * 27); border-radius:50%; background:#b06a5c; color:#f4ecd8; display:flex; flex-direction:column; align-items:center; justify-content:center; rotate:-14deg; opacity:0; scale:1.7;
+  box-shadow:inset 0 0 0 calc(var(--u) * 1) #b06a5c, inset 0 0 0 calc(var(--u) * 1.6) #f4ecd8; }
+.pass-page .stamp .v { font-weight:800; font-size:calc(var(--u) * 4.1); letter-spacing:.01em; margin-top:calc(var(--u) * 3); }
+.pass-page .stamp .y { font-weight:700; font-size:calc(var(--u) * 3); opacity:.85; }
+/* The point the camera flies into: solid ink above the word. */
+.pass-page .stamp .core { position:absolute; left:50%; top:24%; width:calc(var(--u) * 5); height:calc(var(--u) * 5); translate:-50% -50%; }
+/* Printing: the ticket feeds out of the slot, then rises to the middle as the purple comes in. */
+.pass-page .phone.printing #ticketWrap { opacity:1; top:calc(var(--u) * 106.4); transition:none; }
+.pass-page .phone.printing.feeding #ticket { transform:none; transition:transform 1.5s cubic-bezier(.3,.1,.3,1); }
+.pass-page .phone.printing.lift #ticketWrap { top:calc(var(--u) * 62); transition:top 1.3s cubic-bezier(.5,0,.25,1); }
+.pass-page .phone.ticketed #ticketWrap { opacity:1; }
+.pass-page .phone.ticketed #ticket { transform:none; animation:punchJolt .3s ease 1.32s; }
+.pass-page .phone.ticketed .stamp { opacity:1; scale:1; transition:scale .22s cubic-bezier(.5,0,.75,0) 1.1s, opacity .1s linear 1.1s; }
+@keyframes punchJolt { 40% { translate:0 calc(var(--u) * .8); rotate:-.6deg; } }
+.pass-page .cutscreens #ticketWrap, .pass-page .cutscreens #ticket { transition:none !important; }
+.pass-page .year { transition:opacity .5s ease; }
+.pass-page .noYear .year { opacity:0; }
+/* Ticket to summary: the camera flies into the Validated stamp; its ink is the summary colour. */
+.pass-page .phone.keepTicket #ticketWrap { opacity:1; }
+.pass-page .phone.irising .sk { opacity:1 !important; visibility:visible !important; transition:none !important; }
+.pass-page .phone.irising .sk .copy { opacity:1; transform:none; transition:none; }
+.pass-page .phone.keepTicket #ticket { transform:none; animation:none; }
+.pass-page .phone.keepTicket .stamp { opacity:1; scale:1; transition:none; }
+.pass-page .phone.irising .s4 { z-index:7; opacity:1 !important; visibility:visible !important; background:#b06a5c; clip-path:circle(var(--r) at var(--px) var(--py)); }
+.pass-page .phone.irising.open .s4 { clip-path:circle(var(--r2) at var(--px) var(--py)); transition:clip-path 1.3s cubic-bezier(.7,0,.3,1); }
+/* The ticket and nickname screen scale up around the stamp, in step with the opening. */
+.pass-page .phone.irising.open #ticketWrap, .pass-page .phone.irising.open .sk { transform:scale(var(--zoom)); transition:transform 1.3s cubic-bezier(.7,0,.3,1) !important; }
+.pass-page .phone.irising .s4 .pic, .pass-page .phone.irising .s4 .copy { scale:1.25; }
+.pass-page .phone.irising.open .s4 .pic, .pass-page .phone.irising.open .s4 .copy { scale:1; transition:scale 1.3s cubic-bezier(.2,.7,.2,1), opacity .7s ease .25s, transform .9s cubic-bezier(.2,.8,.2,1) .25s; }
+/* Top routes counts down from 5th to 1st: the sign rolls to each route as it lights up in the list. */
+
+/* Nickname: the lead-in sits up top; the nickname arrives word by word, low and big. */
+.pass-page .sk.on .nick h2 span { opacity:1; filter:none; transform:none; }
+.pass-page .sk.on .nick p { opacity:1; }
+.pass-page .sk:not(.on) .nick p, .pass-page .sk:not(.on) .nick h2 span { transition-delay:0s !important; }
+
+/* 4: the summary, with your top routes drawing themselves in */
+.pass-page .s4 .pic { height:44%; bottom:calc(var(--u) * 13); }
+.pass-page .s4 .foot { position:absolute; z-index:3; left:calc(var(--u) * 6); right:calc(var(--u) * 6); bottom:calc(var(--u) * 6); display:flex; justify-content:space-between; font-weight:600; font-size:calc(var(--u) * 3.4); }
+@media (prefers-reduced-motion: reduce) { .pass-page *, .pass-page .on .draw { transition:none !important; } }
+/* Shown only while the rides load, or if they can't. */
+.pass-page .status { position:absolute; z-index:11; left:calc(var(--u) * 6); right:calc(var(--u) * 6); top:50%; text-align:center; font-weight:600; font-size:calc(var(--u) * 4); color:rgba(255,255,255,.85); }
+.pass-page .status:empty, .pass-page .status[hidden] { display:none; }

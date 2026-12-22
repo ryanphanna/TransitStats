@@ -1,0 +1,193 @@
+// The seasons screen: a train drives through the year while the scenery changes with the months.
+import { ctx as story, MONTHS } from './ctx.js';
+import { rand } from './dots.js';
+
+// Seasons: a train drives through the year. The scenery scrolls past (far hills slowest,
+// trees, then the track and a station sign for each month), the season changes the sky,
+// ground and trees, and the copy follows the month the train is passing.
+export const SEASONS = [
+  { name:'winter', bg:'#6d87a3', ground:'#e6ecf2', hills:'#a9b9ca', leaf:'rgba(224,138,52,0)', trunk:'#3d4a5a', cabin:'#ffd27a', glow:1 },
+  { name:'spring', bg:'#6e9479', ground:'#9fc08f', hills:'#86a986', leaf:'#8cc07a', trunk:'#4a4034', cabin:'#a39470', glow:.35 },
+  { name:'summer', bg:'#b0944e', ground:'#e8d29c', hills:'#74914c', leaf:'#4f8a3c', trunk:'#4a4034', cabin:'#2b3440', glow:0 },
+  { name:'fall',   bg:'#ad6c4c', ground:'#c49a64', hills:'#9c7a52', leaf:'#e08a34', trunk:'#4a3a2c', cabin:'#c9a35a', glow:.5 },
+];
+export const seasonOfMonth = m => m <= 1 || m === 11 ? 0 : m <= 4 ? 1 : m <= 7 ? 2 : 3;
+export const TRIP = { W:300, H:290, track:232, trainX:150, x0:300, sp:150, start:2.5, drive:11 };
+function setSeasonCopy(html) {
+  const el = document.getElementById('seasonSay');
+  if (el.dataset.html === html) return;
+  el.dataset.html = html;
+  el.classList.add('swap');
+  setTimeout(() => { el.innerHTML = html; el.classList.remove('swap'); }, 350);
+}
+export function setSeasonLook(i) {
+  const S = SEASONS[i], svg = document.getElementById('months');
+  story.phone.style.setProperty('--bg', S.bg);
+  for (const k of ['ground', 'hills', 'leaf', 'trunk', 'cabin']) svg.style.setProperty('--' + k, S[k]);
+  // Headlight: on in winter, dimmer in spring and fall, off in summer.
+  svg.style.setProperty('--glow', S.glow);
+  svg.dataset.season = S.name;
+  document.getElementById('snowfall').classList.toggle('on', S.name === 'winter');
+}
+export function drawMonths(model) {
+  const svg = document.getElementById('months'), { W, H, track, x0, sp } = TRIP, R = rand(11);
+  const M = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), end = x0 + sp * 11 + W;
+  // Zoomed in on the track so the train and signs read at phone size.
+  svg.setAttribute('viewBox', `40 90 210 200`); svg.setAttribute('preserveAspectRatio', 'xMidYMax slice');
+  // Far hills, a soft wave.
+  let hills = `M0 ${H}`; for (let x = 0; x <= end * .35 + W; x += 30) hills += `L${x} ${track - 28 - Math.sin(x / 70) * 14 - Math.sin(x / 23) * 5}`; hills += `L${end * .35 + W} ${H}Z`;
+  // Trees, each a trunk and a round crown, with a snow cap and falling leaves for their seasons.
+  let trees = '';
+  // Each tree is dressed for the stretch of track it stands beside, so the seasons change as the
+  // train drives into them instead of fading: bare in winter, green in spring and summer, mixed
+  // colours with falling leaves in fall.
+  const FALL = ['#e08a34', '#c9462f', '#e9b93c'];
+  for (let x = 20; x < end * .7 + W; x += 26 + R() * 30) {
+    const h = 26 + R() * 22, c = 11 + R() * 7, y = track - 10;
+    // Each tree's month is nudged up to most of a month either way, so bare and leafy trees mix
+    // around every change of season instead of switching at a hard line.
+    const along = (x - TRIP.trainX) / .6 + TRIP.trainX, m = Math.floor((along - x0 + sp * .5) / sp + (R() - .5) * 1.6);
+    const season = m < 0 ? 0 : seasonOfMonth(Math.min(11, m));
+    const crown = season === 0 ? '' : `<circle cy="${-h}" r="${c}" fill="${season === 3 ? FALL[Math.floor(R() * 3)] : season === 1 ? '#8cc07a' : '#4f8a3c'}"/>`;
+    const drops = season === 3 ? [0, 1, 2].map(() => `<circle class="leafdrop" r="1.6" cx="${((R() - .5) * c * 2).toFixed(1)}" cy="${(-h + c * .4).toFixed(1)}" style="animation-delay:${(R() * 2.4).toFixed(2)}s"/>`).join('') : '';
+    trees += `<g transform="translate(${x.toFixed(1)} ${y})"><path d="M0 0V${-h}M0 ${-h * .6}l${-c * .6} ${-c * .7}M0 ${-h * .75}l${c * .55} ${-c * .6}" class="trunk"/>${crown}${drops}</g>`;
+  }
+  // Station signs: one per month, taller for busier months; September's is the big one.
+  const max = Math.max(...model.months);
+  const signs = model.months.map((n, m) => {
+    const x = x0 + sp * m, h = 34 + 46 * n / max, big = m === model.BUSY, w = big ? 62 : 46;
+    return `<g class="sign ${big ? 'big' : ''}" transform="translate(${x} ${track - 8})"><path d="M0 0V${-h}" class="post"/>
+      <rect x="${-w / 2}" y="${-h - 34}" width="${w}" height="34" rx="5" class="plate"/>
+      <text y="${-h - 20}" class="sm1">${M[m]}</text><text y="${-h - 6}" class="sm2">${n} rides</text></g>`;
+  }).join('');
+  // A little snowman beside the track in January and again in December; he melts away with winter.
+  const snowman = (x, k = .9, flip = 1, dec = false) => `<g class="snowman ${dec ? 'dec' : ''} ${k < .7 ? 'friend' : ''}" transform="translate(${x} ${track + 50}) scale(${k * flip} ${k})">
+      <path d="M-10 -17q-6 -2 -9 -7" class="arm"/><path d="M10 -17q6 -2 9 -8" class="arm wave"/>
+      <circle cy="-9" r="11" class="snow"/><circle cy="-27" r="9" class="snow"/>
+      <path d="M-8.4 -20.5q8.4 3.4 16.8 0v3.2q-8.4 3.4 -16.8 0z" class="scarf"/><path d="M4 -18.5l1.5 7h3.4l-1.8 -7.6z" class="scarf"/>
+      <path d="M-8.6 -30q.4 -9.6 8.6 -9.6t8.6 9.6q-8.6 -2.4 -17.2 0z" class="beanie"/><circle cy="-40.6" r="2.4" class="pom"/>
+      <circle cx="-3.2" cy="-27.4" r="1.35" class="coal"/><circle cx="3.2" cy="-27.4" r="1.35" class="coal"/>
+      <circle cx="-2.8" cy="-27.9" r=".45" class="shine"/><circle cx="3.6" cy="-27.9" r=".45" class="shine"/>
+      <ellipse cx="-5.6" cy="-24.2" rx="1.7" ry="1.1" class="blush"/><ellipse cx="5.6" cy="-24.2" rx="1.7" ry="1.1" class="blush"/>
+      <path d="M0 -25.6l3.6 .9l-3.6 1z" class="carrot"/>
+      <path d="M-1.8 -22.6q1.8 1.4 3.6 0" class="smile"/>
+      <circle cy="-11" r="1" class="coal"/><circle cy="-6.5" r="1" class="coal"/></g>`;
+  // In December he's back with a smaller friend, turned to face him.
+  const snowmen = snowman(205) + snowman(x0 + sp * 11 + 50, .9, 1, true) + snowman(x0 + sp * 11 + 76, .62, -1, true);
+  // Pumpkins along the track through the fall months; they appear with the season.
+  const pumpkin = (x, k) => `<g class="pumpkin" transform="translate(${x.toFixed(1)} ${track + 18}) scale(${k.toFixed(2)})">
+      <ellipse rx="7.5" ry="5.6" class="pk"/><ellipse rx="3.4" ry="5.6" class="pk2"/><path d="M0 -5.2q.6 -2.6 2.4 -3.4" class="stem"/></g>`;
+  let pumpkins = ''; for (let x = x0 + sp * 7.3; x < x0 + sp * 11; x += 22 + R() * 40) pumpkins += pumpkin(x, .8 + R() * .5);
+  // Beach umbrellas along the summer stretch of track.
+  let umbrellas = '';
+  for (let x = x0 + sp * 4.6; x < x0 + sp * 7.5; x += 34 + R() * 30) {
+    const c = ['#e05a4f', '#f2b33d', '#3f8fc4'][Math.floor(R() * 3)];
+    umbrellas += `<g class="umbrella" transform="translate(${x.toFixed(1)} ${track + 34})"><path d="M0 0V-20" class="pole"/><path d="M-12 -18a12 8 0 0 1 24 0z" fill="${c}"/><path d="M-4 -18a4 8 0 0 1 8 0z" fill="#fff" opacity=".85"/><ellipse cx="7" cy="1" rx="8" ry="2.2" class="towel" fill="${c}"/></g>`;
+  }
+  // Ties: the visible ones are where the night's lit windows land.
+  let ties = ''; for (let x = 4; x < end; x += 14) ties += `<rect class="tie ${x > 40 && x < 250 ? 'stop fadein' : ''}" x="${x}" y="${track - 1}" width="6" height="7" rx="1.5" style="--d:1.5s"/>`;
+  svg.innerHTML = `
+    <defs><linearGradient id="beamFade" x1="0" x2="1"><stop offset="0" stop-color="#fff4c8"/><stop offset="1" stop-color="#fff4c8" stop-opacity="0"/></linearGradient><filter id="lampGlow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+    <g id="far"><path d="${hills}" class="hills"/></g>
+    <rect x="0" y="${track}" width="${W}" height="${H - track}" class="ground"/>
+    <g id="lake"><rect x="0" y="${track - 34}" width="${W}" height="34" class="water"/>
+      ${[0, 1, 2, 3].map(k => `<path d="M${60 + k * 48} ${track - 22 + (k % 2) * 9}h14" class="ripple"/>`).join('')}
+      <g class="boat"><path d="M0 0h18l-3 4h-12z" class="hull"/><path d="M9 -1v-15l8 14z" class="sail"/><path d="M8 -1v-11l-6 10z" class="sail2"/></g></g>
+    <g id="gulls">${[[0, 128, 22, .62, 0], [1, 146, 27, .7, -9], [2, 118, 31, .56, -17]].map(([i, y, dur, flap, delay]) =>
+      `<g class="gull" style="--y:${y}px;animation-duration:${dur}s;animation-delay:${delay}s"><g class="wings" style="animation-duration:${flap}s"><path d="M-5 0q2.5 -3.4 5 0q2.5 -3.4 5 0"/></g></g>`).join('')}</g>
+    <g id="mid">${trees}</g>
+    <g id="near">${signs}${ties}${snowmen}${pumpkins}${umbrellas}</g>
+    <path id="sep" d="M0 ${track - 2}H${W}" class="rail"/>
+    <path class="run" pathLength="1" d="M${TRIP.trainX + 50} ${track - 2}H${W + 60}" stroke="${model.stripeColor}" stroke-width="5"/>
+    <g id="train" transform="translate(${TRIP.trainX - 96} ${track - 30})">
+      <g transform="translate(-106 0)"><rect width="100" height="26" rx="5" class="body"/><rect x="0" y="15" width="100" height="3" class="stripe" fill="${model.stripeColor}"/>
+        ${[8, 28, 48, 68].map(x => `<rect x="${x}" y="5" width="13" height="8" rx="2" class="win"/>`).join('')}<rect x="86" y="4" width="8" height="18" rx="1.5" class="win"/>
+        <circle cx="18" cy="27" r="3.4" class="wheel"/><circle cx="82" cy="27" r="3.4" class="wheel"/></g>
+      <rect x="-7" y="16" width="8" height="3" class="wheel"/>
+      <rect width="100" height="26" rx="7" class="body"/><rect x="0" y="15" width="100" height="3" class="stripe" fill="${model.stripeColor}"/>
+      ${[10, 30, 50, 70].map(x => `<rect x="${x}" y="5" width="13" height="8" rx="2" class="win"/>`).join('')}
+      <path d="M86 5h7a4 4 0 0 1 4 4v4h-11z" class="win"/>
+      <path d="M98 17L210 4V34Z" fill="url(#beamFade)" class="beam"/>
+      <circle cx="97.5" cy="18.5" r="2.2" class="lamp" filter="url(#lampGlow)"/>
+      <circle cx="18" cy="27" r="3.4" class="wheel"/><circle cx="82" cy="27" r="3.4" class="wheel"/>
+    </g>`;
+  document.getElementById('snowfall').innerHTML = Array.from({ length:70 }, () => {
+    const size = (.6 + R() * .9).toFixed(2), dur = (6 + R() * 5).toFixed(1);
+    return `<i style="left:${(R() * 104).toFixed(1)}%;width:calc(var(--u) * ${size});height:calc(var(--u) * ${size});animation-duration:${dur}s;animation-delay:-${(R() * 11).toFixed(1)}s"></i>`;
+  }).join('');
+  setSeasonLook(0);
+}
+
+// The seasons screen runs from a script worked out once, before it plays: where the camera is at
+// every moment, and which line of copy shows when. Nothing is decided frame by frame.
+//   Chapters: winter (Jan–Feb), spring, summer, fall, then December. Each chapter's line starts when
+//   the train reaches the chapter's first month. The busiest-month line comes right after its
+//   chapter's line, never before that line has had SEASON_MIN seconds, and the train waits at the
+//   busiest month until it has shown for HOLD seconds. Then the drive goes on to December.
+const SEASON_MIN = 4.5, HOLD = 5.5, PER = 1.75;  // PER: seconds per month while driving
+const CHAPTERS = [[0, 0], [2, 1], [5, 2], [8, 3], [11, 'dec']];  // [first month, season index or 'dec']
+// Steady speed the whole way, easing in and out over the first and last 0.9 s only, so every month
+// (and every season) gets the same time on screen whatever the length of the drive.
+const glideF = (p, dur = 10) => {
+  const a = Math.min(.45, .9 / dur), v = 1 / (1 - a);   // a: share of the drive spent easing at each end
+  if (p <= 0) return 0; if (p >= 1) return 1;
+  if (p < a) return v * p * p / (2 * a);
+  if (p > 1 - a) return 1 - v * (1 - p) * (1 - p) / (2 * a);
+  return v * (p - a / 2);
+};
+export function monthsPlan(model) {
+  const { start, x0, sp, trainX } = TRIP;
+  const camOf = month => x0 + sp * month - trainX + 48;               // camera parked under a month's sign
+  const edgeOf = month => x0 - trainX - sp * .5 + sp * month;          // camera where that month begins
+  const atBusy = camOf(model.BUSY), atDec = camOf(11), drive = Math.max(1, model.BUSY) * PER, REST = Math.max(.01, (11 - model.BUSY) * PER);
+  const driveCam = t => t < start ? 0 : atBusy * glideF(Math.min(1, (t - start) / drive), drive);
+  const when = (cam, f, from, to) => { for (let t = from; t <= to; t += .02) if (f(t) >= cam) return t; return to; };
+  const chapterOf = month => CHAPTERS.filter(([first]) => first <= month).pop();
+  const busyChapter = chapterOf(model.BUSY);
+  const chapterAt = busyChapter[0] === 0 ? 0 : when(edgeOf(busyChapter[0]), driveCam, 0, start + drive);
+  const busyAt = Math.max(start + drive, chapterAt + SEASON_MIN), goAt = busyAt + HOLD;
+  const camAt = t => t < goAt ? driveCam(t) : atBusy + (atDec - atBusy) * glideF(Math.min(1, (t - goAt) / REST), REST);
+  const say = ch => ch[1] === 'dec' ? model.decSay : model.seasonSay[ch[1]];
+  // The script: [start time, copy], in order.
+  const script = [];
+  CHAPTERS.forEach(ch => {
+    if (ch[0] <= model.BUSY) { script.push([ch[0] === 0 ? 0 : when(edgeOf(ch[0]), driveCam, 0, start + drive), say(ch)]); if (ch === busyChapter) script.push([busyAt, model.finalSay]); }
+    else script.push([when(edgeOf(ch[0]), camAt, goAt, goAt + REST), say(ch)]);
+  });
+  script.sort((a, b) => a[0] - b[0]);
+  return { camAt, script, total: goAt + REST + 2.6 };
+}
+// The drive: starts once the dawn dots have landed, pauses under the busiest month's sign, then
+// runs on through December. Tapping forward then pulls the train off the edge.
+const MONTHS_ANIM = {};
+export function runMonths(model) {
+  const svg = document.getElementById('months'), A = MONTHS_ANIM, { start, x0, sp, trainX } = TRIP;
+  A.t0 = performance.now(); A.month = -1; A.line = null;
+  svg.classList.remove('waving');
+  const train = svg.querySelector('#train'); train.style.transition = 'none';
+  const far = svg.querySelector('#far'), mid = svg.querySelector('#mid'), near = svg.querySelector('#near'), signs = svg.querySelectorAll('.sign');
+  const say = document.getElementById('seasonSay'); say.dataset.html = model.seasonSay[0]; say.innerHTML = model.seasonSay[0]; say.classList.remove('swap');
+  setSeasonLook(0);
+  const { camAt, script } = monthsPlan(model);
+  const frame = now => {
+    if (story.cur !== MONTHS) return;
+    const t = (now - A.t0) / 1000;
+    // Heading into the tunnel, the scenery keeps rolling past so the train is clearly still moving.
+    if (story.screens[MONTHS].classList.contains('tunnel')) { if (!A.tunAt) A.tunAt = t; } else A.tunAt = 0;
+    const cam = camAt(t) + (A.tunAt ? 55 * Math.pow(t - A.tunAt, 1.6) : 0);
+    // The train drives in from the left edge and slows to its spot just as the scenery starts moving.
+    const enter = Math.max(0, Math.min(1, (t - .4) / (start - .4)));
+    if (enter < 1) train.style.transform = `translate(${(54 - 170 * Math.pow(1 - enter, 2.2)).toFixed(1)}px, 202px)`;
+    else if (train.style.transform) { train.style.transform = ''; train.style.transition = ''; }
+    far.setAttribute('transform', `translate(${(-cam * .25).toFixed(1)} 0)`);
+    mid.setAttribute('transform', `translate(${(-cam * .6).toFixed(1)} 0)`);
+    near.setAttribute('transform', `translate(${(-cam).toFixed(1)} 0)`);
+    // The month the train is passing sets the season's look; the script sets the copy.
+    const m = Math.max(0, Math.min(11, Math.floor((cam + trainX - x0 + sp * .5) / sp)));
+    if (A.month !== m) { A.month = m; setSeasonLook(seasonOfMonth(m)); signs.forEach((g, i) => g.classList.toggle('passed', i <= m)); }
+    const line = (script.filter(([at]) => at <= t).pop() || script[0])[1];  // a frame can land a hair before the start
+    if (A.line !== line) { A.line = line; setSeasonCopy(line); }
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}

@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Google Analytics 4: anonymous product-usage measurement only. Skipped for internal sessions
+         (localhost, ?ts_internal=1, or the ts.internal-test flag). Keep identical across pages (tests/ga-internal.test.js). -->
+    <script>
+        (function () {
+            var ID = 'G-Z8L60LPC8G', internal = false, flagged = false;
+            try {
+                var h = location.hostname, q = new URLSearchParams(location.search);
+                flagged = q.get('ts_internal') === '1';
+                if (flagged) localStorage.setItem('ts.internal-test', '1');
+                internal = h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h === '::1' || flagged || localStorage.getItem('ts.internal-test') === '1';
+                if (q.has('ts_internal')) {
+                    q.delete('ts_internal');
+                    var s = q.toString();
+                    history.replaceState(history.state, '', location.pathname + (s ? '?' + s : '') + location.hash);
+                }
+            } catch (e) { internal = internal || flagged; }
+            if (internal) { window['ga-disable-' + ID] = true; return; }
+            window.dataLayer = window.dataLayer || [];
+            window.gtag = function () { dataLayer.push(arguments); };
+            gtag('js', new Date());
+            gtag('config', ID);
+            var el = document.createElement('script');
+            el.async = true;
+            el.src = 'https://www.googletagmanager.com/gtag/js?id=' + ID;
+            document.head.appendChild(el);
+        })();
+    </script>
+    <title>TransitStats — Annual Pass</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚡</text></svg>">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Schibsted+Grotesk:wght@500;600;700;800&display=block" rel="stylesheet">
+    <link rel="stylesheet" href="/styles/main.css">
+    <link rel="stylesheet" href="/styles/pages/pass.css">
+</head>
+<body class="pass-page">
+<div class="phone" id="phone">
+  <!-- The nickname ticket. It is printed on the station screen and carried onto the nickname screen, so it sits above both. -->
+  <div id="ticketWrap"><div id="ticket">
+    <div class="t-top"><span>Transit nickname</span></div>
+    <div class="t-name" id="ticketName"></div>
+    <div class="t-rule"></div>
+    <div class="t-say" id="ticketSay"></div>
+    <div class="t-foot"><span>No. <span class="num" id="ticketNo"></span></span></div>
+    <div class="stamp" aria-label="Validated"><i class="core"></i><span class="v">Validated</span><span class="y" id="stampYear"></span></div>
+  </div></div>
+  <div class="bars" id="bars"></div>
+  <p class="year" id="yearTag"></p>
+
+  <section class="screen s1" data-dur="9" data-bg="#7f93a6">
+    <div class="copy">
+      <p class="say" id="introSay"></p>
+    </div>
+    <p class="say frame" id="numAbove">That's</p>
+    <p class="say frame" id="numBelow"><b>rides on transit.</b></p>
+  </section>
+
+  <section class="screen sn" data-dur="7" data-bg="#121a2e">
+    <div class="moon" aria-hidden="true"></div>
+    <div class="copy">
+      <p class="say" id="nightSay"></p>
+    </div>
+  </section>
+
+  <section class="screen sm" data-dur="26" id="monthsScreen" data-bg="#6d87a3">
+    <div class="copy">
+      <p class="say" id="seasonSay"></p>
+    </div>
+    <div class="snowfall" id="snowfall" aria-hidden="true"></div>
+    <svg class="tunnelFace" viewBox="0 0 240 177.8" preserveAspectRatio="xMinYMin meet" aria-hidden="true">
+      <defs><linearGradient id="hillFace" x1="0" x2="1"><stop offset="0" stop-color="#4a5666"/><stop offset=".16" stop-color="#2c333d"/><stop offset=".3" stop-color="#0b0d10"/></linearGradient></defs>
+      <path d="M-4 177.8V153.4C6 119.4 22 30 52 -4H240V177.8Z" fill="url(#hillFace)"/>
+      <path d="M-4 135.4C6 113.4 22 30 52 -4" fill="none" stroke="#eef3f8" stroke-width="7" stroke-linecap="round"/>
+      <path d="M-1 150.4V135.4a11 11 0 0 1 22 0V150.4z" fill="#7d8794"/>
+      <path d="M2 150.4V135.4a8 8 0 0 1 16 0V150.4z" fill="#050608"/>
+      <path d="M-1 135.4a11 11 0 0 1 22 0" fill="none" stroke="#eef3f8" stroke-width="2.4" stroke-linecap="round"/>
+    </svg>
+    <div class="pic"><svg id="months" aria-label="Rides by month"></svg></div>
+  </section>
+
+  <section class="screen s3" data-dur="10" data-bg="#1b1f27">
+    <svg class="station" id="station" viewBox="0 0 100 177.8" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+    <div class="rig">
+      <div class="board" id="board" aria-label="Your top routes"></div>
+      <div class="machine" aria-hidden="true"><div class="m-screen">Tickets</div><div class="m-slot"></div><div class="m-keys"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+    </div>
+    <div class="dark" aria-hidden="true"></div>
+  </section>
+
+  <section class="screen sk" data-dur="7" data-bg="#4a3d5c">
+    <div class="copy">
+      <p class="say">If you had a <b>transit nickname</b>, it'd be</p>
+    </div>
+  </section>
+
+  <section class="screen s4" data-dur="8" data-bg="#b06a5c">
+    <div class="copy">
+      <p class="label" id="sumLabel"></p>
+      <p class="say" id="sumSay"></p>
+    </div>
+    <div class="pic"><svg id="echo" aria-hidden="true"></svg></div>
+    <p class="foot"><span>transitstats.fyi</span><span id="through"></span></p>
+  </section>
+
+  <canvas class="dots" id="dots" aria-hidden="true"></canvas>
+  <p id="passStatus" class="status" role="status">Checking your sign-in…</p>
+  <div class="tap prev" id="prev"></div><div class="tap next" id="next"></div>
+</div>
+<script type="module" src="/js/pages/pass.js"></script>
+</body>
+</html>

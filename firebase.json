@@ -40,6 +40,16 @@
           "source": "/route-heatmap.html",
           "destination": "/dashboard",
           "type": 301
+        },
+        {
+          "source": "/wrapped",
+          "destination": "/pass",
+          "type": 301
+        },
+        {
+          "source": "/wrapped/**",
+          "destination": "/pass",
+          "type": 301
         }
       ],
       "ignore": [
@@ -188,12 +198,8 @@
           "destination": "/recap.html"
         },
         {
-          "source": "/wrapped",
-          "destination": "/wrapped.html"
-        },
-        {
-          "source": "/wrapped/*",
-          "destination": "/wrapped.html"
+          "source": "/pass",
+          "destination": "/pass.html"
         },
         {
           "source": "**",
