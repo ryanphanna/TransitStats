@@ -66,6 +66,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Texting
 
+- **No more stray "- Subway" in destination questions**: a trip-start reply now asks "Heading to Vaughan Metropolitan Centre Station?".
 - **The "forgot to end your trip?" check now compares against the right time of day**: it looks at how long that ride usually takes around the hour you boarded, not an unrelated hour.
 - **Text replies now have a daily limit of 50 per rider.** Past it, one notice goes out and replies stop until the next day; trips are still saved, and a question needed to save one still gets through.
 - **A stop-sign photo with more than one route names the stop** in the "Multiple routes" question, instead of just its number.
