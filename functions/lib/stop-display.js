@@ -3,15 +3,11 @@
  * gemini.js). Display only: nothing here changes what is saved, matched or counted.
  */
 
-const { stationBaseName } = require('./utils');
+const { stationBaseName, withoutSubwayTag } = require('./stop-names');
 const { stopLabeler, tripAgency } = require('./trip-stats');
 
 // "Spadina Ave at Nassau St South Side": the side of the street is noise in a text (#516).
 const SIDE_QUALIFIER = /\s+(?:North|South|East|West|Far|Near)\s+Side$/i;
-
-// "Vaughan Metropolitan Centre Station - Subway": the mode tag left once "Platform" is dropped (#528).
-// Only after "Station" and a dash, so a name like "Main St Subway" is left alone.
-const SUBWAY_QUALIFIER = /(?<=\bStation)\s*[-\u2013\u2014]\s*Subway$/i;
 
 /** The stop library spells one station "St.Clair West Station"; read it as "St. Clair" (#514). */
 function spaced(name) {
@@ -28,7 +24,7 @@ function spaced(name) {
  */
 function shown(name) {
   if (typeof name !== 'string') return name;
-  return spaced(stationBaseName(name).replace(SIDE_QUALIFIER, '').replace(SUBWAY_QUALIFIER, '').trim());
+  return spaced(withoutSubwayTag(stationBaseName(name).replace(SIDE_QUALIFIER, '')).trim());
 }
 
 /**

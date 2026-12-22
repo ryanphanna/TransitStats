@@ -59,7 +59,7 @@ function stopLabels(stop) {
 // Two stops this far apart are different places that share a name (e.g. every "Lamartine" around Paris).
 const SAME_PLACE_KM = 1;
 
-function isFarApart(a, b) {
+export function isFarApart(a, b) {
     const north = (a.lat - b.lat) * 111.32;
     const east = (a.lng - b.lng) * 111.32 * Math.cos((a.lat * Math.PI) / 180);
     return Math.hypot(north, east) > SAME_PLACE_KM;

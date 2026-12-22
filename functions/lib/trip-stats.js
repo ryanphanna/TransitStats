@@ -11,6 +11,8 @@
 // modules.
 const { agencyKey, canonicalAgency, stopBelongsToAgency } = require('./agency-aliases');
 const { timezoneForAgency } = require('./agency-timezones');
+const { stopGroupName } = require('./stop-names');
+const { isFarApart, validLocation } = require('./stop-locator');
 const { summaryTrips } = require('./ride-merge');
 
 // A trip with no end time stays "active" (off the history) for this long.
@@ -357,6 +359,8 @@ function exitStop(trip) {
     return trip?.endStopName || trip?.endStop || trip?.endStopCode || null;
 }
 
+const isAllCaps = name => name === name.toUpperCase() && name !== name.toLowerCase();
+
 /**
  * How the app tells which stop a trip endpoint is, for tripsByStop. A stop code
  * (in the code field, or typed as the name) picks the library stop with that
@@ -365,13 +369,24 @@ function exitStop(trip) {
  * PredictionEngine._canonicalizeStop on the web and PredictionEngineV3's on the
  * server (the same lookup the map and end-stop grading use). The agency is part
  * of the stop's identity, so stops sharing a name at two agencies stay apart.
+ * A station's platforms count as the station (stopGroupName), unless the library
+ * puts a platform too far from it to be the same place.
  * The name shown is the library stop's own name when there is one.
- * Returns (trip, side) => { key, name, agency } | null, side being 'boarding' or 'exit'.
+ * Returns (trip, side) => { key, name, agency, spelled } | null, side being
+ * 'boarding' or 'exit'; spelled is what was typed, without a platform suffix.
  */
 function stopIdentityResolver(stopsLibrary, canonicalize) {
     const byCode = new Map();
-    const names = new Map();
     const identity = (agency, canonical) => `${agencyKey(agency)}\u0000${canonical}`;
+    // A name as matched (own) and as counted (grouped).
+    const canonicalNames = (name, agency) => {
+        const own = canonicalize(name, agency);
+        const base = stopGroupName(own);
+        // Looked up again, since the station's name can be another spelling of a library stop.
+        return { own, grouped: base === own ? own : stopGroupName(canonicalize(base, agency)) };
+    };
+    const groups = new Map();
+    const mixedCase = new Map();
     (stopsLibrary || []).forEach(stop => {
         if (!stop) return;
         const code = stop.code == null ? '' : String(stop.code).trim();
@@ -380,11 +395,44 @@ function stopIdentityResolver(stopsLibrary, canonicalize) {
             byCode.get(code).push(stop);
         }
         if (!stop.name) return;
+        const short = stopGroupName(stop.name);
+        if (!isAllCaps(short)) mixedCase.set(short.toLowerCase(), short);
         [stop.agency, ...(stop.agencies || [])].filter(Boolean).forEach(agency => {
-            const key = identity(agency, canonicalize(stop.name, agency));
-            if (!names.has(key)) names.set(key, stop.name);
+            const { own, grouped } = canonicalNames(stop.name, agency);
+            const key = identity(agency, grouped);
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push({ stop, agency, own, platform: own !== grouped, location: validLocation(stop) });
         });
     });
+    // Platforms far from their station share only its name, so each stays its own stop.
+    const apart = new Set();
+    groups.forEach(records => {
+        const located = records.filter(record => record.location);
+        const stations = located.filter(record => !record.platform);
+        // With no station record, go by the platform most of the others are near.
+        const near = record => located.filter(other => !isFarApart(record.location, other.location)).length;
+        const anchors = stations.length ? stations : [...located].sort((a, b) => near(b) - near(a)).slice(0, 1);
+        located.forEach(record => {
+            if (record.platform && anchors.every(anchor => isFarApart(anchor.location, record.location))) {
+                apart.add(identity(record.agency, record.own));
+            }
+        });
+    });
+    // The station's own record names the stop; with only platform records, their name without the suffix.
+    const names = new Map();
+    const ranks = new Map();
+    groups.forEach((records, groupKey) => records.forEach(({ stop, agency, own, platform }) => {
+        const alone = apart.has(identity(agency, own));
+        const key = alone ? identity(agency, own) : groupKey;
+        const stripped = platform && !alone;
+        let name = stripped ? stopGroupName(stop.name) : stop.name;
+        if (stripped && isAllCaps(name)) name = mixedCase.get(name.toLowerCase()) || name;
+        const rank = (stripped ? 2 : 0) + (isAllCaps(name) ? 1 : 0);
+        if (!names.has(key) || rank < ranks.get(key)) {
+            names.set(key, name);
+            ranks.set(key, rank);
+        }
+    }));
     const stopWithCode = (value, agency) => {
         const code = value == null ? '' : String(value).trim();
         return code ? (byCode.get(code) || []).find(stop => stop.name && stopBelongsToAgency(stop, agency)) : null;
@@ -395,8 +443,15 @@ function stopIdentityResolver(stopsLibrary, canonicalize) {
         const agency = trip.agency || null;
         const coded = stopWithCode(side === 'boarding' ? trip.startStopCode : trip.endStopCode, agency)
             || stopWithCode(label, agency);
-        const key = identity(agency, canonicalize(String(coded ? coded.name : label), agency));
-        return { key, name: names.get(key) || null, agency: tripAgency(trip) };
+        const { own, grouped } = canonicalNames(String(coded ? coded.name : label), agency);
+        const alone = apart.has(identity(agency, own));
+        const key = identity(agency, alone ? own : grouped);
+        return {
+            key,
+            name: names.get(key) || null,
+            agency: tripAgency(trip),
+            spelled: alone ? String(label) : stopGroupName(label),
+        };
     };
 }
 
@@ -414,22 +469,34 @@ function stopLabeler(trips, resolveStop = null) {
         const label = side === 'boarding' ? boardingStop(trip) : exitStop(trip);
         if (!label) return null;
         const resolved = resolveStop ? resolveStop(trip, side) : null;
-        return { label, key: resolved ? resolved.key : label, name: resolved?.name || null, agency: resolved?.agency || null };
+        const spelled = resolved?.spelled || label;
+        return {
+            label: spelled,
+            stripped: spelled !== String(label),
+            key: resolved ? resolved.key : label,
+            name: resolved?.name || null,
+            agency: resolved?.agency || null,
+        };
     };
     (trips || []).forEach(trip => ['boarding', 'exit'].forEach(side => {
         const stop = resolve(trip, side);
         if (!stop) return;
-        if (!stops.has(stop.key)) stops.set(stop.key, { name: stop.name, agency: stop.agency, spellings: new Map() });
+        if (!stops.has(stop.key)) stops.set(stop.key, { name: stop.name, agency: stop.agency, spellings: new Map(), stripped: false });
         const entry = stops.get(stop.key);
+        entry.stripped = entry.stripped || stop.stripped;
         entry.spellings.set(stop.label, (entry.spellings.get(stop.label) || 0) + 1);
     }));
+    // Two agencies can differ only in letter case ("Oakville GO", "Oakville Go"): still the same name to read.
+    const nameKey = shown => (resolveStop ? String(shown).toLowerCase() : shown);
     const keysByName = new Map();
-    stops.forEach((entry, key) => {
-        entry.shown = entry.name || [...entry.spellings].sort((a, b) => b[1] - a[1])[0][0];
-        keysByName.set(entry.shown, (keysByName.get(entry.shown) || 0) + 1);
+    stops.forEach(entry => {
+        // Where a platform suffix was dropped, "HAMILTON GO CENTRE" gives way to a mixed-case spelling.
+        const capsLast = spelling => (entry.stripped && isAllCaps(String(spelling)) ? 1 : 0);
+        entry.shown = entry.name || [...entry.spellings].sort((a, b) => capsLast(a[0]) - capsLast(b[0]) || b[1] - a[1])[0][0];
+        keysByName.set(nameKey(entry.shown), (keysByName.get(nameKey(entry.shown)) || 0) + 1);
     });
     stops.forEach(entry => {
-        entry.label = keysByName.get(entry.shown) > 1 && entry.agency ? `${entry.shown} (${entry.agency})` : entry.shown;
+        entry.label = keysByName.get(nameKey(entry.shown)) > 1 && entry.agency ? `${entry.shown} (${entry.agency})` : entry.shown;
     });
     return (trip, side) => {
         const stop = resolve(trip, side);

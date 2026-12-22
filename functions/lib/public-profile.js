@@ -11,7 +11,8 @@
 const { withCanonicalStops } = require('./trip-stop-identity');
 const { onRequest } = require('firebase-functions/v2/https');
 const { db, getUserProfile } = require('./db');
-const { buildStopIndex, resolveStopLocation, validLocation } = require('./stop-locator');
+const { buildStopIndex, resolveStopLocation, validLocation, isFarApart } = require('./stop-locator');
+const { stopGroupName } = require('./stop-names');
 const logger = require('./logger');
 const { getMapStopMode } = require('./profile-fields');
 const { unmatchedImportedRides, projectPrestoTripsForStats, importedRideTime } = require('./ride-merge');
@@ -105,6 +106,20 @@ function prestoStop(record, labelIndex) {
   if (location) return { name: saved.name, location };
   const candidates = uniquePrestoStopCandidates(record, labelIndex);
   return candidates.length === 1 ? candidates[0] : null;
+}
+
+/**
+ * A platform's dot is its station's: same agency, at the station record's position. A platform with
+ * no station record near it keeps its own place.
+ */
+function atStation(location, name, agency, labelIndex) {
+  const station = name ? stopGroupName(name) : name;
+  if (!location || !agency || station === name) return { location, name };
+  const wanted = normalizeStopLabel(station);
+  // The index also lists aliases and codes: only the station's own name counts.
+  const record = (labelIndex.get(wanted) || []).find(stop => normalizeStopLabel(stop.name) === wanted
+    && stopBelongsToAgency(stop, agency) && validStopLocation(stop) && !isFarApart(validStopLocation(stop), location));
+  return record ? { location: validStopLocation(record), name: station } : { location, name };
 }
 
 /** What a public answer may carry: no guesses, and no names of the stops a rider typed. */
@@ -281,6 +296,7 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
 
   const pointsByStop = new Map();
   const stopIndex = resolveStops ? buildStopIndex({ normalizedStops: stops }) : null;
+  const labelIndex = buildPrestoLabelIndex(stops);
   // label: shown on the rider's own map. names: the ones the public answer may show too.
   const addPoint = (location, type, name, { label = name, estimated = false } = {}) => {
     if (location?.lat == null || location?.lng == null) return;
@@ -310,23 +326,31 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
     const trip = withCanonicalStops(rawTrip, stops);
     const boardingLocation = locateTripStop(rawTrip, trip, 'boarding', stopIndex);
     const exitLocation = locateTripStop(rawTrip, trip, 'exiting', stopIndex);
-    addPoint(boardingLocation, 'start', null, { label: trip.startStopName || trip.startStop || null });
-    addPoint(exitLocation, 'end', null, { label: trip.endStopName || trip.endStop || null });
+    const boarding = atStation(boardingLocation, trip.startStopName || trip.startStop || null, trip.agency, labelIndex);
+    const exit = atStation(exitLocation, trip.endStopName || trip.endStop || null, trip.agency, labelIndex);
+    addPoint(boarding.location, 'start', null, { label: boarding.name });
+    addPoint(exit.location, 'end', null, { label: exit.name });
     // A confident guess for a ride with no exit: for the rider's own map, never public.
     if (!exitLocation && stopIndex) {
       const guess = resolveStopLocation(rawTrip, 'exiting', stopIndex, { allowPredicted: true });
-      if (guess.estimated) addPoint(guess.location, 'end', null, { label: guess.label, estimated: true });
+      if (guess.estimated) {
+        const guessed = atStation(guess.location, guess.label, trip.agency, labelIndex);
+        addPoint(guessed.location, 'end', null, { label: guessed.name, estimated: true });
+      }
     }
   }
 
-  const prestoLabelIndex = buildPrestoLabelIndex(stops);
   prestoTrips.forEach((trip) => {
     const { startRecord, endRecord } = trip;
 
-    const start = prestoStop(startRecord, prestoLabelIndex);
-    if (start) addPoint(start.location, 'start', start.name);
-    const end = endRecord && prestoStop(endRecord, prestoLabelIndex);
-    if (end) addPoint(end.location, 'end', end.name);
+    const addTap = (record, type) => {
+      const stop = record && prestoStop(record, labelIndex);
+      if (!stop) return;
+      const { location, name } = atStation(stop.location, stop.name, record.agency, labelIndex);
+      addPoint(location, type, name);
+    };
+    addTap(startRecord, 'start');
+    addTap(endRecord, 'end');
   });
 
   return {

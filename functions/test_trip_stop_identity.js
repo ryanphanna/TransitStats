@@ -112,3 +112,92 @@ test('canonicalStop: a number kept as another stop\'s alias never claims the rid
   assert.equal(at({ startStopName: '862' }).resolved, false);
   assert.equal(at({ startStopName: '14777' }).name, 'Spadina Station');
 });
+
+// A station and its platforms are one stop in stats (#531).
+const lower = name => String(name).trim().toLowerCase();
+const STATIONS = Object.freeze([
+  { name: 'College Station - Northbound Platform', code: '1', agency: 'TTC', lat: 43.6613, lng: -79.3830 },
+  { name: 'College Station', code: '2', agency: 'TTC', lat: 43.6612, lng: -79.3831 },
+  { name: 'College Station - Southbound Platform', code: '3', agency: 'TTC', lat: 43.6611, lng: -79.3832 },
+  { name: 'Finch Station - Subway Platform', code: '4', agency: 'TTC' },
+]);
+const count = (trips, library = STATIONS) => tripsByStop(trips, stopIdentityResolver(library, lower));
+const ttc = (startStopName, endStopName) => ({ agency: 'TTC', startStopName, endStopName });
+
+test('a station and its platforms count as the station, boarding, exiting and overall', () => {
+  const trips = [
+    ttc('College Station', 'Finch Station'),
+    ttc('College Station - Northbound Platform', 'Finch Station - Subway Platform'),
+    { agency: 'TTC', startStopCode: '3', endStopName: 'College Station - Northbound Platform' },
+  ];
+  const stops = count(trips);
+  assert.deepEqual(stops.boarding, [['College Station', 3]]);
+  assert.deepEqual(stops.exit, [['Finch Station', 2], ['College Station', 1]]);
+  assert.deepEqual(stops.all, [['College Station', 4], ['Finch Station', 2]]);
+});
+
+test('a rider who only used platforms sees the station name, in the library or not', () => {
+  assert.deepEqual(count([ttc('College Station - Northbound Platform', 'Finch Station - Subway Platform')]).all,
+    [['College Station', 1], ['Finch Station', 1]]);
+  assert.deepEqual(count([ttc('Main Station - Eastbound Platform'), ttc('Main Station Platform 2')], []).all,
+    [['Main Station', 2]]);
+});
+
+test('all-caps GO platforms fold into the station, shown in mixed case', () => {
+  const go = name => ({ agency: 'GO Transit', startStopName: name });
+  const trips = [go('HAMILTON GO CENTRE PLATFORM 17'), go('HAMILTON GO CENTRE PLATFORM 17'), go('Hamilton GO Centre')];
+  assert.deepEqual(count(trips, []).all, [['Hamilton GO Centre', 3]]);
+  const library = [
+    { name: 'CONFEDERATION GO PLATFORM 4', agency: 'HSR' },
+    { name: 'Confederation GO', agency: 'GO Transit' },
+  ];
+  assert.deepEqual(count([{ agency: 'HSR', startStopName: 'CONFEDERATION GO PLATFORM 4' }], library).all,
+    [['Confederation GO', 1]]);
+});
+
+test('letter case never splits a stop, and agencies that differ only in case are told apart', () => {
+  const at = (agency, startStopName) => ({ agency, startStopName });
+  assert.deepEqual(count([at('GO Transit', 'Oakville Go'), at('GO Transit', 'Oakville GO'), at('GO Transit', 'Oakville GO')], []).all,
+    [['Oakville GO', 3]]);
+  assert.deepEqual(count([at('Oakville Transit', 'Oakville Go'), at('GO Transit', 'Oakville GO')], []).all,
+    [['Oakville Go (Oakville Transit)', 1], ['Oakville GO (GO Transit)', 1]]);
+});
+
+test('sides of a street stay apart, and so do agencies', () => {
+  assert.equal(count([ttc('Spadina Ave at College St North Side', 'Spadina Ave at College St South Side'), ttc('Spadina Ave at College St')], []).all.length, 3);
+  const trips = ['TTC', 'GO Transit'].map(agency => ({ agency, startStopName: 'Union Station - Subway Platform' }));
+  assert.deepEqual(count(trips, []).all, [['Union Station (TTC)', 1], ['Union Station (GO Transit)', 1]]);
+});
+
+test('a platform far from the station that shares its name stays its own stop', () => {
+  const library = [
+    { name: 'Central Station', agency: 'TTC', lat: 43.65, lng: -79.38 },
+    { name: 'Central Station - Northbound Platform', agency: 'TTC', lat: 43.75, lng: -79.38 },
+  ];
+  assert.deepEqual(count([ttc('Central Station', 'Central Station - Northbound Platform')], library).all,
+    [['Central Station', 1], ['Central Station - Northbound Platform', 1]]);
+
+  // With no station record, the odd one out stays apart wherever it sits in the library.
+  const platforms = [['1', 43.75], ['4', 43.65], ['5', 43.6501]].map(([number, lat]) => (
+    { name: `Cooke Terminal Platform ${number}`, agency: 'TTC', lat, lng: -79.38 }));
+  assert.deepEqual(count(platforms.map(stop => ttc(stop.name)), platforms).all,
+    [['Cooke Terminal', 2], ['Cooke Terminal Platform 1', 1]]);
+});
+
+test('the Annual Pass agrees with the stop count, and a ride within one station still counts', async () => {
+  const { passFacts } = await import('../js/shared/pass-stats.js');
+  const startTime = new Date('2026-09-14T12:00:00Z');
+  const trips = [
+    { agency: 'TTC', route: '1', duration: 5, startTime, startStopName: 'College Station - Northbound Platform', endStopName: 'College Station - Southbound Platform' },
+    { agency: 'TTC', route: '1', duration: 8, startTime, startStopName: 'College Station', endStopName: 'Finch Station - Subway Platform' },
+    ...Array.from({ length: 9 }, () => ({ agency: 'TTC', route: '1', duration: 4, startTime, startStopName: 'College Station', endStopName: 'Finch Station' })),
+  ];
+  const resolveStop = stopIdentityResolver(STATIONS, lower);
+  const facts = passFacts(trips, { resolveStop });
+  const [name, uses] = tripsByStop(trips, resolveStop).all[0];
+  assert.deepEqual(facts.topStop, { name, count: uses });
+  assert.equal(facts.habits.commuting.count, 10);
+  assert.equal(facts.longest.minutes, 8);
+  assert.equal(facts.longest.to, 'Finch Station');
+  assert.equal(tripsByStop(trips, resolveStop).all.length, 2);
+});

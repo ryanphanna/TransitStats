@@ -479,3 +479,26 @@ test('a period picture reads only the rides near it, and still works while the i
     assert.equal(reads.some(([name, field]) => name === 'trips' && !field), !indexReady);
   }
 });
+
+test('a platform shares its station\'s dot, within one agency; with no station record it keeps its place (#531)', async () => {
+  const stops = [
+    { name: 'College Station', agency: 'TTC', lat: 43.661, lng: -79.383 },
+    { name: 'College Station - Northbound Platform', agency: 'TTC', lat: 43.6612, lng: -79.3832 },
+    { name: 'Finch Station', agency: 'GO Transit', lat: 43.7805, lng: -79.4146 },
+    { name: 'Finch Station - Northbound Platform', agency: 'TTC', lat: 43.7806, lng: -79.4148 },
+  ];
+  const startTime = new Date('2026-09-14T12:00:00Z');
+  const trips = [
+    { userId: 'u1', agency: 'TTC', startTime, endTime: startTime, startStopName: 'College Station', endStopName: 'Finch Station - Northbound Platform' },
+    { userId: 'u1', agency: 'TTC', startTime, endTime: startTime, startStopName: 'College Station - Northbound Platform' },
+  ];
+  const docs = list => list.map(data => ({ data: () => data }));
+  loadPublicProfile({
+    tripsSnap: { size: trips.length, forEach: fn => docs(trips).forEach(fn), docs: docs(trips) },
+    stopsSnap: { size: stops.length, docs: docs(stops) },
+  });
+  const { computePublicProfileData } = require('./lib/public-profile');
+  const { data } = await computePublicProfileData('u1', { now: startTime.getTime() + 1000 });
+  assert.deepEqual(data.points.filter(p => p.type === 'start').map(p => [p.lat, p.usage, p.labels]), [[43.661, 2, ['College Station']]]);
+  assert.deepEqual(data.points.filter(p => p.type === 'end').map(p => p.lat), [43.7806]);
+});

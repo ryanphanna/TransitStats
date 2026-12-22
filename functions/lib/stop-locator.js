@@ -228,4 +228,4 @@ function resolveStopLocation(trip, side, index, { allowPredicted = false } = {})
     return { location: null, source: 'unresolved' };
 }
 
-module.exports = { validLocation, buildStopIndex, resolveStopLocation };
+module.exports = { validLocation, isFarApart, buildStopIndex, resolveStopLocation };
