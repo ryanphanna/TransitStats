@@ -1,7 +1,7 @@
 // The story: which screen is showing, the cut between screens, auto-advance, tap to skip and hold to pause.
 import { ctx, MONTHS, TOPROUTES, NICK, SUMMARY } from './ctx.js';
 import { DOTS, startDawn } from './dots.js';
-import { runMonths } from './seasons.js';
+import { runMonths, beginTunnel } from './seasons.js';
 import { runStation } from './station.js';
 
 let phone, screens, bars, cur = -1, M = null;
@@ -67,10 +67,12 @@ export function go(n) {
     return;
   }
   if (cur === MONTHS && n === TOPROUTES) {
-    // The train drives into a tunnel: the hillside slides in from the right and swallows the
-    // screen in darkness, then the station lights up around the same train. No fade between.
+    // The train drives into the snowy mountain's tunnel, the dark opens out from the portal and fills
+    // the screen, then the station lights up. No fade between.
     busy = true;
+    clearTimeout(AUTO.timer);
     screens[MONTHS].classList.add('tunnel');
+    const ms = beginTunnel();
     // The December snowmen wave goodbye as the train heads off.
     document.getElementById('months').classList.add('waving');
     setTimeout(() => {
@@ -78,14 +80,14 @@ export function go(n) {
       phone.classList.add('cutscreens');
       show(n);
       requestAnimationFrame(() => requestAnimationFrame(() => phone.classList.remove('cutscreens')));
-    }, 1650);
+    }, ms || 1650);
     return;
   }
   show(n);
 }
 function show(n) {
   const prev = cur;
-  if (n === MONTHS) screens[MONTHS].classList.remove('running', 'tunnel');
+  if (n === MONTHS) screens[MONTHS].classList.remove('running', 'tunnel', 'dive');
   cur = ctx.cur = n;
   phone.classList.toggle('dawn', cur === MONTHS && prev === 1);
   phone.style.setProperty('--bg', screens[cur].dataset.bg);
@@ -149,3 +151,4 @@ export function initStory(model) {
 }
 
 export const screenCount = () => screens.length;
+

@@ -29,6 +29,21 @@ export function setSeasonLook(i) {
   svg.dataset.season = S.name;
   document.getElementById('snowfall').classList.toggle('on', S.name === 'winter');
 }
+// The December mountain: a snowy peak on the horizon past December, with an arched portal at track level
+// sized to the train. Drawn twice from one shape: behind the train, and again in front of it (everything
+// right of the portal's left edge except the opening), so the train is hidden once it drives in.
+// Coordinates are the screen's at the December camera; PEAK_X puts them in the track's own distances.
+const PEAK_X = TRIP.x0 + TRIP.sp * 11 - TRIP.trainX + 48;
+const ARCH = 'M176 233V206a13 13 0 0 1 26 0V233Z';
+function mountainDefs(track) {
+  const pine = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M0 0L-7 0L0 -17L7 0Z" fill="#5d7389"/><path d="M0 -8L-5.5 -8L0 -22L5.5 -8Z" fill="#5d7389"/><path d="M0 -22L-3.2 -15L0 -16L3.2 -15Z" fill="#f1f5f9"/></g>`;
+  return `<g id="mtnShape">
+      <path d="M110 233L190 110L300 233Z" fill="#9db1c6"/><path d="M190 110L300 233L212 233Z" fill="#8399b0"/>
+      <path d="M190 110L170.3 140L177 135L183 143L190 134L197 144L204 136L217 140Z" fill="#f1f5f9"/>
+      ${pine(128, 206, .9)}${pine(141, 186, .8)}${pine(156, 163, .9)}${pine(222, 146, .8)}${pine(244, 174, .9)}</g>
+    <clipPath id="mtnClip"><path clip-rule="evenodd" d="M175 165H400V233H175Z ${ARCH}"/></clipPath>
+    <linearGradient id="mtnDark" gradientUnits="userSpaceOnUse" x1="172" x2="188"><stop offset="0" stop-color="#0b0d10" stop-opacity="0"/><stop offset="1" stop-color="#0b0d10"/></linearGradient>`;
+}
 export function drawMonths(model) {
   const svg = document.getElementById('months'), { W, H, track, x0, sp } = TRIP, R = rand(11);
   const M = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), end = x0 + sp * 11 + W;
@@ -87,7 +102,7 @@ export function drawMonths(model) {
   // Ties: the visible ones are where the night's lit windows land.
   let ties = ''; for (let x = 4; x < end; x += 14) ties += `<rect class="tie ${x > 40 && x < 250 ? 'stop fadein' : ''}" x="${x}" y="${track - 1}" width="6" height="7" rx="1.5" style="--d:1.5s"/>`;
   svg.innerHTML = `
-    <defs><linearGradient id="beamFade" x1="0" x2="1"><stop offset="0" stop-color="#fff4c8"/><stop offset="1" stop-color="#fff4c8" stop-opacity="0"/></linearGradient><filter id="lampGlow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+    <defs>${mountainDefs(track)}<linearGradient id="beamFade" x1="0" x2="1"><stop offset="0" stop-color="#fff4c8"/><stop offset="1" stop-color="#fff4c8" stop-opacity="0"/></linearGradient><filter id="lampGlow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
     <g id="far"><path d="${hills}" class="hills"/></g>
     <rect x="0" y="${track}" width="${W}" height="${H - track}" class="ground"/>
     <g id="lake"><rect x="0" y="${track - 34}" width="${W}" height="34" class="water"/>
@@ -96,7 +111,7 @@ export function drawMonths(model) {
     <g id="gulls">${[[0, 128, 22, .62, 0], [1, 146, 27, .7, -9], [2, 118, 31, .56, -17]].map(([i, y, dur, flap, delay]) =>
       `<g class="gull" style="--y:${y}px;animation-duration:${dur}s;animation-delay:${delay}s"><g class="wings" style="animation-duration:${flap}s"><path d="M-5 0q2.5 -3.4 5 0q2.5 -3.4 5 0"/></g></g>`).join('')}</g>
     <g id="mid">${trees}</g>
-    <g id="near">${signs}${ties}${snowmen}${pumpkins}${umbrellas}</g>
+    <g id="near"><g transform="translate(${PEAK_X} 0)"><use href="#mtnShape"/></g>${signs}${ties}${snowmen}${pumpkins}${umbrellas}</g>
     <path id="sep" d="M0 ${track - 2}H${W}" class="rail"/>
     <path class="run" pathLength="1" d="M${TRIP.trainX + 50} ${track - 2}H${W + 60}" stroke="${model.stripeColor}" stroke-width="5"/>
     <g id="train" transform="translate(${TRIP.trainX - 96} ${track - 30})">
@@ -110,7 +125,8 @@ export function drawMonths(model) {
       <path d="M98 17L210 4V34Z" fill="url(#beamFade)" class="beam"/>
       <circle cx="97.5" cy="18.5" r="2.2" class="lamp" filter="url(#lampGlow)"/>
       <circle cx="18" cy="27" r="3.4" class="wheel"/><circle cx="82" cy="27" r="3.4" class="wheel"/>
-    </g>`;
+    </g>
+    <g id="mtnFront"><use href="#mtnShape" clip-path="url(#mtnClip)"/><path d="${ARCH}" fill="url(#mtnDark)"/><path d="${ARCH}" class="portal"/></g>`;
   document.getElementById('snowfall').innerHTML = Array.from({ length:70 }, () => {
     const size = (.6 + R() * .9).toFixed(2), dur = (6 + R() * 5).toFixed(1);
     return `<i style="left:${(R() * 104).toFixed(1)}%;width:calc(var(--u) * ${size});height:calc(var(--u) * ${size});animation-duration:${dur}s;animation-delay:-${(R() * 11).toFixed(1)}s"></i>`;
@@ -155,29 +171,62 @@ export function monthsPlan(model) {
     else script.push([when(edgeOf(ch[0]), camAt, goAt, goAt + REST), say(ch)]);
   });
   script.sort((a, b) => a[0] - b[0]);
-  return { camAt, script, total: goAt + REST + 2.6 };
+  return { camAt, script, camEnd: atDec, total: goAt + REST + 2.6 };
+}
+// The run into the tunnel, from any point of the drive. Returns how long it takes, in ms.
+const TUN_DRIVE = 1.9, TUN_DIVE = 1.35;   // seconds: the train's drive in, and when the dark starts to open out
+export function beginTunnel() {
+  const A = MONTHS_ANIM;
+  if (!A.camEnd && A.camEnd !== 0) return 0;
+  const cam0 = A.camNow, glide = Math.abs(A.camEnd - cam0) > 8 ? 1.3 : 0;
+  A.tun = { t0: performance.now(), cam0, glide, go: glide + .35, dived: false };
+  return (A.tun.go + TUN_DIVE + .95) * 1000;
+}
+// The dark opens out from the portal until it fills the screen.
+function diveInto(svg, camEnd) {
+  const screen = story.screens[MONTHS], iris = screen.querySelector('.tunnelIris');
+  const m = svg.getScreenCTM(), pt = svg.createSVGPoint();
+  pt.x = PEAK_X + 189 - camEnd; pt.y = 215;
+  const p = pt.matrixTransform(m), r = screen.getBoundingClientRect();
+  const x = p.x - r.left, y = p.y - r.top;
+  iris.style.setProperty('--tx', x + 'px'); iris.style.setProperty('--ty', y + 'px');
+  iris.style.setProperty('--tr', Math.ceil(Math.hypot(Math.max(x, r.width - x), Math.max(y, r.height - y))) + 'px');
+  void iris.offsetWidth;   // the circle's centre is set before it starts growing, so it doesn't slide from the middle
+  screen.classList.add('dive');
 }
 // The drive: starts once the dawn dots have landed, pauses under the busiest month's sign, then
 // runs on through December. Tapping forward then pulls the train off the edge.
 const MONTHS_ANIM = {};
 export function runMonths(model) {
   const svg = document.getElementById('months'), A = MONTHS_ANIM, { start, x0, sp, trainX } = TRIP;
-  A.t0 = performance.now(); A.month = -1; A.line = null;
+  A.t0 = performance.now(); A.month = -1; A.line = null; A.tun = null; A.plan = null;
   svg.classList.remove('waving');
   const train = svg.querySelector('#train'); train.style.transition = 'none';
   const far = svg.querySelector('#far'), mid = svg.querySelector('#mid'), near = svg.querySelector('#near'), signs = svg.querySelectorAll('.sign');
   const say = document.getElementById('seasonSay'); say.dataset.html = model.seasonSay[0]; say.innerHTML = model.seasonSay[0]; say.classList.remove('swap');
   setSeasonLook(0);
-  const { camAt, script } = monthsPlan(model);
+  const { camAt, script, camEnd } = monthsPlan(model);
+  A.camEnd = camEnd; A.camNow = 0;
+  const front = svg.querySelector('#mtnFront');
   const frame = now => {
     if (story.cur !== MONTHS) return;
     const t = (now - A.t0) / 1000;
-    // Heading into the tunnel, the scenery keeps rolling past so the train is clearly still moving.
-    if (story.screens[MONTHS].classList.contains('tunnel')) { if (!A.tunAt) A.tunAt = t; } else A.tunAt = 0;
-    const cam = camAt(t) + (A.tunAt ? 55 * Math.pow(t - A.tunAt, 1.6) : 0);
+    // Into the tunnel: the camera settles at December's mountain (at once if the train is already
+    // there), then the train drives into the portal and the dark opens out from it.
+    let cam = camAt(t), dx = 0;
+    if (A.tun) {
+      const u = (now - A.tun.t0) / 1000, k = Math.min(1, u / Math.max(.01, A.tun.glide));
+      cam = A.tun.glide ? A.tun.cam0 + (A.camEnd - A.tun.cam0) * (k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2) : A.camEnd;
+      const d = Math.max(0, Math.min(1, (u - A.tun.go) / TUN_DRIVE));
+      dx = 260 * d * d;
+      if (d > 0) { train.style.transition = 'none'; train.style.transform = `translate(${(54 + dx).toFixed(1)}px, 202px)`; }
+      if (u >= A.tun.go + TUN_DIVE && !A.tun.dived) { A.tun.dived = true; diveInto(svg, A.camEnd); }
+    }
+    A.camNow = cam;
+    front.setAttribute('transform', `translate(${(PEAK_X - cam).toFixed(1)} 0)`);
     // The train drives in from the left edge and slows to its spot just as the scenery starts moving.
     const enter = Math.max(0, Math.min(1, (t - .4) / (start - .4)));
-    if (enter < 1) train.style.transform = `translate(${(54 - 170 * Math.pow(1 - enter, 2.2)).toFixed(1)}px, 202px)`;
+    if (A.tun) { /* the tunnel run places the train */ } else if (enter < 1) train.style.transform = `translate(${(54 - 170 * Math.pow(1 - enter, 2.2)).toFixed(1)}px, 202px)`;
     else if (train.style.transform) { train.style.transform = ''; train.style.transition = ''; }
     far.setAttribute('transform', `translate(${(-cam * .25).toFixed(1)} 0)`);
     mid.setAttribute('transform', `translate(${(-cam * .6).toFixed(1)} 0)`);

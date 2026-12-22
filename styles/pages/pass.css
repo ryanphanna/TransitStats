@@ -160,9 +160,10 @@ body.pass-page { display:flex; align-items:center; justify-content:center; overf
 .pass-page .board .row.first.in { color:#ffd98f; text-shadow:0 0 calc(var(--u) * 2) rgba(255,170,60,.6); }
 .pass-page .s3 .dark { position:absolute; inset:0; z-index:4; background:#0b0d10; pointer-events:none; }
 .pass-page .s3.lit .dark { opacity:0; transition:opacity 1.1s ease .1s; }
-/* The tunnel: a snowy hillside that slides in over the seasons screen; its dark inside fills the screen. */
-.pass-page .tunnelFace { position:absolute; top:0; left:0; width:calc(var(--u) * 240); height:calc(var(--u) * 177.8); z-index:6; pointer-events:none; transform:translateX(calc(var(--u) * 102)); }
-.pass-page .sm.tunnel .tunnelFace { transform:translateX(calc(var(--u) * -66)); transition:transform 1.6s cubic-bezier(.5,0,.4,1); }
+/* The tunnel: the dark inside the mountain opens out from the portal until it fills the screen. */
+.pass-page .tunnelIris { position:absolute; inset:0; z-index:6; background:#0b0d10; pointer-events:none; clip-path:circle(0 at var(--tx, 50%) var(--ty, 50%)); }
+.pass-page .sm.dive .tunnelIris { clip-path:circle(var(--tr, 150vmax) at var(--tx, 50%) var(--ty, 50%)); transition:clip-path .9s cubic-bezier(.55,0,.8,.45); }
+.pass-page #months .portal { fill:none; stroke:#eef3f8; stroke-width:2.4; stroke-linejoin:round; }
 .pass-page .cutscreens .screen { transition:none !important; }
 .pass-page .cutscreens { transition:none !important; }
 /* After the board: the view pans down to a fare machine, which prints the nickname ticket. */
