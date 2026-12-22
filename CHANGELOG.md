@@ -12,6 +12,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 - **Reno (RTC Washoe) trips no longer pick up Quebec City stop data**, and Culver CityBus is now a known agency on Los Angeles time.
 - **Fixed background updates being lost when many trips changed at once**: the server ran out of memory rebuilding your profile once per trip, and now rebuilds take turns.
+- **The Annual Pass is open to every rider**: the Pass button on the dashboard now shows for everyone.
 - **Oakville and Oakville Transit are one agency**, so the Annual Pass doesn't count it twice when texted rides and PRESTO rides spell it differently.
 - **A shared Annual Pass ends with Get yours and See Ryan's profile buttons** along the bottom, with the date at the top.
 - **transitstats.fyi/r goes to Ryan's profile**, and his Annual Pass prints that shorter address.

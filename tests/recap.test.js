@@ -43,9 +43,9 @@ describe('Recap page', () => {
         expect(vite).toContain("'/recap', '/pass']");
     });
 
-    it('the Annual Pass is admin-only like Recap', () => {
+    it('Recap stays admin-only; the Annual Pass is open to every rider', () => {
         expect(read('pass.html')).toContain('<title>TransitStats — Annual Pass</title>');
-        expect(read('js/pages/pass.js')).toMatch(/leaveIfNotAdmin\(auth\.isAdmin\)/);
+        expect(read('js/pages/pass.js')).not.toMatch(/leaveIfNotAdmin/);
         expect(read('js/wrapped/ticket-page.js')).toMatch(/leaveIfNotAdmin\(auth\.isAdmin\)/);
     });
 
@@ -76,13 +76,13 @@ describe('header Pass link', () => {
         expect(document.querySelector('a[href="/pass"]')).toBeNull();
     });
 
-    it('Recap and the Annual Pass are admin-only until opened to everyone (PLA-653)', () => {
+    it('the Pass button shows for every rider; Recap stays admin-only', () => {
         const read = file => fs.readFileSync(path.resolve(file), 'utf8');
-        expect(read('js/pages/dashboard.js')).toMatch(/showPass: isAdmin === true/);
+        expect(read('js/pages/dashboard.js')).toMatch(/showPass: true/);
         expect(read('js/pages/recap.js')).toMatch(/adminOnly: true/);
     });
 
-    it('does not show a non-admin the Pass button', () => {
+    it('leaves the Pass button out when asked to', () => {
         initHeader({ currentPage: 'dashboard', showPass: false });
         expect(document.querySelector('a[href="/pass"]')).toBeNull();
     });
@@ -98,8 +98,8 @@ describe('header Pass link', () => {
         expect(replace).not.toHaveBeenCalled();
     });
 
-    it('Recap and the Annual Pass check admin before loading profile or trips', () => {
-        for (const file of ['js/wrapped/ticket-page.js', 'js/pages/pass.js']) {
+    it('Recap checks admin before loading profile or trips', () => {
+        for (const file of ['js/wrapped/ticket-page.js']) {
             const js = read(file);
             expect(js.indexOf('leaveIfNotAdmin(auth.isAdmin)')).toBeGreaterThan(-1);
             expect(js.indexOf('leaveIfNotAdmin(auth.isAdmin)')).toBeLessThan(js.indexOf('Profile.load(user)'));

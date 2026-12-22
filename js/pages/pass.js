@@ -1,5 +1,5 @@
 import '../shared/error-report.js';
-import { requireAuth, leaveIfNotAdmin } from '../shared/auth-guard.js';
+import { requireAuth } from '../shared/auth-guard.js';
 import { currentUser } from '../shared/session.js';
 import { loginUrlFor } from '../shared/return-path.js';
 import { Profile } from '../profile/profile.js';
@@ -14,7 +14,7 @@ import { startPass } from '../pass/start.js';
 import { cleanModel, loadStoryLink } from '../pass/story-link.js';
 
 // The Annual Pass: the year's story for the latest year, from the rider's own rides.
-// Admin-only until Ryan says it opens to everyone (PLA-653).
+// Open to every signed-in rider (Ryan, 2026-12-22).
 // Dev-only sample data: ?demo=1 skips sign-in. Stripped from production builds.
 const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has('demo');
 const statusEl = document.getElementById('passStatus');
@@ -123,7 +123,6 @@ async function init() {
     if (DEMO) { await load(); return; }
     const auth = await requireAuth({ returnToPage: true, onSignedOut: true });
     if (!auth.user) { showLanding(); return; }
-    if (leaveIfNotAdmin(auth.isAdmin)) return;
     user = auth.user;
     setStatus('Loading your trips…');
     await Profile.load(user);
