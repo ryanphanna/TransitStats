@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
+- **Log out no longer looks broken**: the first click now visibly asks for a second one, then shows that it's logging out.
 - **A station and its platforms now count as one stop**, so top stops and stop totals are no longer split, and platforms share the station's dot on the map.
 - **The Annual Pass tunnel now has ads on its walls**: the train rides past posters of your longest ride and your first ride of the year, then pulls into the station without a dark flash. A long time stays on one line, so the route under it isn't cut off. The longest ride only counts rides you ended, and skips ones that look like a late END.
 - **When the Annual Pass story ends, your share pictures come up**, each with an icon that shares it, plus Share story link and, if your profile is public, See your profile. A shared story ends with the profile and Get yours. A replay icon at the top right plays it again. Tapping the last card goes straight there, so the separate Share button is gone, and Stop sharing your link moved there too.
