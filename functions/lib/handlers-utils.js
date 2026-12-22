@@ -26,6 +26,7 @@ const {
 const { AGENCY_CITY } = require('./constants');
 const { phoneTag } = require('./phone-confirmation');
 const text = require('./sms-text');
+const schedule = require('./schedule');
 const { normalizeStopLabel } = require('./topology-constraints');
 
 /**
@@ -104,37 +105,59 @@ async function resolveTripAgency(
   return { resolvedAgency, handled: false };
 }
 
+const OPPOSITE_DIRECTIONS = new Set([
+  'north|south', 'south|north', 'east|west', 'west|east',
+  'clockwise|counterclockwise', 'counterclockwise|clockwise', 'in|out', 'out|in',
+]);
+const bareDirection = value => value?.toString().trim().toLowerCase().replace(/bound$/, '') || '';
+
+/** A branch ("510A") is served wherever its base route ("510") is. */
+function servesRoute(routes, route) {
+  const key = String(normalizeRoute(route)).toLowerCase();
+  const base = key.replace(/^(\d+)[a-z]+$/, '$1');
+  return (routes || []).some(r => [key, base].includes(String(normalizeRoute(r)).toLowerCase()));
+}
+
+/**
+ * Drops stops proven to be the wrong way: the stop's own direction is the opposite one, or, when
+ * the library has no direction for it, the schedule only ever leaves it the opposite way. Missing
+ * data proves nothing.
+ */
+async function dropOppositeDirection(candidates, route, direction, agency) {
+  const wanted = bareDirection(direction);
+  if (!wanted) return candidates;
+  const wrongWay = await Promise.all(candidates.map(async (candidate) => {
+    const own = bareDirection(getStopCandidateDirection(candidate));
+    if (own) return OPPOSITE_DIRECTIONS.has(`${wanted}|${own}`);
+    if (!route || !candidate.stopCode) return false;
+    const service = await schedule.loadStopService(agency, candidate.stopCode);
+    return schedule.directionAtStop(service, route, direction) === 'no';
+  }));
+  return candidates.filter((_, i) => !wrongWay[i]);
+}
+
+/**
+ * The stops among the name matches that fit the route and direction. Empty means every match is
+ * proven incompatible, so none may be picked or offered.
+ */
 async function narrowStopCandidates(candidates, route, direction, agency = null) {
   // Fold duplicate records of one station first (platforms, punctuation twins), keeping their routes.
-  let narrowed = collapseEquivalentStopCandidates(await enrichStopCandidatesWithRoutes(candidates, agency), { strict: true, direction });
+  let narrowed = collapseEquivalentStopCandidates(await enrichStopCandidatesWithRoutes(candidates, agency, route), { strict: true, direction });
   if (narrowed.length > 1 && route) {
     // Filter by route — keep stops that serve this route (or have no route data)
-    const routeFiltered = narrowed.filter(c =>
-      !c.routes || c.routes.length === 0 ||
-      c.routes.some(r => normalizeRoute(r) === normalizeRoute(route))
-    );
-    if (routeFiltered.length >= 1) narrowed = routeFiltered;
+    narrowed = narrowed.filter(c => !c.routes || c.routes.length === 0 || servesRoute(c.routes, route));
   }
-  const hasRouteEvidence = !route || narrowed.every(candidate => (
-    Array.isArray(candidate.routes) &&
-    candidate.routes.some(r => normalizeRoute(r) === normalizeRoute(route))
-  ));
+  const hasRouteEvidence = !route || narrowed.every(candidate => servesRoute(candidate.routes, route));
   if (hasRouteEvidence) narrowed = collapseEquivalentStopCandidates(narrowed, { direction });
-  // Further narrow by direction if provided and candidates still ambiguous
+  narrowed = await dropOppositeDirection(narrowed, route, direction, agency);
+  // Prefer a stop confirmed on both route and direction; a direction match alone doesn't rule out
+  // a stop that is only missing data.
   if (narrowed.length > 1 && direction) {
-    const normalize = value => value?.toString().trim().toLowerCase().replace(/bound$/, '');
-    const requestedDirection = normalize(direction);
-    const compatible = narrowed.filter(candidate => {
-      const candidateDirection = normalize(getStopCandidateDirection(candidate));
-      return !candidateDirection || candidateDirection === requestedDirection;
-    });
-    const dirFiltered = compatible.filter(candidate => (
-      normalize(getStopCandidateDirection(candidate)) === requestedDirection
+    const confirmed = narrowed.filter(candidate => (
+      bareDirection(getStopCandidateDirection(candidate)) === bareDirection(direction) &&
+      (!route || servesRoute(candidate.routes, route))
     ));
-    // Prefer an exact direction match when one exists; otherwise keep neutral
-    // station records and discard explicitly opposite-direction platforms.
-    if (dirFiltered.length >= 1) narrowed = dirFiltered;
-    else if (compatible.length >= 1) narrowed = compatible;
+    if (confirmed.length >= 1) narrowed = confirmed;
   }
   if (narrowed.length > 1 && route) {
     const modePreferred = preferCandidatesByRouteMode(narrowed, route);
@@ -143,15 +166,17 @@ async function narrowStopCandidates(candidates, route, direction, agency = null)
   return narrowed;
 }
 
-async function enrichStopCandidatesWithRoutes(candidates, agency) {
+async function enrichStopCandidatesWithRoutes(candidates, agency, route) {
   if (!agency || !Array.isArray(candidates) || candidates.length === 0) return candidates;
 
   return Promise.all(candidates.map(async (candidate) => {
-    if (!candidate.stopCode || (candidate.routes && candidate.routes.length > 0)) return candidate;
+    const listed = candidate.routes || [];
+    // Read stopRoutes too before calling a stop off-route: either list can be the incomplete one.
+    if (!candidate.stopCode || (listed.length > 0 && (!route || servesRoute(listed, route)))) return candidate;
 
     try {
       const routes = await getRoutesAtStop(candidate.stopCode, agency);
-      return routes && routes.length > 0 ? { ...candidate, routes } : candidate;
+      return routes && routes.length > 0 ? { ...candidate, routes: [...listed, ...routes] } : candidate;
     } catch (_) {
       return candidate;
     }
@@ -203,16 +228,16 @@ function isStopMatched(trip) {
 async function maybeHandleStopDisambiguation({
   phoneNumber, user, activeTrip, parsedStop, route, direction, resolvedAgency, options,
 }) {
-  if (options?.skipDisambiguation) return false;
-  if (parsedStop.stopCode || !parsedStop.stopName) return false;
+  if (parsedStop.stopCode || !parsedStop.stopName) return { handled: false };
 
-  const candidates = await narrowStopCandidates(
-    await findMatchingStops(parsedStop.stopName, resolvedAgency, route, direction),
-    route,
-    direction,
-    resolvedAgency
-  );
-  if (candidates.length <= 1) return false;
+  const matches = await findMatchingStops(parsedStop.stopName, resolvedAgency, route, direction);
+  const candidates = await narrowStopCandidates(matches, route, direction, resolvedAgency);
+  // `stop` is the boarding stop when this check settles it: a stop, or null to leave it unverified
+  // (a plain name lookup could pick one that was just ruled out). Undefined: look it up as usual.
+  let stop;
+  if (matches.length > 1) stop = candidates.length === 1 ? candidates[0] : null;
+  else if (matches.length === 1 && candidates.length === 0) stop = null;
+  if (candidates.length <= 1 || options?.skipDisambiguation) return { handled: false, stop };
   const stopDisplay = getStopDisplay(parsedStop.stopCode, parsedStop.stopName);
 
   if (!activeTrip) {
@@ -243,7 +268,7 @@ async function maybeHandleStopDisambiguation({
     } catch (err) {
       console.error('createTrip failed during stop disambiguation', err.message);
       await sendSmsReply(phoneNumber, text.TRIP_START_FAILED);
-      return true;
+      return { handled: true };
     }
     await setPendingState(phoneNumber, {
       type: 'confirm_stop',
@@ -262,13 +287,13 @@ async function maybeHandleStopDisambiguation({
       code: candidate.stopCode,
     }));
     await sendSmsReply(phoneNumber, text.stopMatchesMultiple(routeDisplay, stopDisplay, listed));
-    return true;
+    return { handled: true };
   }
 
   // An ambiguous stop must never block a new trip or require a follow-up.
   // Keep the active-trip conflict flow intact; handleTripLog will ask whether
   // the existing trip should be completed before starting this one.
-  return false;
+  return { handled: false, stop };
 }
 
 // Admin SMS lists the top end-stop guesses, at most this many, whatever their confidence.

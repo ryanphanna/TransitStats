@@ -289,7 +289,7 @@ function stopMatchesMultiple(routeDisplay, stopDisplay, candidates) {
   const candidateList = candidates
     .map((candidate, index) => `${index + 1}. ${distinct ? stripped[index] : candidate.name}${candidate.code ? ` (${candidate.code})` : ''}`)
     .join('\n');
-  return `${routeDisplay} started from ${stopDisplay}, which matches more than one stop:\n${candidateList}\nReply with a number to set the stop, SKIP to leave it unverified, or DISCARD to cancel the trip.`;
+  return `${routeDisplay} started from ${stopDisplay}, which matches more than one stop:\n\n${candidateList}\n\nReply with a number to set the stop, SKIP to leave it unverified, or DISCARD to cancel the trip.`;
 }
 
 function stopSet(stopName) {

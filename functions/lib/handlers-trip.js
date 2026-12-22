@@ -222,7 +222,7 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
   // Ambiguous stop check: if the user gave a name (not a code), see if it matches
   // multiple stops in the resolved agency. If no active trip conflict, start the
   // trip immediately so boarding time is captured, then resolve the stop async.
-  const disambiguationHandled = await maybeHandleStopDisambiguation({
+  const disambiguation = await maybeHandleStopDisambiguation({
     phoneNumber,
     user,
     activeTrip,
@@ -232,9 +232,11 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
     resolvedAgency,
     options,
   });
-  if (disambiguationHandled) return;
+  if (disambiguation.handled) return;
 
-  const stopData = await lookupStop(parsedStop.stopCode, parsedStop.stopName, resolvedAgency, route, direction);
+  const stopData = disambiguation.stop !== undefined
+    ? disambiguation.stop
+    : await lookupStop(parsedStop.stopCode, parsedStop.stopName, resolvedAgency, route, direction);
   const stopMatched = stopData !== null;
   const startStopCode = stopData ? stopData.stopCode : parsedStop.stopCode;
   const startStopName = stopData ? stopData.stopName : parsedStop.stopName;
@@ -385,7 +387,9 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
   // Stop typo check (RYN-840): a typed stop name that matched nothing may be autocorrect. The
   // trip starts with what was typed either way; one question at a time, so not alongside the
   // route question. An unconfirmed number gets no history-based help, so no question either.
-  const stopSuggestion = (!unconfirmed && !stopMatched && !routeSuggestion && parsedStop.stopName)
+  // Not when the name did match stops that were ruled out: the suggestion could offer one back.
+  const stopSuggestion = (!unconfirmed && !stopMatched && disambiguation.stop !== null
+    && !routeSuggestion && parsedStop.stopName)
     ? await findStopSuggestion({
       typed: parsedStop.stopName, agency: resolvedAgency, route, userId: user.userId, history: startHistory, traceId,
     })
@@ -513,7 +517,10 @@ async function handleConfirmStart(phoneNumber, user, state, traceId = null) {
     const lastEndStopName = lastTrip?.endStopName || lastTrip?.endStop || null;
 
     // Resolve hubId for the new trip
-    newStopData = await lookupStop(newTrip.stopCode, newTrip.stopName, newTrip.agency, newTrip.route, newTrip.direction);
+    // A stop left unmatched at the first text stays unmatched.
+    newStopData = newTrip.stopMatched
+      ? await lookupStop(newTrip.stopCode, newTrip.stopName, newTrip.agency, newTrip.route, newTrip.direction)
+      : null;
 
     const confirmEndStopContext = { route: newTrip.route, startStopName: newTrip.stopName, direction: newTrip.direction, time: now, lastEndStopName, agency: newTrip.agency, stopsLibrary, networkGraph: confirmNetworkGraph || null };
     predictions.endStopConstraintSource = getLoggedEndStopConstraint(

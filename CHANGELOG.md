@@ -22,6 +22,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **"St.Clair West Station" now reads "St. Clair West Station"** in replies, with the space after the period.
 - **Numbered "Where to?" choices only list stops on your route.** A 127 start no longer offers a 510 stop; if the route's stops can't be checked, no numbered choice is offered.
 - **"Where to?" choices drop the street-side wording**, so you see "Spadina Ave at Nassau St" instead of "... South Side" (kept only when two choices would otherwise look the same).
+- **The "which stop?" question leaves out stops going the other way**, so a northbound ride at Fleet / Bathurst starts at the northbound stop without asking.
 
 ## [1.52.0] — 2026-12-18
 
