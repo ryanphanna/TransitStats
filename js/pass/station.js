@@ -1,6 +1,6 @@
 import { ctx as story, TOPROUTES } from './ctx.js';
 import * as clock from './clock.js';
-import { badgeText, pathD, project } from './shapes.js';
+import { badgeText, pathD, placeTags, project, tagOf } from './shapes.js';
 
 // The rider's own mascot, small and quiet, somewhere in the station. Anyone without one (an unknown city)
 // gets nothing extra, and nobody gets another city's.
@@ -111,5 +111,18 @@ export function drawEcho(model) {
   svg.innerHTML = [...ranked].reverse().map(n => {
     const i = ranked.indexOf(n), share = rides[n] / max;
     return `<path class="draw" pathLength="1" d="${pathD(shapes[n].pts, f)}" stroke="#fff" stroke-width="${(2 + share * 4).toFixed(1)}" opacity="${(.4 + share * .6).toFixed(2)}" style="--d:${(.5 + i * .55).toFixed(2)}s;--t:1.6s"/>`;
+  }).join('') + echoTags(model, ranked, f);
+}
+// Route numbers at the ends of the summary's lines, as on its share picture. Each fades in as its line
+// finishes drawing. Text widths are estimated (the font's digits are about .6 em wide).
+function echoTags(model, ranked, f) {
+  const colorOf = key => model.top5.find(r => r.key === key)?.color || '#5b6472';
+  const H = 26, FONT = 16;
+  const lines = ranked.map(key => ({ key, pts: model.shapes[key].pts.map(f), w: tagOf(key).length * FONT * .62 + 14 }));
+  return placeTags(lines, { h: H, gap: 4, minX: 4, maxX: 396, cx: 200 }).map(t => {
+    const i = ranked.indexOf(t.key), color = colorOf(t.key), label = esc(tagOf(t.key));
+    return `<g class="tag" style="--d:${(.5 + i * .55 + 1.3).toFixed(2)}s"><rect x="${t.x.toFixed(1)}" y="${t.y.toFixed(1)}" width="${t.w.toFixed(1)}" height="${H}" rx="6" fill="${color}"/>` +
+      `<text x="${(t.x + t.w / 2).toFixed(1)}" y="${(t.y + H / 2).toFixed(1)}" fill="${badgeText(color)}" font-size="${FONT}" font-weight="800" text-anchor="middle" dominant-baseline="central">${label}</text></g>`;
   }).join('');
 }
+const esc = text => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);

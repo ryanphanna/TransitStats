@@ -42,6 +42,8 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page svg { display:block; width:100%; height:100%; }
 /* Lines that draw themselves: every .draw path has pathLength=1. */
 .pass-page .draw { fill:none; stroke-linecap:round; stroke-linejoin:round; stroke-dasharray:1; stroke-dashoffset:1; }
+.pass-page #echo .tag { opacity:0; font-family:'Schibsted Grotesk', sans-serif; }
+.pass-page .on #echo .tag { opacity:1; transition:opacity .4s ease var(--d, 1.8s); }
 .pass-page .on .draw { transition:stroke-dashoffset var(--t, 1.6s) cubic-bezier(.65,0,.35,1) var(--d, .4s); stroke-dashoffset:0; }
 .pass-page .fadein { opacity:0; }
 .pass-page .on .fadein { transition:opacity .6s ease var(--d, 1.8s); opacity:1; }

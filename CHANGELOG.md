@@ -21,6 +21,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **The Annual Pass can be shared**: a Share button on the last screen makes a story picture of your nickname, your year or your top routes. Admins only for now.
 - **On phones, the stats card now sits at the bottom on both the dashboard and profiles** as a panel like Apple Maps', with a small gap around it, so the map gets the top of the screen.
 - **Fixed two overlapping logos** on your profile when you're signed in.
+- **The Annual Pass summary screen labels its route lines** with their route numbers, like its share picture.
 - **The Annual Pass counts an agency once even when trips spell it two ways** (NFTA and NFTA Metro).
 - **Annual Pass share pictures open full size** when you tap one, with Share and Back under it, so you can read it before sharing.
 - **On iPhone the area under the seasons scene matches its ground** instead of the sky colour.

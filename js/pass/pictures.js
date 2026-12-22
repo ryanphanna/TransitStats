@@ -1,4 +1,4 @@
-import { badgeText, pathD, project } from './shapes.js';
+import { badgeText, pathD, placeTags, project, tagOf } from './shapes.js';
 
 // The Annual Pass share pictures: 1080 x 1920 story pictures drawn on a canvas from the model. Everything is
 // laid out in "u" (1% of the width, like the page), so the sizes match the story screens and the mockup.
@@ -187,35 +187,18 @@ function drawSummary(c, model) {
     foot(c, 'summary', model);
 }
 
-// The board's badge text: a named line (Lakeshore West) gets its initials.
-const tagOf = key => /^[A-Za-z]/.test(key) && key.length > 4 ? key.split(/\s+/).map(wd => wd[0]).join('').toUpperCase() : key;
 
 /** A route-number badge at one end of each line on the summary map, nudged so no two overlap. */
 function routeTags(c, model, ranked, toPic) {
     const colorOf = key => model.top5.find(r => r.key === key)?.color || '#5b6472';
-    const h = 5, size = 3.2, placed = [], all = ranked.flatMap(k => model.shapes[k].pts.map(toPic)), mid = all.reduce((t, p) => t + p[1], 0) / all.length;
-    const hits = (a, b) => a.x < b.x + b.w + .8 && b.x < a.x + a.w + .8 && a.y < b.y + b.h + .8 && b.y < a.y + a.h + .8;
-    font(c, 800, size); spacing(c, 0, size);
-    for (const key of ranked) {
-        const pts = model.shapes[key].pts, tag = tagOf(key), w = c.measureText(tag).width + 2.6;
-        // Try both ends of the line, then step the badge up and down until it is clear of the others.
-        // The outer end first: it is the one least likely to sit on another line.
-        const ends = [pts[0], pts[pts.length - 1]].map(toPic).sort((a, b) => Math.hypot(b[0] - 50, b[1] - mid) - Math.hypot(a[0] - 50, a[1] - mid));
-        let spot = null;
-        for (let step = 0; step < 12 && !spot; step++) {
-            const dy = step === 0 ? 0 : Math.ceil(step / 2) * (h + .8) * (step % 2 ? -1 : 1);
-            for (const [ex, ey] of ends) {
-                const r = { x: Math.max(4, Math.min(96 - w, ex - w / 2)), y: ey - h / 2 + dy, w, h };
-                if (!placed.some(o => hits(r, o))) { spot = r; break; }
-            }
-        }
-        if (!spot) continue;
-        placed.push(spot);
-        const color = colorOf(key);
+    font(c, 800, 3.2); spacing(c, 0, 3.2);
+    const lines = ranked.map(key => ({ key, pts: model.shapes[key].pts.map(toPic), w: c.measureText(tagOf(key)).width + 2.6 }));
+    for (const spot of placeTags(lines, { h: 5, gap: .8, minX: 4, maxX: 96, cx: 50 })) {
+        const color = colorOf(spot.key);
         const px = c.getTransform().a; c.shadowColor = 'rgba(0,0,0,.25)'; c.shadowBlur = .8 * px; c.shadowOffsetY = .3 * px;
         c.fillStyle = color; roundRect(c, spot.x, spot.y, spot.w, spot.h, 1.2); c.fill();
         c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0;
-        c.fillStyle = badgeText(color); c.textAlign = 'center'; textAt(c, tag, spot.x + spot.w / 2, spot.y, spot.h);
+        c.fillStyle = badgeText(color); c.textAlign = 'center'; textAt(c, tagOf(spot.key), spot.x + spot.w / 2, spot.y, spot.h);
     }
     c.textAlign = 'left';
 }

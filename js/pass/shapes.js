@@ -83,3 +83,30 @@ export function badgeText(hexColor) {
     const [r, g, b] = [1, 3, 5].map(i => parseInt(String(hexColor).slice(i, i + 2), 16) / 255);
     return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.55 ? '#1b1f27' : '#fff';
 }
+
+/**
+ * Where each route-number badge goes on a route map: at one end of its line, the outer end first,
+ * stepped up or down until it clears the badges already placed. `lines` are { key, pts, w } with pts
+ * already in the map's own units; returns { key, x, y, w, h } for each badge that found room.
+ */
+export function placeTags(lines, { h, gap, minX, maxX, cx }) {
+    const all = lines.flatMap(l => l.pts), mid = all.reduce((t, p) => t + p[1], 0) / (all.length || 1);
+    const hits = (a, b) => a.x < b.x + b.w + gap && b.x < a.x + a.w + gap && a.y < b.y + b.h + gap && b.y < a.y + a.h + gap;
+    const placed = [];
+    for (const { key, pts, w } of lines) {
+        const ends = [pts[0], pts[pts.length - 1]].sort((a, b) => Math.hypot(b[0] - cx, b[1] - mid) - Math.hypot(a[0] - cx, a[1] - mid));
+        let spot = null;
+        for (let step = 0; step < 12 && !spot; step++) {
+            const dy = step === 0 ? 0 : Math.ceil(step / 2) * (h + gap) * (step % 2 ? -1 : 1);
+            for (const [ex, ey] of ends) {
+                const r = { key, x: Math.max(minX, Math.min(maxX - w, ex - w / 2)), y: ey - h / 2 + dy, w, h };
+                if (!placed.some(o => hits(r, o))) { spot = r; break; }
+            }
+        }
+        if (spot) placed.push(spot);
+    }
+    return placed;
+}
+
+// The badge text for a route: a named line (Lakeshore West) gets its initials.
+export const tagOf = key => /^[A-Za-z]/.test(key) && key.length > 4 ? key.split(/\s+/).map(w => w[0]).join('').toUpperCase() : key;
