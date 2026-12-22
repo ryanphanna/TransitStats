@@ -10,6 +10,7 @@ const {
   getRecentCompletedTrips,
   getStopsLibrary,
   lookupStopCheck,
+  findMatchingStops,
   isExperimentalIntelligenceEnabled,
   db,
 } = require('./db');
@@ -26,6 +27,8 @@ const text = require('./sms-text');
 const { mmsTripOptions } = require('./trip-updates');
 const { guessMlEndStops } = require('./trip-predictions');
 const { handleTripLog } = require('./handlers-trip');
+const schedule = require('./schedule');
+const { parseStopInput } = require('./parsing');
 const { isModelReady } = require('./intelligence-eligibility');
 
 /**
@@ -84,6 +87,36 @@ async function fillPredictions(user, tripId, stopName, route, direction, agency,
     }
   } catch (err) {
     console.error('fillPredictions failed', err.message);
+  }
+}
+
+/**
+ * The one photo route scheduled at the stop at that time, or null to ask the rider: several are
+ * running or could be, or it can't be told for any one of them. A stop name may match several stops (one per
+ * direction), so a route is only ruled out when none of them has it then.
+ */
+async function scheduledRoute(stopInput, candidates, atMs) {
+  try {
+    const agency = candidates[0]?.agency;
+    if (!agency || candidates.some(c => c.agency !== agency)) return null;
+    const { stopCode, stopName } = parseStopInput(stopInput);
+    const codes = stopCode
+      ? [stopCode]
+      : (await findMatchingStops(stopName, agency)).map(stop => stop.stopCode);
+    if (codes.length === 0 || codes.some(code => !code)) return null;
+    const services = await Promise.all(codes.map(code => schedule.loadStopService(agency, code)));
+    if (services.some(service => !service)) return null;
+
+    const running = [];
+    for (const candidate of candidates) {
+      const states = services.map(service => schedule.routeRunning(service, candidate.route, atMs, agency));
+      if (states.includes('running')) running.push(candidate);
+      else if (states.includes('maybe') || !states.includes('not_running')) return null;
+    }
+    return running.length === 1 ? running[0] : null;
+  } catch (err) {
+    console.warn('Scheduled route check failed:', err.message);
+    return null;
   }
 }
 
@@ -180,12 +213,17 @@ async function handleMmsTrip(phoneNumber, user, mediaUrl, receivedAt, traceId = 
     return;
   }
 
-  // Multiple routes at this stop — ask user to pick
+  // Multiple routes at this stop — take the only one scheduled now, else ask user to pick
   const { normalizeAgency } = require('./utils');
   const candidates = parsed.routes.map(r => ({
     route: r.route,
     agency: r.agency ? normalizeAgency(r.agency) : defaultAgency,
   }));
+  const only = await scheduledRoute(stopInput, candidates, receivedAt);
+  if (only) {
+    await handleTripLog(phoneNumber, user, stopInput, only.route, null, only.agency, tripOptions, traceId);
+    return;
+  }
   // A photo of a stop sign often gives only the code; name the stop the way the
   // "Started ..." reply will (read-only lookup, falls back to what was read).
   let stopLabel = parsed.stopName || stopInput;
@@ -207,4 +245,5 @@ async function handleMmsTrip(phoneNumber, user, mediaUrl, receivedAt, traceId = 
 module.exports = {
   fillPredictions,
   handleMmsTrip,
+  scheduledRoute,
 };

@@ -2738,3 +2738,68 @@ test('boarding stop: a new trip held behind an open one also keeps the stop that
   assert.equal(calls.setPendingState[0].type, 'confirm_start');
   assert.equal(calls.setPendingState[0].newTrip.stopCode, '4630');
 });
+
+// College / Bathurst: 506 runs all day, 306 only overnight (#523). Minutes past midnight of the
+// service day, so 1800 is 6 AM the next morning.
+const collegeService = {
+  departures: [
+    ...[360, 720, 1020, 1380, 1500].map(departure => ({ route: '506', departure, headsign: null, days: 7 })),
+    ...[1530, 1620, 1740].map(departure => ({ route: '306', departure, headsign: null, days: 7 })),
+  ],
+};
+const sunday5pm = Date.parse('2026-12-20T17:00:00-05:00');
+const overnight = Date.parse('2026-12-21T03:00:00-05:00');
+const changeover = Date.parse('2026-12-21T01:15:00-05:00');
+
+async function photoAtCollege(at, { stopCode = '811', loadStopService = async () => collegeService, dbModule = {} } = {}) {
+  const { handlers, calls, restore } = loadHandlers({
+    schedule: { loadStopService },
+    dbModule,
+    gemini: {
+      parseStopSignImage: async () => ({ routes: [{ route: '506', agency: 'TTC' }, { route: '306', agency: 'TTC' }], stopCode, stopName: stopCode ? undefined : 'College / Bathurst' }),
+    },
+  });
+  try {
+    await handlers.handleMmsTrip('+14165550523', { userId: 'u523' }, 'https://api.twilio.com/2010-04-01/Accounts/ACtest/Messages/MMtest/Media/MEtest', at);
+  } finally {
+    restore();
+  }
+  return calls;
+}
+
+test('photo route: Sunday 5 PM picks 506 without asking (#523)', async () => {
+  const calls = await photoAtCollege(sunday5pm);
+  assert.equal(calls.setPendingState.length, 0);
+  assert.equal(calls.createTrip[0].route, '506');
+});
+
+test('photo route: 306 is not ruled out overnight (#523)', async () => {
+  const calls = await photoAtCollege(overnight);
+  assert.equal(calls.createTrip[0].route, '306');
+});
+
+test('photo route: a real overlap, or an unreadable schedule, still asks (#523)', async () => {
+  for (const calls of [
+    await photoAtCollege(changeover),
+    await photoAtCollege(sunday5pm, { loadStopService: async () => null }),
+    await photoAtCollege(sunday5pm, { loadStopService: async () => ({ departures: collegeService.departures.filter(d => d.route === '506') }) }),
+  ]) {
+    assert.equal(calls.createTrip.length, 0);
+    assert.equal(calls.setPendingState[0].type, 'confirm_mms_route');
+  }
+});
+
+test('photo route: a route that only runs then on other days is not picked (#523)', async () => {
+  const weekdaysOnly = { departures: collegeService.departures.map(d => (d.route === '506' ? { ...d, days: 1 } : d)) };
+  const calls = await photoAtCollege(sunday5pm, { loadStopService: async () => weekdaysOnly });
+  assert.equal(calls.createTrip.length, 0);
+  assert.equal(calls.setPendingState[0].type, 'confirm_mms_route');
+});
+
+test('photo route: a stop name is checked against every stop it matches (#523)', async () => {
+  const calls = await photoAtCollege(sunday5pm, {
+    stopCode: null,
+    dbModule: { findMatchingStops: async (_name, _agency, route) => (route ? [] : [{ stopCode: '811' }, { stopCode: '812' }]) },
+  });
+  assert.equal(calls.createTrip[0].route, '506');
+});

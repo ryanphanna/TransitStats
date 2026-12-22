@@ -66,6 +66,7 @@ function buildHarness({
     handleEndTrip: async (_p, _u, stop) => { calls.handleEndTrip++; calls.endTripStops.push(stop); },
     handleQuery: async () => { calls.handleQuery++; },
     fillPredictions: async () => {},
+    scheduledRoute: async () => null,
     handleConfirmStart: async () => {},
     handleVerificationCode: async () => {},
     ...handlerOverrides,
@@ -1165,4 +1166,21 @@ test('dispatcher: confirm_stop with extra text after the number is a new trip, n
   await dispatch('+14165551234', '2 Spadina West', 'SM_NEW_TRIP');
   assert.equal(calls.dbUpdates.length, 0, 'must not update the open trip with option 2');
   assert.equal(calls.handleTripLog, 1, 'processed as a new trip');
+});
+
+test('dispatcher: a stop typed for a photo starts on the only scheduled route without asking', async () => {
+  const { dispatch, calls } = buildHarness({
+    user: { userId: 'u_sched' },
+    pendingState: {
+      type: 'mms_stop_needed',
+      routeCandidates: [{ route: '506', agency: 'TTC' }, { route: '306', agency: 'TTC' }],
+      receivedAt: 1710000000001,
+    },
+    handlers: { scheduledRoute: async (_stop, candidates) => candidates[0] },
+  });
+  await dispatch('+14165557777', '811', 'SM_SCHEDULED');
+
+  assert.equal(calls.handleTripLog, 1);
+  assert.equal(calls.handleTripLogArgs[0][3], '506');
+  assert.equal(calls.setPendingState.length, 0);
 });

@@ -16,6 +16,7 @@
 const { resolveAtlasAgency } = require('../atlas-agency');
 const { fetchStopsMeta } = require('./atlas-enrich');
 const { normalizeDirection, normalizeRoute } = require('./utils');
+const { timezoneForAgency } = require('./constants');
 
 const ATLAS_R2_BASE = process.env.ATLAS_R2_BASE || 'https://data.transitatlas.fyi';
 const DEADLINE_MS = 2500;
@@ -109,7 +110,8 @@ function departuresFrom(index, visitLists) {
       const trip = index.trips[tripIndex];
       if (!trip || position >= trip[3] - 1 || noPickup.has(`${tripIndex}:${position}`)) continue;
       const route = index.routes[trip[0]]?.[1];
-      if (route) out.push({ route: String(route), departure, headsign: trip[1] >= 0 ? index.headsigns[trip[1]] : null });
+      const headsign = trip[1] >= 0 ? index.headsigns[trip[1]] : null;
+      if (route) out.push({ route: String(route), departure, headsign, days: trip[2] });
     }
   }
   return out;
@@ -160,12 +162,46 @@ function directionAtStop(service, route, direction) {
   return directions.size === 1 && directions.has(OPPOSITE[wanted]) ? 'no' : 'unknown';
 }
 
+/** The bit a date's day type has in a trip's day mask (Atlas: weekday 1, Saturday 2, Sunday 4). */
+const dayBit = weekday => ({ Sat: 2, Sun: 4 }[weekday] || 1);
+
+/**
+ * Whether the route is scheduled at this stop around that moment:
+ * - 'running': on the day type of its service day;
+ * - 'maybe': only on another day type (holidays aren't in the data, so this isn't ruled out);
+ * - 'not_running': on no day type;
+ * - 'unknown': the route isn't listed at the stop.
+ * A time is also read against the previous service day (overnight trips, hour 24+) and the next
+ * one (a trip just after midnight, asked about just before it).
+ */
+function routeRunning(service, route, atMs, agency) {
+  const timeZone = timezoneForAgency(agency);
+  const departures = routeDepartures(service, route);
+  if (!timeZone || departures.length === 0) return 'unknown';
+  const format = new Intl.DateTimeFormat('en-US', {
+    timeZone, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  });
+  const partsAt = ms => Object.fromEntries(format.formatToParts(new Date(ms)).map(p => [p.type, p.value]));
+  const { hour, minute } = partsAt(atMs);
+  const now = Number(hour) * 60 + Number(minute);
+  let result = 'not_running';
+  for (const dayOffset of [-1, 0, 1]) {
+    const serviceMinute = now - dayOffset * DAY_MIN;
+    const near = departures.filter(d => Math.abs(d.departure - serviceMinute) <= RUNNING_WINDOW_MIN);
+    if (near.length === 0) continue;
+    const bit = dayBit(partsAt(atMs + dayOffset * DAY_MIN * 60000).weekday);
+    if (near.some(d => d.days & bit)) return 'running';
+    result = 'maybe';
+  }
+  return result;
+}
+
 module.exports = {
+  routeRunning,
   loadStopService,
   directionAtStop,
   routeDepartures,
   referenceIsFresh,
   departuresFrom,
-  RUNNING_WINDOW_MIN,
   _cache: cache,
 };
