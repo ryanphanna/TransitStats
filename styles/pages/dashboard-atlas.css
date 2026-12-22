@@ -462,11 +462,12 @@ body.dark .dashboard-map-wash {
     min-height: max(680px, 100dvh);
   }
 
-  /* Dashboard and profile alike: the card sits at the bottom with a small gap at the sides, so the map has the top. */
+  /* Dashboard and profile alike: a panel at the bottom like Apple Maps', a small gap all round and its
+     bottom corners following the phone's rounded screen, so the map has the top. */
   .atlas-identity-card {
     top: auto;
     right: 0;
-    bottom: 0;
+    bottom: 8px;
     left: 0;
     width: auto;
     max-height: 52dvh;
@@ -523,11 +524,11 @@ body.dark .dashboard-map-wash {
   .atlas-empty-cta { margin-top: 10px; padding-top: 10px; }
 
   .dashboard-map .leaflet-bottom.leaflet-right { padding: 0 14px 14px 0; }
-  .dashboard-map .leaflet-bottom.leaflet-right { bottom: var(--map-card-height, 0px); padding-bottom: 10px; }
+  .dashboard-map .leaflet-bottom.leaflet-right { bottom: calc(var(--map-card-height, 0px) + 8px); padding-bottom: 10px; }
 
   .atlas-identity-card {
     padding-bottom: calc(14px + env(safe-area-inset-bottom));
-    border-radius: 22px 22px 0 0;
+    border-radius: 28px 28px 44px 44px;
   }
 }
 
