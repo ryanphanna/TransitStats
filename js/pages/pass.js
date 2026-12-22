@@ -1,7 +1,6 @@
 import '../shared/error-report.js';
 import { requireAuth } from '../shared/auth-guard.js';
 import { currentUser } from '../shared/session.js';
-import { loginUrlFor } from '../shared/return-path.js';
 import { Profile } from '../profile/profile.js';
 import { Stats } from '../stats.js';
 import { PredictionEngine } from '../predict.js';
@@ -10,7 +9,9 @@ import { passFacts } from '../shared/pass-stats.js';
 import { demoRides, watchRides } from '../wrapped/ride-feed.js';
 import { buildModel, routesWanted } from '../pass/model.js';
 import { loadRouteData } from '../pass/shapes.js';
-import { startPass } from '../pass/start.js';
+import { startPass as playPass } from '../pass/start.js';
+import { endRide, rideSeen, startRide } from '../pass/ride.js';
+import { signedOutScreen } from '../pass/sign-in.js';
 import { cleanModel, loadStoryLink } from '../pass/story-link.js';
 
 // The Annual Pass: the year's story for the latest year, from the rider's own rides.
@@ -28,6 +29,13 @@ const setStatus = (message, { retry = false } = {}) => {
 };
 const demoParam = name => (DEMO ? new URLSearchParams(location.search).get(name) : null);
 
+
+// The story takes over from the ride behind the loading screen.
+async function startPass(...args) {
+    await rideSeen();
+    await playPass(...args);
+    endRide();
+}
 
 let started = false;
 let stopsReady = false;
@@ -120,9 +128,20 @@ async function showShared() {
 
 async function init() {
     if (SHARED_ID && !(DEMO && SHARED_ID === 'demo')) { await showShared(); return; }
+    // Dev only: ?demo=1&show=loading stays on the loading screen; &show=signin plays signing in with any number and code.
+    if (demoParam('show') === 'loading') { setStatus('Loading your trips…'); return; }
+    if (demoParam('show') === 'signin') { setStatus(''); signedOutScreen({ onSignedIn: () => load().catch(fail), service: { send: async () => ({ isAdmin: true }), verify: async () => {} } }); return; }
     if (DEMO) { await load(); return; }
+    await enter();
+}
+
+// Signed in: on to the trips. Runs again after signing in here; whichever finds the rider first goes on.
+let entered = false;
+async function enter() {
     const auth = await requireAuth({ returnToPage: true, onSignedOut: true, onNoSavedSignIn: showLanding });
+    if (entered) return;
     if (!auth.user) { showLanding(); return; }
+    entered = true;
     document.getElementById('passLanding').hidden = true;
     user = auth.user;
     setStatus('Loading your trips…');
@@ -134,10 +153,7 @@ async function init() {
 // browser has no saved sign-in; if the shared sign-in then turns up, the story replaces it.
 function showLanding() {
     setStatus('');
-    const year = new Date().getFullYear();
-    document.getElementById('landingYear').textContent = year;
-    document.getElementById('landingSignIn').href = loginUrlFor('/pass');
-    document.getElementById('passLanding').hidden = false;
+    signedOutScreen({ onSignedIn: () => { setStatus('Loading your trips…'); enter().catch(fail); } });
 }
 
 function fail(error) {
@@ -147,4 +163,5 @@ function fail(error) {
     setStatus(SHARED_ID ? 'This Annual Pass could not load. Check your connection and try again.' : 'Your Annual Pass could not load. Check your connection and try again.', { retry: true });
 }
 
+startRide();
 init().catch(fail);

@@ -277,8 +277,8 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .s4 .foot { position:absolute; z-index:3; left:calc(var(--u) * 6); right:calc(var(--u) * 6); bottom:calc(var(--u) * 6); display:flex; justify-content:space-between; font-weight:600; font-size:calc(var(--u) * 3.4); }
 @media (prefers-reduced-motion: reduce) { .pass-page *, .pass-page .on .draw { transition:none !important; } }
 /* Shown only while the rides load, or if they can't. */
-.pass-page .status { position:absolute; z-index:11; left:calc(var(--u) * 6); right:calc(var(--u) * 6); bottom:calc(50% + var(--u) * 1); margin:0; text-align:center; font-weight:600; font-size:calc(var(--u) * 4); color:rgba(255,255,255,.85); }
-.pass-page .retry { position:absolute; z-index:12; left:50%; top:calc(50% + var(--u) * 5); transform:translateX(-50%); padding:calc(var(--u) * 2.4) calc(var(--u) * 6); border:0; border-radius:calc(var(--u) * 6); background:rgba(255,255,255,.2); color:#fff; font:inherit; font-weight:700; font-size:calc(var(--u) * 3.8); cursor:pointer; }
+.pass-page .status { position:absolute; z-index:11; left:calc(var(--u) * 6); right:calc(var(--u) * 6); top:calc(var(--u) * 17); margin:0; font-weight:700; font-size:calc(var(--u) * 7.6); line-height:1.14; letter-spacing:-.025em; color:#fff; }
+.pass-page .retry { position:absolute; z-index:12; left:calc(var(--u) * 6); top:calc(var(--u) * 58); padding:calc(var(--u) * 2.4) calc(var(--u) * 6); border:0; border-radius:calc(var(--u) * 6); background:rgba(255,255,255,.2); color:#fff; font:inherit; font-weight:700; font-size:calc(var(--u) * 3.8); cursor:pointer; }
 .pass-page .retry[hidden] { display:none; }
 .pass-page .status:empty, .pass-page .status[hidden] { display:none; }
 
@@ -298,10 +298,44 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .shareItem:disabled { opacity:.5; cursor:default; }
 .pass-page .shareItem canvas { display:block; width:100%; height:auto; }
 
-/* Signed-out landing: the intro screen's colour and type, with a way to sign in. */
-.pass-page .landing { position:absolute; inset:0; z-index:13; display:flex; flex-direction:column; justify-content:center; gap:calc(var(--u) * 10); padding:0 calc(var(--u) * 6); background:#7f93a6; --bg:#7f93a6; }
-.pass-page .landing[hidden] { display:none; }
-.pass-page .landingBtn { align-self:flex-start; padding:calc(var(--u) * 3.4) calc(var(--u) * 7); border-radius:calc(var(--u) * 8); background:#fff; color:#2b3a48; font-weight:700; font-size:calc(var(--u) * 4.4); text-decoration:none; }
+/* The plain screens: a train crossing a bridge on a clear day (ride.js), with the words above it. */
+.pass-page .ride { position:absolute; inset:48% 0 0; z-index:5; pointer-events:none; }
+.pass-page .ride[hidden] { display:none; } .pass-page .ride.leaving { opacity:0; transition:opacity .75s ease .5s; }
+/* Into the story: the train pulls away, then the scene fades as the story's bars and year come in. */
+.pass-page .ride.leaving .pulls { transform:translateX(330px); transition:transform 1.05s cubic-bezier(.5,0,.85,.6); }
+.pass-page .status.leaving { opacity:0; transition:opacity .45s ease; }
+.pass-page :is(.bars, .year) { transition:opacity .6s ease; }
+.pass-page .phone:has(.ride:not([hidden]):not(.leaving)) :is(.bars, .year) { opacity:0; }
+.pass-page .ride svg { overflow:visible; }
+.pass-page .ride .far { fill:#7fa3b8; } .pass-page .ride .hills { fill:#7ba08a; } .pass-page .ride .leafy { fill:#5f8f63; }
+.pass-page .ride .water { fill:#4f86a6; } .pass-page .ride .stone { fill:#e2dccd; }
+.pass-page .ride .keystone { stroke:rgba(0,0,0,.16); stroke-width:2; } .pass-page .ride .ledge { fill:rgba(0,0,0,.14); }
+.pass-page .ride .pane { fill:#4a5563; } .pass-page .ride .glass { fill:#2b3440; }
+.pass-page .ride .sun { fill:#fff1c4; } .pass-page .ride .cloud { fill:#fff; opacity:.75; }
+.pass-page .ride .glint { stroke:#fff; stroke-width:1.2; stroke-linecap:round; animation:rideGlint 3s ease-in-out infinite; }
+.pass-page .ride .blades { animation:rideSpin linear infinite; } .pass-page .ride .bob { animation:rideBob 4.5s ease-in-out infinite alternate; }
+.pass-page .ride .sway { animation:rideSway .5s ease-in-out infinite alternate; }
+@keyframes rideSpin { to { transform:rotate(360deg); } }
+@keyframes rideBob { to { transform:translateY(-5px); } }
+@keyframes rideSway { to { transform:translateY(-.5px); } }
+@keyframes rideGlint { 0%, 100% { opacity:.15; } 50% { opacity:.6; } }
+@media (prefers-reduced-motion: reduce) { .pass-page .ride * { animation:none !important; transition:none !important; } }
+/* Signed out, and signing in, over the ride. */
+.pass-page .landing { position:absolute; inset:0; z-index:13; padding:calc(var(--u) * 17) calc(var(--u) * 6) 0; }
+.pass-page .landing[hidden], .pass-page .landing [hidden] { display:none; }
+.pass-page .landingStep { display:flex; flex-direction:column; align-items:stretch; gap:calc(var(--u) * 4); }
+.pass-page #landingIntro { align-items:flex-start; gap:calc(var(--u) * 7); }
+.pass-page .landing h1.say { color:#fff; }
+.pass-page .landingBtn { padding:calc(var(--u) * 3.4) calc(var(--u) * 7); border:0; border-radius:calc(var(--u) * 8); background:#fff; color:#2b3a48; font:700 calc(var(--u) * 4.4) 'Schibsted Grotesk', sans-serif; cursor:pointer; }
+.pass-page .landingBtn:disabled { opacity:.7; cursor:default; }
+.pass-page .landingInput { width:100%; padding:calc(var(--u) * 3.6) calc(var(--u) * 6); border:2px solid rgba(255,255,255,.55); border-radius:calc(var(--u) * 8); background:rgba(0,0,0,.16); color:#fff; font:700 max(16px, calc(var(--u) * 5)) 'Schibsted Grotesk', sans-serif; -webkit-user-select:text; user-select:text; outline:none; }
+.pass-page .landingInput:focus { border-color:#fff; }
+.pass-page .landingInput::placeholder { color:rgba(255,255,255,.6); }
+.pass-page .landingInput.code { letter-spacing:.3em; font-variant-numeric:tabular-nums; }
+.pass-page .landingNote { margin:0; font-weight:600; font-size:calc(var(--u) * 3.8); }
+.pass-page .landingLinks { display:flex; justify-content:center; gap:calc(var(--u) * 7); margin:0; }
+.pass-page .landingLinks :is(a, button) { padding:calc(var(--u) * 1); border:0; background:none; color:rgba(255,255,255,.85); font:600 calc(var(--u) * 3.8) 'Schibsted Grotesk', sans-serif; text-decoration:none; cursor:pointer; }
+.pass-page .landingLinks button:disabled { opacity:.6; cursor:default; }
 .pass-page .stopShare { display:block; margin:calc(var(--u) * -4) auto 0; padding:calc(var(--u) * 1.5) calc(var(--u) * 3); border:0; background:none; color:rgba(255,255,255,.7); font:600 calc(var(--u) * 3.4) 'Schibsted Grotesk', sans-serif; cursor:pointer; }
 .pass-page .stopShare[hidden] { display:none; }
 .pass-page .stopShare.armed { color:#ff6b6b; }

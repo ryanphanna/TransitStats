@@ -167,7 +167,11 @@ export const screenCount = () => screens.length;
 // On a phone the page behind the status bar and the bottom toolbar takes the scene's colour (and so does
 // the browser's theme colour). On a wide screen the sides take a darker shade of it (pass.css mixes it from
 // --scene), so the centred 9:16 story stays framed.
-function edgesFollowScene() {
+let edgesOn = false;
+export function edgesFollowScene() {
+  if (edgesOn) return;   // the ride behind the loading screen has it going already
+  edgesOn = true;
+  phone = phone || document.getElementById('phone');
   const meta = document.querySelector('meta[name="theme-color"]'), narrow = matchMedia('(max-width: 600px)');
   const sync = () => {
     const bg = phone.style.getPropertyValue('--bg').trim();

@@ -115,9 +115,22 @@
   <p class="topDate" id="topDate"></p>
   <div class="sharePreview" id="sharePreview" hidden><div class="sharePreviewPic" id="sharePreviewPic"></div><div class="sharePreviewActions"><button type="button" class="spBack" id="sharePreviewBack">Back</button><button type="button" class="spShare" id="sharePreviewShare">Share</button></div></div>
   <section class="passEnd" id="passEnd" hidden><button type="button" class="endAgain" id="endAgain" aria-label="Watch again"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5"/><path d="M4 3.6v4.9h4.9"/></svg></button><div class="endPics" id="endPics"></div><div class="endActions" id="endActions"></div><button type="button" class="stopShare" id="stopShare" hidden>Stop sharing your link</button></section>
+  <div class="ride" id="passRide" hidden aria-hidden="true"><svg viewBox="0 0 210 200" preserveAspectRatio="xMidYMax slice"></svg></div>
   <section class="landing" id="passLanding" hidden>
-    <p class="say">Your <b><span id="landingYear"></span> on transit</b>, told as a story: your rides, your routes and your hours on board.</p>
-    <a class="landingBtn" id="landingSignIn" href="/">Sign in to see yours</a>
+    <div class="landingStep" id="landingIntro">
+      <p class="say">Your <b><span id="landingYear"></span> on transit</b>, told as a story: your rides, your routes and your hours on board.</p>
+      <button class="landingBtn" id="landingSignIn" type="button">Sign in to see yours</button>
+    </div>
+    <form class="landingStep" id="passSignIn" hidden novalidate>
+      <h1 class="say" id="passSignInTitle"></h1>
+      <input class="landingInput" id="passPhone" data-step="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Phone number" aria-label="Phone number">
+      <input class="landingInput code" id="passCode" data-step="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="6-digit code" hidden>
+      <button class="landingBtn" id="passGo" type="submit"></button>
+      <p class="landingNote" id="passNote" role="alert" hidden></p>
+      <p class="landingLinks" data-step="phone"><a id="passOtherWays" href="/">Other ways to sign in</a></p>
+      <p class="landingLinks" data-step="code" hidden><button type="button" id="passResend">Resend code</button><button type="button" id="passChange">Change number</button></p>
+      <div id="passTurnstile"></div>
+    </form>
   </section>
   <p id="passStatus" class="status" role="status">Checking your sign-in…</p>
   <button id="passRetry" class="retry" type="button" hidden>Try again</button>

@@ -44,6 +44,6 @@ export async function startPass(model, { screen = 0, uid = null, shared = false,
     buildTunnel(model);
     if (!drawSummaryList(model)) drawEcho(model);
     buildDots(model);
-    $('passStatus').hidden = true; $('passRetry').hidden = true;
+    $('passRetry').hidden = true;
     requestAnimationFrame(() => go(screen));
 }
