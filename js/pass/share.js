@@ -45,7 +45,7 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
         foot.classList.add('actions');
         for (const type of ['pointerdown', 'pointerup', 'click']) foot.addEventListener(type, e => e.stopPropagation());
         if (model.profileUser) showProfileLink(model, foot).catch(error => console.error('Profile link check failed:', error));
-        endScreen(null, () => [...foot.querySelectorAll('.storyBtn')].map(b => b.cloneNode(true)));
+        endScreen(blankPicture(model), () => [...foot.querySelectorAll('.storyBtn')].map(b => b.cloneNode(true)));
         return;
     }
     const shareLink = uid ? storyLinkButton(model, { uid, friendModel }) : null;
@@ -100,6 +100,15 @@ function storyLinkButton(model, { uid, friendModel }) {
     });
     return linkBtn;
 }
+
+/** The end of someone else's story: one share picture with "Your stats here", which goes where Get yours does. */
+const blankPicture = model => async (into, shownWidth) => {
+    await loadPictureFonts();
+    const link = document.createElement('a');
+    link.className = 'endPic shareItem'; link.href = '/'; link.setAttribute('aria-label', 'Get your own Annual Pass');
+    link.appendChild(renderPicture(model, 'blank', Math.min(1080, Math.ceil(shownWidth * (devicePixelRatio || 1)))));
+    into.appendChild(link);
+};
 
 /** The share pictures: tap one to see it full size, or its corner icon to share it straight away. */
 function pictureRow(model) {

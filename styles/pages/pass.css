@@ -8,12 +8,10 @@ html, body.pass-page { height:100%; background:#f2f2f4; }
    the bright thing. The fallback is the colour of everything shown before the story starts. */
 @media not all and (max-width:600px) {
   html, body.pass-page { --side:color-mix(in srgb, var(--scene, #7f93a6) 55%, #000); background-color:var(--side); }
-  /* A shared story's end screen and the share preview darken the story, so the sides darken by the same amount. */
-  html:has(.passEnd.open:not(.full)), html:has(.passEnd.open:not(.full)) body.pass-page { background-color:color-mix(in srgb, #0a0c10 78%, var(--side)); }
+  /* The share preview darkens the story, so the sides darken by the same amount. */
   html:has(.sharePreview.open), html:has(.sharePreview.open) body.pass-page { background-color:color-mix(in srgb, #0a0c10 94%, var(--side)); }
-  /* Those two fade at the overlays' own speed, over the scene's fade that story.js sets inline. */
+  /* That fades at the preview's own speed, over the scene's fade that story.js sets inline. */
   @media (prefers-reduced-motion: no-preference) {
-    html:has(.passEnd.open:not(.full)), html:has(.passEnd.open:not(.full)) body.pass-page { transition:background-color .45s ease !important; }
     html:has(.sharePreview.open), html:has(.sharePreview.open) body.pass-page { transition:background-color .25s ease !important; }
   }
 }
@@ -358,7 +356,7 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .endPics[hidden] { display:none; }
 .pass-page .endActions { display:flex; flex-wrap:wrap; justify-content:center; gap:calc(var(--u) * 3); }
 .pass-page .endActions .storyBtn { cursor:pointer; border:0; }
-/* The rider's own end screen is a screen like the others: solid, under the bars, which stay. The year steps aside,
+/* The end screen is a screen like the others: solid, under the bars, which stay. The year steps aside,
    since every picture carries it. The picture in front is centred, its share icon on its bottom edge. */
 .pass-page .passEnd.full { z-index:9; justify-content:flex-start; gap:calc(var(--u) * 2.6); padding-top:calc(var(--u) * 19.5); background:var(--bg); transition:opacity .45s ease; }
 .pass-page .phone:has(.passEnd.full.open) .year { opacity:0; }

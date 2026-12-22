@@ -13,7 +13,7 @@ const FONT = "'Schibsted Grotesk', Inter, system-ui, sans-serif";
 const EMOJI_FONT = "'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif";
 const H_U = 100 * 16 / 9;
 const FOOT_RIGHT = 'Annual Pass';
-const BG = { nickname: '#4a3d5c', summary: '#b06a5c', board: '#1b1f27', list: '#3d5a73' };
+const BG = { nickname: '#4a3d5c', summary: '#b06a5c', board: '#1b1f27', list: '#3d5a73', blank: '#b06a5c' };
 const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five'];
 
 /** The web fonts the pictures use must be loaded before anything is drawn on a canvas. */
@@ -26,7 +26,7 @@ export async function loadPictureFonts() {
 
 const font = (c, weight, size) => { c.font = `${weight} ${size}px ${FONT}`; };
 const spacing = (c, em, size) => { if ('letterSpacing' in c) c.letterSpacing = `${em * size}px`; };
-const PAGE_SCREEN = { nickname: '.sk', summary: '.s4', board: '.s3' };
+const PAGE_SCREEN = { nickname: '.sk', summary: '.s4', board: '.s3', blank: '.s4' };
 const bgOf = kind => (PAGE_SCREEN[kind] && document.querySelector(PAGE_SCREEN[kind])?.dataset.bg) || BG[kind];
 const mixWhite = (hex, share) => '#' + [1, 3, 5].map(i => Math.round(255 * share + parseInt(hex.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('');
 
@@ -268,6 +268,30 @@ function drawList(c, model) {
     foot(c, 'summary', model);
 }
 
+// What a friend sees at the end of a shared story: the year picture with its numbers and routes left blank.
+function drawBlank(c, model, u) {
+    const blank = (x, y, w, h, r) => { c.fillStyle = 'rgba(255,255,255,.14)'; roundRect(c, x, y, w, h, r); c.fill(); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = .45; c.setLineDash([1.6, 1.2]); c.stroke(); c.setLineDash([]); };
+    label(c, `Your ${model.YEAR}`, model);
+    [['rides', 25], ['hours on board', 19], ['days in a row', 14]].forEach(([text, w], i) => {
+        const top = 24 + i * 11.6;
+        blank(8, top, w, 9, 2);
+        font(c, 700, 7.6); spacing(c, -.025, 7.6); c.fillStyle = '#fff'; textAt(c, text, 8 + w + 2.6, top, 9);
+    });
+    [46, 38, 52, 34, 42].forEach((w, i) => {
+        const top = 98 + i * 11.7;
+        if (i) { c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(8, top, 84, .25); }
+        blank(8, top + 2.1, 13.3, 7.5, 1.6);
+        c.fillStyle = 'rgba(255,255,255,.22)'; roundRect(c, 25, top + 4.2, w, 3.3, 1.65); c.fill(); roundRect(c, 84, top + 4.2, 8, 3.3, 1.65); c.fill();
+    });
+    c.save(); c.translate(50, 79); c.rotate(-4 * Math.PI / 180);
+    c.shadowColor = 'rgba(0,0,0,.28)'; c.shadowBlur = 3 * u; c.shadowOffsetY = 1.4 * u;
+    c.fillStyle = '#f4ecd8'; roundRect(c, -39, -9.5, 78, 19, 2); c.fill();
+    c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0;
+    c.fillStyle = '#2a2230'; c.textAlign = 'center'; font(c, 800, 9.4); spacing(c, -.02, 9.4); textAt(c, 'Your stats here', 0, -5.6, 11.2);
+    c.restore();
+    foot(c, 'blank', { YEAR: model.YEAR });   // never the rider's own address: this one is the friend's
+}
+
 /** The ranked routes as rows (badge, name, ride count), ending at `bottom`. */
 function drawRows(c, rows, bg, bottom) {
     const rowH = 11.7, x = 6, w = 88, top0 = bottom - rows.length * rowH;
@@ -299,6 +323,7 @@ export function renderPicture(model, kind, width = 1080) {
     if (kind === 'nickname') drawNickname(c, model, u);
     else if (kind === 'summary') drawSummary(c, model);
     else if (kind === 'list') drawList(c, model);
+    else if (kind === 'blank') drawBlank(c, model, u);
     else drawBoard(c, model, u);
     return canvas;
 }
