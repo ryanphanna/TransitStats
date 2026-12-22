@@ -165,16 +165,24 @@ export function initStory(model) {
 export const screenCount = () => screens.length;
 
 // On a phone the page behind the status bar and the bottom toolbar takes the scene's colour (and so does
-// the browser's theme colour), instead of showing the page's grey around a dark scene. On a wide screen the
-// page keeps its grey so the centred 9:16 story stays framed.
+// the browser's theme colour). On a wide screen the sides take a darker shade of it (pass.css mixes it from
+// --scene), so the centred 9:16 story stays framed.
 function edgesFollowScene() {
   const meta = document.querySelector('meta[name="theme-color"]'), narrow = matchMedia('(max-width: 600px)');
   const sync = () => {
     const bg = phone.style.getPropertyValue('--bg').trim();
     if (!bg) return;
     if (meta) meta.setAttribute('content', bg);
+    let scene = bg, fade = getComputedStyle(phone).transition;  // fades in step with the scene
+    // Flying into the ticket's stamp, the story holds the nickname colour while the summary opens over it;
+    // the sides have no opening circle, so they fade to the summary colour over the same time.
+    if (!narrow.matches && phone.classList.contains('irising')) {
+      scene = screens[SUMMARY].dataset.bg;
+      if (fade !== 'none') fade = 'background-color 1.3s cubic-bezier(.7,0,.3,1)';
+    }
+    document.documentElement.style.setProperty('--scene', scene);
     for (const el of [document.documentElement, document.body]) {
-      el.style.transition = narrow.matches ? getComputedStyle(phone).transition : '';  // fades in step with the scene
+      el.style.transition = fade;
       el.style.backgroundColor = narrow.matches ? bg : '';
     }
     // The bottom half follows what's at the scene's bottom edge: the ground on the seasons screen.
@@ -182,5 +190,6 @@ function edgesFollowScene() {
     document.body.style.setProperty('--edge-bottom', narrow.matches ? bottom : 'transparent');
   };
   new MutationObserver(sync).observe(phone, { attributes: true, attributeFilter: ['style'] });
+  narrow.addEventListener('change', sync);
   sync();
 }
