@@ -102,6 +102,16 @@ html[data-theme="dark"] .header {
     background: var(--pass-deep);
     color: #fff;
     backdrop-filter: none;
+    /* The popper's own white space makes its side look wider, so that side gets less. */
+    gap: 5px;
+    padding: 0 calc(var(--pill-padding-x) + 1px) 0 calc(var(--pill-padding-x) - 1px);
+}
+
+.header .header-actions .header-action-link.header-pass svg.header-pass-icon {
+    width: 15px;
+    height: 15px;
+    flex: none;
+    stroke-width: 2px; /* lighter than the site's 2.5, so the confetti stays separate */
 }
 
 @media (hover: hover) {

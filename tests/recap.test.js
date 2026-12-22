@@ -82,6 +82,17 @@ describe('header Pass link', () => {
         expect(link.hasAttribute('title')).toBe(false);
     });
 
+    it('puts a party popper before the year, hidden from screen readers', () => {
+        initHeader({ currentPage: 'dashboard', showPass: true });
+        const link = document.querySelector('a[href="/pass"]');
+        const icon = link.firstElementChild;
+        expect(icon.matches('.header-pass-icon[data-lucide="party-popper"]')).toBe(true);
+        // Only registered icons are drawn.
+        expect(read('js/shared/icons.js')).toMatch(/const icons = \{[^}]*\bPartyPopper\b/);
+        expect(icon.getAttribute('aria-hidden')).toBe('true');
+        expect(link.getAttribute('aria-label')).toMatch(/^Your \d{4} Annual Pass$/);
+    });
+
     it('drops the shine once it has crossed, so it cannot replay', () => {
         initHeader({ currentPage: 'dashboard', showPass: true });
         const shine = document.querySelector('.header-pass-shine');

@@ -38,6 +38,7 @@ function _render(currentPage, profileHref, shareAction, showPass, showDashboard)
                         </button>` : ''}
                     ${showPass ? `
                         <a href="/pass" class="header-action-link header-pass ${currentPage === 'pass' ? 'active' : ''}" aria-label="Your ${passYear} Annual Pass">
+                            <i data-lucide="party-popper" class="header-pass-icon" aria-hidden="true"></i>
                             <span>Your ${passYear}</span>
                             <span class="header-pass-shine" aria-hidden="true"></span>
                         </a>` : ''}
