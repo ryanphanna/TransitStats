@@ -4,12 +4,16 @@ import { PICTURES, loadPictureFonts, renderPicture } from './pictures.js';
 const $ = id => document.getElementById(id);
 const toBlob = canvas => new Promise((resolve, reject) => canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('The picture could not be made'))), 'image/png'));
 
-// The picture goes to the share sheet when the browser can share files, and is saved as a PNG otherwise.
-async function sharePicture(model, id) {
+/** The full-size picture as a file, made ahead so Share can open the share sheet straight from the tap. */
+async function pictureFile(model, id) {
     await loadPictureFonts();
     const blob = await toBlob(renderPicture(model, id));
-    const name = `transitstats-${model.YEAR}-${id}.png`;
-    const file = new File([blob], name, { type: 'image/png' });
+    return new File([blob], `transitstats-${model.YEAR}-${id}.png`, { type: 'image/png' });
+}
+
+// The picture goes to the share sheet when the browser can share files, and is saved as a PNG otherwise.
+async function sharePicture(file) {
+    const blob = file, name = file.name;
     if (navigator.canShare?.({ files: [file] })) {
         try { await navigator.share({ files: [file] }); } catch (error) { if (error?.name !== 'AbortError') throw error; }
         return;
@@ -30,6 +34,30 @@ export function initShare(model) {
     for (const el of [button, picker]) {
         for (const type of ['pointerdown', 'pointerup', 'click']) el.addEventListener(type, e => e.stopPropagation());
     }
+    // Tapping a picture shows it full size, with Share and Back under it.
+    const preview = $('sharePreview'), previewImg = $('sharePreviewImg');
+    let previewFile = null, previewUrl = '';
+    for (const type of ['pointerdown', 'pointerup', 'click']) preview.addEventListener(type, e => e.stopPropagation());
+    const closePreview = () => {
+        preview.classList.remove('open');
+        setTimeout(() => { if (!preview.classList.contains('open')) { preview.hidden = true; if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = ''; } }, 260);
+    };
+    const openPreview = async (id, label) => {
+        previewFile = await pictureFile(model, id);
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        previewUrl = URL.createObjectURL(previewFile);
+        previewImg.src = previewUrl; previewImg.alt = `The ${label.toLowerCase()} picture`;
+        preview.hidden = false;
+        void preview.offsetWidth;
+        preview.classList.add('open');
+    };
+    $('sharePreviewBack').addEventListener('click', closePreview);
+    $('sharePreviewShare').addEventListener('click', async () => {
+        if (!previewFile) return;
+        try { await sharePicture(previewFile); closePreview(); close(); }
+        catch (error) { console.error('Annual Pass share failed:', error); UI.showNotification('The picture could not be shared. Try again.'); }
+    });
+
     // The panel slides up over a fading backdrop, and back down on close.
     let hideTimer = 0;
     const isOpen = () => picker.classList.contains('open');
@@ -53,8 +81,8 @@ export function initShare(model) {
             item.addEventListener('click', async () => {
                 if (busy) return;
                 busy = true; item.disabled = true;
-                try { await sharePicture(model, id); close(); }
-                catch (error) { console.error('Annual Pass share failed:', error); UI.showNotification('The picture could not be shared. Try again.'); }
+                try { await openPreview(id, label); }
+                catch (error) { console.error('Annual Pass picture failed:', error); UI.showNotification('The picture could not be made. Try again.'); }
                 finally { busy = false; item.disabled = false; }
             });
             list.appendChild(item);
@@ -62,5 +90,5 @@ export function initShare(model) {
     };
     button.addEventListener('click', () => (!isOpen() ? open().catch(error => { console.error(error); UI.showNotification('The pictures could not be made. Try again.'); }) : close()));
     picker.addEventListener('click', e => { if (e.target === picker) close(); });
-    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+    addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!preview.hidden) closePreview(); else close(); });
 }
