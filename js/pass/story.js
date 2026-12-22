@@ -135,6 +135,8 @@ export function initStory(model) {
   // A long press is only a pause, never a tap.
   let pressT = 0, long = false;
   const letGo = () => { if (!AUTO.held) return; AUTO.held = false; long = performance.now() - pressT > 350; phone.classList.remove('held'); clock.release(); };
+  // A long press is a pause, never a text selection or the browser's press-and-hold menu.
+  ['contextmenu', 'selectstart'].forEach(type => phone.addEventListener(type, e => e.preventDefault()));
   phone.addEventListener('pointerdown', () => { pressT = performance.now(); long = false; AUTO.held = true; clock.hold(); phone.classList.add('held'); });
   addEventListener('pointerup', letGo);
   addEventListener('pointercancel', letGo);

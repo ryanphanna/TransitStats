@@ -20,6 +20,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **The Annual Pass can be shared**: a Share button on the last screen makes a story picture of your nickname, your year or your top routes. Admins only for now.
 - **On phones, the stats card now sits at the bottom on both the dashboard and profiles** as a panel like Apple Maps', with a small gap around it, so the map gets the top of the screen.
 - **Fixed two overlapping logos** on your profile when you're signed in.
+- **Holding to pause the Annual Pass on a phone no longer brings up copy and paste.**
 - **The Annual Pass summary lists your top routes when their map lines aren't available**, on the screen and the share picture, instead of a half-empty page.
 - **The Annual Pass night skyline shows your city's landmark**: the CN Tower, Empire State Building, Willis Tower, Transamerica Pyramid, Montreal's Olympic tower or Vancouver's Harbour Centre.
 - **A fourth Annual Pass share picture**: the top routes as a ranked list, with different numbers from the summary picture.
