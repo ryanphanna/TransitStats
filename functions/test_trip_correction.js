@@ -207,6 +207,60 @@ test('a boarding stop the rider cannot place is marked once, and linking one lat
   assert.equal(both.status, 'rejected');
 });
 
+test('an unknown exit clears the saved end, keeps the ride and its times, and writes once', async () => {
+  const startTime = new Date('2026-11-28T14:50:00Z');
+  const before = endedTrip({
+    startTime, duration: 10, stop_matched: true, endStopName: 'Wrong Stop', endStopCode: '13367',
+    endHubId: 'hub_qq', exitLocation: { lat: 1, lng: 2 },
+  });
+  const { db, writes, doc } = fakeDb({ 'trips/t1': before });
+  assert.equal((await correctTrip(db, 't1', { endUnknown: true, ...why }, deps)).status, 'updated');
+  const trip = doc('trips/t1');
+  assert.equal(trip.endStopUnknown, true);
+  for (const field of ['endStopName', 'endStopCode', 'endHubId', 'exitLocation']) {
+    assert.equal(trip[field], null, field);
+    assert.deepEqual(trip.originalValues[field], before[field], field);
+  }
+  assert.equal('endStop' in trip.originalValues, false, 'nothing recorded for an empty field');
+  assert.deepEqual(trip.correctedFields, ['endStopName', 'endStopCode', 'endHubId', 'exitLocation']);
+  assert.equal(trip.stop_matched, false);
+  assert.ok(trip.needs_reprocess && trip.exclude_from_training && trip.exclude_from_accuracy);
+  assert.equal(trip.incomplete, undefined);
+  for (const field of ['startTime', 'endTime', 'duration', 'startStopName', 'startStopCode']) {
+    assert.deepEqual(trip[field], before[field], field);
+  }
+  const count = writes.length;
+  assert.equal((await correctTrip(db, 't1', { endUnknown: true, ...why }, deps)).status, 'unchanged');
+  assert.equal(writes.length, count);
+
+  assert.equal((await correctTrip(db, 't1', { end: { code: '13131' }, ...why }, deps)).status, 'updated');
+  assert.equal(doc('trips/t1').endStopUnknown, undefined);
+  assert.equal(doc('trips/t1').endStopCode, '13131');
+  assert.equal(doc('trips/t1').originalValues.endStopName, 'Wrong Stop');
+  assert.equal(doc('trips/t1').exclude_from_training, true);
+});
+
+test('an unknown exit is refused with an end stop or on a running trip, and needs no flags with no saved end', async () => {
+  const opts = { endUnknown: true, ...why };
+  const both = fakeDb({ 'trips/t1': endedTrip() });
+  assert.equal((await correctTrip(both.db, 't1', { ...opts, end: { code: '13367' } }, deps)).status, 'rejected');
+  const running = fakeDb({ 'trips/t1': endedTrip({ endTime: null }) });
+  assert.equal((await correctTrip(running.db, 't1', opts, deps)).status, 'rejected');
+  assert.equal(both.writes.length + running.writes.length, 0);
+  const blank = fakeDb({ 'trips/t1': endedTrip({ endStopName: null }) });
+  assert.deepEqual((await correctTrip(blank.db, 't1', opts, deps)).changes, { endStopUnknown: true });
+});
+
+test('correct-trip CLI: --end-unknown is a correction on its own', async () => {
+  const { db, writes } = fakeDb({ 'trips/t1': endedTrip() });
+  const lines = [];
+  const args = cli.parseArgs(['t1', '--end-unknown', '--reason', 'r', '--dry-run']);
+  assert.equal((await cli.run(args, { db, deps, correctTrip, log: l => lines.push(l) })).status, 'dry_run');
+  assert.equal(writes.length, 0);
+  assert.match(lines.join('\n'), /endStopName: "Queens Quay \/ Dan Leslie" -> null/);
+  assert.match(lines.join('\n'), /endStopUnknown: \(removed\) -> true/);
+});
+
 test('correctTrip is idempotent: the same correction twice writes once', async () => {
   const { db, writes } = fakeDb({ 'trips/t1': endedTrip(), 'publicProfileCache/u1': { dirty: false } });
   const opts = { end: { code: '13367' }, route: '511', clearNeedsReview: true, ...why };

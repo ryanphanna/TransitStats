@@ -1,13 +1,16 @@
 #!/usr/bin/env node
 /**
  * Correct one trip's stops, route or agency through correctTrip (lib/trip-correction.js), the same path
- * the texting replies use. What the rider typed (startStopName / endStopName) is never changed:
- * the canonical stop is linked by its stop code, and the hub comes from the stops library.
+ * the texting replies use. What the rider typed (startStopName / endStopName) is never changed
+ * (except by --end-unknown): the canonical stop is linked by its stop code, and the hub comes
+ * from the stops library.
  *
  *   node scripts/correct-trip.js <tripId> --end-code 13367 [--start-code 1234] [--route 511] \
- *     [--agency "NFTA Metro"] [--start-unknown] [--clear-needs-review] --reason "why" [--dry-run]
+ *     [--agency "NFTA Metro"] [--start-unknown] [--end-unknown] [--clear-needs-review] --reason "why" [--dry-run]
  *
  * --start-unknown marks a boarding stop the rider can't place, so reviews stop asking about it.
+ * --end-unknown marks an exit the rider can't say and clears the saved (wrong) destination; the
+ * old values are kept in originalValues. The ride and its times stay.
  *
  * --dry-run prints the before/after diff and writes nothing. Without it, the trip document is
  * backed up to ~/Developer/Backups/TransitStats/<tripId>-<timestamp>.json before the write.
@@ -26,6 +29,7 @@ function parseArgs(argv) {
     if (arg === '--dry-run') args.dryRun = true;
     else if (arg === '--clear-needs-review') args.clearNeedsReview = true;
     else if (arg === '--start-unknown') args.startUnknown = true;
+    else if (arg === '--end-unknown') args.endUnknown = true;
     else if (arg === '--agency') args.agency = argv[++i];
     else if (arg === '--start-code') args.startCode = argv[++i];
     else if (arg === '--end-code') args.endCode = argv[++i];
@@ -44,6 +48,7 @@ function correctionOptions(args) {
   if (args.route) opts.route = args.route;
   if (args.agency) opts.agency = args.agency;
   if (args.startUnknown) opts.startUnknown = true;
+  if (args.endUnknown) opts.endUnknown = true;
   return opts;
 }
 
@@ -76,9 +81,9 @@ function backupTrip(tripId, data, { dir = path.join(os.homedir(), 'Developer', '
  * db, deps, log and backup are injectable for tests.
  */
 async function run(args, { db, deps, log = console.log, backup = backupTrip, correctTrip }) {
-  if (!args.tripId) throw new Error('Usage: correct-trip.js <tripId> [--start-code X] [--end-code X] [--route X] [--agency X] [--start-unknown] [--clear-needs-review] --reason "..." [--dry-run]');
+  if (!args.tripId) throw new Error('Usage: correct-trip.js <tripId> [--start-code X] [--end-code X] [--route X] [--agency X] [--start-unknown] [--end-unknown] [--clear-needs-review] --reason "..." [--dry-run]');
   if (args.unknown.length) throw new Error(`Unknown arguments: ${args.unknown.join(' ')} (names are never written; pass stop codes)`);
-  if (!args.startCode && !args.endCode && !args.route && !args.agency && !args.startUnknown && !args.clearNeedsReview) throw new Error('Nothing to correct.');
+  if (!args.startCode && !args.endCode && !args.route && !args.agency && !args.startUnknown && !args.endUnknown && !args.clearNeedsReview) throw new Error('Nothing to correct.');
   if (!args.reason) throw new Error('--reason is required.');
 
   const opts = correctionOptions(args);

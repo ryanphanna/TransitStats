@@ -338,12 +338,15 @@ async function runPostEndFinalization(tripData, options = {}) {
   }
 
   // === Grading ===
-  try {
-    await gradeAllPredictions(learnTrip, user, learnEndStop, duration);
-    stepsRun.push('grading');
-    logger.info('Background grading completed', { tripId });
-  } catch (err) {
-    logger.error('Background grading failed', { tripId, error: err.message });
+  // With the exit marked unknown there is nothing to grade against: every guess would read as a miss.
+  if (tripData.endStopUnknown !== true) {
+    try {
+      await gradeAllPredictions(learnTrip, user, learnEndStop, duration);
+      stepsRun.push('grading');
+      logger.info('Background grading completed', { tripId });
+    } catch (err) {
+      logger.error('Background grading failed', { tripId, error: err.message });
+    }
   }
 
   // === Journey linking ===

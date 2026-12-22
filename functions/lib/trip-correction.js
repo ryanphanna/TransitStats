@@ -5,6 +5,7 @@
  * - The rider's typed stop text (startStopName / endStopName, and the legacy startStop /
  *   endStop) is never changed. A correction links the canonical stop through startStopCode /
  *   endStopCode and the hub ids; names passed in are ignored and reported in `ignored`.
+ *   The one exception is endUnknown, below.
  * - The hub comes from the stops library record for the code (the same `hubId` a trip gets when
  *   the stop is picked at START / END), unless the caller already holds that record's hubId.
  * - A correction that replaces a value on an ended trip (its route, agency, or a stop code it
@@ -17,6 +18,10 @@
  * - The rider's saved public profile is marked changed in the same transaction.
  * - A boarding stop the rider can't place is marked startStopUnknown, so reviews stop asking about
  *   it. Linking a start stop later removes the mark.
+ * - An exit the rider can't say (endUnknown) is marked endStopUnknown, and whatever end was saved
+ *   is cleared (name, code, hub, exit location), since it is wrong. This is the only time a typed
+ *   name is cleared. The old values go to originalValues with the usual flags. The ride itself,
+ *   its start and its times stay. Linking an end stop later removes the mark.
  * - Running the same correction twice writes nothing the second time.
  *
  * Loads nothing that touches Firestore at the top, so the dispatcher and tests can hand in their
@@ -38,6 +43,8 @@ const NAME_KEYS = ['name', 'stopName', 'startStopName', 'endStopName', 'startSto
 // Question flags a correction may clear along with the change it answers.
 const CLEARABLE_FLAGS = new Set(['stopTypoQuestion', 'routeTypoQuestion']);
 const EXCLUSION_FLAGS = ['needs_reprocess', 'exclude_from_training', 'exclude_from_accuracy'];
+// Everything on a trip that says where it ended; endUnknown clears all of them.
+const END_VALUE_FIELDS = ['endStopName', 'endStop', 'endStopCode', 'endHubId', 'exitLocation'];
 
 function stopMatchInputsChanged(before, after) {
   return STOP_MATCH_INPUT_FIELDS.some(field => (before?.[field] ?? null) !== (after?.[field] ?? null));
@@ -143,6 +150,18 @@ async function planCorrection(trip, opts, check) {
   if (opts.startUnknown) set('startStopUnknown', true);
   else if (opts.start && trip.startStopUnknown !== undefined) changes.startStopUnknown = undefined;
 
+  if (opts.endUnknown && opts.end) return { changes: {}, rejected: 'an end stop cannot be both linked and unknown' };
+  if (opts.endUnknown) {
+    // A later END would save an exit on top of the mark.
+    if (!ended) return { changes: {}, rejected: 'the trip is still running' };
+    set('endStopUnknown', true);
+    for (const field of END_VALUE_FIELDS) {
+      if (trip[field] == null || trip[field] === '') continue;
+      set(field, null);
+      replaced.push([field, trip[field]]);
+    }
+  } else if (opts.end && trip.endStopUnknown !== undefined) changes.endStopUnknown = undefined;
+
   for (const side of ['start', 'end']) {
     const stop = opts[side];
     if (!stop) continue;
@@ -217,6 +236,7 @@ function defaultDeps() {
  *   route: the corrected route
  *   agency: the corrected agency
  *   startUnknown: the rider can't say where they boarded; reviews skip the trip
+ *   endUnknown: the rider can't say where they got off; clears the saved end (ended trips only)
  *   typo: true when the rider confirmed a typo fix (records routeTypoFrom / *StopTypoFrom)
  *   clearNeedsReview: remove needs_review
  *   clearFlags: question flags to remove with this change (stopTypoQuestion, routeTypoQuestion)
