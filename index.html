@@ -8,8 +8,9 @@
     <meta name="description" content="Log your transit life by text, then see every ride mapped and explained.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Schibsted+Grotesk:wght@600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles/main.css">
+    <link rel="stylesheet" href="styles/pages/home.css">
     <!-- Signed in before? Hide the sign-in form until js/pages/login.js confirms there's no user,
          so returning riders don't see it flash before going to the dashboard (PLA-695). -->
     <script>
@@ -57,104 +58,217 @@
 </head>
 <body>
     <main id="app-root">
-        <section id="view-auth" class="view auth-view active">
-            <!-- One column holds every block, so they share the same left edge and gutter. -->
-            <div class="auth-column">
-            <header class="auth-header">
-                <a href="/" class="logo" aria-label="TransitStats home">
-                    <div class="logo-icon"><i data-lucide="zap"></i></div>
-                    <span class="logo-text">TransitStats</span>
-                </a>
-            </header>
+    <div id="view-auth" class="home">
+        <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+            <symbol id="home-sign" viewBox="0 0 160 110"><rect width="160" height="110" rx="12" fill="#a9bccb"/><rect y="78" width="160" height="32" fill="#8a9a8c"/><rect x="76" y="40" width="8" height="70" fill="#5d666e"/><rect x="50" y="10" width="60" height="50" rx="5" fill="#fff"/><path d="M50 15a5 5 0 0 1 5-5h50a5 5 0 0 1 5 5v11H50Z" fill="#d6262f"/><text x="80" y="22" fill="#fff" font-size="10" font-weight="800" text-anchor="middle" font-family="Inter, sans-serif">STOP</text><text x="80" y="43" fill="#1b2430" font-size="15" font-weight="800" text-anchor="middle" font-family="Inter, sans-serif">510</text><text x="80" y="55" fill="#1b2430" font-size="8" font-weight="700" text-anchor="middle" font-family="Inter, sans-serif">Spadina</text></symbol>
+            <symbol id="home-map" viewBox="0 0 560 250"><path d="M-10 170C110 160 170 120 260 122S420 70 570 40" stroke="#e5323b" stroke-width="5" fill="none" opacity=".3"/><path d="M150 -10C170 90 190 170 230 260" stroke="#009b4e" stroke-width="5" fill="none" opacity=".3"/><path d="M-10 92H570" stroke="#f8c84b" stroke-width="5" fill="none" opacity=".4"/><g fill="#0ea06c" fill-opacity=".85" stroke="#fff" stroke-width="2"><circle cx="260" cy="122" r="24"/><circle cx="168" cy="92" r="16"/><circle cx="380" cy="92" r="12"/><circle cx="200" cy="170" r="10"/><circle cx="470" cy="62" r="9"/><circle cx="90" cy="165" r="8"/><circle cx="230" cy="92" r="6"/><circle cx="320" cy="108" r="6"/><circle cx="520" cy="50" r="5"/></g></symbol>
+        </defs></svg>
 
-            <div class="auth-content">
-                <div class="auth-copy">
-                    <h1 class="auth-title">Your transit life, <em>mapped.</em></h1>
-                    <p class="auth-subtitle">Log your trips and see where you ride.</p>
+        <header class="home-nav">
+            <a href="/" class="logo" aria-label="TransitStats home">
+                <div class="logo-icon"><i data-lucide="zap"></i></div>
+                <span class="logo-text">TransitStats</span>
+            </a>
+            <a href="#sign-in" class="home-login">Log in</a>
+        </header>
+
+        <section class="home-hero">
+            <div class="home-hero-copy">
+                <h1>Every ride you take, <span>counted.</span></h1>
+                <p>Text your route or snap the stop sign. TransitStats logs the ride and builds your map, your stats and your year on transit.</p>
+                <div class="home-actions">
+                    <a href="#sign-in" class="home-cta">Get started</a>
+                    <a href="#how" class="home-more">See how it works</a>
                 </div>
-
-                <div class="auth-card card">
-                    <div class="auth-card-heading">
-                        <div>
-                            <h2 id="auth-heading">Get started or log in</h2>
-                        </div>
+            </div>
+            <div class="home-shot" aria-hidden="true">
+                <div class="shot-dash">
+                    <div class="shot-stats"><div><b>1,408</b><span>rides</span></div><div><b>145</b><span>routes</span></div><div><b>321 h</b><span>on board</span></div></div>
+                    <div class="shot-map"><svg viewBox="0 0 560 250" preserveAspectRatio="xMidYMid slice"><use href="#home-map"/></svg></div>
+                    <div class="shot-rows">
+                        <div><span class="home-badge" style="background:#e5323b">501</span>Queen</div>
+                        <div><span class="home-badge" style="background:#e5323b">510</span>Spadina</div>
+                        <div><span class="home-badge" style="background:#009b4e">2</span>Bloor–Danforth</div>
                     </div>
-
-                    <div class="auth-step-frame">
-                            <div id="auth-phone-step">
-                            <label class="sr-only" for="auth-phone">Phone number</label>
-                        <div class="auth-input-wrap" id="auth-phone-wrap">
-                                <i data-lucide="smartphone" aria-hidden="true"></i>
-                                <input type="tel" id="auth-phone" inputmode="tel" autocomplete="tel" placeholder="Phone number">
-                            </div>
-                            <button id="btn-auth-request-code" class="btn btn-primary full-width">Text me a code <i data-lucide="arrow-right" aria-hidden="true"></i></button>
-                            <button id="btn-auth-email-mode" class="btn btn-link full-width hidden" type="button">Use email instead</button>
-                        </div>
-
-                        <div id="auth-email-step" class="hidden">
-                            <label class="sr-only" for="auth-email">Email address</label>
-                            <div class="auth-input-wrap">
-                                <i data-lucide="mail" aria-hidden="true"></i>
-                                <input type="email" id="auth-email" autocomplete="email" placeholder="Email address">
-                            </div>
-                            <label class="sr-only" for="auth-password">Password</label>
-                            <div class="auth-input-wrap">
-                                <i data-lucide="key-round" aria-hidden="true"></i>
-                                <input type="password" id="auth-password" autocomplete="current-password" placeholder="Password">
-                            </div>
-                            <button id="btn-auth-email-login" class="btn btn-primary full-width" type="button">Log in with email <i data-lucide="arrow-right" aria-hidden="true"></i></button>
-                            <button id="btn-auth-reset-password" class="btn btn-link full-width" type="button">Send password reset email</button>
-                            <button id="btn-auth-phone-mode" class="btn btn-link full-width" type="button">Use phone instead</button>
-                        </div>
-
-                        <div id="auth-code-step" class="hidden">
-                            <label class="sr-only" for="auth-code">Verification code</label>
-                            <div class="auth-code-wrap">
-                                <input type="text" id="auth-code" class="auth-code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
-                                <button id="btn-auth-resend-code" class="btn btn-link" type="button">Resend code</button>
-                            </div>
-                            <button id="btn-auth-verify-code" class="btn btn-primary full-width" disabled>Continue <i data-lucide="arrow-right" aria-hidden="true"></i></button>
-                            <button id="btn-auth-change-number" class="btn btn-link full-width" type="button">Wrong number? Change it</button>
-                        </div>
-                    </div>
-
-                    <div id="auth-turnstile" class="auth-turnstile"></div>
-                    <div id="auth-status" class="status-msg hidden" role="status" aria-live="polite"></div>
                 </div>
-
-                <p class="auth-invite-note"><i data-lucide="lock-keyhole" aria-hidden="true"></i> Invite-only for now.</p>
-            </div>
-
-            <div class="auth-legal-links">
-                <a href="/terms">Terms</a>
-                <span aria-hidden="true">·</span>
-                <a href="/privacy">Privacy</a>
-            </div>
-            </div>
-
-            <div class="auth-visual" aria-hidden="true">
-                <div class="auth-visual-grid"></div>
-                <svg class="auth-route-map" viewBox="0 0 760 900" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path class="auth-route auth-route-gold" pathLength="1" d="M-80 640C95 600 110 405 270 415C410 424 382 690 560 655C695 629 625 380 840 290" stroke="#f8c84b" stroke-width="14" stroke-linecap="round"/>
-                    <path class="auth-route auth-route-blue" pathLength="1" d="M40 120C178 214 176 350 310 350C462 350 485 166 720 116" stroke="#4a6cf7" stroke-width="11" stroke-linecap="round"/>
-                    <path class="auth-route auth-route-red" pathLength="1" d="M158 940C228 815 338 785 342 618C347 456 527 465 616 352C679 272 637 170 790 38" stroke="#ee6a52" stroke-width="10" stroke-linecap="round"/>
-                    <path class="auth-route auth-route-green" pathLength="1" d="M-40 270C120 260 164 510 316 514C469 518 472 767 808 760" stroke="#3bb58a" stroke-width="9" stroke-linecap="round"/>
-                    <g class="auth-station">
-                        <circle cx="270" cy="415" r="7"/><circle cx="342" cy="618" r="7"/><circle cx="485" cy="166" r="7"/>
-                        <circle cx="560" cy="655" r="7"/><circle cx="316" cy="514" r="7"/>
-                    </g>
-                    <g class="auth-route-dots" fill="#17213d">
-                        <circle cx="119" cy="610" r="4"/><circle cx="205" cy="406" r="4"/><circle cx="430" cy="353" r="4"/><circle cx="636" cy="352" r="4"/><circle cx="530" cy="760" r="4"/>
-                    </g>
-                </svg>
-                <div class="auth-visual-caption">
-                    <span class="auth-live-dot"></span>
-                    <span>Your city, in motion.</span>
+                <div class="shot-text">
+                    <div class="home-sms me photo"><svg viewBox="0 0 160 110"><use href="#home-sign"/></svg></div>
+                    <div class="home-sms them">Started 510 Spadina from Spadina/College.</div>
                 </div>
-                <div class="auth-stat-card auth-stat-card-top"><strong>Every ride</strong><span>mapped here</span></div>
-                <div class="auth-stat-card auth-stat-card-bottom"><span>Local favourite</span><strong id="auth-featured-line">Line 2 · Bloor–Danforth</strong></div>
+                <div class="shot-pass"><small>2026</small><p>That's <b>1,408 rides</b> on transit.</p></div>
             </div>
         </section>
+
+        <div class="home-features" id="how">
+            <section class="feature">
+                <div class="feature-copy">
+                    <h2>Log a ride the way you'd text a friend.</h2>
+                    <p>Say it in plain words, send a stop code, or snap a photo of the stop sign. No app to open on a crowded platform.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="home-sms me">on the 510 at spadina and college</div>
+                    <div class="home-sms them">Started 510 Spadina from Spadina/College.</div>
+                    <div class="home-sms me">getting off at queen</div>
+                    <div class="home-sms them">Ended 510 Spadina at Queen (9 min trip).</div>
+                </div>
+            </section>
+
+            <section class="feature">
+                <div class="feature-copy">
+                    <h2>Or just send a photo.</h2>
+                    <p>A picture of the stop sign is enough to start or end a ride.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="home-sms me photo"><svg viewBox="0 0 160 110" role="img" aria-label="A photo of a stop sign"><use href="#home-sign"/></svg></div>
+                    <div class="home-sms them">Started 510 Spadina from Spadina/College.</div>
+                </div>
+            </section>
+
+            <section class="feature">
+                <div class="feature-copy">
+                    <h2>See every stop you use.</h2>
+                    <p>Your map fills in as you ride, with the stops you use most standing out.</p>
+                </div>
+                <div class="feature-card feature-map"><svg viewBox="0 0 560 250" aria-hidden="true"><use href="#home-map"/></svg></div>
+            </section>
+
+            <section class="feature">
+                <div class="feature-copy">
+                    <h2>Your numbers, always up to date.</h2>
+                    <p>Rides, routes, hours on board and your most-ridden routes, counted for you.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="shot-stats"><div><b>1,408</b><span>rides</span></div><div><b>145</b><span>routes</span></div><div><b>321 h</b><span>on board</span></div></div>
+                    <div class="shot-rows">
+                        <div><span class="home-badge" style="background:#e5323b">501</span>Queen</div>
+                        <div><span class="home-badge" style="background:#e5323b">510</span>Spadina</div>
+                        <div><span class="home-badge" style="background:#009b4e">2</span>Bloor–Danforth</div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="feature">
+                <div class="feature-copy">
+                    <h2>Ask it anything about your riding.</h2>
+                    <p>Text a question and get the answer from your own trips.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="home-sms me">How long have I spent on transit this year?</div>
+                    <div class="home-sms them">321 hours on board, across 1,408 rides.</div>
+                </div>
+            </section>
+
+            <section class="feature">
+                <div class="feature-copy">
+                    <h2>It learns how you ride.</h2>
+                    <p>It guesses where you're headed, and links a transfer to the ride before it, so one trip across town counts as one journey.</p>
+                </div>
+                <div class="feature-card">
+                    <div class="home-sms me">504 at spadina</div>
+                    <div class="home-sms them">Started 504 King from Spadina. Heading to Dufferin?</div>
+                    <div class="home-sms me">yes</div>
+                    <div class="home-sms them">Ended 504 King at Dufferin (11 min trip). Linked to your 510 trip (4 min transfer).</div>
+                </div>
+            </section>
+
+            <section class="feature">
+                <div class="feature-copy">
+                    <h2>A profile to show off.</h2>
+                    <p>Turn on your public profile and share your map and numbers with one link.</p>
+                </div>
+                <div class="feature-card feature-profile">
+                    <div class="profile-head"><span class="profile-avatar">🦝</span><div><b>sam</b><span>transitstats.fyi/user/sam</span></div></div>
+                    <svg viewBox="0 0 560 250" aria-hidden="true"><use href="#home-map"/></svg>
+                    <div class="shot-stats"><div><b>1,408</b><span>rides</span></div><div><b>145</b><span>routes</span></div></div>
+                </div>
+            </section>
+
+            <section class="feature">
+                <div class="feature-copy">
+                    <h2>Bring your past rides.</h2>
+                    <p>Ride with PRESTO? Import your card history and start with the rides you've already taken.</p>
+                </div>
+                <div class="feature-card feature-import">
+                    <b>312 rides imported</b>
+                    <span>From your PRESTO card history, January to today.</span>
+                </div>
+            </section>
+        </div>
+
+        <section class="home-pass">
+            <div class="home-pass-copy">
+                <h2><b>Your year</b> on transit, <b>told as a story.</b></h2>
+                <p>The Annual Pass turns your rides into a short story you tap through: your top routes, your night rides, and a transit nickname to share.</p>
+            </div>
+            <div class="pass-fan" aria-hidden="true">
+                <div class="fan-card fan-night"><small>2026</small><p><b>433 of your rides</b> were after dark. Your latest was at <b>2:08 am</b>.</p>
+                    <svg viewBox="0 0 250 200"><g fill="#1d2840"><rect x="0" y="110" width="50" height="90"/><rect x="60" y="70" width="40" height="130"/><rect x="112" y="20" width="10" height="180"/><rect x="104" y="80" width="26" height="10" rx="3"/><rect x="140" y="95" width="55" height="105"/><rect x="205" y="60" width="45" height="140"/></g><g fill="#f5c46a"><circle cx="75" cy="100" r="3"/><circle cx="160" cy="120" r="3"/><circle cx="225" cy="90" r="3"/><circle cx="25" cy="140" r="3"/></g><circle cx="205" cy="30" r="16" fill="#d9d6cc"/></svg></div>
+                <div class="fan-card fan-summary"><small>Sam's 2026</small><p><b>1,408 rides.</b> 321 hours on board. And these were <b>your top 5 routes.</b></p>
+                    <svg viewBox="0 0 250 220"><path d="M30 40C40 80 70 90 80 130S120 170 125 200" stroke="#fff" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M150 30L175 190" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M20 180L230 110" stroke="#fff" stroke-width="3" opacity=".6" fill="none" stroke-linecap="round"/><path d="M60 120L240 70" stroke="#fff" stroke-width="2.5" opacity=".5" fill="none" stroke-linecap="round"/><rect x="14" y="26" width="34" height="20" rx="4" fill="#e5323b"/><text x="31" y="40" fill="#fff" font-size="11" font-weight="800" text-anchor="middle" font-family="Inter, sans-serif">501</text><rect x="134" y="14" width="34" height="20" rx="4" fill="#e5323b"/><text x="151" y="28" fill="#fff" font-size="11" font-weight="800" text-anchor="middle" font-family="Inter, sans-serif">510</text></svg></div>
+                <div class="fan-card fan-nick"><small>Your transit nickname</small>
+                    <div class="fan-ticket"><span>Transit nickname</span><strong>The Exploring Raccoon</strong><em>145 routes and counting.</em></div></div>
+            </div>
+        </section>
+
+        <section class="home-signin" id="sign-in">
+            <h2>Start your log.</h2>
+            <div class="auth-card card">
+    <div class="auth-card-heading">
+        <div>
+            <h2 id="auth-heading">Get started or log in</h2>
+        </div>
+    </div>
+
+    <div class="auth-step-frame">
+            <div id="auth-phone-step">
+            <label class="sr-only" for="auth-phone">Phone number</label>
+        <div class="auth-input-wrap" id="auth-phone-wrap">
+                <i data-lucide="smartphone" aria-hidden="true"></i>
+                <input type="tel" id="auth-phone" inputmode="tel" autocomplete="tel" placeholder="Phone number">
+            </div>
+            <button id="btn-auth-request-code" class="btn btn-primary full-width">Text me a code <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+            <button id="btn-auth-email-mode" class="btn btn-link full-width hidden" type="button">Use email instead</button>
+        </div>
+
+        <div id="auth-email-step" class="hidden">
+            <label class="sr-only" for="auth-email">Email address</label>
+            <div class="auth-input-wrap">
+                <i data-lucide="mail" aria-hidden="true"></i>
+                <input type="email" id="auth-email" autocomplete="email" placeholder="Email address">
+            </div>
+            <label class="sr-only" for="auth-password">Password</label>
+            <div class="auth-input-wrap">
+                <i data-lucide="key-round" aria-hidden="true"></i>
+                <input type="password" id="auth-password" autocomplete="current-password" placeholder="Password">
+            </div>
+            <button id="btn-auth-email-login" class="btn btn-primary full-width" type="button">Log in with email <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+            <button id="btn-auth-reset-password" class="btn btn-link full-width" type="button">Send password reset email</button>
+            <button id="btn-auth-phone-mode" class="btn btn-link full-width" type="button">Use phone instead</button>
+        </div>
+
+        <div id="auth-code-step" class="hidden">
+            <label class="sr-only" for="auth-code">Verification code</label>
+            <div class="auth-code-wrap">
+                <input type="text" id="auth-code" class="auth-code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+                <button id="btn-auth-resend-code" class="btn btn-link" type="button">Resend code</button>
+            </div>
+            <button id="btn-auth-verify-code" class="btn btn-primary full-width" disabled>Continue <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+            <button id="btn-auth-change-number" class="btn btn-link full-width" type="button">Wrong number? Change it</button>
+        </div>
+    </div>
+
+    <div id="auth-turnstile" class="auth-turnstile"></div>
+    <div id="auth-status" class="status-msg hidden" role="status" aria-live="polite"></div>
+</div>
+            <p class="auth-invite-note"><i data-lucide="lock-keyhole" aria-hidden="true"></i> Invite-only for now.</p>
+        </section>
+
+        <footer class="home-footer">
+            <a href="/terms">Terms</a>
+            <span aria-hidden="true">·</span>
+            <a href="/privacy">Privacy</a>
+        </footer>
+    </div>
     </main>
 
     <script type="module" src="js/pages/login.js"></script>
