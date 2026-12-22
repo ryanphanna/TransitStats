@@ -32,6 +32,11 @@
       "cleanUrls": true,
       "redirects": [
         {
+          "source": "/r",
+          "destination": "/user/r",
+          "type": 302
+        },
+        {
           "source": "/route-heatmap",
           "destination": "/dashboard",
           "type": 301

@@ -92,6 +92,7 @@ export default defineConfig(({ mode, command }) => {
                         res.end();
                         return;
                     }
+                    if (url === '/r') { res.statusCode = 302; res.setHeader('Location', '/user/r'); res.end(); return; }
                     if (url === '/route-heatmap' || url === '/route-heatmap.html') {
                         res.statusCode = 301;
                         res.setHeader('Location', '/dashboard' + (req.url.includes('?') ? '?' + req.url.split('?')[1] : ''));

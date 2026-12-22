@@ -1,3 +1,4 @@
+import { profileAddress } from '../shared/short-links.js';
 import { UI } from '../ui-utils.js';
 import { getPublicProfileUrl } from '../shared/function-urls.js';
 import { PICTURES, loadPictureFonts, renderPicture } from './pictures.js';
@@ -152,7 +153,7 @@ async function showProfileLink(model) {
     const link = document.createElement('a');
     link.className = 'profileLink';
     link.href = `/user/${encodeURIComponent(user)}`;
-    link.textContent = `transitstats.fyi/user/${user}`;
+    link.textContent = profileAddress(user);
     for (const type of ['pointerdown', 'pointerup', 'click']) link.addEventListener(type, e => e.stopPropagation());
     spot.replaceChildren(link);
 }

@@ -1,3 +1,4 @@
+import { profileAddress } from '../shared/short-links.js';
 import { badgeText, pathD, placeTags, project, tagOf } from './shapes.js';
 
 // The Annual Pass share pictures: 1080 x 1920 story pictures drawn on a canvas from the model. Everything is
@@ -98,7 +99,7 @@ function foot(c, kind, model) {
     c.fillStyle = '#fff'; c.globalAlpha = summary ? 1 : .75;
     const top = H_U - (summary ? 6 : 8) - lh;
     // A public profile's address, so someone who sees the picture can find the rider.
-    c.textAlign = 'left'; textAt(c, model.profileUser ? `transitstats.fyi/user/${model.profileUser}` : 'transitstats.fyi', x, top, lh);
+    c.textAlign = 'left'; textAt(c, model.profileUser ? profileAddress(model.profileUser) : 'transitstats.fyi', x, top, lh);
     c.textAlign = 'right'; textAt(c, (summary && model.through) || FOOT_RIGHT, 100 - x, top, lh);
     c.textAlign = 'left'; c.globalAlpha = 1;
 }
