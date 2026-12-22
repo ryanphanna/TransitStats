@@ -197,6 +197,11 @@ describe('facts', () => {
         expect(passFacts(trips).agencyCount).toBe(2);
     });
 
+    it('counts Oakville and Oakville Transit as one agency', () => {
+        const trips = [summer(1, 12, 0, { agency: 'Oakville' }), summer(2, 12, 0, { agency: 'Oakville Transit' })];
+        expect(passFacts(trips).agencyCount).toBe(1);
+    });
+
     it('finds the most-used stop the app can name, and none when it is not known or used only once', () => {
         const trip = (a, b) => ({ startTime: new Date(Date.UTC(2026, 3, 7, 16)), route: '510', agency: 'TTC', startStopName: a, endStopName: b });
         const names = { 'Union': 'Union Station', 'Spadina': 'Spadina Station' };

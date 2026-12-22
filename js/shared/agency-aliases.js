@@ -20,6 +20,9 @@ export const AGENCY_ALIASES = {
   // OC Transpo
   'oc transpo': 'OC Transpo',
   'octranspo': 'OC Transpo',
+  // Oakville Transit: texts often say just "Oakville"; the stop library and PRESTO say Oakville Transit
+  'oakville': 'Oakville Transit',
+  'oakville transit': 'Oakville Transit',
   // Brampton Transit
   'brampton transit': 'Brampton Transit',
   // Durham Transit
