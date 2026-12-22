@@ -2,7 +2,7 @@
 import { ctx as story, MONTHS } from './ctx.js';
 import { rand } from './dots.js';
 import * as clock from './clock.js';
-import { critterMarkup, throwParts, throwSnowball } from './critters.js';
+import { critterMarkup, critterSeasons, throwParts, throwSnowball } from './critters.js';
 import { placeTunnel, tunnelLength } from './tunnel.js';
 
 // Seasons: a train drives through the year. The scenery scrolls past (far hills slowest,
@@ -232,7 +232,8 @@ export function runMonths(model) {
   const lines = seasonLines(model);
   const say = document.getElementById('seasonSay'); say.dataset.html = lines.seasonSay[0]; say.innerHTML = lines.seasonSay[0]; say.classList.remove('swap');
   setSeasonLook(0);
-  svg.dataset.critter = SEASONS[Math.floor(Math.random() * 4)].name;
+  const seasons = critterSeasons(svg);
+  svg.dataset.critter = seasons[Math.floor(Math.random() * seasons.length)] || '';
   A.throwParts = svg.dataset.critter === 'winter' ? throwParts(svg) : null;
   const { camAt, script, camEnd } = monthsPlan(model, lines);
   A.camEnd = camEnd; A.camNow = 0;
