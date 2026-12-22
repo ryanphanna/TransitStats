@@ -113,3 +113,10 @@ html { scroll-behavior: smooth; }
   .fan-ticket strong { font-size: 1.15rem; }
 }
 .home-signin > h2 { margin: 0 0 34px; font-size: clamp(2rem, 3.6vw, 3rem); font-weight: 900; letter-spacing: -.03em; }
+
+/* On a mouse, the story card you point at straightens, lifts and comes to the front. */
+@media (hover: hover) and (pointer: fine) {
+  .fan-card { transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s ease; }
+  .pass-fan:hover .fan-card:hover { transform: translateY(-14px) rotate(0deg) scale(1.04); z-index: 3; box-shadow: 0 44px 80px rgb(15 25 35 / 42%); }
+}
+@media (prefers-reduced-motion: reduce) { .fan-card { transition: none; } }

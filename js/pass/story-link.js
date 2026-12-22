@@ -9,10 +9,20 @@ const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b 
 
 /** Saves (or refreshes) the rider's shared copy of this year's story and returns its link. */
 export async function saveStoryLink(model, uid) {
-    const mine = await db.collection(SHARES).where('ownerId', '==', uid).where('year', '==', model.YEAR).limit(1).get();
-    const id = mine.empty ? randomId() : mine.docs[0].id;
+    const id = (await findStoryLink(uid, model.YEAR)) || randomId();
     await db.collection(SHARES).doc(id).set({ ownerId: uid, year: model.YEAR, model: JSON.stringify(model), updatedAt: Date.now() });
     return `${location.origin}/pass/${id}`;
+}
+
+/** The rider's link for this year, if they have shared one. */
+export async function findStoryLink(uid, year) {
+    const mine = await db.collection(SHARES).where('ownerId', '==', uid).where('year', '==', year).limit(1).get();
+    return mine.empty ? null : mine.docs[0].id;
+}
+
+/** Turns the link off: the saved copy is deleted, so the link stops working. */
+export async function stopStoryLink(id) {
+    await db.collection(SHARES).doc(id).delete();
 }
 
 /** The shared story behind a link, cleaned so a tampered copy can't put markup or scripts on the page. */

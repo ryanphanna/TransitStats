@@ -1,6 +1,6 @@
 import { UI } from '../ui-utils.js';
 import { PICTURES, loadPictureFonts, renderPicture } from './pictures.js';
-import { saveStoryLink } from './story-link.js';
+import { findStoryLink, saveStoryLink, stopStoryLink } from './story-link.js';
 
 const $ = id => document.getElementById(id);
 const toBlob = canvas => new Promise((resolve, reject) => canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('The picture could not be made'))), 'image/png'));
@@ -41,12 +41,28 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
     }
 
     // The link is made only when the rider taps it: nothing about their story is public before that.
-    const linkBtn = $('shareLink');
+    // Once there is one, Stop sharing turns it off (two taps, like every other destructive button).
+    const linkBtn = $('shareLink'), stopBtn = $('stopShare');
     linkBtn.hidden = !uid;
+    let linkId = null, armTimer = 0;
+    const showStop = id => { linkId = id; stopBtn.hidden = !id; stopBtn.classList.remove('armed'); stopBtn.textContent = 'Stop sharing your link'; };
+    if (uid) findStoryLink(uid, model.YEAR).then(showStop).catch(error => console.error('Annual Pass link check failed:', error));
+    stopBtn.addEventListener('click', async () => {
+        if (!stopBtn.classList.contains('armed')) {
+            stopBtn.classList.add('armed'); stopBtn.textContent = 'Tap again to stop sharing';
+            clearTimeout(armTimer); armTimer = setTimeout(() => showStop(linkId), 3000);
+            return;
+        }
+        clearTimeout(armTimer); stopBtn.disabled = true;
+        try { await stopStoryLink(linkId); showStop(null); UI.showNotification('Your link no longer works.'); }
+        catch (error) { console.error('Annual Pass stop sharing failed:', error); UI.showNotification('Sharing could not be stopped. Try again.'); showStop(linkId); }
+        finally { stopBtn.disabled = false; }
+    });
     linkBtn.addEventListener('click', async () => {
         linkBtn.disabled = true;
         try {
             const url = await saveStoryLink(friendModel || model, uid);
+            showStop(url.split('/').pop());
             if (navigator.share) {
                 try { await navigator.share({ url, title: `My ${model.YEAR} on transit` }); } catch (error) { if (error?.name !== 'AbortError') throw error; }
             } else {
