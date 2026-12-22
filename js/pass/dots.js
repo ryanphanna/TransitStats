@@ -12,7 +12,8 @@ export function buildDots(model) {
   c.width = PW * dpr; c.height = PH * dpr;
   const ctx = c.getContext('2d'); ctx.scale(dpr, dpr);
   // The number, laid out along the bottom of the phone.
-  const W = PW, H = Math.round(W * .76), top0 = PH - H - PW * .16;
+  // Kept clear of the bottom edge: Instagram's reply bar covers the bottom of a shared story.
+  const W = PW, H = Math.round(W * .76), top0 = PH - H - PW * .28;
   const off = document.createElement('canvas'); off.width = W; off.height = H;
   const ox = off.getContext('2d');
   const text = model.total.toLocaleString('en-US');
