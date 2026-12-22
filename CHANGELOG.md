@@ -12,6 +12,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 - **Fixed being signed out at random when coming back to an open tab.** A sign-in that had gone stale for a moment was read as "not invited"; the app now renews it and checks again first.
 - **The Annual Pass can be shared**: a Share button on the last screen makes a story picture of your nickname, your year or your top routes. Admins only for now.
+- **On phones, the stats card now floats at the bottom on both the dashboard and profiles**, with a small gap from the edges, so the map gets the top of the screen.
 - **Fixed two overlapping logos** on your profile when you're signed in.
 - **The dashboard's Recap button is now Pass**, opening the Annual Pass. Admins only for now.
 - **Annual Pass notes a light year**: under 10 rides it says "Just getting started", and a few rides after dark get "Mostly a daytime rider" (never both).

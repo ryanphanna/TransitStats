@@ -49,7 +49,7 @@ export function addMapCredit(map) {
     };
     control.addTo(map);
 
-    // On phones a public profile's card sits over the map's bottom edge; the stylesheet lifts the corner by its height.
+    // On phones the card sits over the map's bottom edge; the stylesheet lifts the corner by its height.
     const card = document.querySelector('.atlas-identity-card');
     if (!card || typeof ResizeObserver === 'undefined') return;
     new ResizeObserver(() => {
