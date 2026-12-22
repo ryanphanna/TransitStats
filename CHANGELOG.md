@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
+- **The dashboard's Annual Pass button now says your year, with a party popper** that throws a little confetti when you point at it.
 - **The Annual Pass fills the whole window on a computer**: the sides take a darker shade of each screen and change with the story, instead of plain grey.
 - **Log out takes one click** and shows that it's logging out. Before, it quietly waited for a second click and looked broken.
 - **A station and its platforms now count as one stop**, so top stops and stop totals are no longer split, and platforms share the station's dot on the map.
