@@ -18,12 +18,14 @@ const {
   getRecentCompletedTrips,
   getStopsLibrary,
   getRoutesAtStop,
-  getRouteStops,
   lookupStopCheck,
   FieldValue,
   Timestamp,
 } = require('./db');
 const { getConfiguredPrimaryAgency } = require('./primary-agency');
+const { determineStaleness } = require('./trip-staleness');
+const { findStopSuggestion } = require('./stop-suggestion');
+const { recomputeAndUpdatePrimaryAgency } = require('./primary-agency-update');
 const { PredictionEngineV3 } = require('./predict_v3');
 const { NetworkEngine } = require('./network.js');
 const { HabitEngine } = require('./habit');
@@ -52,7 +54,6 @@ const { parseStopInput } = require('./parsing');
 const { PREDICTION_HISTORY_LIMIT } = require('./constants');
 const { buildEndStopContext } = require('./endstop-context');
 const { suggestRouteCorrection } = require('./route-typo');
-const { suggestStopCorrection, countRidesAtStop } = require('./stop-typo');
 const { correctTrip, stopLinkFor } = require('./trip-correction');
 const { withCanonicalStops } = require('./trip-stop-identity');
 const {
@@ -77,76 +78,6 @@ const {
   formatPredictionPrompt,
   getAchievementNote,
 } = require('./handlers-utils');
-
-/**
- * Determine if an active trip is likely stale (forgotten).
- * Uses NetworkEngine data to compare elapsed time vs typical travel duration.
- */
-async function determineStaleness(db, userId, activeTrip) {
-  const elapsedMin = Math.round((Date.now() - activeTrip.startTime.toDate().getTime()) / 60000);
-
-  // If > 6 hours, it's definitely stale (hard cutoff)
-  if (elapsedMin > 360) return { stale: true, reason: 'hard_cutoff', elapsedMin };
-
-  // Try route-aware staleness
-  try {
-    const graph = await NetworkEngine.load(db, userId, activeTrip.agency, activeTrip.route);
-    const median = NetworkEngine.getMedianDuration(graph, activeTrip.startStopName, new Date().getHours());
-
-    if (median) {
-      // If elapsed time is > 2x the median duration AND at least 45 minutes
-      // (guards against very short trips being flagged too early)
-      if (elapsedMin > Math.max(median * 2, 45)) {
-        return { stale: true, reason: 'route_aware', elapsedMin, median };
-      }
-    }
-  } catch (err) {
-    console.error('Staleness check failed', err.message);
-  }
-
-  return { stale: false, elapsedMin };
-}
-
-
-
-/**
- * Stop typo check (RYN-840): the closest stop on the trip's route to a texted stop that matched
- * nothing, or null. The rider's history is only read when two stops are spelled about equally
- * close (and only once): the trips already loaded at START, one history read at END.
- * Never throws: a failed check just means no suggestion.
- */
-async function findStopSuggestion({ typed, agency, route, userId, history = null, traceId = null }) {
-  if (!typed || !agency || !route || /^\d+$/.test(String(typed).trim())) return null;
-  try {
-    const candidates = await getRouteStops(agency, route);
-    if (!candidates || candidates.length === 0) return null;
-    let historyPromise = null;
-    const historyRides = async (stop) => {
-      if (!historyPromise) {
-        historyPromise = history
-          ? Promise.resolve(history)
-          : getRecentCompletedTrips(userId, PREDICTION_HISTORY_LIMIT).catch(() => []);
-      }
-      return countRidesAtStop(await historyPromise, stop, { route, agency });
-    };
-    const result = await suggestStopCorrection({ typed, candidates, historyRides });
-    if (!result) return null;
-    logger.info('Stop typo suggestion', {
-      typed, suggested: result.stop.stopName, score: result.score, byHistory: result.byHistory, traceId,
-    }, traceId);
-    const s = result.stop;
-    return {
-      stopCode: s.stopCode || null,
-      stopName: s.stopName,
-      id: s.id || null,
-      source: s.source || null,
-      hubId: s.hubId || null,
-    };
-  } catch (err) {
-    console.error('Stop typo check failed', err.message);
-    return null;
-  }
-}
 
 /** The pending question for a stop typo suggestion; "1" applies it (dispatcher-pending.js). */
 function stopTypoState({ tripId, field, typedStop, stop, route, direction, agency }) {
@@ -848,76 +779,6 @@ async function applyStopSuggestion(phoneNumber, user, state, traceId = null) {
     await finalization.refreshAfterEndStopCorrection({ ...trip, endStopName: stop.stopName }, user);
   }
   await sendSmsReply(phoneNumber, text.endStopSet(stop.stopName));
-}
-
-/**
- * Recomputes a user's primary/default agency from their most recent completed trips
- * and updates the profile if it has changed.
- *
- * This makes defaultAgency dynamic and based on actual recent behavior
- * instead of only manual UI selection.
- */
-async function recomputeAndUpdatePrimaryAgency(userId, dbClient = null) {
-  if (!userId) return;
-
-  const dbToUse = dbClient || db;
-  if (!dbToUse) return;
-
-  try {
-    const snapshot = await dbToUse.collection('trips')
-      .where('userId', '==', userId)
-      .orderBy('endTime', 'desc')
-      .limit(100)
-      .get();
-
-    if (snapshot.empty) return;
-
-    const completedTrips = [];
-    snapshot.forEach(doc => {
-      const data = doc.data();
-      if (data.endStopName !== null && data.endStopName !== undefined) {
-        completedTrips.push(data);
-      }
-    });
-
-    const recentCompleted = completedTrips.slice(0, 25);
-    if (recentCompleted.length === 0) return;
-
-    const agencyCounts = {};
-    let mostRecentAgency = null;
-
-    recentCompleted.forEach(data => {
-      const ag = data.agency;
-      if (!ag) return;
-      agencyCounts[ag] = (agencyCounts[ag] || 0) + 1;
-      if (!mostRecentAgency) mostRecentAgency = ag;
-    });
-
-    // Pick the agency with highest count; tie-break by most recent
-    let bestAgency = mostRecentAgency;
-    let bestCount = -1;
-    for (const [ag, count] of Object.entries(agencyCounts)) {
-      if (count > bestCount) {
-        bestCount = count;
-        bestAgency = ag;
-      }
-    }
-
-    if (!bestAgency) return;
-
-    // Read current profile
-    const profileRef = dbToUse.collection('profiles').doc(userId);
-    const profileSnap = await profileRef.get();
-    const profile = profileSnap.exists ? profileSnap.data() : {};
-    // Always update, whatever mode an old profile says: a stale saved choice must not stick.
-    const current = profile.primaryAgency || null;
-    if (current !== bestAgency || profile.defaultAgencyMode !== 'automatic') {
-      await profileRef.set({ primaryAgency: bestAgency, defaultAgencyMode: 'automatic', updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-      console.log(`[primary-agency] Updated user ${userId} primaryAgency: ${current || 'none'} → ${bestAgency}`);
-    }
-  } catch (err) {
-    console.error('[primary-agency] Failed to recompute for user', userId, err);
-  }
 }
 
 module.exports = {
