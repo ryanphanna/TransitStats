@@ -64,6 +64,8 @@ describe('routes', () => {
         expect(shortRouteName('Yonge-University Line')).toBe('Yonge');
         expect(shortRouteName('Bloor-Danforth Line')).toBe('Bloor');
         expect(shortRouteName('Spadina')).toBe('Spadina');
+        // A short first part is part of the name, not a place.
+        expect(shortRouteName('B-Line')).toBe('B-Line');
         expect(shortRouteName('Sheppard Line')).toBe('Sheppard');
         expect(shortRouteName('')).toBe('');
         expect(boardRouteName('Yonge-University Line')).toBe('Yonge–University');
@@ -149,7 +151,7 @@ describe('nickname', () => {
     it('knows the six cities and their one thing', () => {
         const flavour = agency => cityOfAgency(agency).flavour;
         expect([flavour('TTC'), flavour('STM'), flavour('NYC MTA'), flavour('Muni'), flavour('BART'), flavour('TransLink'), flavour('CTA')])
-            .toEqual(['Raccoon', 'Bagel', 'Pigeon', 'Sea Lion', 'Sea Lion', 'Crow', 'Deep Dish']);
+            .toEqual(['Raccoon', 'Bagel', 'Bodega', 'Sourdough', 'Sourdough', 'Umbrella', 'Bean']);
     });
     it('other cities use plain names', () => {
         const other = { city: 'Elsewhere', flavour: null };

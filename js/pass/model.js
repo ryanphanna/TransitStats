@@ -3,6 +3,7 @@ import { routeDisplayName } from '../stats.js';
 import {
     boardRouteName,
     cityOfAgency,
+    knowsCity,
     formatNickname,
     habitStat,
     pickHabit,
@@ -60,7 +61,8 @@ export function buildModel({ W, facts, name, route }) {
 
     // The nickname.
     const pick = pickHabit(facts);
-    const city = cityOfAgency(facts.mainAgency);
+    // Only cities on our list get a flavour word; anywhere else uses the plain names (Night Owl, Explorer).
+    const city = knowsCity(facts.mainAgency) ? cityOfAgency(facts.mainAgency) : { city: null, flavour: null };
     const placeWord = pick.place ? (shortRouteName(names[pick.place.key]) || pick.place.key) : null;
     const nickname = formatNickname({ habit: pick.habit, placeWord, city });
     const stat = habitStat(facts, pick, routeLabel);
@@ -76,7 +78,7 @@ export function buildModel({ W, facts, name, route }) {
     const nightSay = N === 0 ? '<b>None of your rides</b> were after dark. You were home before the lights came on.'
         : `<b>${fmt(N)} of your rides</b> ${N === 1 ? 'was' : 'were'} after dark. ${[where, late].filter(Boolean).join(', and ')}.`.replace('. your', '. Your');
 
-    const introSay = `${NAME ? `<b>${esc(NAME)}</b>, this` : 'This'} was your year on transit. <b>${count(W.routes, 'route', 'routes')}</b>, <b>${count(W.stops, 'stop', 'stops')}</b> and <b>${hoursText(W.hours)}</b> on board.`;
+    const introSay = `${NAME ? `<b>${esc(NAME)}</b>, this` : 'This'} was your year on transit. <b>${count(facts.routes.length, 'route', 'routes')}</b>, <b>${count(W.stops, 'stop', 'stops')}</b> and <b>${hoursText(W.hours)}</b> on board.`;
     const k = top5.length;
     // A best streak of one day isn't a streak, so it's left out.
     const sumSay = `<b>${rides(W.trips)}</b>${facts.agencyCount > 1 ? ` on <b>${facts.agencyCount} agencies</b>` : ''}. <b>${hoursText(W.hours)}</b> on board.${W.bestStreak > 1 ? ` <b>${W.bestStreak} days</b> in a row at your best.` : ''} And ${k === 1 ? 'this was <b>your top route</b>' : `these were <b>your top ${k} routes</b>`}.`;

@@ -19,16 +19,16 @@ import {
 const TORONTO = { city: 'Toronto', lat: 43.65, lng: -79.38, flavour: 'Raccoon' };
 const CITIES = {
     montreal: { city: 'Montreal', lat: 45.5, lng: -73.57, flavour: 'Bagel' },
-    newYork: { city: 'New York', lat: 40.71, lng: -74.0, flavour: 'Pigeon' },
-    sanFrancisco: { city: 'San Francisco', lat: 37.77, lng: -122.42, flavour: 'Sea Lion' },
-    vancouver: { city: 'Vancouver', lat: 49.28, lng: -123.12, flavour: 'Crow' },
-    chicago: { city: 'Chicago', lat: 41.88, lng: -87.63, flavour: 'Deep Dish' },
+    newYork: { city: 'New York', lat: 40.71, lng: -74.0, flavour: 'Bodega' },
+    sanFrancisco: { city: 'San Francisco', lat: 37.77, lng: -122.42, flavour: 'Sourdough' },
+    vancouver: { city: 'Vancouver', lat: 49.28, lng: -123.12, flavour: 'Umbrella' },
+    chicago: { city: 'Chicago', lat: 41.88, lng: -87.63, flavour: 'Bean' },
 };
 // Keys are agencyKey() output (lowercase canonical names).
 const AGENCY_CITY = new Map([
     ...['ttc', 'go transit', 'miway', 'yrt', 'brampton transit', 'durham transit', 'oakville transit', 'gtaa terminal link'].map(a => [a, TORONTO]),
     ...['stm', 'exo', 'cdpq infra'].map(a => [a, CITIES.montreal]),
-    ...['nyc mta', 'new york city transit'].map(a => [a, CITIES.newYork]),
+    ...['nyc mta', 'mta', 'new york city transit'].map(a => [a, CITIES.newYork]),
     ...['muni', 'bart', 'caltrain', 'samtrans', 'ac transit', 'vta', 'golden gate transit'].map(a => [a, CITIES.sanFrancisco]),
     ...['translink'].map(a => [a, CITIES.vancouver]),
     ...['cta', 'chicago transit authority'].map(a => [a, CITIES.chicago]),
@@ -165,8 +165,10 @@ export function boardRouteName(longName) {
 
 /** A short place word from a route's long name: "Yonge-University Line" is "Yonge", "Spadina" stays. */
 export function shortRouteName(longName) {
-    const first = String(longName || '').trim().replace(/\s+Line$/i, '').split(/\s*[-–—/]\s*/)[0].trim();
-    return first;
+    const name = String(longName || '').trim().replace(/\s+Line$/i, '');
+    const first = name.split(/\s*[-–—/]\s*/)[0].trim();
+    // A one- or two-letter first part is part of the name, not a place: "B-Line" stays "B-Line".
+    return first.length <= 2 ? name : first;
 }
 
 // ---- Seasons ------------------------------------------------------------------------------

@@ -181,7 +181,7 @@ body.pass-page { display:flex; align-items:center; justify-content:center; overf
 .pass-page .t-top, .pass-page .t-foot { display:flex; justify-content:space-between; font-weight:700; font-size:calc(var(--u) * 3.2); color:#8a7f6c; }
 .pass-page .t-name { margin:calc(var(--u) * 3) 0 calc(var(--u) * 4.2); font-weight:800; font-size:calc(var(--u) * 9.6); line-height:1; letter-spacing:-.02em; }
 .pass-page .t-rule { border-top:calc(var(--u) * .5) dashed #cdbfa3; margin:0 calc(var(--u) * -2) calc(var(--u) * 3.6); }
-.pass-page .t-say { font-weight:600; font-size:calc(var(--u) * 4); line-height:1.3; color:#5b5160; }
+.pass-page .t-say { font-weight:600; font-size:calc(var(--u) * 4); line-height:1.3; color:#5b5160; padding-right:calc(var(--u) * 21); }  /* clear of the stamp */
 .pass-page .t-say b { color:#2a2230; }
 .pass-page .t-foot { margin-top:calc(var(--u) * 4); }
 .pass-page .t-foot .num { font-variant-numeric:tabular-nums; }
