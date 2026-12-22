@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { buildModel, routesWanted } from '../js/pass/model.js';
+import { seasonLines } from '../js/pass/seasons.js';
 import { passFacts } from '../js/shared/pass-stats.js';
 
 // A year of made-up rides, then the same summary numbers Stats.computeYearWrapped would give.
@@ -102,6 +103,29 @@ describe('Annual Pass copy', () => {
         const model = build(trips, months);
         expect(model.seasonSay[0]).toContain('<b>10 rides</b> in January and February.');
         expect(model.seasonSay[1]).toContain('your busiest season');
+    });
+    it('varies each season\'s ending but never its count, its months or the busiest-season claim', () => {
+        const model = build(trips, months);
+        model.seasonSays.forEach((variants, i) => {
+            expect(variants.length).toBeGreaterThanOrEqual(5);
+            const count = model.seasonSay[i].match(/<b>[^<]*rides?<\/b>/)[0];
+            variants.forEach(v => expect(v).toContain(count));
+        });
+        model.seasonSays[0].forEach(v => expect(v).toContain('January and February'));
+        model.seasonSays[1].forEach(v => expect(v).toBe(model.seasonSay[1]));   // the busiest season keeps one line
+        expect(new Set(model.seasonSays[2]).size).toBe(5);
+        const decCount = model.decSay.match(/<b>\d+ rides?<\/b> in December/)[0];
+        model.decSays.forEach(v => expect(v).toContain(decCount));
+        build(trips, [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 40]).decSays.forEach(v => expect(v).not.toContain('December'));
+        const none = build(trips, [10, 0, 5, 5, 5, 0, 0, 0, 5, 5, 5, 5]);
+        none.seasonSays[2].forEach(v => expect(v).toContain('<b>No rides</b>'));
+    });
+    it('picks one wording per playback, and plays an older shared story as it was saved', () => {
+        const model = build(trips, months);
+        expect(seasonLines(model, () => 0)).toEqual({ seasonSay: model.seasonSay, decSay: model.decSay });
+        expect(seasonLines(model, () => 0.99).seasonSay[2]).toBe(model.seasonSays[2][4]);
+        const old = { seasonSay: model.seasonSay, decSay: model.decSay };
+        expect(seasonLines(old, () => 0.99)).toEqual(old);
     });
     it('says "your top route" for one route, and counts rides on one agency without "agencies"', () => {
         const model = build([ride(3, 6, 12)], months);

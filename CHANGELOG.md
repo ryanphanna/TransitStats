@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
+- **The Annual Pass seasons say it differently each time it plays**: each season has a few hand-written endings, with the same counts and months.
 - **Older California rides now count on the right day and hour**: a trip saved without a time zone uses its agency's local time instead of Toronto's.
 - **Reno (RTC Washoe) trips no longer pick up Quebec City stop data**, and Culver CityBus is now a known agency on Los Angeles time.
 - **Fixed background updates being lost when many trips changed at once**: the server ran out of memory rebuilding your profile once per trip, and now rebuilds take turns.

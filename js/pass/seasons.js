@@ -164,7 +164,17 @@ const glideF = (p, dur = 10) => {
   if (p > 1 - a) return 1 - v * (1 - p) * (1 - p) / (2 * a);
   return v * (p - a / 2);
 };
-export function monthsPlan(model) {
+// One wording per playback: a line stays put while its scene plays, and a replay can read differently.
+// Stories shared before the variants existed only have seasonSay and decSay.
+export function seasonLines(model, rand = Math.random) {
+  const pick = list => list[Math.floor(rand() * list.length)];
+  const ok = list => Array.isArray(list) && list.length;
+  return {
+    seasonSay: model.seasonSay.map((line, i) => ok(model.seasonSays?.[i]) ? pick(model.seasonSays[i]) : line),
+    decSay: ok(model.decSays) ? pick(model.decSays) : model.decSay,
+  };
+}
+export function monthsPlan(model, lines = model) {
   const { start, x0, sp, trainX } = TRIP;
   const camOf = month => x0 + sp * month - trainX + 48;               // camera parked under a month's sign
   const edgeOf = month => x0 - trainX - sp * .5 + sp * month;          // camera where that month begins
@@ -176,7 +186,7 @@ export function monthsPlan(model) {
   const chapterAt = busyChapter[0] === 0 ? 0 : when(edgeOf(busyChapter[0]), driveCam, 0, start + drive);
   const busyAt = Math.max(start + drive, chapterAt + SEASON_MIN), goAt = busyAt + HOLD;
   const camAt = t => t < goAt ? driveCam(t) : atBusy + (atDec - atBusy) * glideF(Math.min(1, (t - goAt) / REST), REST);
-  const say = ch => ch[1] === 'dec' ? model.decSay : model.seasonSay[ch[1]];
+  const say = ch => ch[1] === 'dec' ? lines.decSay : lines.seasonSay[ch[1]];
   // The script: [start time, copy], in order.
   const script = [];
   CHAPTERS.forEach(ch => {
@@ -216,9 +226,10 @@ export function runMonths(model) {
   svg.classList.remove('waving');
   const train = svg.querySelector('#train'); train.style.transition = 'none';
   const far = svg.querySelector('#far'), mid = svg.querySelector('#mid'), near = svg.querySelector('#near'), signs = svg.querySelectorAll('.sign');
-  const say = document.getElementById('seasonSay'); say.dataset.html = model.seasonSay[0]; say.innerHTML = model.seasonSay[0]; say.classList.remove('swap');
+  const lines = seasonLines(model);
+  const say = document.getElementById('seasonSay'); say.dataset.html = lines.seasonSay[0]; say.innerHTML = lines.seasonSay[0]; say.classList.remove('swap');
   setSeasonLook(0);
-  const { camAt, script, camEnd } = monthsPlan(model);
+  const { camAt, script, camEnd } = monthsPlan(model, lines);
   A.camEnd = camEnd; A.camNow = 0;
   const front = svg.querySelector('#mtnFront');
   const frame = () => {

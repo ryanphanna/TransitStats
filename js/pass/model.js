@@ -114,11 +114,22 @@ export function buildModel({ W, facts, name, route, forFriend = false }) {
     const m = W.monthCounts;
     const S = seasonTotals(m);
     const names4 = ['Winter', 'Spring', 'Summer', 'Fall'];
-    const tail = [' in January and February.', ' as it warmed up.', ' in the heat.', ' as the leaves turned.'];
-    const seasonSay = names4.map((n, i) => `<b>${n}.</b> <b>${rides(i === 0 ? S.winterSoFar : S.totals[i])}</b>${i === S.top && i > 0 ? `, ${yr} busiest season.` : tail[i]}`);
+    // A few hand-written endings per season; the story picks one each time it plays (seasonLines in
+    // seasons.js). Every ending keeps the same months: winter's always names January and February,
+    // since December comes back at the end. The busiest-season line doesn't vary, so its claim can't drift.
+    const tails = [
+        [' in January and February.', ' through January and February.', ' in the cold of January and February.', ' to start the year, in January and February.', ' bundled up through January and February.'],
+        [' as it warmed up.', ' as the snow melted.', ' as the days got longer.', ' as the trees came back.', ' as the patios opened.'],
+        [' in the heat.', ' under the summer sun.', ' through the long days.', ' in shorts weather.', ' on the hottest days of the year.'],
+        [' as the leaves turned.', ' as the leaves fell.', ' as sweater weather set in.', ' as the days got shorter.', ' through the crisp months.'],
+    ];
+    const seasonSays = names4.map((n, i) => tails[i].map(tail => `<b>${n}.</b> <b>${rides(i === 0 ? S.winterSoFar : S.totals[i])}</b>${i === S.top && i > 0 ? `, ${yr} busiest season.` : tail}`));
+    const seasonSay = seasonSays.map(v => v[0]);
     // When December was the busiest month its number was just shown, so don't repeat it.
-    const decSay = BUSY === 11 ? 'Then <b>back to winter</b>.'
-        : `Then <b>back to winter</b>. <b>${rides(m[11])}</b> in December${S.top === 0 ? `, making winter ${yr} busiest season with <b>${rides(S.totals[0])}</b>` : ''}.`;
+    const decOpen = ['Then <b>back to winter</b>.', 'Then <b>winter came back</b>.', 'Then <b>the cold came back</b>.', 'Then <b>winter returned</b>.', 'Then <b>back to the cold</b>.'];
+    const decSays = decOpen.map(open => BUSY === 11 ? open
+        : `${open} <b>${rides(m[11])}</b> in December${S.top === 0 ? `, making winter ${yr} busiest season with <b>${rides(S.totals[0])}</b>` : ''}.`);
+    const decSay = decSays[0];
     const perDay = W.busiestMonth.count / new Date(YEAR, BUSY + 1, 0).getDate();
     const finalSay = `${Yr} busiest month was <b>${MONTH_NAMES[BUSY]}</b>, with <b>${rides(W.busiestMonth.count)}</b>.${perDay >= 1 ? ` That's ${Number.isInteger(perDay) ? '' : 'more than '}<b>${Math.floor(perDay)} a day</b>.` : perDay * 7 >= 1.5 ? ` That's about <b>${Math.round(perDay * 7)} a week</b>.` : ''}${BUSY === 11 && S.top === 0 ? ` Winter was ${yr} busiest season, with <b>${rides(S.totals[0])}</b>.` : ''}`;
 
@@ -134,7 +145,7 @@ export function buildModel({ W, facts, name, route, forFriend = false }) {
         order, top5, rideCounts, stripeKey, stripeColor, shapes,
         skylineCity: city.city, nickname, ticketParts: stat, nickEmoji: emoji, routeCount: facts.routes.length, picLabel: NAME ? `${NAME}’s ${YEAR}` : String(YEAR), ticketSay, ticketNo: String(W.trips).padStart(6, '0'),
         introSay, nightSay, sumSay, sumPic: sumText(true), listPic, sumLabel: NAME ? `${NAME}’s ${YEAR}` : `Your ${YEAR}`, through,
-        seasonSay, decSay, finalSay,
+        seasonSay, decSay, seasonSays, decSays, finalSay,
         nickIntro: forFriend ? `If ${NAME ? esc(NAME) : 'they'} had a <b>transit nickname</b>, it'd be…` : 'If you had a <b>transit nickname</b>, it\'d be…',
     };
 }
