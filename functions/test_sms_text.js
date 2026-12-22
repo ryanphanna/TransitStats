@@ -229,3 +229,31 @@ test('end-stop choices keep the qualifier when dropping it would make two choice
   // Other replies are not touched by the qualifier rule.
   assert.match(smsText.tripStarted('510', 'Spadina Ave at Nassau St South Side', ''), /South Side/);
 });
+
+test('end-stop suggestions drop a trailing "- Subway" after a station name (#528)', () => {
+  for (const name of ['Vaughan Metropolitan Centre Station - Subway Platform', 'Vaughan Metropolitan Centre Station - Subway']) {
+    assert.match(
+      smsText.endStopPrompt([name]),
+      /Heading to Vaughan Metropolitan Centre Station\? END 1 to end\./
+    );
+  }
+  const list = smsText.endStopPrompt([
+    'Vaughan Metropolitan Centre Station \u2013 Subway Platform', 'Union Station \u2014 subway', 'Finch Station - SUBWAY PLATFORM',
+  ]);
+  assert.match(list, /Where to\?\n1\. Vaughan Metropolitan Centre Station\n2\. Union Station\n3\. Finch Station\n\nEND 1, END 2, or END 3 to end\./);
+});
+
+test('end-stop choices keep "- Subway" when dropping it would make two choices identical (#528)', () => {
+  const list = smsText.endStopPrompt(['Union Station - Subway Platform', 'Union Station', 'Finch Station - Subway']);
+  assert.match(list, /1\. Union Station - Subway\n2\. Union Station\n3\. Finch Station\n\nEND 1, END 2, or END 3 to end\./);
+});
+
+test('"Subway" that is part of a stop name, and a directional platform, read as before (#528)', () => {
+  for (const name of ['Subway Rd at Main St', 'Main St Subway', 'Main St - Subway', 'Station St at Subway Rd']) {
+    assert.ok(smsText.endStopPrompt([name]).includes(`Heading to ${name}?`), name);
+  }
+  assert.match(
+    smsText.endStopPrompt(["Queen's Park Station - Northbound Platform"]),
+    /Heading to Queen's Park Station\? END 1 to end\./
+  );
+});

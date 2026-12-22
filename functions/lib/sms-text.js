@@ -213,13 +213,19 @@ FORGOT to save as incomplete. DISCARD to cancel new trip.`;
 // "Spadina Ave at Nassau St South Side": the side of the street is noise in a destination choice.
 const SIDE_QUALIFIER = /\s+(?:North|South|East|West|Far|Near)\s+Side$/i;
 
+// "Vaughan Metropolitan Centre Station - Subway": the mode tag left once "Platform" is dropped (#528).
+// Only after "Station" and a dash, so a name like "Main St Subway" is left alone.
+const SUBWAY_QUALIFIER = /(?<=\bStation)\s*[-\u2013\u2014]\s*Subway$/i;
+
 /**
- * Destination choices without the trailing street-side qualifier (#516). Display only, and kept in
- * this layer rather than stationBaseName, which stop matching shares. A qualifier stays when
- * dropping it would make two choices read the same.
+ * Destination choices without the trailing street-side qualifier (#516) or subway tag (#528).
+ * Display only, and kept in this layer rather than stationBaseName, which stop matching shares. A
+ * qualifier stays when dropping it would make two choices read the same.
  */
-function withoutSideQualifiers(labels) {
-  const stripped = labels.map(label => (typeof label === 'string' ? label.replace(SIDE_QUALIFIER, '').trim() : label));
+function withoutQualifiers(labels) {
+  const stripped = labels.map(label => (typeof label === 'string'
+    ? label.replace(SIDE_QUALIFIER, '').replace(SUBWAY_QUALIFIER, '').trim()
+    : label));
   const count = new Map();
   for (const label of stripped) {
     const key = typeof label === 'string' ? label.toLowerCase() : label;
@@ -232,7 +238,7 @@ function withoutSideQualifiers(labels) {
 }
 
 function endStopPrompt(stops) {
-  stops = withoutSideQualifiers((stops || []).map(shown));
+  stops = withoutQualifiers((stops || []).map(shown));
   if (stops.length === 0) {
     return '\n\nEND [stop] to finish. FORGOT if forgot to end.';
   }
