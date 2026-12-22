@@ -74,6 +74,14 @@ describe('Annual Pass copy', () => {
         expect(mixed).toContain('More of them were on <b>the 510</b> than on any other route');
         expect(mixed).not.toContain('than any other');
     });
+    it('capitalises "Less than an hour" at the start of a sentence, and says "N a day" when the average is exactly N', () => {
+        const light = build(trips, months, { hours: 0.4 });
+        expect(light.sumSay).toContain('<b>Less than an hour</b> on board.');
+        expect(light.introSay).toContain('<b>less than an hour</b> on board');
+        const exact = build(trips, [5, 5, 5, 5, 5, 5, 5, 5, 30, 5, 5, 5]);   // 30 rides in 30-day September
+        expect(exact.finalSay).toContain("That's <b>1 a day</b>.");
+        expect(build(trips, [5, 5, 5, 5, 5, 5, 5, 5, 45, 5, 5, 5]).finalSay).toContain("more than <b>1 a day</b>");
+    });
     it('does not repeat December when it was the busiest month', () => {
         const dec = [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 40];
         const model = build(trips, dec);

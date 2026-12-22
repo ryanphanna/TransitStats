@@ -20,7 +20,7 @@ const esc = Utils.hide;
 const fmt = n => Number(n).toLocaleString('en-US');
 const rides = n => (n === 0 ? 'No rides' : `${fmt(n)} ${n === 1 ? 'ride' : 'rides'}`);
 const count = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
-const hoursText = h => (h < 1 ? 'less than an hour' : count(Math.round(h), 'hour', 'hours'));
+const hoursText = (h, opens = false) => (h < 1 ? (opens ? 'Less than an hour' : 'less than an hour') : count(Math.round(h), 'hour', 'hours'));
 
 /** Which routes need a name or a line from Atlas: the board, the stripe, and the nickname's place. */
 export function routesWanted(facts) {
@@ -88,7 +88,7 @@ export function buildModel({ W, facts, name, route }) {
     // A best streak of one day isn't a streak, so it's left out.
     // One sentence for both: on the screen it speaks to the rider ("your best"); on the share picture it
     // can't ("at best"), since whoever sees the picture isn't the rider.
-    const sumText = forPicture => `<b>${rides(W.trips)}</b>${facts.agencyCount > 1 ? ` on <b>${facts.agencyCount} agencies</b>` : ''}. <b>${hoursText(W.hours)}</b> on board.${W.bestStreak > 1 ? ` <b>${W.bestStreak} days</b> in a row at ${forPicture ? '' : 'your '}best.` : ''} And ${forPicture
+    const sumText = forPicture => `<b>${rides(W.trips)}</b>${facts.agencyCount > 1 ? ` on <b>${facts.agencyCount} agencies</b>` : ''}. <b>${hoursText(W.hours, true)}</b> on board.${W.bestStreak > 1 ? ` <b>${W.bestStreak} days</b> in a row at ${forPicture ? '' : 'your '}best.` : ''} And ${forPicture
         ? (k === 1 ? 'this was the <b>top route</b>' : `these were the <b>top ${k} routes</b>`)
         : (k === 1 ? 'this was <b>your top route</b>' : `these were <b>your top ${k} routes</b>`)}.`;
     const sumSay = sumText(false);
@@ -113,7 +113,7 @@ export function buildModel({ W, facts, name, route }) {
     const decSay = BUSY === 11 ? 'Then <b>back to winter</b>.'
         : `Then <b>back to winter</b>. <b>${rides(m[11])}</b> in December${S.top === 0 ? `, making winter your busiest season with <b>${rides(S.totals[0])}</b>` : ''}.`;
     const perDay = W.busiestMonth.count / new Date(YEAR, BUSY + 1, 0).getDate();
-    const finalSay = `Your busiest month was <b>${MONTH_NAMES[BUSY]}</b>, with <b>${rides(W.busiestMonth.count)}</b>.${perDay >= 1 ? ` That's more than <b>${Math.floor(perDay)} a day</b>.` : perDay * 7 >= 1.5 ? ` That's about <b>${Math.round(perDay * 7)} a week</b>.` : ''}${BUSY === 11 && S.top === 0 ? ` Winter was your busiest season, with <b>${rides(S.totals[0])}</b>.` : ''}`;
+    const finalSay = `Your busiest month was <b>${MONTH_NAMES[BUSY]}</b>, with <b>${rides(W.busiestMonth.count)}</b>.${perDay >= 1 ? ` That's ${Number.isInteger(perDay) ? '' : 'more than '}<b>${Math.floor(perDay)} a day</b>.` : perDay * 7 >= 1.5 ? ` That's about <b>${Math.round(perDay * 7)} a week</b>.` : ''}${BUSY === 11 && S.top === 0 ? ` Winter was your busiest season, with <b>${rides(S.totals[0])}</b>.` : ''}`;
 
     // The share pictures: the emoji above the nickname, the label, and the line under the board.
     const emoji = (city.flavour && FLAVOUR_EMOJI[city.flavour]) || HABIT_EMOJI[pick.habit] || '🚌';
@@ -123,7 +123,7 @@ export function buildModel({ W, facts, name, route }) {
     return {
         YEAR, NAME, total: W.trips, night: N, months: m, BUSY,
         order, top5, rideCounts, stripeKey, stripeColor, shapes,
-        nickname, ticketParts: stat, nickEmoji: emoji, routeCount: facts.routes.length, picLabel: NAME ? `${NAME}’s ${YEAR}` : String(YEAR), ticketSay, ticketNo: String(W.trips).padStart(6, '0'),
+        skylineCity: city.city, nickname, ticketParts: stat, nickEmoji: emoji, routeCount: facts.routes.length, picLabel: NAME ? `${NAME}’s ${YEAR}` : String(YEAR), ticketSay, ticketNo: String(W.trips).padStart(6, '0'),
         introSay, nightSay, sumSay, sumPic: sumText(true), listPic, sumLabel: NAME ? `${NAME}’s ${YEAR}` : `Your ${YEAR}`, through,
         seasonSay, decSay, finalSay,
     };
