@@ -76,7 +76,7 @@ export function buildModel({ W, facts, name, route }) {
     const nightTop = facts.nightTop;
     const where = !nightTop ? ''
         : nightTop.count === N ? (N === 1 ? `It was on <b>${esc(routeLabel(nightTop))}</b>` : `All of them were on <b>${esc(routeLabel(nightTop))}</b>`)
-            : `More of them were on <b>${esc(routeLabel(nightTop))}</b> than any other route`;
+            : `More of them were on <b>${esc(routeLabel(nightTop))}</b> than on any other route`;
     const late = facts.latest ? `your latest was at <b>${esc(facts.latest.at)}</b>` : '';
     // A few rides at the start of the story or a few after dark: one "just a few" line per rider, never both.
     const fewRides = W.trips < MIN_RIDES_FOR_HABIT, fewNight = !fewRides && N > 0 && N < 5;
@@ -98,7 +98,7 @@ export function buildModel({ W, facts, name, route }) {
     const m = W.monthCounts;
     const S = seasonTotals(m);
     const names4 = ['Winter', 'Spring', 'Summer', 'Fall'];
-    const tail = [' through the coldest months.', ' as it warmed up.', ' in the heat.', ' as the leaves turned.'];
+    const tail = [' in January and February.', ' as it warmed up.', ' in the heat.', ' as the leaves turned.'];
     const seasonSay = names4.map((n, i) => `<b>${n}.</b> <b>${rides(i === 0 ? S.winterSoFar : S.totals[i])}</b>${i === S.top && i > 0 ? ', your busiest season.' : tail[i]}`);
     // When December was the busiest month its number was just shown, so don't repeat it.
     const decSay = BUSY === 11 ? 'Then <b>back to winter</b>.'

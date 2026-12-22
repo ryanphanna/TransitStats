@@ -47,8 +47,22 @@ describe('Annual Pass copy', () => {
         expect(build(many, months).nightSay).not.toContain('Mostly a daytime rider.');
     });
     it('names the latest ride, or leaves that clause out', () => {
-        expect(build([ride(3, 7, 23)], months).nightSay).toContain('your latest was at <b>11:00 pm</b>');
+        expect(build([ride(3, 7, 23)], months).nightSay).toContain('your latest was at <b>11 pm</b>');
         expect(build([ride(3, 7, 23)], months).nightSay).toContain('It was on <b>the 510</b>');
+    });
+    it('says the latest ride in one time form, minutes only when there are some', () => {
+        const at = (h, m) => ({ startTime: new Date(Date.UTC(2026, 3, 7, h + 4, m)), route: '510', agency: 'TTC' });
+        expect(build([at(2, 8)], months).nightSay).toContain('<b>2:08 am</b>');
+        expect(build([at(23, 0)], months).nightSay).toContain('<b>11 pm</b>');
+    });
+    it('words the night routes for one ride, all on one route, and several routes', () => {
+        const one = build([ride(3, 7, 23)], months).nightSay;
+        expect(one).toContain('<b>1 of your rides</b> was after dark. It was on <b>the 510</b>');
+        const all = build([ride(3, 7, 23), ride(3, 8, 23)], months).nightSay;
+        expect(all).toContain('All of them were on <b>the 510</b>');
+        const mixed = build([ride(3, 7, 23), ride(3, 8, 23), ride(3, 9, 23, '29')], months).nightSay;
+        expect(mixed).toContain('More of them were on <b>the 510</b> than on any other route');
+        expect(mixed).not.toContain('than any other');
     });
     it('does not repeat December when it was the busiest month', () => {
         const dec = [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 40];
@@ -63,7 +77,7 @@ describe('Annual Pass copy', () => {
     });
     it('shows the winter line without December, and the busiest season elsewhere', () => {
         const model = build(trips, months);
-        expect(model.seasonSay[0]).toContain('<b>10 rides</b> through the coldest months.');
+        expect(model.seasonSay[0]).toContain('<b>10 rides</b> in January and February.');
         expect(model.seasonSay[1]).toContain('your busiest season');
     });
     it('says "your top route" for one route, and counts rides on one agency without "agencies"', () => {

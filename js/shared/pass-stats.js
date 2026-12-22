@@ -110,7 +110,8 @@ export function tripLocalClock(trip) {
     };
 }
 
-export const formatClock = ({ h, m }) => `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+// Same form as the other times in the Pass ("before 7 am"): whole hours drop the minutes, so "11 pm" and "2:08 am".
+export const formatClock = ({ h, m }) => `${h % 12 || 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h < 12 ? 'am' : 'pm'}`;
 
 // Minutes since 6 pm, going round past midnight: 6 pm is 0, 2 am is 480.
 const lateness = ({ h, m }) => ((h * 60 + m) - 18 * 60 + 1440) % 1440;
