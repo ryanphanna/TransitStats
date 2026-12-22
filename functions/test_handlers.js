@@ -128,6 +128,13 @@ function loadHandlers(overrides = {}) {
     return stop ? { status: 'found', stop } : { status: 'notFound', stop: null };
   });
 
+  // Real schedule logic over whatever stop service a test supplies; never the network.
+  const schedule = {
+    ...require('./lib/schedule'),
+    loadStopService: async () => null,
+    ...overrides.schedule,
+  };
+
   const twilio = {
     sendSmsReply: async (phone, message, options) => { calls.sendSmsReply.push({ phone, message, options }); },
     ...overrides.twilio,
@@ -267,6 +274,7 @@ function loadHandlers(overrides = {}) {
     if (parent && handlerPaths.has(parent.id)) {
       if (request === './db') return dbModule;
       if (request === './twilio') return twilio;
+      if (request === './schedule') return schedule;
       if (request === './utils') return utils;
       if (request === './gemini') return gemini;
       if (request === './claude') return claude;
@@ -2653,4 +2661,145 @@ test('applyStopSuggestion: a trip that is gone or belongs to someone else is nev
   } finally { restore(); }
   assert.equal(writes.updates.length, 0);
   assert.match(calls.sendSmsReply[0].message, /expired/);
+});
+
+// Fleet / Bathurst as the library stores it: neither record has a direction, and only the
+// schedule shows that 13362 is the southbound side (#522).
+const fleetMatches = () => [
+  { id: 'a', agency: 'TTC', stopCode: '13362', stopName: 'Fleet St at Bathurst St West Side', routes: ['511', '509'], direction: null },
+  { id: 'b', agency: 'TTC', stopCode: '4630', stopName: 'Fleet St at Bathurst St', routes: [], direction: null },
+];
+const southboundOnly13362 = async (_agency, code) => (code === '13362'
+  ? { departures: [{ route: '511', departure: 1000, headsign: 'South - 511 Bathurst towards Exhibition' }] }
+  : null);
+
+async function startAtFleet({
+  matches = fleetMatches, direction = 'Northbound', loadStopService = southboundOnly13362, activeTrip = null,
+  dbModule = {},
+} = {}) {
+  const lookups = [];
+  const { handlers, calls, restore } = loadHandlers({
+    schedule: { loadStopService },
+    dbModule: {
+      findMatchingStops: async () => matches(),
+      lookupStop: async (...args) => { lookups.push(args); return { ...matches()[0] }; },
+      getActiveTrip: async () => activeTrip,
+      ...dbModule,
+    },
+  });
+  try {
+    await handlers.handleTripLog('+14165550522', { userId: 'u522' }, 'Fleet / Bathurst', '511', direction, 'TTC');
+  } finally {
+    restore();
+  }
+  return { calls, lookups };
+}
+
+test('boarding stop: 511 Northbound at Fleet / Bathurst uses 4630 without asking (#522)', async () => {
+  const { calls } = await startAtFleet();
+  assert.equal(calls.setPendingState.length, 0);
+  assert.equal(calls.createTrip[0].startStopCode, '4630');
+  assert.doesNotMatch(calls.sendSmsReply[0].message, /13362/);
+});
+
+test('boarding stop: still asks, listing only stops that fit, when several do (#522)', async () => {
+  const { calls } = await startAtFleet({
+    matches: () => [...fleetMatches(), { id: 'c', agency: 'TTC', stopCode: '9999', stopName: 'Fleet Loop', routes: ['511'], direction: null }],
+  });
+  assert.deepEqual(calls.setPendingState[0].stopCandidates.map(c => c.stopCode), ['4630', '9999']);
+  assert.match(calls.sendSmsReply[0].message, /stop:\n\n1\. .*\n2\. .*\n\nReply with a number/);
+});
+
+test('boarding stop: asks between both when neither the library nor the schedule knows the direction (#522)', async () => {
+  const { calls } = await startAtFleet({ loadStopService: async () => null });
+  assert.deepEqual(calls.setPendingState[0].stopCandidates.map(c => c.stopCode), ['13362', '4630']);
+});
+
+test('boarding stop: when every match is the wrong way, none is picked or offered (#522)', async () => {
+  const { calls, lookups } = await startAtFleet({
+    // The typo check reads the route's stops with no direction, so it must not run here.
+    dbModule: { getRouteStops: async () => [{ stopCode: '1', stopName: 'Fleet / Bathurst' }] },
+    matches: () => [
+      { id: 'a', agency: 'TTC', stopCode: '1', stopName: 'Fleet / Bathurst', routes: ['511'], direction: 'Southbound' },
+      { id: 'b', agency: 'TTC', stopCode: '2', stopName: 'Fleet at Bathurst', routes: ['511'], direction: 'Southbound' },
+    ],
+  });
+  assert.equal(calls.setPendingState.length, 0);
+  assert.equal(lookups.length, 0);
+  assert.equal(calls.createTrip[0].startStopCode, null);
+  assert.equal(calls.createTrip[0].stop_matched, false);
+  assert.doesNotMatch(calls.sendSmsReply[0].message, /Did you mean/);
+});
+
+test('boarding stop: a new trip held behind an open one also keeps the stop that fits (#522)', async () => {
+  const { calls } = await startAtFleet({
+    activeTrip: { id: 't1', route: '504', startStopName: 'King', startTime: { toDate: () => new Date() } },
+  });
+  assert.equal(calls.setPendingState[0].type, 'confirm_start');
+  assert.equal(calls.setPendingState[0].newTrip.stopCode, '4630');
+});
+
+// College / Bathurst: 506 runs all day, 306 only overnight (#523). Minutes past midnight of the
+// service day, so 1800 is 6 AM the next morning.
+const collegeService = {
+  departures: [
+    ...[360, 720, 1020, 1380, 1500].map(departure => ({ route: '506', departure, headsign: null, days: 7 })),
+    ...[1530, 1620, 1740].map(departure => ({ route: '306', departure, headsign: null, days: 7 })),
+  ],
+};
+const sunday5pm = Date.parse('2026-12-20T17:00:00-05:00');
+const overnight = Date.parse('2026-12-21T03:00:00-05:00');
+const changeover = Date.parse('2026-12-21T01:15:00-05:00');
+
+async function photoAtCollege(at, { stopCode = '811', loadStopService = async () => collegeService, dbModule = {} } = {}) {
+  const { handlers, calls, restore } = loadHandlers({
+    schedule: { loadStopService },
+    dbModule,
+    gemini: {
+      parseStopSignImage: async () => ({ routes: [{ route: '506', agency: 'TTC' }, { route: '306', agency: 'TTC' }], stopCode, stopName: stopCode ? undefined : 'College / Bathurst' }),
+    },
+  });
+  try {
+    await handlers.handleMmsTrip('+14165550523', { userId: 'u523' }, 'https://api.twilio.com/2010-04-01/Accounts/ACtest/Messages/MMtest/Media/MEtest', at);
+  } finally {
+    restore();
+  }
+  return calls;
+}
+
+test('photo route: Sunday 5 PM picks 506 without asking (#523)', async () => {
+  const calls = await photoAtCollege(sunday5pm);
+  assert.equal(calls.setPendingState.length, 0);
+  assert.equal(calls.createTrip[0].route, '506');
+});
+
+test('photo route: 306 is not ruled out overnight (#523)', async () => {
+  const calls = await photoAtCollege(overnight);
+  assert.equal(calls.createTrip[0].route, '306');
+});
+
+test('photo route: a real overlap, or an unreadable schedule, still asks (#523)', async () => {
+  for (const calls of [
+    await photoAtCollege(changeover),
+    await photoAtCollege(sunday5pm, { loadStopService: async () => null }),
+    await photoAtCollege(sunday5pm, { loadStopService: async () => ({ departures: collegeService.departures.filter(d => d.route === '506') }) }),
+  ]) {
+    assert.equal(calls.createTrip.length, 0);
+    assert.equal(calls.setPendingState[0].type, 'confirm_mms_route');
+  }
+});
+
+test('photo route: a route that only runs then on other days is not picked (#523)', async () => {
+  const weekdaysOnly = { departures: collegeService.departures.map(d => (d.route === '506' ? { ...d, days: 1 } : d)) };
+  const calls = await photoAtCollege(sunday5pm, { loadStopService: async () => weekdaysOnly });
+  assert.equal(calls.createTrip.length, 0);
+  assert.equal(calls.setPendingState[0].type, 'confirm_mms_route');
+});
+
+test('photo route: a stop name is checked against every stop it matches (#523)', async () => {
+  const calls = await photoAtCollege(sunday5pm, {
+    stopCode: null,
+    dbModule: { findMatchingStops: async (_name, _agency, route) => (route ? [] : [{ stopCode: '811' }, { stopCode: '812' }]) },
+  });
+  assert.equal(calls.createTrip[0].route, '506');
 });

@@ -249,8 +249,10 @@ function createPendingHandlers({
     if (user && body.trim()) {
       await clearPendingState(phoneNumber);
       const stopReply = body.trim();
-      if (state.routeCandidates.length === 1) {
-        const chosen = state.routeCandidates[0];
+      const chosen = state.routeCandidates.length === 1
+        ? state.routeCandidates[0]
+        : await handlers.scheduledRoute(stopReply, state.routeCandidates, state.receivedAt);
+      if (chosen) {
         await handlers.handleTripLog(
           phoneNumber, user, stopReply, chosen.route, null, chosen.agency, mmsTripOptions(state.receivedAt), trace
         );
