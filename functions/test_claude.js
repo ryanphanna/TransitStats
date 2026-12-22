@@ -72,12 +72,15 @@ function loadClaude({ apiKey = 'test-key', replies = [], tripDocs = [], cachedTi
   };
   const db = { collection: (name) => makeQuery(name) };
 
-  const claudePath = require.resolve('./lib/claude');
-  delete require.cache[claudePath];
+  // claude.js and the modules it is split into, all loaded fresh with the fakes.
+  const claudePaths = ['./lib/claude', './lib/claude-client', './lib/claude-ask', './lib/agency-timezone']
+    .map((path) => require.resolve(path));
+  const dropClaude = () => claudePaths.forEach((path) => delete require.cache[path]);
+  dropClaude();
 
   const originalLoad = Module._load;
   Module._load = function patchedLoad(request, parent, isMain) {
-    if (parent && parent.id === claudePath) {
+    if (parent && claudePaths.includes(parent.id)) {
       if (request === '@anthropic-ai/sdk') return FakeAnthropic;
       if (request === 'firebase-functions/params') return { defineSecret: () => ({ value: () => apiKey }) };
       if (request === 'firebase-admin/firestore') {
@@ -101,7 +104,7 @@ function loadClaude({ apiKey = 'test-key', replies = [], tripDocs = [], cachedTi
   const claude = require('./lib/claude');
   const restore = () => {
     Module._load = originalLoad;
-    delete require.cache[claudePath];
+    dropClaude();
     if (savedTestMode === undefined) delete process.env.TS_TEST_MODE;
     else process.env.TS_TEST_MODE = savedTestMode;
   };

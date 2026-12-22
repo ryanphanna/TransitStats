@@ -1,6 +1,6 @@
 /**
  * Gemini AI helper for stop-sign photos, plus the recent-trips summary and date helper used for the ASK prompt.
- * Trip text parsing, ASK answers and agency time zones live in claude.js.
+ * Trip text parsing, ASK answers and agency time zones are called through claude.js.
  */
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const { defineSecret } = require('firebase-functions/params');
