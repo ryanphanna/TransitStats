@@ -96,12 +96,13 @@ html[data-theme="dark"] .header {
     color: var(--accent);
 }
 
-/* The Annual Pass pill, in the Pass's colours; specific enough to beat the dashboard's header pills. */
+/* The Annual Pass pill is a standard pill with a party popper in the dashboard's stat colours. */
 .header .header-actions .header-action-link.header-pass {
-    border-color: var(--pass-deep);
-    background: var(--pass-deep);
-    color: #fff;
-    backdrop-filter: none;
+    --pop-green: #0b9f6e;
+    --pop-teal: #147f9a;
+    --pop-gold: #c58b22;
+    --pop-purple: #7c5ce6;
+    --pop-coral: #d06455;
     /* The popper's own white space makes its side look wider, so that side gets less. */
     gap: 5px;
     padding: 0 calc(var(--pill-padding-x) + 1px) 0 calc(var(--pill-padding-x) - 1px);
@@ -114,52 +115,19 @@ html[data-theme="dark"] .header {
     stroke-width: 2px; /* lighter than the site's 2.5, so the confetti stays separate */
 }
 
-@media (hover: hover) {
-    .header .header-actions .header-action-link.header-pass:hover {
-        border-color: color-mix(in srgb, var(--pass-deep) 86%, #000);
-        background: color-mix(in srgb, var(--pass-deep) 86%, #000);
-    }
-}
-
-.header .header-actions .header-action-link.header-pass:active {
-    border-color: color-mix(in srgb, var(--pass-deep) 72%, #000);
-    background: color-mix(in srgb, var(--pass-deep) 72%, #000);
-}
-
-.header .header-actions .header-action-link.header-pass:focus-visible {
-    outline: 2px solid var(--pass-deep);
-    outline-offset: 2px;
-}
-
-/* One soft shine across the pill. Its own box clips it, so the pill keeps its taller tap target. */
-.header-pass-shine {
-    position: absolute;
-    inset: -1px; /* out over the border, to the pill's real edge */
-    overflow: hidden;
-    border-radius: inherit;
-    pointer-events: none;
-}
-
-.header-pass-shine::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: 60%;
-    background: linear-gradient(105deg, transparent 15%, rgb(255 255 255 / 38%) 50%, transparent 85%);
-    opacity: 0;
-    transform: translateX(-100%);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .header-pass-shine::after { animation: passShine 0.8s ease-in-out 0.7s 1; }
-}
-
-@keyframes passShine {
-    0% { opacity: 1; transform: translateX(-100%); }
-    100% { opacity: 1; transform: translateX(170%); }
-}
+/* Lucide's party-popper, path by path: the cone and its stripes, then the streamers and dots. */
+.header-pass-icon path:nth-child(10),
+.header-pass-icon path:nth-child(7),
+.header-pass-icon path:nth-child(8) { stroke: var(--pop-purple); }
+.header-pass-icon path:nth-child(2),
+.header-pass-icon path:nth-child(9) { stroke: var(--pop-coral); }
+.header-pass-icon path:nth-child(1),
+.header-pass-icon path:nth-child(4) { stroke: var(--pop-green); }
+.header-pass-icon path:nth-child(5),
+.header-pass-icon path:nth-child(3) { stroke: var(--pop-gold); }
+.header-pass-icon path:nth-child(6) { stroke: var(--pop-teal); }
+/* The four dots, heavier so their colours still read at this size. */
+.header .header-pass-icon path:is(:nth-child(3), :nth-child(4), :nth-child(6), :nth-child(9)) { stroke-width: 3px; }
 
 /* On hover the popper wiggles and throws confetti from its mouth, in the dashboard's stat colours. */
 .header-pass-confetti {
@@ -180,14 +148,14 @@ html[data-theme="dark"] .header {
 }
 
 .header-pass-confetti i:nth-child(even) { width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; }
-.header-pass-confetti i:nth-child(1) { --x: -3px; --y: -24px; --turn: -140deg; --c: #7c5ce6; --d: 0.11s; }
-.header-pass-confetti i:nth-child(2) { --x: 9px; --y: -31px; --turn: 0deg; --c: #d06455; --d: 0.07s; }
-.header-pass-confetti i:nth-child(3) { --x: 19px; --y: -22px; --turn: 200deg; --c: #c58b22; --d: 0.05s; }
-.header-pass-confetti i:nth-child(4) { --x: 31px; --y: -29px; --turn: 0deg; --c: #0b9f6e; --d: 0.09s; }
-.header-pass-confetti i:nth-child(5) { --x: 43px; --y: -19px; --turn: 160deg; --c: #147f9a; --d: 0.06s; }
-.header-pass-confetti i:nth-child(6) { --x: 17px; --y: -14px; --turn: 0deg; --c: #0b9f6e; --d: 0.14s; }
-.header-pass-confetti i:nth-child(7) { --x: 56px; --y: -26px; --turn: 240deg; --c: #d06455; --d: 0.08s; }
-.header-pass-confetti i:nth-child(8) { --x: 68px; --y: -16px; --turn: 0deg; --c: #7c5ce6; --d: 0.12s; }
+.header-pass-confetti i:nth-child(1) { --x: -3px; --y: -24px; --turn: -140deg; --c: var(--pop-purple); --d: 0.11s; }
+.header-pass-confetti i:nth-child(2) { --x: 9px; --y: -31px; --turn: 0deg; --c: var(--pop-coral); --d: 0.07s; }
+.header-pass-confetti i:nth-child(3) { --x: 19px; --y: -22px; --turn: 200deg; --c: var(--pop-gold); --d: 0.05s; }
+.header-pass-confetti i:nth-child(4) { --x: 31px; --y: -29px; --turn: 0deg; --c: var(--pop-green); --d: 0.09s; }
+.header-pass-confetti i:nth-child(5) { --x: 43px; --y: -19px; --turn: 160deg; --c: var(--pop-teal); --d: 0.06s; }
+.header-pass-confetti i:nth-child(6) { --x: 17px; --y: -14px; --turn: 0deg; --c: var(--pop-green); --d: 0.14s; }
+.header-pass-confetti i:nth-child(7) { --x: 56px; --y: -26px; --turn: 240deg; --c: var(--pop-coral); --d: 0.08s; }
+.header-pass-confetti i:nth-child(8) { --x: 68px; --y: -16px; --turn: 0deg; --c: var(--pop-purple); --d: 0.12s; }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
     /* The cone's tip is bottom left, so it swings from there. */

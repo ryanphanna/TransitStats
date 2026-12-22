@@ -40,7 +40,6 @@ function _render(currentPage, profileHref, shareAction, showPass, showDashboard)
                         <a href="/pass" class="header-action-link header-pass ${currentPage === 'pass' ? 'active' : ''}" aria-label="Your ${passYear} Annual Pass">
                             <i data-lucide="party-popper" class="header-pass-icon" aria-hidden="true"></i>
                             <span>Your ${passYear}</span>
-                            <span class="header-pass-shine" aria-hidden="true"></span>
                             <span class="header-pass-confetti" aria-hidden="true">${'<i></i>'.repeat(8)}</span>
                         </a>` : ''}
                     ${profileHref ? `
@@ -60,10 +59,6 @@ function _render(currentPage, profileHref, shareAction, showPass, showDashboard)
 
     root.insertAdjacentHTML('afterbegin', headerHtml);
     refreshIcons();
-
-    // The shine crosses once: removing it afterwards means nothing can replay it.
-    const shine = root.querySelector('.header-pass-shine');
-    shine?.addEventListener('animationend', () => shine.remove());
 
     // One pop per hover. The class stays until the confetti is gone, so leaving
     // can't cut it off and coming straight back can't start another.

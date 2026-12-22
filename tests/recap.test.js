@@ -122,12 +122,6 @@ describe('header Pass link', () => {
         expect(css.match(/animation: pass(Wiggle|Confetti)/g)).toHaveLength(2);
     });
 
-    it('drops the shine once it has crossed, so it cannot replay', () => {
-        initHeader({ currentPage: 'dashboard', showPass: true });
-        const shine = document.querySelector('.header-pass-shine');
-        shine.dispatchEvent(new Event('animationend'));
-        expect(document.querySelector('.header-pass-shine')).toBeNull();
-    });
 
     it('marks Pass active on the pass page', () => {
         initHeader({ currentPage: 'pass', showPass: true });
