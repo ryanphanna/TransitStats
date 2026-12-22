@@ -121,15 +121,17 @@ async function showShared() {
 async function init() {
     if (SHARED_ID && !(DEMO && SHARED_ID === 'demo')) { await showShared(); return; }
     if (DEMO) { await load(); return; }
-    const auth = await requireAuth({ returnToPage: true, onSignedOut: true });
+    const auth = await requireAuth({ returnToPage: true, onSignedOut: true, onNoSavedSignIn: showLanding });
     if (!auth.user) { showLanding(); return; }
+    document.getElementById('passLanding').hidden = true;
     user = auth.user;
     setStatus('Loading your trips…');
     await Profile.load(user);
     await load();
 }
 
-// Signed out: what the Pass is and a way in. Sign-in brings the rider back here.
+// Signed out: what the Pass is and a way in. Sign-in brings the rider back here. It shows as soon as this
+// browser has no saved sign-in; if the shared sign-in then turns up, the story replaces it.
 function showLanding() {
     setStatus('');
     const year = new Date().getFullYear();

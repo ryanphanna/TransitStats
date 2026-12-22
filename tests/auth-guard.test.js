@@ -151,6 +151,23 @@ describe('requireAuth grace period only when a session may exist', () => {
         authState.listener(null);
     }
 
+    it('says there is no saved sign-in before the shared check answers, and only when there is none', async () => {
+        const start = async () => {
+            const onNoSavedSignIn = vi.fn(), settled = vi.fn();
+            requireAuth({ onSignedOut: true, onNoSavedSignIn }).then(settled);
+            await vi.advanceTimersByTimeAsync(0);
+            authState.listener(null);
+            await vi.advanceTimersByTimeAsync(100);
+            return { onNoSavedSignIn, settled };
+        };
+        Auth.restoreSharedSession.mockReturnValue(new Promise(() => {}));
+        const none = await start();
+        expect(none.onNoSavedSignIn).toHaveBeenCalledTimes(1);
+        expect(none.settled).not.toHaveBeenCalled();
+        localStorage.setItem('firebase:authUser:key:[DEFAULT]', '{}');
+        expect((await start()).onNoSavedSignIn).not.toHaveBeenCalled();
+    });
+
     it('keeps waiting when a Firebase user is persisted', async () => {
         restoreOutcome = 'none';
         localStorage.setItem('firebase:authUser:key:[DEFAULT]', '{}');

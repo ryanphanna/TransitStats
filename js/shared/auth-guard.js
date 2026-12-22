@@ -121,7 +121,7 @@ async function hasPersistedFirebaseUser() {
     }
 }
 
-async function waitForRestoredUser(initialUser) {
+async function waitForRestoredUser(initialUser, onNoSavedSignIn) {
     if (initialUser) return initialUser;
 
     // Never signed in on this browser: nothing persisted and the shared cookie
@@ -129,6 +129,8 @@ async function waitForRestoredUser(initialUser) {
     // Anything uncertain (stored user, network error, 5xx) keeps the full wait.
     if (!(await hasPersistedFirebaseUser())) {
         if (auth.currentUser) return auth.currentUser;
+        // The cookie check can take seconds when its server has been idle.
+        onNoSavedSignIn?.();
         const sharedUser = await Auth.restoreSharedSession();
         if (sharedUser) return sharedUser;
         if (auth.currentUser) return auth.currentUser;
@@ -175,6 +177,8 @@ else document.body.classList.remove('dark');
  * Resolves when auth is confirmed. Redirects to the homepage sign-in if not authed or not whitelisted.
  * @param {object} options
  * @param {boolean} options.returnToPage — send the visitor back to this page after sign-in
+ * @param {boolean} options.onSignedOut — resolve with no user instead of redirecting
+ * @param {Function} options.onNoSavedSignIn — called as soon as this browser is seen to have no saved sign-in, while the shared one is still being checked
  * @param {boolean} options.adminOnly — redirect to /dashboard if user is not admin
  */
 // For admin-only pages (Wrapped, for now): anyone else goes to the dashboard before any data loads.
@@ -205,7 +209,7 @@ export function requireAuth(options = {}) {
             // short grace period instead of treating the transient null as a
             // real sign-out.
             if (!user) setAuthRestoring(true);
-            let sessionUser = await waitForRestoredUser(user);
+            let sessionUser = await waitForRestoredUser(user, options.onNoSavedSignIn);
             // A page with its own signed-out view (the Annual Pass landing) shows it instead of the login page.
             if (!sessionUser && options.onSignedOut) {
                 setAuthRestoring(false);
