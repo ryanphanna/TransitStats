@@ -34,7 +34,7 @@ export function endScreen(pictures, links) {
         end.hidden = false; void end.offsetWidth; end.classList.add('open');
         if (pictures && !drawn) {
             drawn = true;
-            try { await pictures(pics, pics.getBoundingClientRect().width * .64); } catch (error) { console.error('Annual Pass end pictures failed:', error); pics.hidden = true; }
+            try { await pictures(pics, pics.getBoundingClientRect().width * .7); } catch (error) { console.error('Annual Pass end pictures failed:', error); pics.hidden = true; }
         }
     };
 }
