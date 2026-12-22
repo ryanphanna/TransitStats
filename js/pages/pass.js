@@ -10,7 +10,6 @@ import { demoRides, watchRides } from '../wrapped/ride-feed.js';
 import { buildModel, routesWanted } from '../pass/model.js';
 import { loadRouteData } from '../pass/shapes.js';
 import { startPass } from '../pass/start.js';
-import { showLoading } from '../pass/loading.js';
 
 // The Annual Pass: the year's story for the latest year, from the rider's own rides.
 // Admin-only until Ryan says it opens to everyone (PLA-653).
@@ -27,7 +26,6 @@ const setStatus = (message, { retry = false } = {}) => {
 };
 const demoParam = name => (DEMO ? new URLSearchParams(location.search).get(name) : null);
 
-showLoading();
 
 let started = false;
 let stopsReady = false;
