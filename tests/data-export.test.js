@@ -72,22 +72,44 @@ describe('Download my data', () => {
         expect(data.trips).toEqual([{ id: 'trips-1', userId: 'u1' }]);
     });
 
-    it('packs the JSON and CSV into a valid zip, fast enough for 4,000 trips', () => {
-        const trips = Array.from({ length: 4000 }, (_, i) => ({
-            id: `t${i}`, userId: 'u1', route: String(i % 50), agency: 'TTC',
-            startTime: ts(new Date(Date.UTC(2025, 0, 1) + i * 3600e3).toISOString()),
-            endTime: ts(new Date(Date.UTC(2025, 0, 1) + i * 3600e3 + 900e3).toISOString()),
-            startStopName: 'Union', endStopName: 'Bloor', duration: 15, timezone: 'America/Toronto',
-        }));
-        const started = Date.now();
-        const files = buildExportFiles({ profile: { isAdmin: true, displayName: 'R' }, trips, prestoTransactions: [] }, { user: { uid: 'u1', email: 'r@example.com' } });
-        const unpacked = readZip(buildZip(files));
-        expect(Date.now() - started).toBeLessThan(5000);
+    const manyTrips = count => Array.from({ length: count }, (_, i) => ({
+        id: `t${i}`, userId: 'u1', route: String(i % 50), agency: 'TTC',
+        startTime: ts(new Date(Date.UTC(2025, 0, 1) + i * 3600e3).toISOString()),
+        endTime: ts(new Date(Date.UTC(2025, 0, 1) + i * 3600e3 + 900e3).toISOString()),
+        startStopName: 'Union', endStopName: 'Bloor', duration: 15, timezone: 'America/Toronto',
+    }));
+    const zipTrips = trips => buildZip(buildExportFiles({ profile: { isAdmin: true, displayName: 'R' }, trips, prestoTransactions: [] }, { user: { uid: 'u1', email: 'r@example.com' } }));
+
+    // Generous timeouts: these two do real work, and a busy machine must not fail them.
+    it('packs the JSON and CSV into a valid zip for 4,000 trips', () => {
+        const unpacked = readZip(zipTrips(manyTrips(4000)));
 
         const json = JSON.parse(unpacked['transitstats-data.json']);
         expect(json.trips).toHaveLength(4000);
         expect(json.profile).toEqual({ displayName: 'R' });
         expect(json.account).toEqual({ userId: 'u1', email: 'r@example.com' });
         expect(unpacked['trips.csv'].trim().split('\r\n')).toHaveLength(4001);
-    });
+    }, 60_000);
+
+    // Speed is checked as growth, not seconds: four times the trips should cost about four
+    // times the CPU. Quadratic work would cost about sixteen times. CPU time and the best of
+    // several alternating runs keep other work on the machine out of the comparison.
+    it('takes time in proportion to the number of trips', () => {
+        const cpuMs = trips => {
+            const before = process.cpuUsage();
+            zipTrips(trips);
+            const used = process.cpuUsage(before);
+            return (used.user + used.system) / 1000;
+        };
+        const small = manyTrips(1000);
+        const large = manyTrips(4000);
+        cpuMs(small); // warm up
+        let bestSmall = Infinity;
+        let bestLarge = Infinity;
+        for (let run = 0; run < 3; run++) {
+            bestSmall = Math.min(bestSmall, cpuMs(small));
+            bestLarge = Math.min(bestLarge, cpuMs(large));
+        }
+        expect(bestLarge / bestSmall).toBeLessThan(10);
+    }, 120_000);
 });
