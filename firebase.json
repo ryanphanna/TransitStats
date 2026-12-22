@@ -12,7 +12,7 @@
         "lib/model_v*"
       ],
       "predeploy": [
-        "node \"$PROJECT_DIR/scripts/sync-public-profile-template.mjs\" --check",
+        "node \"$PROJECT_DIR/scripts/sync-page-templates.mjs\" --check",
         "node \"$PROJECT_DIR/scripts/sync-shared.mjs\" --check"
       ]
     }

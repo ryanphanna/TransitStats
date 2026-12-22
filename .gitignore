@@ -41,7 +41,7 @@ npm-debug.log*
 # Build output
 dist/
 build/
-# Copied from dist/public.html by every build (scripts/sync-public-profile-template.mjs)
+# Copied from dist/public.html by every build (scripts/sync-page-templates.mjs)
 functions/public-profile-template.html
 functions/pass-template.html
 

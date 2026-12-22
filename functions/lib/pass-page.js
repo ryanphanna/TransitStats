@@ -5,7 +5,7 @@ const { onRequest } = require('firebase-functions/v2/https');
 // A shared Annual Pass link (/pass/<id>): the Pass page with preview tags naming the rider's year, so
 // iMessage and social apps show their story instead of the generic card. The picture is the one the
 // rider's phone drew when they shared (passShares/{id}.preview), served by passPreview.
-// The page is a copy of dist/pass.html made by every build (scripts/sync-public-profile-template.mjs).
+// The page is a copy of dist/pass.html made by every build (scripts/sync-page-templates.mjs).
 const TEMPLATE_PATH = path.join(__dirname, '..', 'pass-template.html');
 let template = null;
 function getTemplate() {

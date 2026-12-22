@@ -2,7 +2,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { syncPublicProfileTemplate, PASS_PAGE, PASS_TEMPLATE } from './scripts/sync-public-profile-template.mjs';
+import { syncPageTemplates } from './scripts/sync-page-templates.mjs';
 import { devSignIn } from './scripts/dev-sign-in.mjs';
 
 const requireFunctions = createRequire(import.meta.url);
@@ -70,13 +70,12 @@ export default defineConfig(({ mode, command }) => {
             // `npm run dev:me`: localhost signed in to the account named in .env.local.
             ...(command === 'serve' && mode === 'me' ? [devSignIn({ uid: env.DEV_SIGN_IN_UID, keyPath: env.DEV_SIGN_IN_KEY })] : []),
             {
-                // /user/** is served by the publicProfilePage function from a copy of the built
-                // public page; keep that copy identical to dist/public.html after every build.
-                name: 'public-profile-template',
+                // /user/** and /pass/<link> are served by functions from copies of the built pages;
+                // keep those copies identical to dist after every build.
+                name: 'page-templates',
                 apply: 'build',
                 closeBundle() {
-                    // /pass/<link> is served by the passPage function from a copy of dist/pass.html, the same way.
-                    const problem = syncPublicProfileTemplate() || syncPublicProfileTemplate({ builtPage: PASS_PAGE, template: PASS_TEMPLATE });
+                    const problem = syncPageTemplates();
                     if (problem) throw new Error(problem);
                 },
             },

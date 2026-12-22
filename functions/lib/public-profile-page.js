@@ -3,7 +3,7 @@ const path = require('node:path');
 const { onRequest } = require('firebase-functions/v2/https');
 const { getPublicProfilePayload } = require('./public-profile');
 
-// Copied from the built dist/public.html by every root build (scripts/sync-public-profile-template.mjs)
+// Copied from the built dist/public.html by every root build (scripts/sync-page-templates.mjs)
 // and checked before each functions deploy. Read on first use, so a checkout that was never built
 // (tests, the emulator) still loads every other function.
 const TEMPLATE_PATH = path.join(__dirname, '..', 'public-profile-template.html');
