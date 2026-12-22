@@ -255,13 +255,14 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .sharePreview { position:absolute; z-index:13; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:calc(var(--u) * 5); padding:calc(var(--u) * 8) calc(var(--u) * 8) calc(var(--u) * 6); background:rgba(10,12,16,.94); opacity:0; transition:opacity .25s ease; }
 .pass-page .sharePreview[hidden] { display:none; }
 .pass-page .sharePreview.open { opacity:1; }
-.pass-page .sharePreview img { display:block; min-height:0; max-width:100%; max-height:100%; aspect-ratio:9 / 16; border-radius:calc(var(--u) * 3); box-shadow:0 calc(var(--u) * 2) calc(var(--u) * 8) rgba(0,0,0,.5); transform:scale(.94); transition:transform .3s cubic-bezier(.2,.8,.2,1); }
-.pass-page .sharePreview.open img { transform:none; }
+.pass-page .sharePreviewPic { flex:1; min-height:0; width:100%; display:flex; align-items:center; justify-content:center; }
+.pass-page .sharePreviewPic canvas { display:block; width:auto; height:auto; max-width:100%; max-height:100%; aspect-ratio:9 / 16; border-radius:calc(var(--u) * 3); box-shadow:0 calc(var(--u) * 2) calc(var(--u) * 8) rgba(0,0,0,.5); transform:scale(.94); transition:transform .3s cubic-bezier(.2,.8,.2,1); }
+.pass-page .sharePreview.open canvas { transform:none; }
 .pass-page .sharePreviewActions { flex:none; display:flex; gap:calc(var(--u) * 3); }
 .pass-page .sharePreviewActions button { padding:calc(var(--u) * 2.6) calc(var(--u) * 7); border-radius:calc(var(--u) * 7); font:700 calc(var(--u) * 4.2) 'Schibsted Grotesk', sans-serif; cursor:pointer; }
 .pass-page .spBack { border:1px solid rgba(255,255,255,.35); background:none; color:#fff; }
 .pass-page .spShare { border:0; background:#fff; color:#1b1f27; }
-@media (prefers-reduced-motion: reduce) { .pass-page .sharePreview, .pass-page .sharePreview img { transition:none; } }
+@media (prefers-reduced-motion: reduce) { .pass-page .sharePreview, .pass-page .sharePreview canvas { transition:none; } }
 .pass-page .shareItem { flex:1; min-width:0; padding:0; border:0; border-radius:calc(var(--u) * 2); overflow:hidden; background:none; cursor:pointer; box-shadow:0 0 0 1px rgba(255,255,255,.18); }
 .pass-page .shareItem:disabled { opacity:.5; cursor:default; }
 .pass-page .shareItem canvas { display:block; width:100%; height:auto; }

@@ -7,8 +7,8 @@ const toBlob = canvas => new Promise((resolve, reject) => canvas.toBlob(blob => 
 /** The full-size picture as a file, made ahead so Share can open the share sheet straight from the tap. */
 async function pictureFile(model, id) {
     await loadPictureFonts();
-    const blob = await toBlob(renderPicture(model, id));
-    return new File([blob], `transitstats-${model.YEAR}-${id}.png`, { type: 'image/png' });
+    const canvas = renderPicture(model, id), blob = await toBlob(canvas);
+    return { canvas, file: new File([blob], `transitstats-${model.YEAR}-${id}.png`, { type: 'image/png' }) };
 }
 
 // The picture goes to the share sheet when the browser can share files, and is saved as a PNG otherwise.
@@ -35,18 +35,19 @@ export function initShare(model) {
         for (const type of ['pointerdown', 'pointerup', 'click']) el.addEventListener(type, e => e.stopPropagation());
     }
     // Tapping a picture shows it full size, with Share and Back under it.
-    const preview = $('sharePreview'), previewImg = $('sharePreviewImg');
-    let previewFile = null, previewUrl = '';
+    // The picture is shown as its own canvas: the site's security rules don't allow blob: images.
+    const preview = $('sharePreview'), previewPic = $('sharePreviewPic');
+    let previewFile = null;
     for (const type of ['pointerdown', 'pointerup', 'click']) preview.addEventListener(type, e => e.stopPropagation());
     const closePreview = () => {
         preview.classList.remove('open');
-        setTimeout(() => { if (!preview.classList.contains('open')) { preview.hidden = true; if (previewUrl) URL.revokeObjectURL(previewUrl); previewUrl = ''; } }, 260);
+        setTimeout(() => { if (!preview.classList.contains('open')) preview.hidden = true; }, 260);
     };
     const openPreview = async (id, label) => {
-        previewFile = await pictureFile(model, id);
-        if (previewUrl) URL.revokeObjectURL(previewUrl);
-        previewUrl = URL.createObjectURL(previewFile);
-        previewImg.src = previewUrl; previewImg.alt = `The ${label.toLowerCase()} picture`;
+        const { canvas, file } = await pictureFile(model, id);
+        previewFile = file;
+        canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `The ${label.toLowerCase()} picture`);
+        previewPic.replaceChildren(canvas);
         preview.hidden = false;
         void preview.offsetWidth;
         preview.classList.add('open');

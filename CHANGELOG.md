@@ -25,6 +25,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **The Annual Pass ride number sits higher**, so "rides on transit." stays clear of Instagram's reply bar in a screen recording.
 - **The Annual Pass summary screen labels its route lines** with their route numbers, like its share picture.
 - **The Annual Pass counts an agency once even when trips spell it two ways** (NFTA and NFTA Metro).
+- **The full-size share picture now shows on the live site** (it was a broken image there).
 - **Annual Pass share pictures open full size** when you tap one, with Share and Back under it, so you can read it before sharing.
 - **On iPhone the area under the seasons scene matches its ground** instead of the sky colour.
 - **On iPhone the December train now drives into the tunnel mouth**, instead of passing behind the mountain.
