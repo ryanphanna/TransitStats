@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
+- **The Annual Pass opens with a loading shot**: ride dots drift in and gather while it checks your sign-in and loads trips, then flow into the opening number. If trips can't load you get a Try again button, and a late connection error no longer replaces a story that's already playing.
 - **Annual Pass hides your nickname's mascot in the story**: a raccoon peeking out from behind the fall pumpkins, a bagel stand, bodega cat, sourdough loaf or umbrella in the station, or a small Bean by the summer lake. Only your own, and riders with no city mascot see nothing extra.
 - **Annual Pass station is no longer barren**: tiled walls, pillars, benches, posters and a few people waiting, plus a wall sign with your most-used stop (left out when it can't be named).
 - **Annual Pass copy**: a light year reads "Less than an hour on board" with a capital at the start of a sentence, and the busiest-month line no longer says "more than 1 a day" when the average is exactly that.

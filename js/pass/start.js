@@ -5,6 +5,7 @@ import { drawMonths, monthsPlan } from './seasons.js';
 import { buildStation, drawEcho } from './station.js';
 import { initStory, go } from './story.js';
 import { initShare } from './share.js';
+import { flowIntoNumber, hideLoading } from './loading.js';
 
 const $ = id => document.getElementById(id);
 
@@ -37,6 +38,10 @@ export async function startPass(model, { screen = 0 } = {}) {
     drawMonths(model);
     if (!drawSummaryList(model)) drawEcho(model);
     buildDots(model);
-    $('passStatus').hidden = true;
-    requestAnimationFrame(() => go(screen));
+    $('passStatus').hidden = true; $('passRetry').hidden = true;
+    requestAnimationFrame(() => {
+        go(screen);
+        // The loading dots flow into the number; any other opening screen just loses them.
+        if (screen === 0) flowIntoNumber(); else hideLoading();
+    });
 }

@@ -237,6 +237,9 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 @media (prefers-reduced-motion: reduce) { .pass-page *, .pass-page .on .draw { transition:none !important; } }
 /* Shown only while the rides load, or if they can't. */
 .pass-page .status { position:absolute; z-index:11; left:calc(var(--u) * 6); right:calc(var(--u) * 6); top:50%; text-align:center; font-weight:600; font-size:calc(var(--u) * 4); color:rgba(255,255,255,.85); }
+.pass-page .loadDots { z-index:3; }
+.pass-page .retry { position:absolute; z-index:12; left:50%; top:calc(50% + var(--u) * 12); transform:translateX(-50%); padding:calc(var(--u) * 2.4) calc(var(--u) * 6); border:0; border-radius:calc(var(--u) * 6); background:rgba(255,255,255,.2); color:#fff; font:inherit; font-weight:700; font-size:calc(var(--u) * 3.8); cursor:pointer; }
+.pass-page .retry[hidden] { display:none; }
 .pass-page .status:empty, .pass-page .status[hidden] { display:none; }
 
 /* Share: a button on the last screen, and a sheet with the three pictures to pick from. */

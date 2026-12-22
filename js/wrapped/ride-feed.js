@@ -14,7 +14,7 @@ const SERVER_WAIT_MS = 8000;
  * Starts listening for the rider's rides.
  * onRides(rides) runs each time the counted rides are ready or change; onTripsFailed(error) when the
  * trips can't be loaded; onPrestoFailed(error) when only the PRESTO rides can't (the logged trips still show).
- * Returns { stopsLoaded }, a promise for the stop library that groups rides by stop.
+ * Returns { stopsLoaded, stop }: a promise for the stop library that groups rides by stop, and a function that ends the listeners.
  */
 export function watchRides({ uid, includePresto = true, onRides, onTripsFailed, onPrestoFailed }) {
     let loggedTrips = [];
@@ -23,12 +23,14 @@ export function watchRides({ uid, includePresto = true, onRides, onTripsFailed, 
     const confirmed = { trips: false, presto: !includePresto };
     let waitedEnough = false;
     let tripsFailed = false;
+    let stopped = false;
+    let stopPresto = null;
 
     const ready = () => {
         if (tripsFailed) return false;
         return (confirmed.trips && confirmed.presto) || (waitedEnough && allTrips.length > 0);
     };
-    const refresh = () => { if (ready()) onRides(allTrips); };
+    const refresh = () => { if (!stopped && ready()) onRides(allTrips); };
     const rebuild = () => {
         allTrips = Stats.countedRides(loggedTrips, includePresto ? prestoRides : []);
         refresh();
@@ -44,7 +46,7 @@ export function watchRides({ uid, includePresto = true, onRides, onTripsFailed, 
         onTripsFailed?.(error);
     });
     if (includePresto) {
-        db.collection('prestoTransactions').where('userId', '==', uid).onSnapshot(
+        stopPresto = db.collection('prestoTransactions').where('userId', '==', uid).onSnapshot(
             { includeMetadataChanges: true }, // also says when the server has confirmed the saved copy
             snap => {
                 if (!snap.metadata?.fromCache) confirmed.presto = true;
@@ -62,7 +64,9 @@ export function watchRides({ uid, includePresto = true, onRides, onTripsFailed, 
         // Cached trips only; an empty list may just mean the first snapshot hasn't arrived.
         if (TripController.allTrips?.length) onTrips(TripController.allTrips);
     });
-    return { stopsLoaded };
+    // stop() ends this listener, so a retry starts clean.
+    const stop = () => { stopped = true; stopPresto?.(); TripController.unsubscribe?.(); };
+    return { stopsLoaded, stop };
 }
 
 /** Feeds a page with made-up rides (dev only), as if the server had confirmed them. */

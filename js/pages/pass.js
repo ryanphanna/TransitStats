@@ -10,13 +10,24 @@ import { demoRides, watchRides } from '../wrapped/ride-feed.js';
 import { buildModel, routesWanted } from '../pass/model.js';
 import { loadRouteData } from '../pass/shapes.js';
 import { startPass } from '../pass/start.js';
+import { showLoading } from '../pass/loading.js';
 
 // The Annual Pass: the year's story for the latest year, from the rider's own rides.
 // Admin-only until Ryan says it opens to everyone (PLA-653).
 // Dev-only sample data: ?demo=1 skips sign-in. Stripped from production builds.
 const DEMO = import.meta.env.DEV && new URLSearchParams(location.search).has('demo');
 const statusEl = document.getElementById('passStatus');
-const setStatus = message => { statusEl.hidden = !message; statusEl.textContent = message; };
+const retryEl = document.getElementById('passRetry');
+// Once the story is on screen nothing replaces it with a status line.
+let storyShown = false;
+const setStatus = (message, { retry = false } = {}) => {
+    if (storyShown) return;
+    statusEl.hidden = !message; statusEl.textContent = message;
+    retryEl.hidden = !(message && retry);
+};
+const demoParam = name => (DEMO ? new URLSearchParams(location.search).get(name) : null);
+
+showLoading();
 
 let started = false;
 let stopsReady = false;
@@ -30,7 +41,7 @@ async function start() {
     const rides = latestRides;
     const W = Stats.computeYearWrapped(rides, year, new Date());
     if (!W.trips) {
-        setStatus(`No rides in ${year} yet.`);
+        setStatus(`No rides in ${year} yet.`);   // the dots stay settled in the middle above it
         return;
     }
     const yearRides = rides.filter(trip => tripLocalDay(trip)?.year === year);
@@ -49,38 +60,60 @@ async function start() {
     // Dev only: ?mascot=Raccoon (Bagel, Bodega, Sourdough, Umbrella, Bean) previews that rider's mascot.
     if (DEMO && new URLSearchParams(location.search).has('mascot')) model.mascot = new URLSearchParams(location.search).get('mascot') || null;
     await startPass(model, { screen });
+    storyShown = true;
 }
 
-async function init() {
+// Loads the rides and starts the story. Also what "Try again" runs.
+let feed = null;
+async function load() {
+    started = false; stopsReady = false; latestRides = null;
+    setStatus('Loading your trips…');
+    feed?.stop?.();
+    const onTripsFailed = error => {
+        console.error('Annual Pass trips failed to load:', error);
+        if (started) return; // already on its way (or playing): a later listener error must not replace it
+        setStatus('Your trips could not be loaded. Check your connection and try again.', { retry: true });
+    };
     if (DEMO) {
+        // Dev-only controls: ?slow=3000 delays the rides, ?fail=before|after makes the load fail.
         const demo = await import('../wrapped/demo-data.js');
+        const wait = Number(demoParam('slow') || 0), fail = demoParam('fail');
+        if (wait) await new Promise(resolve => setTimeout(resolve, wait));
+        if (fail === 'before' && !load.retried) { load.retried = true; onTripsFailed(new Error('demo failure')); return; }
         latestRides = demoRides(demo.demoYearTrips(), demo.demoPrestoRides());
+        if (demoParam('empty') !== null) latestRides = [];
         stopsReady = true;
         await start();
+        if (fail === 'after') setTimeout(() => onTripsFailed(new Error('demo failure after start')), 1500);
         return;
     }
-    const auth = await requireAuth({ returnToPage: true });
-    if (leaveIfNotAdmin(auth.isAdmin)) return;
-    user = auth.user;
-    setStatus('Loading your trips…');
-    await Profile.load(user);
-    const feed = watchRides({
+    feed = watchRides({
         uid: user.uid,
         onRides: rides => { latestRides = rides; start().catch(fail); },
-        onTripsFailed: error => {
-            console.error('Annual Pass trips failed to load:', error);
-            setStatus('Your trips could not be loaded. Check your connection and refresh to try again.');
-        },
+        onTripsFailed,
         onPrestoFailed: error => console.error('PRESTO rides failed to load:', error),
     });
     await feed.stopsLoaded;
     stopsReady = true;
     await start();
 }
+retryEl.addEventListener('click', () => { load().catch(fail); });
+
+async function init() {
+    if (DEMO) { await load(); return; }
+    const auth = await requireAuth({ returnToPage: true });
+    if (leaveIfNotAdmin(auth.isAdmin)) return;
+    user = auth.user;
+    setStatus('Loading your trips…');
+    await Profile.load(user);
+    await load();
+}
 
 function fail(error) {
     console.error('Annual Pass failed to load:', error);
-    setStatus('Your Annual Pass could not load. Return to your dashboard and try again.');
+    if (storyShown) return;
+    started = false;
+    setStatus('Your Annual Pass could not load. Check your connection and try again.', { retry: true });
 }
 
 init().catch(fail);
