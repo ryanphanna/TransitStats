@@ -1,12 +1,8 @@
 import { requireAuth, leaveIfNotAdmin } from '../shared/auth-guard.js';
 import { currentUser } from '../shared/session.js';
-import { loadStopsLibrary } from '../trips.js';
-import { TripController } from '../trips/TripController.js';
+import { demoRides, watchRides } from './ride-feed.js';
 import { Profile } from '../profile/profile.js';
-import { Stats } from '../stats.js';
 import { UI } from '../ui-utils.js';
-import { db } from '../firebase.js';
-import { buildPrestoTrips } from '../presto/stop-matcher.js';
 import { downloadBlob, drawWrappedCard, loadCardFonts, renderWrappedPngBlob, TICKET_RECT } from './card.js';
 
 // The phone screen shared by Recap (last month) and Transit Wrapped (the year):
@@ -26,16 +22,8 @@ const shareBtn = document.getElementById('wrapped-share');
 // Set to false to use logged trips only.
 const INCLUDE_PRESTO_TRIPS = true;
 
-let loggedTrips = [];
-let prestoRides = [];
 let allTrips = [];
 let currentWrapped = null;
-// The ticket waits until the server has confirmed both kinds of ride, so it never prints a number
-// that then changes. With no answer by then (offline, slow network), it prints this browser's saved rides.
-const SERVER_WAIT_MS = 8000;
-const confirmed = { trips: false, presto: !INCLUDE_PRESTO_TRIPS };
-let waitedEnough = false;
-let tripsFailed = false;
 // The ticket prints once, the first time rides arrive; later updates redraw it in place.
 let printed = false;
 let printing = null;
@@ -138,13 +126,7 @@ async function printOnce() {
     setButtons(currentWrapped?.trips > 0);
 }
 
-function ridesReady() {
-    if (tripsFailed) return false;
-    return (confirmed.trips && confirmed.presto) || (waitedEnough && allTrips.length > 0);
-}
-
 function refresh() {
-    if (!ridesReady()) return;
     const wrapped = page.compute(allTrips, DEMO);
     currentWrapped = wrapped;
     if (titleEl) titleEl.textContent = page.title(wrapped);
@@ -220,15 +202,8 @@ async function handleShare() {
     }
 }
 
-function onTrips(trips) {
-    loggedTrips = trips || [];
-    rebuildTrips();
-}
-
-function rebuildTrips() {
-    allTrips = INCLUDE_PRESTO_TRIPS
-        ? Stats.countedRides(loggedTrips, prestoRides)
-        : Stats.countedRides(loggedTrips, []);
+function onRides(rides) {
+    allTrips = rides;
     refresh();
 }
 
@@ -248,42 +223,25 @@ async function init() {
 
     if (DEMO) {
         const demo = await page.demoData();
-        prestoRides = demo.prestoRides;
-        confirmed.trips = true;
-        confirmed.presto = true;
-        onTrips(demo.trips);
+        onRides(demoRides(demo.trips, INCLUDE_PRESTO_TRIPS ? demo.prestoRides : []));
         return;
     }
 
-    setTimeout(() => { waitedEnough = true; refresh(); }, SERVER_WAIT_MS);
-    TripController.listen(user.uid, trips => {
-        if (!TripController.fromCache) confirmed.trips = true;
-        onTrips(trips);
-    }, err => {
-        console.error(`${page.name} trips failed to load:`, err);
-        tripsFailed = true;
-        showTicket(false);
-        setStatus('Your trips could not be loaded. Check your connection and refresh to try again.');
+    const feed = watchRides({
+        uid: user.uid,
+        includePresto: INCLUDE_PRESTO_TRIPS,
+        onRides,
+        onTripsFailed: err => {
+            console.error(`${page.name} trips failed to load:`, err);
+            showTicket(false);
+            setStatus('Your trips could not be loaded. Check your connection and refresh to try again.');
+        },
+        onPrestoFailed: err => {
+            console.error('PRESTO rides failed to load:', err);
+            setStatus('Your PRESTO rides could not be loaded. Refresh to try again.');
+        },
     });
-    if (INCLUDE_PRESTO_TRIPS) {
-        db.collection('prestoTransactions').where('userId', '==', user.uid).onSnapshot(
-            { includeMetadataChanges: true }, // also says when the server has confirmed the saved copy
-            snap => {
-                if (!snap.metadata?.fromCache) confirmed.presto = true;
-                prestoRides = buildPrestoTrips(snap.docs.map(doc => doc.data()));
-                rebuildTrips();
-            },
-            err => {
-                console.error('PRESTO rides failed to load:', err);
-                confirmed.presto = true; // nothing more is coming; show the logged trips
-                refresh();
-                setStatus('Your PRESTO rides could not be loaded. Refresh to try again.');
-            },
-        );
-    }
-    await loadStopsLibrary();
-    // Cached trips only; an empty list may just mean the first snapshot hasn't arrived.
-    if (TripController.allTrips?.length) onTrips(TripController.allTrips);
+    await feed.stopsLoaded;
     // The card is drawn on a canvas, which doesn't wait for web fonts.
     loadCardFonts().then(() => currentWrapped && refresh());
 }

@@ -1,0 +1,180 @@
+import { describe, expect, it } from 'vitest';
+import {
+    boardRouteName,
+    cityOfAgency,
+    formatNickname,
+    habitStat,
+    isAfterDark,
+    latestRide,
+    mergedRoutes,
+    passFacts,
+    pickHabit,
+    routeKey,
+    seasonTotals,
+    shortRouteName,
+    sunTimes,
+} from '../js/shared/pass-stats.js';
+
+// Times are written in Toronto's UTC offset: -4 in summer (EDT), -5 in winter (EST).
+const at = (iso, extra = {}) => ({ startTime: new Date(iso), agency: 'TTC', route: '510', ...extra });
+const summer = (day, hour, minute = 0, extra) => ({ startTime: new Date(Date.UTC(2026, 6, day, hour + 4, minute)), agency: 'TTC', route: '510', ...extra });
+
+describe('after dark', () => {
+    it('uses local sunset, so a summer evening past midnight UTC is still light at 8:45 pm', () => {
+        const june21 = h => at(`2026-06-22T${h}Z`); // 8:45 pm EDT is 00:45 UTC the next day
+        expect(isAfterDark(june21('00:45:00'))).toBe(false);
+        expect(isAfterDark(june21('01:15:00'))).toBe(true); // 9:15 pm
+    });
+    it('is dark before sunrise and light at noon, in winter too', () => {
+        expect(isAfterDark(at('2026-01-15T10:00:00Z'))).toBe(true);  // 5 am EST
+        expect(isAfterDark(at('2026-01-15T17:00:00Z'))).toBe(false); // noon EST
+        expect(isAfterDark(at('2026-01-15T22:30:00Z'))).toBe(true);  // 5:30 pm EST, after a 5 pm sunset
+        expect(isAfterDark(at('2026-01-15T21:00:00Z'))).toBe(false); // 4 pm
+    });
+    it('uses the trip\'s own zone for its day', () => {
+        const vancouver = { startTime: new Date('2026-06-22T05:00:00Z'), agency: 'TransLink', timezone: 'America/Vancouver' }; // 10 pm PDT on June 21
+        expect(isAfterDark(vancouver)).toBe(true);
+        expect(isAfterDark({ ...vancouver, startTime: new Date('2026-06-22T03:30:00Z') })).toBe(false); // 8:30 pm PDT, sunset ~9:20
+    });
+    it('copes with polar days and nights', () => {
+        expect(sunTimes('2026-06-21', 80, 0).alwaysLight).toBe(true);
+        expect(sunTimes('2026-12-21', 80, 0).alwaysDark).toBe(true);
+    });
+});
+
+describe('latest ride', () => {
+    it('counts round past midnight and ignores rides between 4 am and 6 pm', () => {
+        const rides = [summer(3, 8), summer(3, 23, 10), at('2026-07-04T06:08:00Z') /* 2:08 am */, at('2026-07-04T08:30:00Z') /* 4:30 am */];
+        expect(latestRide(rides).at).toBe('2:08 am');
+    });
+    it('is null when nothing is that late', () => {
+        expect(latestRide([summer(3, 8), summer(3, 15)])).toBeNull();
+    });
+});
+
+describe('routes', () => {
+    it('merges branches and Line names into their route', () => {
+        expect(routeKey('510A')).toBe('510');
+        expect(routeKey('Line 1')).toBe('1');
+        expect(routeKey('GO 2')).toBe('GO 2');
+        const merged = mergedRoutes([{ route: '510A', agency: 'TTC' }, { route: '510B', agency: 'TTC' }, { route: '510', agency: 'TTC' }, { route: '29', agency: 'TTC' }, { route: '' }]);
+        expect(merged).toEqual([{ key: '510', count: 3, agency: 'TTC' }, { key: '29', count: 1, agency: 'TTC' }]);
+    });
+    it('shortens real TTC route names', () => {
+        expect(shortRouteName('Yonge-University Line')).toBe('Yonge');
+        expect(shortRouteName('Bloor-Danforth Line')).toBe('Bloor');
+        expect(shortRouteName('Spadina')).toBe('Spadina');
+        expect(shortRouteName('Sheppard Line')).toBe('Sheppard');
+        expect(shortRouteName('')).toBe('');
+        expect(boardRouteName('Yonge-University Line')).toBe('Yonge–University');
+    });
+});
+
+describe('seasons', () => {
+    it('adds December to winter but opens the year with Jan + Feb', () => {
+        const months = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120];
+        expect(seasonTotals(months)).toEqual({ totals: [150, 120, 210, 300], winterSoFar: 30, december: 120, top: 3 });
+    });
+});
+
+describe('nickname', () => {
+    // 20 rides, spread so only the habit under test clears its bar.
+    const ride = (extra = {}, day = 6, hour = 13) => summer(day, hour, 0, extra); // July 6 2026 is a Monday
+    const plain = (n, extra) => Array.from({ length: n }, (_, i) => ride({ route: `${100 + i}`, ...extra }, 6 + (i % 4)));
+    const pick = (trips, options) => pickHabit(passFacts(trips, options));
+
+    it('night owl: 30% after dark, place is the top night route', () => {
+        const trips = [...plain(14), ...Array.from({ length: 6 }, () => summer(7, 23, 0, { route: '510' }))];
+        expect(pick(trips)).toMatchObject({ habit: 'night', place: { key: '510' } });
+    });
+    it('early: 20% before 7 am', () => {
+        const trips = [...plain(14), ...Array.from({ length: 6 }, () => summer(7, 6, 0, { route: '501' }))];
+        expect(pick(trips)).toMatchObject({ habit: 'early', place: { key: '501' } });
+    });
+    it('weekend: 40% on Sat/Sun', () => {
+        const trips = [...plain(12), ...Array.from({ length: 8 }, () => summer(11, 13, 0, { route: '504' }))]; // July 11 is a Saturday
+        expect(pick(trips)).toMatchObject({ habit: 'weekend', place: { key: '504' } });
+    });
+    it('commuting: 40% of weekday rides on one stop pair, either direction', () => {
+        const commute = Array.from({ length: 10 }, (_, i) => ride({ route: '505', startStopName: i % 2 ? 'A' : 'B', endStopName: i % 2 ? 'B' : 'A' }, 6 + (i % 4)));
+        const other = Array.from({ length: 10 }, (_, i) => ride({ route: `${200 + i}`, startStopName: `S${i}`, endStopName: `T${i}` }, 6 + (i % 4)));
+        expect(pick([...commute, ...other])).toMatchObject({ habit: 'commuting', place: { key: '505' } });
+    });
+    it('commuting uses the app\'s stop resolver, so spellings of one stop are one stop', () => {
+        const resolveStop = (trip, side) => ({ key: String(side === 'boarding' ? trip.startStopName : trip.endStopName).toLowerCase().replace(/ station$/, '') });
+        const commute = Array.from({ length: 10 }, (_, i) => ride({ route: '505', startStopName: i % 2 ? 'Union Station' : 'union', endStopName: 'Kipling' }, 6 + (i % 4)));
+        const other = Array.from({ length: 10 }, (_, i) => ride({ route: `${200 + i}`, startStopName: `S${i}`, endStopName: `T${i}` }, 6 + (i % 4)));
+        expect(pick([...commute, ...other], { resolveStop }).habit).toBe('commuting');
+    });
+    it('loyal: half the rides on one route', () => {
+        const trips = [...plain(10), ...Array.from({ length: 10 }, () => ride({ route: '29' }))];
+        expect(pick(trips)).toMatchObject({ habit: 'loyal', place: { key: '29' } });
+    });
+    it('exploring: 50+ routes, with no route as the place', () => {
+        const trips = plain(55);
+        expect(pick(trips)).toMatchObject({ habit: 'exploring', place: null });
+    });
+    it('long-haul: average of 40+ minutes, from finished trips only', () => {
+        const trips = [...plain(15, { duration: 50 }), ...plain(5)];
+        expect(pick(trips).habit).toBe('longHaul');
+    });
+    it('transferring: 40% in a journey with 2+ trips', () => {
+        const linked = Array.from({ length: 8 }, (_, i) => ride({ route: '60', journeyId: `j${Math.floor(i / 2)}` }));
+        const lone = Array.from({ length: 12 }, (_, i) => ride({ route: `${300 + i}`, journeyId: `solo${i}` }));
+        expect(pick([...linked, ...lone])).toMatchObject({ habit: 'transferring', place: { key: '60' } });
+    });
+    it('the biggest ratio wins, the earlier habit on a tie', () => {
+        // 100% on one route (ratio 2) beats 40% after dark (ratio 1.33).
+        const trips = [...Array.from({ length: 12 }, () => ride({ route: '29' })), ...Array.from({ length: 8 }, () => summer(7, 23, 0, { route: '29' }))];
+        expect(pick(trips).habit).toBe('loyal');
+    });
+    it('no habit clears its bar: a Regular on the top route', () => {
+        expect(pick(plain(20))).toMatchObject({ habit: 'regular', place: { key: '100' } });
+    });
+    it('too few rides is a Regular, and no routes at all has no place', () => {
+        expect(pick([summer(7, 23, 0)])).toMatchObject({ habit: 'regular' });
+        expect(pick([summer(7, 23, 0, { route: '' })]).place).toBeNull();
+    });
+
+    it('names it by city: flavour last, habit as the describing word', () => {
+        const toronto = cityOfAgency('TTC');
+        expect(formatNickname({ habit: 'night', placeWord: 'Spadina', city: toronto }).text).toBe('The Spadina Night Raccoon');
+        expect(formatNickname({ habit: 'exploring', placeWord: null, city: toronto }).text).toBe('The Exploring Raccoon');
+        expect(formatNickname({ habit: 'commuting', placeWord: 'Yonge', city: toronto }).text).toBe('The Yonge Commuting Raccoon');
+        expect(formatNickname({ habit: 'regular', placeWord: 'Spadina', city: toronto }).text).toBe('The Spadina Raccoon');
+        expect(formatNickname({ habit: 'night', placeWord: 'Spadina', city: toronto }).lines).toEqual(['The Spadina', 'Night Raccoon']);
+        expect(formatNickname({ habit: 'regular', placeWord: 'Spadina', city: toronto }).lines).toEqual(['The Spadina', 'Raccoon']);
+        expect(formatNickname({ habit: 'exploring', placeWord: null, city: toronto }).lines).toEqual(['The Exploring', 'Raccoon']);
+    });
+    it('knows the six cities and their one thing', () => {
+        const flavour = agency => cityOfAgency(agency).flavour;
+        expect([flavour('TTC'), flavour('STM'), flavour('NYC MTA'), flavour('Muni'), flavour('BART'), flavour('TransLink'), flavour('CTA')])
+            .toEqual(['Raccoon', 'Bagel', 'Pigeon', 'Sea Lion', 'Sea Lion', 'Crow', 'Deep Dish']);
+    });
+    it('other cities use plain names', () => {
+        const other = { city: 'Elsewhere', flavour: null };
+        expect(formatNickname({ habit: 'night', placeWord: '19', city: other }).text).toBe('The 19 Night Owl');
+        expect(formatNickname({ habit: 'regular', placeWord: 'Dufferin', city: other }).text).toBe('The Dufferin Regular');
+        expect(formatNickname({ habit: 'exploring', placeWord: null, city: other }).text).toBe('The Elsewhere Explorer');
+        expect(formatNickname({ habit: 'longHaul', placeWord: 'GO', city: other }).text).toBe('The GO Long Hauler');
+    });
+    it('writes the ticket line', () => {
+        const trips = [...Array.from({ length: 14 }, (_, i) => summer(6, 13, 0, { route: `${100 + i}` })), ...Array.from({ length: 6 }, () => summer(7, 23, 0, { route: '510' }))];
+        const facts = passFacts(trips);
+        const parts = habitStat(facts, pickHabit(facts), place => `the ${place.key}`);
+        expect(parts.map(p => p.text).join('')).toBe('6 rides after dark, more on the 510 than any other route.');
+        expect(parts.filter(p => p.bold).map(p => p.text)).toEqual(['6 rides', 'the 510']);
+    });
+});
+
+describe('facts', () => {
+    it('counts after-dark rides, the agencies and the most recent route', () => {
+        const trips = [summer(1, 23, 0, { route: '510' }), summer(2, 23, 0, { route: '510' }), summer(3, 12, 0, { route: '501', agency: 'GO' }), summer(4, 12, 0, { route: '504A' })];
+        const facts = passFacts(trips);
+        expect(facts.night).toBe(2);
+        expect(facts.nightTop).toMatchObject({ key: '510', count: 2 });
+        expect(facts.agencyCount).toBe(2);
+        expect(facts.recentRoute).toEqual({ key: '504', agency: 'TTC' });
+        expect(facts.mainAgency).toBe('TTC');
+    });
+});

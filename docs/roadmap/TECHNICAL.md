@@ -31,7 +31,7 @@ quality and coverage improvements.
 - [x] **Recap (monthly)** — shareable month card from trip history (trips,
   hours, streak, top route, favorite stop, busiest day) with PNG download at `/recap`.
   Year-in-review / multi-month recap still open.
-- [ ] **Transit Wrapped (year)** — built at `/wrapped`, admins only for now; opening it to everyone is in progress.
+- [ ] **Annual Pass (year)** — built at `/pass` (`/wrapped` forwards to it), admins only for now; opening it to everyone is in progress.
 - [ ] **Custom Goal Tracker** — users set a monthly trip target with a progress bar
   and streak visualization on the dashboard.
 - [ ] **Route usage bubble scatterplot** — plot routes by recency and riding frequency,

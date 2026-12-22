@@ -1,0 +1,106 @@
+import { Utils } from '../utils.js';
+import { routeDisplayName } from '../stats.js';
+import {
+    boardRouteName,
+    cityOfAgency,
+    formatNickname,
+    habitStat,
+    pickHabit,
+    seasonTotals,
+    shortRouteName,
+} from '../shared/pass-stats.js';
+import { NEUTRAL_ROUTE } from './ctx.js';
+
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const esc = Utils.hide;
+const fmt = n => Number(n).toLocaleString('en-US');
+const rides = n => (n === 0 ? 'No rides' : `${fmt(n)} ${n === 1 ? 'ride' : 'rides'}`);
+const count = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
+const hoursText = h => (h < 1 ? 'less than an hour' : count(Math.round(h), 'hour', 'hours'));
+
+/** Which routes need a name or a line from Atlas: the board, the stripe, and the nickname's place. */
+export function routesWanted(facts) {
+    const wanted = new Map();
+    const add = route => { if (route?.key && !wanted.has(route.key)) wanted.set(route.key, { key: route.key, agency: route.agency }); };
+    facts.top5.forEach(add);
+    add(facts.recentRoute);
+    add(facts.nightTop);
+    add(pickHabit(facts).place);
+    return { wanted: [...wanted.values()], shapesFor: new Set([...facts.top5.map(r => r.key), facts.recentRoute?.key].filter(Boolean)) };
+}
+
+/**
+ * Everything the screens show, worked out once: numbers, the copy (every dynamic word escaped), the
+ * nickname and which routes have a map line. `W` is Stats.computeYearWrapped, `facts` is passFacts,
+ * `route` is { shapes, names } from Atlas (either may be empty).
+ */
+export function buildModel({ W, facts, name, route }) {
+    const { shapes, names } = route;
+    const YEAR = W.year, NAME = name || '';
+    const agencyOf = key => facts.routes.find(r => r.key === key)?.agency || null;
+    // A route as it reads in a sentence: "Line 1", or "the 510".
+    const routeLabel = ({ key, agency }) => {
+        const shown = routeDisplayName(key, agency || agencyOf(key));
+        return shown !== key ? shown : `the ${key}`;
+    };
+    const colorOf = key => shapes[key]?.color || NEUTRAL_ROUTE;
+    const stripeKey = facts.recentRoute?.key || null;
+    const stripeColor = stripeKey ? colorOf(stripeKey) : NEUTRAL_ROUTE;
+
+    // The board: top 5 merged routes, badge colour from the route's own colour.
+    const order = facts.top5.map(r => r.key);
+    const top5 = facts.top5.map(r => ({
+        key: r.key,
+        count: r.count,
+        name: boardRouteName(names[r.key]) || (/^[A-Za-z]/.test(r.key) ? r.key : ''),
+        color: colorOf(r.key),
+        hasShape: !!shapes[r.key],
+    }));
+    const rideCounts = Object.fromEntries(facts.top5.map(r => [r.key, r.count]));
+
+    // The nickname.
+    const pick = pickHabit(facts);
+    const city = cityOfAgency(facts.mainAgency);
+    const placeWord = pick.place ? (shortRouteName(names[pick.place.key]) || pick.place.key) : null;
+    const nickname = formatNickname({ habit: pick.habit, placeWord, city });
+    const stat = habitStat(facts, pick, routeLabel);
+
+    // Copy ---------------------------------------------------------------------------------
+    const BUSY = W.busiestMonth.monthIndex;
+    const N = facts.night;
+    const nightTop = facts.nightTop;
+    const where = !nightTop ? ''
+        : nightTop.count === N ? (N === 1 ? `It was on <b>${esc(routeLabel(nightTop))}</b>` : `All of them were on <b>${esc(routeLabel(nightTop))}</b>`)
+            : `More of them were on <b>${esc(routeLabel(nightTop))}</b> than any other route`;
+    const late = facts.latest ? `your latest was at <b>${esc(facts.latest.at)}</b>` : '';
+    const nightSay = N === 0 ? '<b>None of your rides</b> were after dark. You were home before the lights came on.'
+        : `<b>${fmt(N)} of your rides</b> ${N === 1 ? 'was' : 'were'} after dark. ${[where, late].filter(Boolean).join(', and ')}.`.replace('. your', '. Your');
+
+    const introSay = `${NAME ? `<b>${esc(NAME)}</b>, this` : 'This'} was your year on transit. <b>${count(W.routes, 'route', 'routes')}</b>, <b>${count(W.stops, 'stop', 'stops')}</b> and <b>${hoursText(W.hours)}</b> on board.`;
+    const k = top5.length;
+    // A best streak of one day isn't a streak, so it's left out.
+    const sumSay = `<b>${rides(W.trips)}</b>${facts.agencyCount > 1 ? ` on <b>${facts.agencyCount} agencies</b>` : ''}. <b>${hoursText(W.hours)}</b> on board.${W.bestStreak > 1 ? ` <b>${W.bestStreak} days</b> in a row at your best.` : ''} And ${k === 1 ? 'this was <b>your top route</b>' : `these were <b>your top ${k} routes</b>`}.`;
+    const through = W.throughMonthIndex === 11 && W.throughDay === 31 ? '' : `${MONTH_NAMES[W.throughMonthIndex].slice(0, 3)} ${W.throughDay}`;
+
+    // Seasons: winter is Dec-Feb, so December's rides count toward it too.
+    const m = W.monthCounts;
+    const S = seasonTotals(m);
+    const names4 = ['Winter', 'Spring', 'Summer', 'Fall'];
+    const tail = [' through the coldest months.', ' as it warmed up.', ' in the heat.', ' as the leaves turned.'];
+    const seasonSay = names4.map((n, i) => `<b>${n}.</b> <b>${rides(i === 0 ? S.winterSoFar : S.totals[i])}</b>${i === S.top && i > 0 ? ', your busiest season.' : tail[i]}`);
+    // When December was the busiest month its number was just shown, so don't repeat it.
+    const decSay = BUSY === 11 ? 'Then <b>back to winter</b>.'
+        : `Then <b>back to winter</b>. <b>${rides(m[11])}</b> in December${S.top === 0 ? `, making winter your busiest season with <b>${rides(S.totals[0])}</b>` : ''}.`;
+    const perDay = W.busiestMonth.count / new Date(YEAR, BUSY + 1, 0).getDate();
+    const finalSay = `Your busiest month was <b>${MONTH_NAMES[BUSY]}</b>, with <b>${rides(W.busiestMonth.count)}</b>.${perDay >= 1 ? ` That's more than <b>${Math.floor(perDay)} a day</b>.` : perDay * 7 >= 1.5 ? ` That's about <b>${Math.round(perDay * 7)} a week</b>.` : ''}${BUSY === 11 && S.top === 0 ? ` Winter was your busiest season, with <b>${rides(S.totals[0])}</b>.` : ''}`;
+
+    const ticketSay = stat.map(p => (p.bold ? `<b>${esc(p.text)}</b>` : esc(p.text))).join('');
+
+    return {
+        YEAR, NAME, total: W.trips, night: N, months: m, BUSY,
+        order, top5, rideCounts, stripeKey, stripeColor, shapes,
+        nickname, ticketSay, ticketNo: String(W.trips).padStart(6, '0'),
+        introSay, nightSay, sumSay, sumLabel: NAME ? `${NAME}’s ${YEAR}` : `Your ${YEAR}`, through,
+        seasonSay, decSay, finalSay,
+    };
+}

@@ -28,22 +28,24 @@ describe('Recap page', () => {
         expect(js).toContain('Recap card downloaded.');
     });
 
-    it('is served at /recap, and /wrapped is the yearly Transit Wrapped page', () => {
+    it('is served at /recap, and /pass is the yearly Annual Pass (the old /wrapped forwards to it)', () => {
         const firebase = JSON.parse(read('firebase.json'));
         const hosting = firebase.hosting[0];
         expect(hosting.rewrites).toContainEqual({ source: '/recap', destination: '/recap.html' });
-        expect(hosting.rewrites).toContainEqual({ source: '/wrapped', destination: '/wrapped.html' });
-        expect(hosting.rewrites).toContainEqual({ source: '/wrapped/*', destination: '/wrapped.html' });
-        expect(hosting.redirects.filter(r => r.source.startsWith('/wrapped'))).toEqual([]);
+        expect(hosting.rewrites).toContainEqual({ source: '/pass', destination: '/pass.html' });
+        expect(hosting.rewrites.filter(r => r.source.startsWith('/wrapped'))).toEqual([]);
+        expect(hosting.redirects).toContainEqual({ source: '/wrapped', destination: '/pass', type: 301 });
+        expect(hosting.redirects).toContainEqual({ source: '/wrapped/**', destination: '/pass', type: 301 });
         const vite = read('vite.config.js');
         expect(vite).toContain("recap: './recap.html'");
-        expect(vite).toContain("wrapped: './wrapped.html'");
-        expect(vite).toContain("'/recap', '/wrapped']");
+        expect(vite).toContain("pass: './pass.html'");
+        expect(vite).not.toContain("wrapped: './wrapped.html'");
+        expect(vite).toContain("'/recap', '/pass']");
     });
 
-    it('Transit Wrapped is admin-only like Recap', () => {
-        expect(read('wrapped.html')).toContain('<title>TransitStats — Transit Wrapped</title>');
-        expect(read('js/pages/wrapped.js')).toContain('initTicketPage');
+    it('the Annual Pass is admin-only like Recap', () => {
+        expect(read('pass.html')).toContain('<title>TransitStats — Annual Pass</title>');
+        expect(read('js/pages/pass.js')).toMatch(/leaveIfNotAdmin\(auth\.isAdmin\)/);
         expect(read('js/wrapped/ticket-page.js')).toMatch(/leaveIfNotAdmin\(auth\.isAdmin\)/);
     });
 
@@ -74,11 +76,10 @@ describe('header Recap link', () => {
         expect(document.querySelector('a[href="/recap"]')).toBeNull();
     });
 
-    it('Recap and Wrapped are admin-only until opened to everyone (PLA-653)', () => {
+    it('Recap and the Annual Pass are admin-only until opened to everyone (PLA-653)', () => {
         const read = file => fs.readFileSync(path.resolve(file), 'utf8');
         expect(read('js/pages/dashboard.js')).toMatch(/showRecap: isAdmin === true/);
         expect(read('js/pages/recap.js')).toMatch(/adminOnly: true/);
-        expect(read('js/pages/wrapped.js')).toMatch(/adminOnly: true/);
     });
 
     it('does not show a non-admin the Recap button', () => {
@@ -97,10 +98,12 @@ describe('header Recap link', () => {
         expect(replace).not.toHaveBeenCalled();
     });
 
-    it('Recap and Wrapped check admin before loading profile or trips', () => {
-        const js = read('js/wrapped/ticket-page.js');
-        expect(js.indexOf('leaveIfNotAdmin(auth.isAdmin)')).toBeGreaterThan(-1);
-        expect(js.indexOf('leaveIfNotAdmin(auth.isAdmin)')).toBeLessThan(js.indexOf('Profile.load(user)'));
+    it('Recap and the Annual Pass check admin before loading profile or trips', () => {
+        for (const file of ['js/wrapped/ticket-page.js', 'js/pages/pass.js']) {
+            const js = read(file);
+            expect(js.indexOf('leaveIfNotAdmin(auth.isAdmin)')).toBeGreaterThan(-1);
+            expect(js.indexOf('leaveIfNotAdmin(auth.isAdmin)')).toBeLessThan(js.indexOf('Profile.load(user)'));
+        }
     });
 });
 

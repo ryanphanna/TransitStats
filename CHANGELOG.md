@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
+- **Transit Wrapped is now the Annual Pass, at /pass.** Your year plays as a short story that ends with your transit nickname; /wrapped forwards there. Admins only for now.
 - **The sign-in page no longer flashes when you're already signed in.** Opening the site now goes straight to your dashboard.
 - **Your own profile has a Dashboard button** in the menu, so you're not stuck relying on the logo to get back.
 - **A page left open through an update reloads itself** when it needs code the update replaced, instead of buttons like Settings silently doing nothing.

@@ -1,0 +1,83 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest';
+import { buildModel, routesWanted } from '../js/pass/model.js';
+import { passFacts } from '../js/shared/pass-stats.js';
+
+// A year of made-up rides, then the same summary numbers Stats.computeYearWrapped would give.
+const ride = (month, day, hour, route = '510') => ({ startTime: new Date(Date.UTC(2026, month, day, hour + 4)), route, agency: 'TTC' });
+const wrapped = (months, over = {}) => {
+    const total = months.reduce((a, b) => a + b, 0);
+    const busiest = Math.max(...months);
+    return { year: 2026, trips: total, hours: 12, routes: 3, stops: 9, bestStreak: 4, monthCounts: months,
+        busiestMonth: { monthIndex: months.indexOf(busiest), count: busiest }, throughMonthIndex: 11, throughDay: 31, ...over };
+};
+const route = { shapes: {}, names: {} };
+const build = (trips, months, { name = 'Sam', ...over } = {}) => buildModel({ W: wrapped(months, over), facts: passFacts(trips), name, route });
+const flat = months => months.map(() => 0);
+
+describe('Annual Pass copy', () => {
+    const months = [5, 5, 5, 20, 5, 5, 5, 5, 5, 5, 5, 5];
+    const trips = [ride(3, 6, 12), ride(3, 7, 23)];
+
+    it('leaves the name out when there is none, and escapes it when there is', () => {
+        expect(build(trips, months, { name: '' }).introSay.startsWith('This was your year')).toBe(true);
+        expect(build(trips, months, { name: '' }).sumLabel).toBe('Your 2026');
+        const model = build(trips, months, { name: '<img src=x onerror=alert(1)>' });
+        expect(model.introSay).not.toContain('<img');
+        expect(model.introSay).toContain('&lt;img');
+    });
+    it('says plurals right for 0 and 1', () => {
+        const one = build(trips, months, { hours: 0.4, routes: 1, stops: 1 });
+        expect(one.introSay).toContain('<b>1 route</b>');
+        expect(one.introSay).toContain('<b>1 stop</b>');
+        expect(one.introSay).toContain('less than an hour');
+    });
+    it('handles no rides after dark', () => {
+        expect(build([ride(3, 6, 12)], months).nightSay).toContain('None of your rides');
+    });
+    it('names the latest ride, or leaves that clause out', () => {
+        expect(build([ride(3, 7, 23)], months).nightSay).toContain('your latest was at <b>11:00 pm</b>');
+        expect(build([ride(3, 7, 23)], months).nightSay).toContain('It was on <b>the 510</b>');
+    });
+    it('does not repeat December when it was the busiest month', () => {
+        const dec = [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 40];
+        const model = build(trips, dec);
+        expect(model.decSay).toBe('Then <b>back to winter</b>.');
+        expect(model.finalSay).toContain('<b>December</b>');
+        expect(model.finalSay).toContain('Winter was your busiest season');
+    });
+    it('winter wins when December pushes it past the rest', () => {
+        const winter = [50, 30, 5, 5, 5, 5, 5, 5, 5, 5, 5, 40];
+        expect(build(trips, winter).decSay).toContain('making winter your busiest season');
+    });
+    it('shows the winter line without December, and the busiest season elsewhere', () => {
+        const model = build(trips, months);
+        expect(model.seasonSay[0]).toContain('<b>10 rides</b> through the coldest months.');
+        expect(model.seasonSay[1]).toContain('your busiest season');
+    });
+    it('says "your top route" for one route, and counts rides on one agency without "agencies"', () => {
+        const model = build([ride(3, 6, 12)], months);
+        expect(model.sumSay).toContain('this was <b>your top route</b>');
+        expect(model.sumSay).not.toContain('agencies');
+    });
+    it('leaves out a streak of one day and a Dec 31 stamp', () => {
+        expect(build(trips, months, { bestStreak: 1 }).sumSay).not.toContain('in a row');
+        expect(build(trips, months).through).toBe('');
+        expect(build(trips, months, { throughMonthIndex: 11, throughDay: 21 }).through).toBe('Dec 21');
+    });
+    it('pads the ticket number, and falls back to the route number for a place word', () => {
+        const model = build([ride(3, 7, 23, '19'), ...Array.from({ length: 11 }, () => ride(3, 7, 23, '19'))], months);
+        expect(model.ticketNo).toBe('000075');
+        expect(model.nickname.text).toBe('The 19 Night Raccoon');
+    });
+    it('gives routes with no map line a neutral badge', () => {
+        const model = build(trips, months);
+        expect(model.top5[0]).toMatchObject({ key: '510', color: '#5b6472', hasShape: false });
+        expect(model.stripeColor).toBe('#5b6472');
+    });
+    it('asks Atlas for the board, the stripe and the nickname place', () => {
+        const { wanted, shapesFor } = routesWanted(passFacts([ride(3, 6, 12, '29'), ride(3, 7, 23, '510')]));
+        expect(wanted.map(w => w.key).sort()).toEqual(['29', '510']);
+        expect([...shapesFor].sort()).toEqual(['29', '510']);
+    });
+});

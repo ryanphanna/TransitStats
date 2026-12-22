@@ -1,0 +1,85 @@
+import { getFunctionUrl } from '../shared/function-urls.js';
+import { boardRouteName, shortRouteName } from '../shared/pass-stats.js';
+import { NEUTRAL_ROUTE } from './ctx.js';
+
+// Route lines and names come from Atlas through the same proxy the maps use: the trimmed lines of just
+// the routes asked for, and (with all=true) the route list with its long names.
+const ROUTES_URL = import.meta.env.VITE_ATLAS_ROUTES_URL
+    || (import.meta.env.DEV ? '/atlas-dev/routes' : getFunctionUrl('atlasRoutes', import.meta.env));
+const MAX_POINTS = 140;
+const DEFAULT_AGENCY = 'TTC'; // as the Toronto fallback for sun and city
+
+async function getJson(params) {
+    const response = await fetch(`${ROUTES_URL}?${new URLSearchParams(params)}`);
+    if (!response.ok) throw new Error(`Atlas routes ${response.status}`);
+    return response.json();
+}
+
+// The longest line of a route, as [lat, lng] points thinned to a few dozen: enough for a picture.
+function lineOf(features) {
+    let best = [];
+    for (const feature of features) {
+        const g = feature.geometry;
+        const parts = g?.type === 'MultiLineString' ? g.coordinates : g?.type === 'LineString' ? [g.coordinates] : [];
+        for (const part of parts) if (part.length > best.length) best = part;
+    }
+    const step = Math.max(1, Math.ceil(best.length / MAX_POINTS));
+    const kept = best.filter((_, i) => i % step === 0 || i === best.length - 1);
+    return kept.map(([lng, lat]) => [lat, lng]);
+}
+
+const hex = color => (color ? (String(color).startsWith('#') ? String(color) : `#${color}`) : null);
+
+/**
+ * { shapes, names } for the routes wanted: [{ key, agency }]. shapes[key] is { color, pts } and
+ * names[key] is the route's long name, both only when Atlas has them. A failure leaves them empty:
+ * the story still plays, with plain badges and no route lines.
+ */
+export async function loadRouteData(wanted, { shapesFor }) {
+    const byAgency = new Map();
+    for (const { key, agency } of wanted) {
+        const name = agency || DEFAULT_AGENCY;
+        if (!byAgency.has(name)) byAgency.set(name, { shapes: new Set(), names: new Set() });
+        byAgency.get(name).names.add(key);
+        if (shapesFor.has(key)) byAgency.get(name).shapes.add(key);
+    }
+    const shapes = {};
+    const names = {};
+    await Promise.all([...byAgency].map(async ([agency, { shapes: lines }]) => {
+        const [lineData, list] = await Promise.all([
+            lines.size ? getJson({ agency, routes: [...lines].join(',') }).catch(() => null) : null,
+            getJson({ agency, all: 'true' }).catch(() => null),
+        ]);
+        const features = lineData?.features || [];
+        for (const key of lines) {
+            const mine = features.filter(f => String(f.properties?.routeShortName || '').trim() === key);
+            const pts = lineOf(mine);
+            if (pts.length > 1) shapes[key] = { color: hex(mine.find(f => f.properties?.routeColor)?.properties.routeColor) || NEUTRAL_ROUTE, pts };
+        }
+        for (const route of list?.routes || []) {
+            if (wanted.some(w => w.key === route.routeShortName)) names[route.routeShortName] = route.routeLongName;
+        }
+    }));
+    return { shapes, names };
+}
+
+export { boardRouteName, shortRouteName };
+
+// ---- Drawing helpers ----------------------------------------------------------------------
+
+export function project(lines, w, h, pad) {
+    const all = lines.flat();
+    const k = Math.cos(43.7 * Math.PI / 180);
+    const xs = all.map(p => p[1] * k), ys = all.map(p => -p[0]);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const s = Math.min((w - 2 * pad) / (x1 - x0 || 1), (h - 2 * pad) / (y1 - y0 || 1));
+    const ox = (w - (x1 - x0) * s) / 2, oy = (h - (y1 - y0) * s) / 2;
+    return p => [ox + (p[1] * k - x0) * s, oy + (-p[0] - y0) * s];
+}
+export const pathD = (pts, f) => pts.map((p, i) => (i ? 'L' : 'M') + f(p).map(v => v.toFixed(1)).join(' ')).join('');
+
+// Pale text-safe colour for a badge: dark text on light colours (Line 1's yellow), white on dark ones.
+export function badgeText(hexColor) {
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(String(hexColor).slice(i, i + 2), 16) / 255);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.55 ? '#1b1f27' : '#fff';
+}

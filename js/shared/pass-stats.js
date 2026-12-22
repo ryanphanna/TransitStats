@@ -1,0 +1,347 @@
+// The numbers and the nickname on the Annual Pass page (/pass). Pure: no DOM, no network.
+// Everything is worked out from the rider's own trips, each placed in its own time zone.
+import { agencyKey, canonicalAgency } from './agency-aliases.js';
+import {
+    DAY_NAMES,
+    boardingStop,
+    exitStop,
+    finishedTrips,
+    storedTripTimeZone,
+    tripAgency,
+    tripLocalDay,
+    tripLocalHour,
+    tripStartDate,
+} from './trip-stats.js';
+
+// ---- Cities -------------------------------------------------------------------------------
+
+// Toronto is the fallback for a trip whose agency maps to no city here.
+const TORONTO = { city: 'Toronto', lat: 43.65, lng: -79.38, flavour: 'Raccoon' };
+const CITIES = {
+    montreal: { city: 'Montreal', lat: 45.5, lng: -73.57, flavour: 'Bagel' },
+    newYork: { city: 'New York', lat: 40.71, lng: -74.0, flavour: 'Pigeon' },
+    sanFrancisco: { city: 'San Francisco', lat: 37.77, lng: -122.42, flavour: 'Sea Lion' },
+    vancouver: { city: 'Vancouver', lat: 49.28, lng: -123.12, flavour: 'Crow' },
+    chicago: { city: 'Chicago', lat: 41.88, lng: -87.63, flavour: 'Deep Dish' },
+};
+// Keys are agencyKey() output (lowercase canonical names).
+const AGENCY_CITY = new Map([
+    ...['ttc', 'go transit', 'miway', 'yrt', 'brampton transit', 'durham transit', 'oakville transit', 'gtaa terminal link'].map(a => [a, TORONTO]),
+    ...['stm', 'exo', 'cdpq infra'].map(a => [a, CITIES.montreal]),
+    ...['nyc mta', 'new york city transit'].map(a => [a, CITIES.newYork]),
+    ...['muni', 'bart', 'caltrain', 'samtrans', 'ac transit', 'vta', 'golden gate transit'].map(a => [a, CITIES.sanFrancisco]),
+    ...['translink'].map(a => [a, CITIES.vancouver]),
+    ...['cta', 'chicago transit authority'].map(a => [a, CITIES.chicago]),
+]);
+
+/** The city an agency belongs to: { city, lat, lng, flavour }. Toronto when it isn't one we know. */
+export function cityOfAgency(agency) {
+    return AGENCY_CITY.get(agencyKey(agency)) || TORONTO;
+}
+
+/** True when the agency is one we know a city for (Toronto's own agencies included). */
+export function knowsCity(agency) {
+    return AGENCY_CITY.has(agencyKey(agency));
+}
+
+// ---- Sun ----------------------------------------------------------------------------------
+
+/**
+ * Sunrise and sunset on a local calendar day, as absolute times (ms), by the NOAA approximation.
+ * The day is the one the trip started on in its own zone, so a sunset that falls after midnight
+ * UTC (any summer evening in Toronto) is still that evening's. Returns null at the poles' extremes
+ * through `alwaysDark` / `alwaysLight`.
+ */
+export function sunTimes(dayKey, lat, lng) {
+    const [year, month, day] = dayKey.split('-').map(Number);
+    const midnight = Date.UTC(year, month - 1, day);
+    const dayOfYear = Math.floor((midnight - Date.UTC(year, 0, 0)) / 864e5);
+    const rad = Math.PI / 180;
+    const g = 2 * Math.PI / 365 * (dayOfYear - 1);
+    const eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+    const dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+    const cosHa = Math.cos(90.833 * rad) / (Math.cos(lat * rad) * Math.cos(dec)) - Math.tan(lat * rad) * Math.tan(dec);
+    if (cosHa > 1) return { alwaysDark: true };
+    if (cosHa < -1) return { alwaysLight: true };
+    const ha = Math.acos(cosHa) / rad;
+    return {
+        rise: midnight + (720 - 4 * (lng + ha) - eq) * 60000,
+        set: midnight + (720 - 4 * (lng - ha) - eq) * 60000,
+    };
+}
+
+/** After local sunset or before local sunrise, in the trip's own zone and its agency's city. */
+export function isAfterDark(trip) {
+    const date = tripStartDate(trip);
+    const local = tripLocalDay(trip);
+    if (!date || !local) return false;
+    const { lat, lng } = cityOfAgency(trip.agency);
+    const sun = sunTimes(local.dayKey, lat, lng);
+    if (sun.alwaysDark) return true;
+    if (sun.alwaysLight) return false;
+    const at = date.getTime();
+    return at > sun.set || at < sun.rise;
+}
+
+// ---- Clock --------------------------------------------------------------------------------
+
+const MINUTE_FORMATTERS = new Map();
+function minuteFormatter(timeZone) {
+    if (!MINUTE_FORMATTERS.has(timeZone)) {
+        let formatter;
+        try {
+            formatter = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+        } catch {
+            formatter = minuteFormatter('America/Toronto');
+        }
+        MINUTE_FORMATTERS.set(timeZone, formatter);
+    }
+    return MINUTE_FORMATTERS.get(timeZone);
+}
+
+/** { h, m } of a trip's start on its own local clock, or null with no start time. */
+export function tripLocalClock(trip) {
+    const date = tripStartDate(trip);
+    if (!date) return null;
+    const parts = minuteFormatter(storedTripTimeZone(trip)).formatToParts(date);
+    return {
+        h: Number(parts.find(p => p.type === 'hour').value) % 24,
+        m: Number(parts.find(p => p.type === 'minute').value),
+    };
+}
+
+export const formatClock = ({ h, m }) => `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+
+// Minutes since 6 pm, going round past midnight: 6 pm is 0, 2 am is 480.
+const lateness = ({ h, m }) => ((h * 60 + m) - 18 * 60 + 1440) % 1440;
+
+/**
+ * The latest ride: the latest start between 6 pm and 4 am (counting round past midnight).
+ * { at: '2:08 am', trip } or null when no ride started in that stretch.
+ */
+export function latestRide(trips) {
+    let best = null;
+    let bestScore = -1;
+    for (const trip of trips || []) {
+        const clock = tripLocalClock(trip);
+        if (!clock) continue;
+        const score = lateness(clock);
+        if (score >= 10 * 60) continue; // 6 pm + 10 h = 4 am
+        if (score > bestScore) { best = { at: formatClock(clock), trip }; bestScore = score; }
+    }
+    return best;
+}
+
+// ---- Routes -------------------------------------------------------------------------------
+
+/** A route's key for counting: "Line 1" is 1, and branches add into their route (510A, 510B -> 510). */
+export function routeKey(route) {
+    return String(route ?? '').trim().replace(/^Line\s+/i, '').replace(/^(\d+)[A-Za-z]$/, '$1');
+}
+
+/** Rides per merged route, most first: [{ key, count, agency }]. Rides with no route are left out. */
+export function mergedRoutes(trips) {
+    const routes = new Map();
+    for (const trip of trips || []) {
+        const key = routeKey(trip.route);
+        if (!key) continue;
+        if (!routes.has(key)) routes.set(key, { key, count: 0, agencies: new Map() });
+        const entry = routes.get(key);
+        entry.count++;
+        const agency = tripAgency(trip);
+        if (agency) entry.agencies.set(agency, (entry.agencies.get(agency) || 0) + 1);
+    }
+    return [...routes.values()]
+        .map(({ key, count, agencies }) => ({ key, count, agency: [...agencies].sort((a, b) => b[1] - a[1])[0]?.[0] || null }))
+        .sort((a, b) => b.count - a.count);
+}
+
+const topRoute = trips => mergedRoutes(trips)[0] || null;
+
+/** A line's full name as the board shows it: "Yonge-University Line" is "Yonge–University". */
+export function boardRouteName(longName) {
+    return String(longName || '').trim().replace(/\s+Line$/i, '').replace(/\s*-\s*/g, '–');
+}
+
+/** A short place word from a route's long name: "Yonge-University Line" is "Yonge", "Spadina" stays. */
+export function shortRouteName(longName) {
+    const first = String(longName || '').trim().replace(/\s+Line$/i, '').split(/\s*[-–—/]\s*/)[0].trim();
+    return first;
+}
+
+// ---- Seasons ------------------------------------------------------------------------------
+
+/**
+ * Rides per season from the twelve month counts. Winter is Dec + Jan + Feb, but the winter line opens
+ * the year before December has happened, so `winterSoFar` is Jan + Feb only.
+ * `top` is the index (0 winter, 1 spring, 2 summer, 3 fall) of the busiest season, the first on a tie.
+ */
+export function seasonTotals(months) {
+    const m = months || Array(12).fill(0);
+    const sum = (a, b) => m.slice(a, b + 1).reduce((x, y) => x + y, 0);
+    const totals = [sum(0, 1) + m[11], sum(2, 4), sum(5, 7), sum(8, 10)];
+    return { totals, winterSoFar: sum(0, 1), december: m[11], top: totals.indexOf(Math.max(...totals)) };
+}
+
+// ---- Nickname -----------------------------------------------------------------------------
+
+export const HABIT_BARS = {
+    night: 0.3,       // share of rides after dark
+    early: 0.2,       // share of rides starting before 7 am
+    weekend: 0.4,     // share of rides on Saturday or Sunday
+    commuting: 0.4,   // share of weekday rides on the same stop pair
+    loyal: 0.5,       // share of rides on one route
+    exploring: 50,    // different routes
+    longHaul: 40,     // average minutes
+    transferring: 0.4, // share of rides in a linked journey
+};
+// Fewer rides than this is too little to call a habit.
+export const MIN_RIDES_FOR_HABIT = 10;
+
+// Order matters: it settles a tie between two habits with the same ratio.
+const HABIT_ORDER = ['night', 'early', 'weekend', 'commuting', 'loyal', 'exploring', 'longHaul', 'transferring'];
+
+// The describing word before the city's flavour ("Night Raccoon"), and the plain name where a city has none.
+const HABIT_WORD = { night: 'Night', early: 'Early', weekend: 'Weekend', commuting: 'Commuting', loyal: 'Loyal', exploring: 'Exploring', longHaul: 'Long-haul', transferring: 'Transferring', regular: '' };
+const HABIT_PLAIN = { night: 'Night Owl', early: 'Early Bird', weekend: 'Weekender', commuting: 'Commuter', loyal: 'Loyalist', exploring: 'Explorer', longHaul: 'Long Hauler', transferring: 'Transferer', regular: 'Regular' };
+
+/** The stop pair of a ride, either direction counting the same, or null when a stop is missing. */
+function stopPairKey(trip, resolveStop) {
+    if (!boardingStop(trip) || !exitStop(trip)) return null;
+    const keyOf = side => (resolveStop ? resolveStop(trip, side)?.key : null) ?? `${agencyKey(trip.agency)}\u0000${String(side === 'boarding' ? boardingStop(trip) : exitStop(trip)).trim().toLowerCase()}`;
+    const a = keyOf('boarding');
+    const b = keyOf('exit');
+    return a <= b ? `${a}\u0001${b}` : `${b}\u0001${a}`;
+}
+
+/**
+ * Every fact the Annual Pass needs from one year of the rider's rides (already filtered to the year).
+ * `resolveStop(trip, side)` is the app's stop resolver (stopIdentityResolver), used for the commute.
+ */
+export function passFacts(trips, { resolveStop = null } = {}) {
+    const rides = trips || [];
+    const total = rides.length;
+    const night = rides.filter(isAfterDark);
+    const nightTop = topRoute(night);
+    const routes = mergedRoutes(rides);
+    const recent = rides
+        .filter(trip => routeKey(trip.route) && tripStartDate(trip))
+        .sort((a, b) => tripStartDate(b) - tripStartDate(a))[0] || null;
+    const agencies = new Set(rides.map(tripAgency).filter(Boolean));
+
+    // Which agency's city the rider lives in: the one with most rides.
+    const byAgency = new Map();
+    rides.forEach(trip => { const a = tripAgency(trip); if (a) byAgency.set(a, (byAgency.get(a) || 0) + 1); });
+    const mainAgency = [...byAgency].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+
+    const early = rides.filter(trip => { const h = tripLocalHour(trip); return h !== null && h < 7; });
+    const weekend = rides.filter(trip => { const d = tripLocalDay(trip)?.weekday; return d === DAY_NAMES[0] || d === DAY_NAMES[6]; });
+    const weekday = rides.filter(trip => { const d = tripLocalDay(trip)?.weekday; return d && d !== DAY_NAMES[0] && d !== DAY_NAMES[6]; });
+    const pairs = new Map();
+    weekday.forEach(trip => {
+        const key = stopPairKey(trip, resolveStop);
+        if (!key) return;
+        if (!pairs.has(key)) pairs.set(key, []);
+        pairs.get(key).push(trip);
+    });
+    const commutePairRides = [...pairs.values()].sort((a, b) => b.length - a.length)[0] || [];
+    const journeys = new Map();
+    rides.forEach(trip => { if (trip.journeyId) journeys.set(trip.journeyId, (journeys.get(trip.journeyId) || 0) + 1); });
+    const linked = rides.filter(trip => trip.journeyId && journeys.get(trip.journeyId) >= 2);
+    const finished = finishedTrips(rides);
+    const averageMinutes = finished.length ? finished.reduce((s, t) => s + t.duration, 0) / finished.length : 0;
+
+    return {
+        total,
+        night: night.length,
+        nightTop: nightTop && { key: nightTop.key, count: nightTop.count, agency: nightTop.agency },
+        latest: latestRide(rides),
+        routes,
+        top5: routes.slice(0, 5),
+        agencyCount: agencies.size,
+        mainAgency,
+        recentRoute: recent && { key: routeKey(recent.route), agency: tripAgency(recent) },
+        habits: {
+            night: { count: night.length, of: total, place: nightTop },
+            early: { count: early.length, of: total, place: topRoute(early) },
+            weekend: { count: weekend.length, of: total, place: topRoute(weekend) },
+            commuting: { count: commutePairRides.length, of: weekday.length, place: topRoute(commutePairRides) },
+            loyal: { count: routes[0]?.count || 0, of: total, place: routes[0] || null },
+            exploring: { count: routes.length, place: null },
+            longHaul: { minutes: Math.round(averageMinutes), place: routes[0] || null },
+            transferring: { count: linked.length, of: total, place: topRoute(linked) },
+        },
+    };
+}
+
+function habitRatio(name, h) {
+    if (name === 'exploring') return h.count / HABIT_BARS.exploring;
+    if (name === 'longHaul') return h.minutes / HABIT_BARS.longHaul;
+    return h.of > 0 ? (h.count / h.of) / HABIT_BARS[name] : 0;
+}
+
+/**
+ * The habit that wins: the biggest value/bar ratio that reaches 1, the earlier habit on a tie.
+ * { habit, place } where place is { key, agency } for a route, or null (Exploring uses the city;
+ * a rider with no habit is a Regular on their top route).
+ */
+export function pickHabit(facts) {
+    if (facts.total < MIN_RIDES_FOR_HABIT) return { habit: 'regular', place: facts.routes[0] || null };
+    let best = null;
+    for (const name of HABIT_ORDER) {
+        const ratio = habitRatio(name, facts.habits[name]);
+        if (ratio >= 1 && (!best || ratio > best.ratio)) best = { habit: name, ratio };
+    }
+    const habit = best ? best.habit : 'regular';
+    const place = habit === 'exploring' ? null : (best ? facts.habits[habit].place : facts.routes[0]) || facts.routes[0] || null;
+    return { habit, place: place ? { key: place.key, agency: place.agency } : null };
+}
+
+/**
+ * The nickname text. `placeWord` is the route's short name (or its number), null for none.
+ * A city with a flavour ends every nickname with it: "The Spadina Night Raccoon". Other cities use plain names:
+ * "The Spadina Night Owl". Returns { text, lines } where lines splits it in two for the ticket.
+ */
+export function formatNickname({ habit, placeWord, city }) {
+    const flavoured = !!city?.flavour;
+    const place = habit === 'exploring' ? (flavoured ? '' : city?.city || '') : placeWord || '';
+    const tail = flavoured
+        ? [HABIT_WORD[habit], city.flavour].filter(Boolean).join(' ')
+        : HABIT_PLAIN[habit];
+    const words = ['The', place, tail].filter(Boolean);
+    const text = words.join(' ');
+    // First line: "The" and the place (or the first word); second: the rest.
+    const first = place ? `The ${place}` : `The ${tail.split(' ')[0]}`;
+    const rest = text.slice(first.length).trim();
+    return { text, lines: rest ? [first, rest] : [first] };
+}
+
+/**
+ * The ticket's line under the name: one stat about the winning habit, as parts to join: { text, bold }.
+ * `routeLabel(place)` gives a route as it reads in a sentence ("the 510", "Line 1").
+ */
+export function habitStat(facts, pick, routeLabel) {
+    const h = facts.habits[pick.habit];
+    const route = pick.place ? routeLabel(pick.place) : null;
+    const rides = n => `${n.toLocaleString('en-US')} ${n === 1 ? 'ride' : 'rides'}`;
+    const b = text => ({ text, bold: true });
+    const t = text => ({ text, bold: false });
+    const withRoute = (lead, many, one) => (route ? (many ? [...lead, t(', more on '), b(route), t(' than any other route'), t('.')] : [...lead, t(` ${one} `), b(route), t('.')]) : [...lead, t('.')]);
+    switch (pick.habit) {
+        case 'night': return withRoute([b(rides(h.count)), t(' after dark')], h.count > 1, 'on');
+        case 'early': return withRoute([b(rides(h.count)), t(' before 7 am')], h.count > 1, 'on');
+        case 'weekend': return withRoute([b(rides(h.count)), t(' on weekends')], h.count > 1, 'on');
+        case 'commuting': return route
+            ? [b(rides(h.count)), t(' between the same two stops, on '), b(route), t('.')]
+            : [b(rides(h.count)), t(' between the same two stops.')];
+        case 'loyal': return [b(rides(h.count)), t(' on '), b(route || 'one route'), t('.')];
+        case 'exploring': return [b(`${h.count.toLocaleString('en-US')} different routes`), t(' in one year.')];
+        case 'longHaul': return [b(`${h.minutes} minutes`), t(' on an average ride.')];
+        case 'transferring': return route
+            ? [b(rides(h.count)), t(' were part of a transfer, most on '), b(route), t('.')]
+            : [b(rides(h.count)), t(' were part of a transfer.')];
+        default: return route
+            ? [b(rides(facts.total)), t(', most on '), b(route), t('.')]
+            : [b(rides(facts.total)), t('.')];
+    }
+}
