@@ -278,5 +278,10 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .stopShare { display:block; margin:calc(var(--u) * -2) auto calc(var(--u) * 4); padding:calc(var(--u) * 1.5) calc(var(--u) * 3); border:0; background:none; color:rgba(255,255,255,.7); font:600 calc(var(--u) * 3.4) 'Schibsted Grotesk', sans-serif; cursor:pointer; }
 .pass-page .stopShare[hidden] { display:none; }
 .pass-page .stopShare.armed { color:#ff6b6b; }
-.pass-page .profileLink { position:relative; z-index:9; color:#fff; text-decoration:underline; text-underline-offset:3px; }
-.pass-page .s4 .foot:has(.profileLink) { z-index:9; }
+.pass-page .shareBtn[hidden] { display:none; }
+/* A shared story's last screen: the date top right, and Get yours / See Ryan's profile along the bottom. */
+.pass-page .topDate { position:absolute; z-index:8; top:calc(var(--u) * 7); right:calc(var(--u) * 6); margin:0; font-weight:700; font-size:calc(var(--u) * 4); opacity:0; transition:opacity .5s ease; }
+.pass-page .phone.noYear .topDate { opacity:1; }
+.pass-page .s4 .foot.actions { z-index:9; justify-content:flex-end; gap:calc(var(--u) * 3); }
+.pass-page .storyBtn { padding:calc(var(--u) * 2.6) calc(var(--u) * 5); border-radius:calc(var(--u) * 6); background:rgba(255,255,255,.22); color:#fff; font:700 calc(var(--u) * 3.8) 'Schibsted Grotesk', sans-serif; text-decoration:none; white-space:nowrap; }
+.pass-page .storyBtn.primary { background:#fff; color:#3a2a26; }

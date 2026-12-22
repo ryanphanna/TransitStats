@@ -36,10 +36,17 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
     const button = $('shareBtn'), picker = $('sharePicker'), list = $('shareList');
     let thumbsDrawn = false, busy = false;
     if (shared) {
-        button.textContent = 'Get yours';
-        for (const type of ['pointerdown', 'pointerup']) button.addEventListener(type, e => e.stopPropagation());
-        button.addEventListener('click', e => { e.stopPropagation(); location.href = '/'; });
-        if (model.profileUser) showProfileLink(model).catch(error => console.error('Profile link check failed:', error));
+        // Someone else's story: the date takes the Share button's place at the top, and the bottom of the
+        // last screen gets the way in (Get yours) and, for a public profile, the way to the rider.
+        button.hidden = true;
+        $('topDate').textContent = model.through || '';
+        const foot = document.querySelector('.s4 .foot');
+        const get = document.createElement('a');
+        get.className = 'storyBtn primary'; get.href = '/'; get.textContent = 'Get yours';
+        foot.replaceChildren(get);
+        foot.classList.add('actions');
+        for (const type of ['pointerdown', 'pointerup', 'click']) foot.addEventListener(type, e => e.stopPropagation());
+        if (model.profileUser) showProfileLink(model, foot).catch(error => console.error('Profile link check failed:', error));
         return;
     }
 
@@ -142,18 +149,15 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
     addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!preview.hidden) closePreview(); else close(); });
 }
 
-// On a shared story, the summary's footer shows the rider's profile address as a link, checked when the
-// story is opened: if they have made their profile private since, it stays transitstats.fyi.
-async function showProfileLink(model) {
+// On a shared story, a button to the rider's profile, checked when the story is opened: if they have
+// made their profile private since, only Get yours shows.
+async function showProfileLink(model, foot) {
     const user = model.profileUser;
     const res = await fetch(`${getPublicProfileUrl()}?user=${encodeURIComponent(user)}`);
     if (!res.ok) return;
-    const spot = document.querySelector('.s4 .foot span');
-    if (!spot) return;
     const link = document.createElement('a');
-    link.className = 'profileLink';
+    link.className = 'storyBtn';
     link.href = `/user/${encodeURIComponent(user)}`;
-    link.textContent = profileAddress(user);
-    for (const type of ['pointerdown', 'pointerup', 'click']) link.addEventListener(type, e => e.stopPropagation());
-    spot.replaceChildren(link);
+    link.textContent = model.NAME ? `See ${model.NAME}'s profile` : 'See their profile';
+    foot.prepend(link);
 }
