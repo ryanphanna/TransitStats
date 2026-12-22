@@ -132,8 +132,8 @@ export function drawMonths(model) {
     const c = ['#e05a4f', '#f2b33d', '#3f8fc4'][Math.floor(R() * 3)];
     umbrellas += `<g class="umbrella" transform="translate(${x.toFixed(1)} ${track + 34})"><path d="M0 0V-20" class="pole"/><path d="M-12 -18a12 8 0 0 1 24 0z" fill="${c}"/><path d="M-4 -18a4 8 0 0 1 8 0z" fill="#fff" opacity=".85"/><ellipse cx="7" cy="1" rx="8" ry="2.2" class="towel" fill="${c}"/></g>`;
   }
-  // Ties: the visible ones are where the night's lit windows land.
-  let ties = ''; for (let x = 4; x < end; x += 14) ties += `<rect class="tie ${x > 40 && x < 250 ? 'stop fadein' : ''}" x="${x}" y="${track - 1}" width="6" height="7" rx="1.5" style="--d:1.5s"/>`;
+  // Ties: all there from the start (the middle ones used to fade in late, which looked odd).
+  let ties = ''; for (let x = 4; x < end; x += 14) ties += `<rect class="tie" x="${x}" y="${track - 1}" width="6" height="7" rx="1.5"/>`;
   svg.innerHTML = `
     <defs>${mountainDefs(track)}<linearGradient id="beamFade" x1="0" x2="1"><stop offset="0" stop-color="#fff4c8"/><stop offset="1" stop-color="#fff4c8" stop-opacity="0"/></linearGradient><filter id="lampGlow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
     <g id="far"><path d="${hills}" class="hills"/></g>
