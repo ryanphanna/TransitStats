@@ -1,4 +1,5 @@
 import { UI } from '../ui-utils.js';
+import { getPublicProfileUrl } from '../shared/function-urls.js';
 import { PICTURES, loadPictureFonts, renderPicture } from './pictures.js';
 import { findStoryLink, saveStoryLink, stopStoryLink } from './story-link.js';
 
@@ -37,6 +38,7 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
         button.textContent = 'Get yours';
         for (const type of ['pointerdown', 'pointerup']) button.addEventListener(type, e => e.stopPropagation());
         button.addEventListener('click', e => { e.stopPropagation(); location.href = '/'; });
+        if (model.profileUser) showProfileLink(model).catch(error => console.error('Profile link check failed:', error));
         return;
     }
 
@@ -137,4 +139,20 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
     button.addEventListener('click', () => (!isOpen() ? open().catch(error => { console.error(error); UI.showNotification('The pictures could not be made. Try again.'); }) : close()));
     picker.addEventListener('click', e => { if (e.target === picker) close(); });
     addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!preview.hidden) closePreview(); else close(); });
+}
+
+// On a shared story, the summary's footer links to the rider's profile, checked when the story is
+// opened: if they have made their profile private since, the footer stays as it was.
+async function showProfileLink(model) {
+    const user = model.profileUser;
+    const res = await fetch(`${getPublicProfileUrl()}?user=${encodeURIComponent(user)}`);
+    if (!res.ok) return;
+    const spot = document.querySelector('.s4 .foot span');
+    if (!spot) return;
+    const link = document.createElement('a');
+    link.className = 'profileLink';
+    link.href = `/user/${encodeURIComponent(user)}`;
+    link.textContent = model.NAME ? `See ${model.NAME}'s profile` : 'See their profile';
+    for (const type of ['pointerdown', 'pointerup', 'click']) link.addEventListener(type, e => e.stopPropagation());
+    spot.replaceChildren(link);
 }

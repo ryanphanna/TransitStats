@@ -278,3 +278,5 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .stopShare { display:block; margin:calc(var(--u) * -2) auto calc(var(--u) * 4); padding:calc(var(--u) * 1.5) calc(var(--u) * 3); border:0; background:none; color:rgba(255,255,255,.7); font:600 calc(var(--u) * 3.4) 'Schibsted Grotesk', sans-serif; cursor:pointer; }
 .pass-page .stopShare[hidden] { display:none; }
 .pass-page .stopShare.armed { color:#ff6b6b; }
+.pass-page .profileLink { position:relative; z-index:9; color:#fff; text-decoration:underline; text-underline-offset:3px; }
+.pass-page .s4 .foot:has(.profileLink) { z-index:9; }
