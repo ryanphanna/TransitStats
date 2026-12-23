@@ -47,7 +47,7 @@ Don't buy anything, load money or change anything on my PRESTO account.`;
 // Adding a source is one entry here (status 'live' can be picked; anything
 // else shows as "Coming soon") plus its own get-file screen.
 export const IMPORT_SOURCES = [
-    { id: 'presto', name: 'PRESTO', description: 'Fares from your PRESTO card, exported from prestocard.ca.', status: 'live' },
+    { id: 'presto', name: 'PRESTO', description: 'The transit card for Toronto, Hamilton, Ottawa and nearby.', status: 'live' },
 ];
 
 const STEP_LABELS = ['Card', 'Get file', 'Review', 'Done'];
