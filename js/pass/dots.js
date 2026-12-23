@@ -67,8 +67,11 @@ export function buildDots(model) {
   DOTS.pts = pts.map((p, i) => ({ x:p[0], y:p[1], night:lit.has(i), window:overSet.has(i), delay:R() * .6, fillAt:R() }))
     .sort((a, b) => a.fillAt - b.fillAt);
   // Put the words around the number: "That's" just above its top, the rest just below.
-  const numTop = Math.min(...pts.map(p => p[1])), numBottom = Math.max(...pts.map(p => p[1]));
+  const numTop = Math.min(...pts.map(p => p[1]));
   const above = document.getElementById('numAbove'), below = document.getElementById('numBelow');
+  // Below means below the digits over the words: a comma's tail only pushes them down when they'd run into it.
+  const left = below.getBoundingClientRect().left - c.getBoundingClientRect().left - PW * .02;
+  const numBottom = Math.max(...pts.filter(p => p[0] > left).map(p => p[1]));
   above.style.top = (numTop - above.offsetHeight - PW * .02) + 'px';
   below.style.top = (numBottom + PW * .03) + 'px';
   Object.assign(DOTS, { ctx, PW, PH, r, buildings, u, windows, mark });
