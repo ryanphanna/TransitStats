@@ -76,6 +76,7 @@
 .auth-code-wrap .auth-code-input:focus { background: transparent; border: 0; box-shadow: none; }
 .auth-code-wrap .btn-link { flex: 0 0 auto; min-height: 44px; padding: 0 8px; background: transparent; border: 0; border-radius: 0; color: var(--text-secondary); font-size: 0.74rem; white-space: nowrap; }
 .auth-code-wrap .btn-link:hover:not(:disabled) { background: transparent; color: var(--accent); }
+.auth-card .auth-second { margin-top: 10px; padding: 13px 18px; background: transparent; border: 1px solid var(--accent); border-radius: 12px; color: var(--accent); }
 .auth-card .btn-link { min-height: 44px; background: transparent; border: 0; color: var(--text-secondary); font-size: 0.78rem; }
 #btn-auth-change-number { margin-top: 6px; }
 .auth-card .btn-link:hover { color: var(--accent); }

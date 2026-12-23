@@ -43,34 +43,6 @@ export const Auth = {
     _keepAliveTimer: null,
     _lastKeepAliveSyncAt: 0,
 
-    // --- Rate Limiting ---
-    getRateLimit() {
-        try {
-            return JSON.parse(localStorage.getItem('auth_rl') || '{}');
-        } catch { return {}; }
-    },
-
-    isRateLimited() {
-        const { attempts, lockedUntil } = this.getRateLimit();
-        if (lockedUntil && Date.now() < lockedUntil) return true;
-        if (lockedUntil && Date.now() >= lockedUntil) {
-            localStorage.removeItem('auth_rl');
-        }
-        return false;
-    },
-
-    recordFailure() {
-        const data = this.getRateLimit();
-        const attempts = (data.attempts || 0) + 1;
-        const lockedUntil = attempts >= 5 ? Date.now() + 15 * 60 * 1000 : null;
-        localStorage.setItem('auth_rl', JSON.stringify({ attempts, lockedUntil }));
-        return attempts;
-    },
-
-    clearRateLimit() {
-        localStorage.removeItem('auth_rl');
-    },
-
     // --- Whitelist Check ---
     async checkWhitelist(email, userId = null) {
         const denied = { allowed: false, error: 'Access denied. This app is invite-only.' };
@@ -117,24 +89,6 @@ export const Auth = {
     },
 
     // --- Core Methods ---
-    async signInWithPassword(email, password) {
-        if (this.isRateLimited()) throw new Error('Too many attempts. Try again in 15m.');
-        
-        try {
-            await authPersistenceReady;
-            // First check whitelist before even trying to auth? 
-            // Better to auth first then check, but for invite-only we can pre-check or post-check.
-            // Legacy did it post-auth in onAuthStateChanged. Let's keep that for consistency but
-            // wrap the login call.
-            const result = await auth.signInWithEmailAndPassword(email.toLowerCase(), password);
-            this.clearRateLimit();
-            return result;
-        } catch (err) {
-            this.recordFailure();
-            throw err;
-        }
-    },
-
     async sendMagicLink(email, redirectPath = '/') {
         const settings = {
             url: window.location.origin + redirectPath,
@@ -144,15 +98,19 @@ export const Auth = {
         localStorage.setItem('emailForSignIn', email);
     },
 
-    async completeMagicLinkSignIn() {
-        if (auth.isSignInWithEmailLink(window.location.href)) {
-            let email = localStorage.getItem('emailForSignIn');
+    savedLinkEmail() {
+        return localStorage.getItem('emailForSignIn');
+    },
+
+    async completeMagicLinkSignIn(typedEmail = null, url = window.location.href) {
+        if (auth.isSignInWithEmailLink(url)) {
+            let email = typedEmail || this.savedLinkEmail();
             if (!email) email = window.prompt('Please confirm your email:');
             
             if (email) {
-                await auth.signInWithEmailLink(email, window.location.href);
+                await auth.signInWithEmailLink(email, url);
                 localStorage.removeItem('emailForSignIn');
-                window.history.replaceState({}, document.title, window.location.pathname);
+                if (url === window.location.href) window.history.replaceState({}, document.title, window.location.pathname);
             }
         }
     },

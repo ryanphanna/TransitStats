@@ -40,6 +40,7 @@ export default defineConfig(({ mode, command }) => {
                     terms: './terms.html',
                     privacy: './privacy.html',
                     import: './import.html',
+                    welcome: './welcome.html',
                     recap: './recap.html',
                     pass: './pass.html',
                 },
@@ -99,7 +100,7 @@ export default defineConfig(({ mode, command }) => {
                         res.end();
                         return;
                     }
-                    const targets = ['/dashboard', '/public', '/terms', '/privacy', '/import', '/recap', '/pass'];
+                    const targets = ['/dashboard', '/public', '/terms', '/privacy', '/import', '/welcome', '/recap', '/pass'];
                     const isUserProfilePath = url === '/user' || url.startsWith('/user/');
                     if (targets.includes(url)) {
                         req.url = url + '.html' + (req.url.includes('?') ? '?' + req.url.split('?')[1] : '');

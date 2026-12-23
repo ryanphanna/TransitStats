@@ -1,5 +1,5 @@
 import '../shared/error-report.js';
-import { safeReturnPath } from '../shared/return-path.js';
+import { loginUrlFor, safeReturnPath } from '../shared/return-path.js';
 import { auth } from '../firebase.js';
 import { Auth } from '../auth.js';
 import { normalizePhone } from '../profile/phone-fields.js';
@@ -21,9 +21,7 @@ const DOM = {
     emailMode: document.getElementById('btn-auth-email-mode'),
     phoneMode: document.getElementById('btn-auth-phone-mode'),
     emailInput: document.getElementById('auth-email'),
-    passwordInput: document.getElementById('auth-password'),
     emailLogin: document.getElementById('btn-auth-email-login'),
-    resetPassword: document.getElementById('btn-auth-reset-password'),
     verifyCode: document.getElementById('btn-auth-verify-code'),
     resendCode: document.getElementById('btn-auth-resend-code'),
     changeNumber: document.getElementById('btn-auth-change-number'),
@@ -45,6 +43,8 @@ let adminSession = false;
 let resendSeconds = 0;
 let resendTimer = null;
 let phoneCooldownTimer = null;
+let emailLink = null; // the sign-in link this page was opened from, until it is used
+let finishingLink = false;
 const RESEND_COOLDOWN_SECONDS = 60;
 
 // The real shape of the TTC subway/LRT network (Lines 1, 2, 4, 5), simplified
@@ -208,6 +208,7 @@ function wait(milliseconds) {
 }
 
 function showEmailStep() {
+    clearStatus();
     DOM.phoneStep.classList.add('hidden');
     DOM.codeStep.classList.add('hidden');
     DOM.emailStep.classList.remove('hidden');
@@ -237,7 +238,7 @@ async function redeemInvite() {
     setBusy(DOM.inviteRedeem, true, 'Checking…', 'Email me a sign-in link');
     try {
         await Auth.redeemInvite(code, email, await turnstile.getToken());
-        await Auth.sendMagicLink(email, '/import');
+        await Auth.sendMagicLink(email, loginUrlFor('/welcome'));
         setStatus(`Check ${email} for your sign-in link.`, 'success');
     } catch (error) {
         setStatus(error.message || 'Could not use that invite code.');
@@ -247,6 +248,7 @@ async function redeemInvite() {
 }
 
 function showPhoneStep() {
+    clearStatus();
     DOM.inviteStep.classList.add('hidden');
     DOM.emailStep.classList.add('hidden');
     DOM.codeStep.classList.add('hidden');
@@ -255,44 +257,77 @@ function showPhoneStep() {
     DOM.phoneInput.focus();
 }
 
-async function signInWithEmail() {
+function submitEmail() {
     const email = DOM.emailInput.value.trim();
-    const password = DOM.passwordInput.value;
-    if (!email || !password) {
-        setStatus('Enter your email and password.');
-        return;
-    }
-
-    clearStatus();
-    setBusy(DOM.emailLogin, true, 'Opening…', 'Log in with email');
-    try {
-        await Auth.signInWithPassword(email, password);
-        await Auth.syncSharedSession(auth.currentUser);
-    } catch (error) {
-        setStatus(Auth.getErrorMessage(error.code));
-    } finally {
-        setBusy(DOM.emailLogin, false, 'Opening…', 'Log in with email');
-    }
-}
-
-async function sendPasswordReset() {
-    const email = DOM.emailInput.value.trim();
-    if (!email) {
-        setStatus('Enter your email address first.');
+    if (!email.includes('@')) {
+        setStatus('Enter your email address.');
         DOM.emailInput.focus();
         return;
     }
+    if (emailLink) finishEmailLink(email);
+    else sendEmailLink(email);
+}
 
+async function sendEmailLink(email) {
     clearStatus();
-    DOM.resetPassword.disabled = true;
+    setBusy(DOM.emailLogin, true, 'Sending…', 'Email me a sign-in link');
     try {
-        await Auth.sendPasswordReset(email);
-        setStatus('Password reset email sent.', 'success');
+        await Auth.sendMagicLink(email, loginUrlFor(safeReturnPath(window.location.search)));
+        setStatus(`Check ${email} for your sign-in link.`, 'success');
     } catch (error) {
-        setStatus(Auth.getErrorMessage(error.code));
+        setStatus(error.code === 'auth/invalid-email' ? 'Enter a valid email address.' : 'Could not send the link. Please try again.');
     } finally {
-        DOM.resetPassword.disabled = false;
+        setBusy(DOM.emailLogin, false, '', 'Email me a sign-in link');
     }
+}
+
+// The page was opened from a sign-in link. A different browser from the one that asked for
+// the link (a mail app's own, say) doesn't know the email, so it has to be typed again.
+async function openEmailLink() {
+    emailLink = { url: window.location.href, next: safeReturnPath(window.location.search) };
+    window.history.replaceState({}, '', `${loginUrlFor(emailLink.next)}#sign-in`);
+    document.documentElement.classList.remove('auth-pending');
+    showEmailStep();
+    const email = Auth.savedLinkEmail();
+    if (email) {
+        DOM.emailInput.value = email;
+        await finishEmailLink(email);
+        return;
+    }
+    DOM.heading.textContent = 'Confirm your email';
+    setBusy(DOM.emailLogin, false, '', 'Log in');
+}
+
+async function finishEmailLink(email) {
+    const { url, next } = emailLink;
+    clearStatus();
+    setBusy(DOM.emailLogin, true, 'Logging in…', 'Log in');
+    finishingLink = true;
+    try {
+        await Auth.completeMagicLinkSignIn(email, url);
+        const access = await Auth.checkWhitelist(auth.currentUser.email, auth.currentUser.uid);
+        if (access.allowed || access.retryable) {
+            await Auth.syncSharedSession(auth.currentUser);
+            window.location.href = next;
+            return;
+        }
+        await Auth.signOut();
+        emailLink = null;
+        showPhoneStep();
+        setStatus("That email isn't on TransitStats yet. Log in with your phone, or join with an invite code.");
+    } catch (error) {
+        if (error.code === 'auth/invalid-email') {
+            setStatus("That isn't the email this link was sent to.");
+        } else if (error.code === 'auth/network-request-failed') {
+            setStatus('Could not reach TransitStats. Please check your connection and try again.');
+        } else {
+            emailLink = null;
+            DOM.heading.textContent = 'Log in with email';
+            setStatus('That link has expired or was already used. Send yourself a new one.');
+        }
+    }
+    finishingLink = false;
+    setBusy(DOM.emailLogin, false, '', emailLink ? 'Log in' : 'Email me a sign-in link');
 }
 
 async function transitionAuthStep(fromStep, toStep) {
@@ -409,10 +444,9 @@ function setupListeners() {
     DOM.requestCode.addEventListener('click', requestCode);
     DOM.emailMode.addEventListener('click', showEmailStep);
     DOM.phoneMode.addEventListener('click', showPhoneStep);
-    DOM.emailLogin.addEventListener('click', signInWithEmail);
-    DOM.resetPassword.addEventListener('click', sendPasswordReset);
-    DOM.passwordInput.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') signInWithEmail();
+    DOM.emailLogin.addEventListener('click', submitEmail);
+    DOM.emailInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !DOM.emailLogin.disabled) submitEmail();
     });
     DOM.verifyCode.addEventListener('click', verifyCode);
     DOM.resendCode.addEventListener('click', requestCode);
@@ -425,11 +459,15 @@ function setupListeners() {
     });
 }
 
-function init() {
+async function init() {
     window.TransitTheme?.apply(window.TransitTheme.getPreference());
+
+    setupListeners();
+    if (auth.isSignInWithEmailLink(window.location.href)) await openEmailLink();
 
     let restoring = false;
     auth.onAuthStateChanged(async (user) => {
+        if (finishingLink) return;
         if (user) {
             window.location.href = safeReturnPath(window.location.search);
             return;
@@ -445,7 +483,6 @@ function init() {
         document.documentElement.classList.remove('auth-pending');
     });
 
-    setupListeners();
     syncButtons();
     applyLocalTransitTheme();
     refreshIcons();

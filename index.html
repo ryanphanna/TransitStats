@@ -243,8 +243,8 @@
                 <input type="tel" id="auth-phone" inputmode="tel" autocomplete="tel" placeholder="Phone number">
             </div>
             <button id="btn-auth-request-code" class="btn btn-primary full-width">Text me a code <i data-lucide="arrow-right" aria-hidden="true"></i></button>
-            <button id="btn-auth-email-mode" class="btn btn-link full-width hidden" type="button">Use email instead</button>
-            <button id="btn-auth-invite-mode" class="btn btn-link full-width" type="button">Have an invite code?</button>
+            <button id="btn-auth-invite-mode" class="btn auth-second full-width" type="button">Have an invite code?</button>
+            <button id="btn-auth-email-mode" class="btn btn-link full-width" type="button">Log in with email</button>
         </div>
 
         <div id="auth-invite-step" class="hidden">
@@ -268,13 +268,7 @@
                 <i data-lucide="mail" aria-hidden="true"></i>
                 <input type="email" id="auth-email" autocomplete="email" placeholder="Email address">
             </div>
-            <label class="sr-only" for="auth-password">Password</label>
-            <div class="auth-input-wrap">
-                <i data-lucide="key-round" aria-hidden="true"></i>
-                <input type="password" id="auth-password" autocomplete="current-password" placeholder="Password">
-            </div>
-            <button id="btn-auth-email-login" class="btn btn-primary full-width" type="button">Log in with email <i data-lucide="arrow-right" aria-hidden="true"></i></button>
-            <button id="btn-auth-reset-password" class="btn btn-link full-width" type="button">Send password reset email</button>
+            <button id="btn-auth-email-login" class="btn btn-primary full-width" type="button">Email me a sign-in link <i data-lucide="arrow-right" aria-hidden="true"></i></button>
             <button id="btn-auth-phone-mode" class="btn btn-link full-width" type="button">Use phone instead</button>
         </div>
 
