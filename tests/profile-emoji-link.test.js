@@ -8,17 +8,19 @@ vi.mock('../js/firebase.js', () => ({
     db: {
         collection: name => ({
             doc: id => ({ get: async () => ({ exists: () => `${name}/${id}` in docs, data: () => docs[`${name}/${id}`] }), set }),
-            where: () => ({ limit: () => ({ get: async () => ({ empty: true, docs: [] }) }) }),
+            where: () => ({ limit: () => ({ get: async () => { throw new Error('permission-denied'); } }) }), // as firestore.rules
         }),
     },
 }));
 vi.mock('../js/settings/sync.js', () => ({ syncSettingsUI: vi.fn() }));
 
+import { syncSettingsUI } from '../js/settings/sync.js';
 import { Profile } from '../js/profile/profile.js';
 
 beforeEach(() => {
     Object.keys(docs).forEach(key => delete docs[key]);
     set.mockClear();
+    syncSettingsUI.mockClear();
     Profile.data = null;
     Profile.phone = null;
 });
@@ -26,6 +28,7 @@ beforeEach(() => {
 it("doesn't give a new account an emoji link", async () => {
     await Profile.load({ uid: 'u1', email: 'a@example.com' });
     expect(set.mock.calls[0][0]).not.toHaveProperty('username');
+    expect(syncSettingsUI).toHaveBeenCalled(); // the load finished, so Settings gets filled in
     expect(Profile.data.username).toBeFalsy();
 });
 

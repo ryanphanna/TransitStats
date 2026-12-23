@@ -11,7 +11,7 @@ vi.mock('../js/ui-utils.js', () => ({ UI: { showNotification: vi.fn() } }));
 
 import { DashboardData } from '../js/map/dashboard-data.js';
 import { MapEngine } from '../js/map/map-engine.js';
-import { savedMapKey } from '../js/map/my-map.js';
+import { markMyMapChanged, savedMapKey } from '../js/map/my-map.js';
 import { renderAtlasCard } from '../js/shared/atlas-card.js';
 import { UI } from '../js/ui-utils.js';
 
@@ -43,6 +43,18 @@ describe('dashboard data', () => {
         expect(loading()).toBe(false);
         expect(MapEngine.setPoints).toHaveBeenLastCalledWith(dots);
         expect(JSON.parse(localStorage.getItem(savedMapKey('me'))).stats.lifetime).toBe(4017);
+    });
+
+    it('right after an import, drops the old totals and asks for a new count once', async () => {
+        save(0, HOUR);
+        markMyMapChanged('me');
+        const done = DashboardData.start('me');
+        expect(loading()).toBe(true);
+        await done;
+        expect(fetch).toHaveBeenLastCalledWith(expect.stringMatching(/\/myMap\?fresh=1$/), expect.anything());
+        expect(total()).toBe('4,017');
+        await DashboardData.refresh();
+        expect(fetch).toHaveBeenLastCalledWith(expect.stringMatching(/\/myMap$/), expect.anything());
     });
 
     it('starts with what it showed last time; after a day away only the dots', async () => {

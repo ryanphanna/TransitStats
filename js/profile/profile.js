@@ -63,19 +63,6 @@ export const Profile = {
                 }
             }
 
-            if (!this.data?.username) {
-                const usernameSnap = await db.collection('usernames')
-                    .where('uid', '==', user.uid)
-                    .limit(1)
-                    .get();
-                if (!usernameSnap.empty) {
-                    this.data = {
-                        ...this.data,
-                        username: usernameSnap.docs[0].id,
-                    };
-                }
-            }
-
             this.syncUI(user.email);
         } catch (err) {
             console.error('Profile load error:', err);

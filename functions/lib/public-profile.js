@@ -372,15 +372,15 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
 
 /**
  * The ride data behind a rider's public profile and their own dashboard: the saved copy when it is still good,
- * otherwise computed now and saved. A failed save never fails the request.
+ * otherwise (or when fresh is asked for) computed now and saved. A failed save never fails the request.
  */
-async function loadPublicProfileData(userId, { resolveStops = true, range = null } = {}) {
+async function loadPublicProfileData(userId, { resolveStops = true, range = null, fresh = false } = {}) {
   // A period is computed on demand and never saved (only the all-time copy is).
   if (range) return (await computePublicProfileData(userId, { resolveStops, range })).data;
   // Only the default (stop-resolving) form is saved; the other is a debug view.
   if (!resolveStops) return (await computePublicProfileData(userId, { resolveStops })).data;
   try {
-    const cached = await readPublicProfileCache(db, userId);
+    const cached = fresh ? null : await readPublicProfileCache(db, userId);
     if (cached) return cached;
   } catch (err) {
     logger.warn('Public profile cache read failed', { error: err.message });

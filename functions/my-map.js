@@ -2,7 +2,7 @@
  * The signed-in rider's own map: totals and map points, ready to draw. The dashboard reads this
  * instead of loading every trip, PRESTO ride and stop. Same saved copy as the public profile, plus
  * stop names and guessed exits, which stay out of the public answer. Acts only on the uid in the
- * caller's verified ID token.
+ * caller's verified ID token. fresh=1 (right after an import) counts again instead of using the saved copy.
  */
 const { onRequest } = require('firebase-functions/v2/https');
 const { getAuth } = require('firebase-admin/auth');
@@ -37,7 +37,7 @@ function createMyMapHandler({ verifyIdToken, load, log = logger }) {
       return;
     }
     try {
-      const data = await load(uid);
+      const data = await load(uid, { fresh: req.query?.fresh === '1' });
       const recent = recentWindowCounts((data.recentStarts || []).map(ms => new Date(ms)), new Date());
       res.status(200).json({
         stats: {
@@ -60,5 +60,5 @@ function createMyMapHandler({ verifyIdToken, load, log = logger }) {
 exports.createMyMapHandler = createMyMapHandler;
 exports.myMap = onRequest({ memory: '512MiB', concurrency: 20, maxInstances: 10 }, createMyMapHandler({
   verifyIdToken: token => getAuth().verifyIdToken(token),
-  load: uid => loadRideData(uid),
+  load: (uid, options) => loadRideData(uid, options),
 }));

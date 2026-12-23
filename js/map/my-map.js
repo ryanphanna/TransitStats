@@ -30,11 +30,28 @@ export function readSavedMap(userId, now = Date.now()) {
     }
 }
 
+// An import marks the server's copy as changed a moment after it finishes, so "See your map" could still
+// get the old one. The next load asks the server to count again instead.
+const changedKey = userId => `ts_my_map_changed_${userId}`;
+
+export function markMyMapChanged(userId) {
+    try {
+        localStorage.setItem(changedKey(userId), String(Date.now()));
+        localStorage.removeItem(savedMapKey(userId));
+    } catch { /* storage unavailable */ }
+}
+
+function changedMark(userId) {
+    try { return localStorage.getItem(changedKey(userId)); } catch { return null; }
+}
+
 export async function fetchMyMap(userId, fetchImpl = fetch) {
+    const changed = changedMark(userId);
     const token = await auth.currentUser.getIdToken();
-    const response = await fetchImpl(MY_MAP_URL, { headers: { Authorization: `Bearer ${token}` } });
+    const response = await fetchImpl(changed ? `${MY_MAP_URL}?fresh=1` : MY_MAP_URL, { headers: { Authorization: `Bearer ${token}` } });
     if (!response.ok) throw new Error(`Loading your map failed (${response.status})`);
     const { stats, points } = await response.json();
+    if (changed && changedMark(userId) === changed) localStorage.removeItem(changedKey(userId));
     try { localStorage.setItem(savedMapKey(userId), JSON.stringify({ at: Date.now(), stats, points })); } catch { /* storage full or blocked */ }
     return { stats, points };
 }

@@ -8,11 +8,11 @@ function mockRes() {
 }
 const quiet = { error: () => {} };
 const data = { totalTrips: 3, daysRidden: 2, agencies: 1, countries: 1, recentStarts: [Date.now() - 1000], points: [{ lat: 1, lng: 2, type: 'start', usage: 3, labels: ['Union Station'] }] };
-const call = async (headers, { load = async () => data, method = 'GET' } = {}) => {
+const call = async (headers, { load = async () => data, method = 'GET', query = {} } = {}) => {
   const asked = [];
-  const handler = createMyMapHandler({ log: quiet, verifyIdToken: async (t) => { if (t !== 'good') throw new Error('bad'); return { uid: 'me' }; }, load: async (uid) => { asked.push(uid); return load(uid); } });
+  const handler = createMyMapHandler({ log: quiet, verifyIdToken: async (t) => { if (t !== 'good') throw new Error('bad'); return { uid: 'me' }; }, load: async (uid, options) => { asked.push(uid); return load(uid, options); } });
   const res = mockRes();
-  await handler({ method, headers, query: { user: 'someone-else' } }, res);
+  await handler({ method, headers, query: { user: 'someone-else', ...query } }, res);
   return { res, asked };
 };
 
@@ -37,4 +37,12 @@ test('my-map hides the reason when loading fails', async () => {
   const { res } = await call({ authorization: 'Bearer good' }, { load: async () => { throw new Error('secret detail'); } });
   assert.equal(res.code, 500);
   assert.doesNotMatch(res.body.error, /secret/);
+});
+
+test('my-map skips the saved copy only when asked to right after an import', async () => {
+  const seen = [];
+  const load = async (uid, options) => { seen.push(options.fresh); return data; };
+  await call({ authorization: 'Bearer good' }, { load });
+  await call({ authorization: 'Bearer good' }, { load, query: { fresh: '1' } });
+  assert.deepEqual(seen, [false, true]);
 });

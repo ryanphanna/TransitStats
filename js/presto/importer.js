@@ -1,6 +1,7 @@
 import { db, serverTimestamp } from '../firebase.js';
 import { prestoMatchFields } from './stop-matcher.js';
 import { Utils } from '../utils.js';
+import { markMyMapChanged } from '../map/my-map.js';
 import { loadPrestoStops } from './rematch.js';
 import {
     assertDatesReadable, classifyType, fingerprint, isRecordUsable, markRefundedFares, money, parseAmountCents, parseCsv, parseDate,
@@ -481,6 +482,7 @@ export function initPrestoImporter({ user, useAddress = false }) {
                     batch.set(ref, record, { merge: true });
                 });
                 await batch.commit();
+                markMyMapChanged(user.uid);
             }
             progress.value = 1;
             const after = await db.collection('prestoTransactions').where('userId', '==', user.uid).get();

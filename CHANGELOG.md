@@ -15,6 +15,8 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **See your import on a map before you add it**: the review shows how many rides are new and which stops they cover, then turns into your result without changing screens.
 - **Connect your phone on its own page**: "Text your rides" on the welcome screen now walks you through it, instead of opening Settings on the dashboard.
 - **You pick your own emoji link**: new accounts were given a random one that couldn't be changed and didn't work. The Save button was also cut off on a computer.
+- **"See your map" shows your rides right after an import**: it could still say 0 rides for a moment.
+- **Settings fill in properly on a brand-new account**: loading the profile stopped partway when you hadn't picked an emoji link yet.
 - **Let your AI get your PRESTO file**: copy ready-made instructions for an AI that can use your browser. You still sign in yourself.
 - **Log in with your phone or your email in the same field**: an email gets a sign-in link, so people who joined with an invite code can get back in. The invite code link is bigger, so it's no longer easy to miss.
 - **The dashboard's Annual Pass button now says your year, with a party popper** that throws a little confetti when you point at it.
