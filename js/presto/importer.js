@@ -221,9 +221,7 @@ export function initPrestoImporter({ user, useAddress = false }) {
         window.history[method]({ importStep: name }, '', name === 'source' ? '/import' : PRESTO_PATH);
     };
 
-    const showScreen = (name, { fromAddress = false } = {}) => {
-        screenName = name;
-        if (!fromAddress) updateAddress(name);
+    const drawScreen = name => {
         group.querySelectorAll('.presto-screen').forEach(screen => show(screen, screen.dataset.screen === name));
         show($('[data-outcome]'), OUTCOME_SCREENS.includes(name));
         const stepIndex = STEP_FOR_SCREEN[name];
@@ -238,6 +236,30 @@ export function initPrestoImporter({ user, useAddress = false }) {
         show(statusElement, false);
         if (!OUTCOME_SCREENS.includes(name)) clearPreviewMap();
         if (name === 'source') refreshImported();
+    };
+
+    // Resolves once the screen is showing. On /import, moving between steps slides
+    // (import.css); review, saving and done share a card, so they change in place.
+    const showScreen = async (name, { fromAddress = false, skipSlide = false } = {}) => {
+        const from = STEP_FOR_SCREEN[screenName];
+        const to = STEP_FOR_SCREEN[name];
+        const inPlace = OUTCOME_SCREENS.includes(screenName) && OUTCOME_SCREENS.includes(name);
+        const slides = !skipSlide && Boolean(group.closest('.import-page')) && from !== undefined && from !== to && !inPlace && Boolean(document.startViewTransition)
+            && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        screenName = name;
+        if (!fromAddress) updateAddress(name);
+        if (!slides) {
+            drawScreen(name);
+            return;
+        }
+        document.documentElement.dataset.importMove = to > from ? 'forward' : 'back';
+        const transition = document.startViewTransition(() => {
+            drawScreen(screenName);
+            window.scrollTo(0, 0);
+        });
+        transition.ready.catch(() => {}); // a quick second click skips the first slide
+        transition.finished.catch(() => {});
+        await transition.updateCallbackDone;
     };
 
     // A muted line on the PRESTO card: what's already imported, or nothing.
@@ -408,7 +430,7 @@ export function initPrestoImporter({ user, useAddress = false }) {
             ];
             $('[data-review-facts]').innerHTML = facts.filter(Boolean).map(fact => `<li>${Utils.hide(fact)}</li>`).join('');
             importButton.textContent = `Add ${plural(fareRecords.length, 'ride')}`;
-            showScreen('review');
+            await showScreen('review');
         } catch (error) {
             pendingRecords = [];
             fareRecords = [];
@@ -479,7 +501,7 @@ export function initPrestoImporter({ user, useAddress = false }) {
         } catch (error) {
             console.error('PRESTO import failed:', error);
             showCount(fareRecords.length, 'new ride', 'to add');
-            showScreen('review');
+            await showScreen('review');
             status(statusElement, "Something went wrong partway through. It's safe to try again: rides already saved won't be added twice.");
         } finally {
             importButton.disabled = false;
@@ -499,7 +521,8 @@ export function initPrestoImporter({ user, useAddress = false }) {
         // Review and done only make sense while this page still has their rides.
         if (name === 'done' || (name === 'review' && !fareRecords.length)) name = 'file';
         if (name === 'file') input.value = '';
-        showScreen(name, { fromAddress: true });
+        // Some browsers slide the page themselves on a back swipe.
+        showScreen(name, { fromAddress: true, skipSlide: Boolean(event.hasUAVisualTransition) });
     };
     window.addEventListener('popstate', onPopState);
     window.history.replaceState(null, '', window.location.pathname);
