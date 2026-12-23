@@ -203,7 +203,7 @@
 .presto-drop .presto-way-button { align-self: center; }
 .presto-file-layout { display: grid; gap: 10px; }
 /* The /import page turns these three into picture cards; here they stay compact. */
-.presto-way-picture, .presto-way-title, .presto-way-text { display: none; }
+.presto-way-picture, .presto-way-title, .presto-way-text, .presto-way.is-manual { display: none; }
 .presto-drop .presto-way-words { display: flex; flex-direction: column; gap: 4px; }
 /* Wide enough: the drop area sits beside the steps so it's on screen without scrolling. */
 @container (min-width: 600px) {

@@ -59,6 +59,9 @@
 .import-page .presto-file-layout { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 24px; }
 .import-page .presto-way { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; grid-area: auto; padding: 0; border: 1px solid var(--border); border-radius: 26px; background: var(--bg-card); box-shadow: 0 20px 50px rgb(20 40 40 / 10%); text-align: left; overflow: hidden; }
 .import-page .presto-way-picture { display: block; flex: none; width: 100%; height: 130px; background: #066b4b; }
+.import-page .presto-file-layout:not(.has-steps) .is-steps, .import-page .has-steps .is-ai { display: none; }
+.import-page .is-steps .presto-way-picture { background: #b06a5b; }
+.import-page .has-steps [data-toggle-steps] { background: var(--bg-muted); color: var(--ink); }
 .import-page .is-ai .presto-way-picture { background: #102a2a; }
 .import-page .presto-drop .presto-way-picture { background: #7f93a6; }
 .import-page .presto-way-words { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 10px; padding: 20px 22px 24px; }
@@ -85,6 +88,11 @@
   #import-active:has([data-screen="source"]:not(.hidden)) { row-gap: 18px; }
   .import-page .presto-screen { gap: 14px; }
   .import-page .presto-way-picture { height: clamp(72px, 12svh, 150px); }
+  /* The steps and AI cards share the middle spot, so the row is already tall enough for the steps. */
+  .import-page .is-manual { grid-area: 1 / 1; }
+  .import-page :is(.is-steps, .is-ai) { grid-area: 1 / 2; }
+  .import-page .presto-drop { grid-area: 1 / 3; }
+  .import-page .presto-file-layout:not(.has-steps) .is-steps, .import-page .has-steps .is-ai { display: flex; visibility: hidden; }
   .import-page .presto-way-words { gap: 8px; padding: 18px 22px 20px; }
   .import-page .presto-howto { line-height: 1.45; }
   .import-page .presto-howto li + li { margin-top: 5px; }

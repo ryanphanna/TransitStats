@@ -279,6 +279,18 @@ describe('PRESTO import screens', () => {
         expect(location.pathname).toBe('/dashboard');
     });
 
+    it('shows the PRESTO steps in place of the AI option, and puts it back', () => {
+        const dom = setupDom();
+        const toggle = dom.group.querySelector('[data-toggle-steps]');
+        const layout = dom.group.querySelector('.presto-file-layout');
+        toggle.click();
+        expect(layout.classList.contains('has-steps')).toBe(true);
+        expect(toggle.getAttribute('aria-expanded')).toBe('true');
+        toggle.click();
+        expect(layout.classList.contains('has-steps')).toBe(false);
+        expect(toggle.textContent).toBe('Show me the steps');
+    });
+
     it('copies instructions for an AI, and says so when it can\'t', async () => {
         const writeText = vi.fn().mockResolvedValueOnce().mockRejectedValueOnce(new Error('blocked'));
         vi.stubGlobal('navigator', { clipboard: { writeText } });
