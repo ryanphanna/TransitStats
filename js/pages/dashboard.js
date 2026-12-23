@@ -23,7 +23,7 @@ function setupShareMap() {
     shareButton.addEventListener('click', () => {
         const username = Profile.data?.username;
         if (!username || !Profile.data?.isPublic) {
-            UI.showNotification(username ? 'Turn on your public profile first.' : 'Set up your public identity first.');
+            UI.showNotification(username ? 'Turn on your public profile first.' : 'Pick your emoji link first.');
             openSettingsPanel({ tab: 'profile' });
             return;
         }

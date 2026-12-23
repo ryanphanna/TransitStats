@@ -75,3 +75,12 @@ describe('Settings → Account actions', () => {
         expect(phoneRowAction({ authPhone: '+15195550101', profile: masked, email: 'a@b.c' })).toBe(null);
     });
 });
+
+describe('the password row', () => {
+    it('is only for accounts with a password, and stays when the record is missing', async () => {
+        const { hasPassword } = await import('../js/settings/account.js');
+        expect(hasPassword({ reloadUserInfo: { emailLinkSignin: true } })).toBe(false);
+        expect(hasPassword({ reloadUserInfo: { passwordHash: 'x' } })).toBe(true);
+        expect(hasPassword({})).toBe(true);
+    });
+});

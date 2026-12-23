@@ -116,6 +116,13 @@ export function setupAccountSettings({ user, isAdmin, profile }) {
     setupDeleteAccount({ isAdmin, user });
 }
 
+// Firebase counts an email-link sign-in as the 'password' provider too; only the account record it loads
+// says whether a password exists. Without that record, assume one does.
+export function hasPassword(user) {
+    const record = user?.reloadUserInfo;
+    return !record || Boolean(record.passwordHash);
+}
+
 // Phone-only accounts have no email in Firebase at all, so the password
 // row (which only makes sense once there's an email/password to reset)
 // stays hidden until one is linked. Linking uses the same Firebase
@@ -132,8 +139,9 @@ function setupEmailLink(user) {
     const linkPasswordInput = document.getElementById('link-email-password');
     const saveLinkButton = document.getElementById('btn-save-link-email');
 
+    // Someone who joined by email link never set a password, so there is none to reset.
+    if (!user.email || !hasPassword(user)) passwordRow?.classList.add('hidden');
     if (!user.email) {
-        passwordRow?.classList.add('hidden');
         linkButton?.classList.remove('hidden');
     }
 

@@ -6,7 +6,7 @@ import { UsernameGenerator } from '../profile/username-generator.js';
 import { getEmojiUsername } from '../profile/fields.js';
 
 export const IDENTITY_TAKEN_MESSAGE = "That one's taken. Try another combination.";
-const IDENTITY_HELP_DEFAULT = 'Choose carefully — this identity can’t be changed later.';
+const IDENTITY_HELP_DEFAULT = 'Choose carefully: your emoji link can’t be changed later.';
 
 // Shown next to the picker as well as in the toast, so the reason stays
 // visible while the person picks again.
@@ -104,7 +104,7 @@ export async function reserveUsername(profile, username) {
     if (!user) return;
 
     if (profile.data?.username) {
-        UI.showNotification('Identity changes are not supported.');
+        UI.showNotification('Your emoji link can’t be changed.');
         return;
     }
     if (!profile.currentTriplet.every(Boolean)) {
@@ -149,12 +149,12 @@ export async function reserveUsername(profile, username) {
             usernameType: 'emoji',
         };
         await profile.syncUI(user.email);
-        UI.showNotification('Identity reserved!');
+        UI.showNotification('Emoji link saved.');
     } catch (error) {
         console.error('Username save failed:', error);
         UI.showNotification(error?.code === 'permission-denied'
-            ? "Couldn't save your identity. Please try again, and contact support if it keeps happening."
-            : "Couldn't save your identity. Check your connection and try again.");
+            ? "Couldn't save your emoji link. Please try again, and contact support if it keeps happening."
+            : "Couldn't save your emoji link. Check your connection and try again.");
     }
 }
 

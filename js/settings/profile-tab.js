@@ -44,9 +44,9 @@ export function profilePaneMarkup() {
                                             <div class="emoji-slot" data-index="1">+</div>
                                             <div class="emoji-slot" data-index="2">+</div>
                                         </div>
-                                        <button id="btn-save-identity" class="btn btn-sm btn-primary">Save identity</button>
+                                        <button id="btn-save-identity" class="btn btn-sm btn-primary">Save link</button>
                                     </div>
-                                    <span id="settings-identity-help" class="settings-sub-label">Choose carefully — this identity can’t be changed later.</span>
+                                    <span id="settings-identity-help" class="settings-sub-label">Choose carefully: your emoji link can’t be changed later.</span>
                                     <div id="settings-username-display" class="settings-main-label settings-account-value text-xxs text-muted"></div>
                                     <div id="settings-public-link" class="settings-profile-link-slot hidden"></div>
                                 </div>
@@ -127,7 +127,6 @@ export function setupProfileTab(profile) {
         }
 
         try {
-            UI.showNotification(`Syncing ${isPublic ? 'public' : 'private'} state to all trips...`, 'info');
             const user = auth.currentUser;
             const tripsSnap = await db.collection('trips').where('userId', '==', user.uid).get();
             for (let start = 0; start < tripsSnap.docs.length; start += 500) {
@@ -137,7 +136,6 @@ export function setupProfileTab(profile) {
                 });
                 await batch.commit();
             }
-            UI.showNotification('All trips updated.', 'success');
         } catch (error) {
             console.error('Trip sync failed:', error);
             UI.showNotification('Failed to sync trips: ' + error.message);

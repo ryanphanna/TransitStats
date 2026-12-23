@@ -16,7 +16,7 @@ describe('parseCsv', () => {
     });
 
     it('rejects a file that is not a PRESTO Transit Usage Report', () => {
-        expect(() => parseCsv('foo,bar\n1,2\n')).toThrow(/PRESTO Transit Usage Report/);
+        expect(() => parseCsv('foo,bar\n1,2\n')).toThrow(/isn't a PRESTO file/);
     });
 
     it('skips blank trailing rows', () => {
@@ -157,7 +157,7 @@ describe('file format handling', () => {
     });
 
     it('still rejects an unrelated CSV with the generic message', () => {
-        expect(() => parseCsv('a,b\n1,2\n')).toThrow(/does not look like a PRESTO/);
+        expect(() => parseCsv('a,b\n1,2\n')).toThrow(/isn't a PRESTO file/);
     });
 
     it('explains an unreadable date format instead of flagging every row', () => {

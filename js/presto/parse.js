@@ -63,7 +63,7 @@ export function parseCsv(rawText) {
     const contactlessHistory = headers?.includes('TransactionDateTime') && headers.includes('TapType');
     const usageReport = !cardHistory && headers?.includes('Date') && headers.includes('Type');
     if (!usageReport && !cardHistory && !contactlessHistory) {
-        throw new Error('This does not look like a PRESTO Transit Usage Report or Transaction History export.');
+        throw new Error("That isn't a PRESTO file. Choose the CSV file you downloaded from PRESTO.");
     }
     return values
         .filter(value => value.length === headers.length && value.some(Boolean))

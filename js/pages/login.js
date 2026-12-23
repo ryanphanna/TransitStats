@@ -264,7 +264,8 @@ async function sendEmailLink(email) {
     setBusy(DOM.requestCode, true, 'Sending…', 'Continue');
     try {
         await Auth.sendMagicLink(email, loginUrlFor(safeReturnPath(window.location.search)));
-        setStatus(`Check ${email} for your sign-in link.`, 'success');
+        // The same words for every email, so this never says who has an account.
+        setStatus(`Check ${email} for your sign-in link. New here? You'll need an invite code to join.`, 'success');
     } catch (error) {
         setStatus(error.code === 'auth/invalid-email' ? 'Enter a valid email address.' : 'Could not send the link. Please try again.');
     } finally {

@@ -46,6 +46,7 @@
   color: var(--text-secondary);
   font-size: 0.78rem !important;
   font-weight: 400;
+  white-space: nowrap;
 }
 
 .settings-text-action:hover:not(:disabled) {
@@ -238,7 +239,7 @@
 .presto-progress[value]::-webkit-progress-bar { background: var(--border-color, #dfe7e3); border-radius: 999px; }
 .presto-progress::-webkit-progress-value { background: var(--accent); border-radius: 999px; transition: width 0.3s ease; }
 .presto-progress::-moz-progress-bar { background: var(--accent); border-radius: 999px; }
-.presto-import-status { margin: 0; color: var(--danger, #c0392b); font-size: 0.78rem; line-height: 1.5; }
+.presto-import-status { margin: 0; color: var(--destructive); font-size: 0.78rem; line-height: 1.5; }
 .presto-import-status.success { color: var(--success); }
 
 .settings-link-email-editor .settings-label-group {
@@ -444,6 +445,15 @@
     flex: 1 1 180px;
   }
 
+  /* Stacked, that 180px would be height. */
+  .settings-row-stacked {
+    flex-wrap: nowrap;
+  }
+
+  .settings-row-stacked > .settings-label-group {
+    flex: none;
+  }
+
   .settings-row > .minimal-select {
     flex: 0 1 min(220px, 100%);
   }
@@ -455,7 +465,21 @@
   .settings-public-profile-group .settings-identity-row {
     display: flex;
     flex-direction: column;
+    flex-wrap: nowrap;
     align-items: flex-start;
+  }
+
+  .settings-public-profile-group .settings-identity-row > #emoji-identity-picker {
+    flex: none;
+    align-self: flex-start;
+  }
+
+  .settings-public-profile-group .settings-identity-row > #settings-public-link {
+    width: 100%;
+  }
+
+  .settings-profile-link-slot .public-link-box {
+    gap: 14px;
   }
 }
 
