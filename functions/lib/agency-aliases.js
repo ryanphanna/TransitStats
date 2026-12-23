@@ -42,6 +42,20 @@ const AGENCY_ALIASES = {
   'nyc mta': 'NYC MTA',
   'mta nyc': 'NYC MTA',
   'new york mta': 'NYC MTA',
+  // Seattle
+  'king county metro': 'King County Metro',
+  'kc metro': 'King County Metro',
+  'sound transit': 'Sound Transit',
+  'seattle streetcar': 'Seattle Streetcar',
+  // Calgary
+  'calgary transit': 'Calgary Transit',
+  // Denver
+  'rtd': 'RTD',
+  'rtd denver': 'RTD',
+  'denver rtd': 'RTD',
+  // CTA
+  'cta': 'CTA',
+  'chicago transit authority': 'CTA',
   // LA Metro
   'la metro': 'LA Metro',
   'lametro': 'LA Metro',

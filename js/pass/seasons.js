@@ -2,7 +2,7 @@
 import { ctx as story, MONTHS } from './ctx.js';
 import { rand } from './dots.js';
 import * as clock from './clock.js';
-import { critterMarkup, critterSeasons, throwParts, throwSnowball } from './critters.js';
+import { critterMarkup, critterSeasons, nextScene, throwParts, throwSnowball } from './critters.js';
 import { placeTunnel, tunnelLength } from './tunnel.js';
 
 // Seasons: a train drives through the year. The scenery scrolls past (far hills slowest,
@@ -14,6 +14,48 @@ export const SEASONS = [
   { name:'summer', bg:'#b0944e', ground:'#e8d29c', hills:'#74914c', leaf:'#4f8a3c', trunk:'#4a4034', cabin:'#2b3440', glow:0 },
   { name:'fall',   bg:'#ad6c4c', ground:'#c49a64', hills:'#9c7a52', leaf:'#e08a34', trunk:'#4a3a2c', cabin:'#c9a35a', glow:.5 },
 ];
+// Where winter is rain, not snow (Ryan, 2026-12-22): a grey sky over wet grass, puddles, and no snowmen.
+const RAINY_CITIES = ['Vancouver', 'San Francisco', 'Seattle'], RAINY_WINTER = { ...SEASONS[0], bg:'#66767f', ground:'#84a07c', hills:'#7b9389' };
+export const rainyWinter = model => RAINY_CITIES.includes(model?.skylineCity);
+let rainy = false;
+// The lines about snow and cold, as they read where winter is rain.
+const RAINY_WORDS = [['in the cold of January', 'in the rain of January'], ['bundled up through January', 'under an umbrella through January'], ['as the snow melted', 'as the rain let up'],
+  ['the cold came back', 'the rain came back'], ['back to the cold', 'back to the rain']];
+// The mountains on the horizon in cities that have them (Ryan, 2026-12-23), so far off they barely move all year:
+// Mount Rainier alone for Seattle, the North Shore range for Vancouver. [slopes, shaded sides, snow, bare rock]; $y is the foot.
+const PEAKS = {
+  Seattle: ['M96 $y L128 176 L150 152 L168 128 Q174 119 182 117 L192 115.500 L201 118 Q208 121 213 130 L231 153 L254 175 L296 $y Z',
+    'M192 115.500 L201 118 Q208 121 213 130 L231 153 L254 175 L296 $y H214 L205 170 L210 146 Z',
+    'M150 152 L168 128 Q174 119 182 117 L192 115.500 L201 118 Q208 121 213 130 L231 153 L243 164.500 L236 163 L232 159 L229 167 L224 163 L221 176 L216 161 L212 165 L209 155 L205 171 L201 184 L197 166 L193 172 L189 157 L184 163 L181 181 L176 168 L173 172 L169 158 L163 165 L160 160 L154 171 L152 163 L143 159.600 Z',
+    'M180 125 L173 139 L176 138 L170 150 L181 137 Z M193 124 L189 138 L193 137 L190 149 L198 135 Z M207 127 L206 140 L210 139 L212 151 L215 138 Z'],
+  Vancouver: ['M-10 $y L14 170 L30 156 L44 165 L66 140 L76 148 L88 134 L104 157 L122 164 L142 142 L153 149 L168 128 L180 143 L190 138 L212 163 L232 151 L248 160 L268 139 L282 150 L298 145 L322 168 L350 $y Z',
+    'M88 134 L104 157 L122 164 L112 $y H92 L96 165 Z M168 128 L180 143 L190 138 L212 163 L222 $y H176 L181 164 Z M268 139 L282 150 L298 145 L322 168 L350 $y H284 L278 166 Z M30 156 L44 165 L50 $y H34 Z',
+    'M66 140 L76 148 L88 134 L98 148.500 L92 146 L88 154 L82 147 L75 157 L70 149 L58 154 L57 150.200 Z M142 142 L153 149 L168 128 L180 143 L190 138 L200 149.500 L192 148 L187 156 L180 149 L172 160 L166 146 L157 157 L150 150 L138 152 L134 151.200 Z M268 139 L282 150 L298 145 L308 154.500 L299 153 L291 160 L282 154 L273 159 L268 149 L258 153 L258.500 149 Z M30 156 L38 161 L31 163 L25 160.400 Z M232 151 L240 155.500 L233 158 L224 155.500 Z'],
+};
+function peaksMarkup(model, track) {
+  const range = PEAKS[model.skylineCity];
+  if (!range) return '';
+  const [slopes, shade, snow, rock] = range.map(d => d.replaceAll('$y', track));
+  // They fade into haze toward the foot, where the hills and the summer water are.
+  return `<g id="peaks"><g mask="url(#haze)"><path d="${slopes}" class="slope"/><path d="${shade}" class="shade"/><path d="${snow}" class="peakSnow"/>${rock ? `<path d="${rock}" class="shade"/>` : ''}</g></g>`;
+}
+// San Francisco's summer (Ryan, 2026-12-23): the Golden Gate Bridge across the water, its feet lost in fog that never
+// stops rolling in. The bridge drifts as slowly as the mountains do; the fog moves on its own.
+function bridgeMarkup(model) {
+  if (model.skylineCity !== 'San Francisco') return '';
+  const L = 118, R = 238, top = 116, deck = 184;
+  const cable = x => x < L ? top + 2 + (deck - top - 4) * Math.pow((L - x) / 110, .8) : x > R ? top + 2 + (deck - top - 4) * Math.pow((x - R) / 110, .8) : deck - 5 - (deck - top - 7) * Math.pow((x - 178) / 60, 2);
+  const xs = Array.from({ length: 69 }, (_, i) => 8 + i * 5);
+  const tower = x => `<path d="M${x - 5} 204V${top + 26}h.8V${top + 10}h.7V${top}h2.300V204ZM${x + 5} 204V${top + 26}h-.8V${top + 10}h-.7V${top}h-2.300V204Z"/>${[3, 16, 30, 46].map(d => `<rect x="${x - 3}" y="${top + d}" width="6" height="3.200"/>`).join('')}`;
+  return `<g id="bridge"><path d="${xs.filter(x => Math.abs(x - L) > 6 && Math.abs(x - R) > 6).map(x => `M${x} ${cable(x).toFixed(1)}V${deck}`).join('')}" class="hanger"/>
+    <path d="M${xs.concat(L, R).sort((a, b) => a - b).map(x => `${x} ${cable(x).toFixed(1)}`).join('L')}" class="cable"/><rect x="-20" y="${deck}" width="400" height="3.600"/>${tower(L)}${tower(R)}</g>`;
+}
+// Banks of fog, each a row of soft humps that repeats every 120 so it can roll forever without a seam.
+function fogMarkup(model) {
+  if (model.skylineCity !== 'San Francisco') return '';
+  const bank = (y, k, foot) => `M-10 ${foot}V${y}${Array.from({ length: 4 }, () => [[34, 9], [22, 6], [40, 11], [24, 5]].map(([w, h]) => `q${w / 2} ${-h * 2 * k} ${w} 0`).join('')).join('')}V${foot}Z`;
+  return `<g id="fog"><path d="${bank(184, 1, 212)}" class="back"/><path d="${bank(196, .8, 216)}" class="front"/></g>`;
+}
 export const seasonOfMonth = m => m <= 1 || m === 11 ? 0 : m <= 4 ? 1 : m <= 7 ? 2 : 3;
 export const TRIP = { W:300, H:290, track:232, trainX:150, x0:300, sp:150, start:3.5, drive:11 };
 function setSeasonCopy(html) {
@@ -24,7 +66,7 @@ function setSeasonCopy(html) {
   clock.after(() => { el.innerHTML = html; el.classList.remove('swap'); }, 350);
 }
 export function setSeasonLook(i) {
-  const S = SEASONS[i], svg = document.getElementById('months');
+  const S = i === 0 && rainy ? RAINY_WINTER : SEASONS[i], svg = document.getElementById('months');
   story.phone.style.setProperty('--bg', S.bg);
   story.phone.style.setProperty('--edgeBottom', S.ground);
   for (const k of ['ground', 'hills', 'leaf', 'trunk', 'cabin']) svg.style.setProperty('--' + k, S[k]);
@@ -45,15 +87,23 @@ function mountainDefs(track) {
   const pine = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})"><path d="M0 0L-7 0L0 -17L7 0Z" fill="#5d7389"/><path d="M0 -8L-5.5 -8L0 -22L5.5 -8Z" fill="#5d7389"/><path d="M0 -22L-3.2 -15L0 -16L3.2 -15Z" fill="#f1f5f9"/></g>`;
   // The mountain sits with its left foot just short of the portal, so the train meets the portal, not the slope.
   return `<g id="mtnShape"><g transform="translate(40 0)">
-      <path d="M110 233L190 110L300 233Z" fill="#9db1c6"/><path d="M190 110L300 233L212 233Z" fill="#8399b0"/>
-      <path d="M190 110L170.3 140L177 135L183 143L190 134L197 144L204 136L217 140Z" fill="#f1f5f9"/>
-      ${pine(128, 206, .9)}${pine(141, 186, .8)}${pine(156, 163, .9)}${pine(222, 146, .8)}${pine(244, 174, .9)}</g>
+      <path d="M110 233L128 206L137 194L146 177L153 169L160 153L167 146L176 128L183 121L190 110L197 118L203 129L212 137L219 151L228 157L236 171L249 181L258 196L275 209L300 233Z" fill="#9db1c6"/>
+      <path d="M190 110L197 118L203 129L212 137L219 151L228 157L236 171L249 181L258 196L275 209L300 233H214L208 212L215 197L203 179L208 162L196 145L199 130Z" fill="#7f95ac"/>
+      <path d="M160 153L168 170L163 185L173 203L169 233H146L152 206L146 191L153 169ZM186 158L193 176L187 196L195 215L191 233H183L185 214L178 197L184 178Z" fill="#8ba1b8"/>
+      <path d="M228 157L231 172L225 188L238 207L236 233H252L255 212L246 196L249 181L236 171Z" fill="#6f869e"/>
+      <path d="M190 110L183 121L176 128L167 146L160 153L156 162L161 160L164 166L168 156L172 160L175 173L179 159L183 155L187 170L190 161L196 166L200 178L203 160L208 155L212 164L215 153L222 158L219 151L212 137L203 129L197 118Z" fill="#f4f7fa"/>
+      <path d="M190 110L197 118L203 129L212 137L219 151L222 158L215 153L212 164L208 155L203 160L200 178L196 166L197 152L195 144L199 130Z" fill="#cfdbe6"/>
+      <path d="M182 128L178 139L181 137L177 149L186 136ZM191 131L188 143L192 153L194 141ZM205 139L204 148L210 151Z" fill="#93a8be"/>
+      ${pine(128, 206, .9)}${pine(141, 186, .8)}${pine(156, 163, .9)}${pine(225, 157, .7)}${pine(246, 181, .9)}</g>
       <path d="M170 233V199A19 19 0 0 1 208 199V233H202V199A13 13 0 0 0 176 199V233Z" fill="#7f95ab"/><path d="${ARCH}" fill="#0b0d10"/>
       <path d="M171.5 197.5A17.5 17.5 0 0 1 206.5 197.5" fill="none" stroke="#f1f5f9" stroke-width="3" stroke-linecap="round"/></g>
     <clipPath id="mtnClip"><path d="M202 165H400V233H202Z"/></clipPath>`;
 }
 export function drawMonths(model) {
   const svg = document.getElementById('months'), { W, H, track, x0, sp } = TRIP, R = rand(11);
+  rainy = rainyWinter(model);
+  svg.dataset.city = model.skylineCity || '';
+  story.screens[MONTHS].dataset.bg = (rainy ? RAINY_WINTER : SEASONS[0]).bg;
   const M = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '), end = x0 + sp * 11 + W;
   // Zoomed in on the track so the train and signs read at phone size.
   svg.setAttribute('viewBox', `40 90 210 200`); svg.setAttribute('preserveAspectRatio', 'xMidYMax slice');
@@ -96,7 +146,8 @@ export function drawMonths(model) {
       <path d="M-1.8 -22.6q1.8 1.4 3.6 0" class="smile"/>
       <circle cy="-11" r="1" class="coal"/><circle cy="-6.5" r="1" class="coal"/></g>`;
   // In December he's back with a smaller friend, turned to face him.
-  const snowmen = snowman(205) + snowman(x0 + sp * 11 + 50, .9, 1, true) + snowman(x0 + sp * 11 + 76, .62, -1, true);
+  const puddle = (x, y, k) => `<g class="puddle" transform="translate(${x} ${track + y}) scale(${k})"><ellipse rx="17" ry="3.4" fill="#a9c3cf"/><ellipse cx="-3" cy="-.6" rx="11" ry="1.7" fill="#c6dae2"/>${[[-7, 0], [6, .7]].map(([cx, d]) => `<ellipse class="plop" cx="${cx}" rx="4" ry="1.1" style="animation-delay:${d}s"/>`).join('')}</g>`;
+  const snowmen = rainy ? [[178, 24, .8], [205, 48, 1.1], [300, 30, 1], [352, 50, 1.2], [440, 26, .9], [505, 46, 1.1], [x0 + sp * 10.7, 30, .9], [x0 + sp * 11 + 20, 48, 1.2], [x0 + sp * 11 + 78, 32, 1]].map(p => puddle(...p)).join('') : snowman(205) + snowman(x0 + sp * 11 + 50, .9, 1, true) + snowman(x0 + sp * 11 + 76, .62, -1, true);
   // Pumpkins along the track in October only (Halloween); they appear with the season.
   // Each sits at its own depth and tilt, sometimes in a pair, so the row doesn't look laid out with a ruler.
   const pumpkin = (x, k) => `<g class="pumpkin" transform="translate(${x.toFixed(1)} ${(track + 11 + R() * 18).toFixed(1)}) rotate(${((R() - .5) * 26).toFixed(1)}) scale(${k.toFixed(2)})">
@@ -116,7 +167,7 @@ export function drawMonths(model) {
     for (let i = 0, n = 2 + Math.floor(F() * 3); i < n; i++) bed.push([x + (i - n / 2) * 5.5 + F() * 3, y + F() * 6, .8 + F() * .45]);
   }
   const flowers = `<g class="flowers">${bed.sort((a, b) => a[1] - b[1]).map(f => flower(...f)).join('')}</g>`;
-  const critter = critterMarkup(model.mascot, TRIP);
+  const critter = critterMarkup(model.mascot, TRIP, { rainy });
   // Beach umbrellas along the summer stretch of track, nearer and farther from it. A nearer one is a little bigger and drawn on top.
   const beach = [];
   let row = F();
@@ -130,14 +181,14 @@ export function drawMonths(model) {
   // Ties: all there from the start (the middle ones used to fade in late, which looked odd).
   let ties = ''; for (let x = 4; x < end; x += 14) ties += `<rect class="tie" x="${x}" y="${track - 1}" width="6" height="7" rx="1.5"/>`;
   svg.innerHTML = `
-    <defs>${mountainDefs(track)}<linearGradient id="beamFade" x1="0" x2="1"><stop offset="0" stop-color="#fff4c8"/><stop offset="1" stop-color="#fff4c8" stop-opacity="0"/></linearGradient><filter id="lampGlow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-    <g id="far"><path d="${hills}" class="hills"/></g>
+    <defs>${mountainDefs(track)}<linearGradient id="fogFade" x1="0" x2="0" y1="0" y2="1"><stop offset=".45" stop-color="#f4f3ee"/><stop offset="1" stop-color="#f4f3ee" stop-opacity="0"/></linearGradient><linearGradient id="hazeFade" x1="0" x2="0" y1="0" y2="1"><stop offset=".4" stop-color="#fff"/><stop offset=".74" stop-color="#000"/></linearGradient><mask id="haze" maskUnits="userSpaceOnUse" x="-20" y="90" width="400" height="150"><rect x="-20" y="90" width="400" height="150" fill="url(#hazeFade)"/></mask><linearGradient id="beamFade" x1="0" x2="1"><stop offset="0" stop-color="#fff4c8"/><stop offset="1" stop-color="#fff4c8" stop-opacity="0"/></linearGradient><filter id="lampGlow" x="-200%" y="-200%" width="500%" height="500%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+    ${peaksMarkup(model, track)}<g id="far"><path d="${hills}" class="hills"/></g>
     <rect x="0" y="${track}" width="${W}" height="${H - track}" class="ground"/>
-    <g id="lake"><rect x="0" y="${track - 34}" width="${W}" height="34" class="water"/>
+    ${bridgeMarkup(model)}<g id="lake"><rect x="0" y="${track - 34}" width="${W}" height="34" class="water"/>
       ${[0, 1, 2, 3].map(k => `<path d="M${60 + k * 48} ${track - 22 + (k % 2) * 9}h14" class="ripple"/>`).join('')}
       ${model.mascot === 'Bean' ? `<g transform="translate(192 ${track - 33})"><ellipse cx="0" cy="1.2" rx="6.4" ry=".9" fill="#2f6a8f" opacity=".5"/><path d="M-6 0.4q0 -5.6 6 -5.6t6 5.6q0 1.2 -2.4 1.2q-3.6 -2 -7.2 0q-2.4 0 -2.4 -1.2z" fill="#c6ced6"/><path d="M-3.8 -2.6q2.6 -1.8 5.4 -.8" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round" opacity=".8"/></g>` : ''}
       <g class="boat"><path d="M0 0h18l-3 4h-12z" class="hull"/><path d="M9 -1v-15l8 14z" class="sail"/><path d="M8 -1v-11l-6 10z" class="sail2"/></g></g>
-    <g id="gulls">${[[0, 128, 22, .62, 0], [1, 146, 27, .7, -9], [2, 118, 31, .56, -17]].map(([i, y, dur, flap, delay]) =>
+    ${fogMarkup(model)}<g id="gulls">${[[0, 128, 22, .62, 0], [1, 146, 27, .7, -9], [2, 118, 31, .56, -17]].map(([i, y, dur, flap, delay]) =>
       `<g class="gull" style="--y:${y}px;animation-duration:${dur}s;animation-delay:${delay}s"><g class="wings" style="animation-duration:${flap}s"><path d="M-5 0q2.5 -3.4 5 0q2.5 -3.4 5 0"/></g></g>`).join('')}</g>
     <g id="mid">${trees}</g>
     <g id="near"><g transform="translate(${PEAK_X} 0)"><use href="#mtnShape"/></g>${signs}${ties}${flowers}${snowmen}${pumpkins}${critter}${umbrellas}</g>
@@ -156,7 +207,10 @@ export function drawMonths(model) {
       <circle cx="18" cy="27" r="3.4" class="wheel"/><circle cx="82" cy="27" r="3.4" class="wheel"/>
     </g>
     <g id="mtnFront"><use href="#mtnShape" clip-path="url(#mtnClip)"/></g>`;
-  document.getElementById('snowfall').innerHTML = Array.from({ length:70 }, () => {
+  const fall = document.getElementById('snowfall');
+  fall.classList.toggle('rain', rainy);
+  fall.innerHTML = Array.from({ length: rainy ? 90 : 70 }, () => {
+    if (rainy) return `<i style="left:${(R() * 125).toFixed(1)}%;height:calc(var(--u) * ${(4 + R() * 4).toFixed(1)});animation-duration:${(.75 + R() * .5).toFixed(2)}s;animation-delay:-${(R() * 2).toFixed(2)}s"></i>`;
     const size = (.6 + R() * .9).toFixed(2), dur = (6 + R() * 5).toFixed(1);
     return `<i style="left:${(R() * 104).toFixed(1)}%;width:calc(var(--u) * ${size});height:calc(var(--u) * ${size});animation-duration:${dur}s;animation-delay:-${(R() * 11).toFixed(1)}s"></i>`;
   }).join('');
@@ -185,9 +239,10 @@ const glideF = (p, dur = 10) => {
 export function seasonLines(model, rand = Math.random) {
   const pick = list => list[Math.floor(rand() * list.length)];
   const ok = list => Array.isArray(list) && list.length;
+  const local = line => rainyWinter(model) ? RAINY_WORDS.reduce((text, [from, to]) => text.replace(from, to), line) : line;
   return {
-    seasonSay: model.seasonSay.map((line, i) => ok(model.seasonSays?.[i]) ? pick(model.seasonSays[i]) : line),
-    decSay: ok(model.decSays) ? pick(model.decSays) : model.decSay,
+    seasonSay: model.seasonSay.map((line, i) => local(ok(model.seasonSays?.[i]) ? pick(model.seasonSays[i]) : line)),
+    decSay: local(ok(model.decSays) ? pick(model.decSays) : model.decSay),
   };
 }
 export function monthsPlan(model, lines = model) {
@@ -245,12 +300,12 @@ export function runMonths(model) {
   A.t0 = clock.now(); A.month = -1; A.line = null; A.tun = null; A.plan = null;
   svg.classList.remove('waving');
   const train = svg.querySelector('#train'); train.style.transition = 'none';
-  const far = svg.querySelector('#far'), mid = svg.querySelector('#mid'), near = svg.querySelector('#near'), signs = svg.querySelectorAll('.sign');
+  const peaks = svg.querySelector('#peaks, #bridge'), far = svg.querySelector('#far'), mid = svg.querySelector('#mid'), near = svg.querySelector('#near'), signs = svg.querySelectorAll('.sign');
   const lines = seasonLines(model);
   const say = document.getElementById('seasonSay'); say.dataset.html = lines.seasonSay[0]; say.innerHTML = lines.seasonSay[0]; say.classList.remove('swap');
   setSeasonLook(0);
   const seasons = critterSeasons(svg);
-  svg.dataset.critter = seasons[Math.floor(Math.random() * seasons.length)] || '';
+  svg.dataset.critter = nextScene(model.mascot, seasons);
   A.throwParts = svg.dataset.critter === 'winter' ? throwParts(svg) : null;
   const { camAt, script, camEnd } = monthsPlan(model, lines);
   A.camEnd = camEnd; A.camNow = 0;
@@ -277,6 +332,7 @@ export function runMonths(model) {
     const enter = Math.max(0, Math.min(1, (t - .4) / (start - .4)));
     if (A.tun) { /* the tunnel run places the train */ } else if (enter < 1) train.style.transform = `translate(${(54 - 170 * Math.pow(1 - enter, 2.2)).toFixed(1)}px, 202px)`;
     else if (train.style.transform) { train.style.transform = ''; train.style.transition = ''; }
+    peaks?.setAttribute('transform', `translate(${(-cam * .03).toFixed(2)} 0)`);
     far.setAttribute('transform', `translate(${(-cam * .25).toFixed(1)} 0)`);
     mid.setAttribute('transform', `translate(${(-cam * .6).toFixed(1)} 0)`);
     near.setAttribute('transform', `translate(${(-cam).toFixed(1)} 0)`);

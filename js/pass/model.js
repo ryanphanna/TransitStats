@@ -13,7 +13,7 @@ import {
 } from '../shared/pass-stats.js';
 import { NEUTRAL_ROUTE } from './ctx.js';
 
-const FLAVOUR_EMOJI = { Raccoon: '🦝', Bagel: '🥯', Bodega: '🏪', Sourdough: '🍞', Umbrella: '☂️', Bean: '🫘' };
+const FLAVOUR_EMOJI = { Raccoon: '🦝', Bagel: '🥯', Bodega: '🏪', Sourdough: '🍞', Umbrella: '☂️', Bean: '🫘', Tulip: '🌷', Espresso: '☕', Omelette: '🍳', Caesar: '🍹' };
 const HABIT_EMOJI = { night: '🦉', early: '🐦', weekend: '🎉', commuting: '🚆', loyal: '💛', exploring: '🧭', longHaul: '🛤️', transferring: '🔁', regular: '🚌' };
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const esc = Utils.hide;

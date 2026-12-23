@@ -48,6 +48,16 @@ const AGENCY_TIMEZONE = {
   'Flagship Cruises & Events': 'America/Los_Angeles',
   // San Diego
   'MTS': 'America/Los_Angeles',
+  // Seattle
+  'King County Metro': 'America/Los_Angeles',
+  'Sound Transit': 'America/Los_Angeles',
+  'Seattle Streetcar': 'America/Los_Angeles',
+  // Chicago
+  'CTA': 'America/Chicago',
+  // Calgary
+  'Calgary Transit': 'America/Edmonton',
+  // Denver
+  'RTD': 'America/Denver',
   // National
   'Amtrak': 'America/New_York',
 };

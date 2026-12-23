@@ -112,8 +112,10 @@ function show(n, { arrived = false } = {}) {
   else if (cur === MONTHS && prev === 0 && skipNight()) startDawn(dots, { fromNumber: true });
   else { DOTS.dawn = DOTS.dawnTarget = 0; DOTS.dawnStart = 0; dots.classList.toggle('off', cur > 1); }
   if (cur === 0 && prev !== 1) { DOTS.fill = 0; DOTS.holdUntil = clock.now() + 2900 + (opening ? OPENING : 0); }
-  DOTS.target = cur === 1 ? 1 : 0;
-  if (cur > 1) DOTS.t = DOTS.target = 0;
+  // Into winter from the night screen, the city stays standing and fades out with the dawn (dots.js).
+  const dawning = cur === MONTHS && prev === NIGHT;
+  DOTS.target = cur === NIGHT || dawning ? 1 : 0;
+  if (cur > 1 && !dawning) DOTS.t = 0;
   if (cur === MONTHS && prev !== MONTHS) runMonths(M);
   if (cur === TOPROUTES && prev !== TOPROUTES) runStation({ arrived });
   phone.classList.toggle('ticketed', cur === NICK);

@@ -23,6 +23,10 @@ const CITIES = {
     sanFrancisco: { city: 'San Francisco', lat: 37.77, lng: -122.42, flavour: 'Sourdough' },
     vancouver: { city: 'Vancouver', lat: 49.28, lng: -123.12, flavour: 'Umbrella' },
     chicago: { city: 'Chicago', lat: 41.88, lng: -87.63, flavour: 'Bean' },
+    ottawa: { city: 'Ottawa', lat: 45.42, lng: -75.7, flavour: 'Tulip' },
+    seattle: { city: 'Seattle', lat: 47.61, lng: -122.33, flavour: 'Espresso' },
+    denver: { city: 'Denver', lat: 39.74, lng: -104.99, flavour: 'Omelette' },
+    calgary: { city: 'Calgary', lat: 51.05, lng: -114.07, flavour: 'Caesar' },
 };
 // Keys are agencyKey() output (lowercase canonical names).
 const AGENCY_CITY = new Map([
@@ -32,6 +36,10 @@ const AGENCY_CITY = new Map([
     ...['muni', 'bart', 'caltrain', 'samtrans', 'ac transit', 'vta', 'golden gate transit'].map(a => [a, CITIES.sanFrancisco]),
     ...['translink'].map(a => [a, CITIES.vancouver]),
     ...['cta', 'chicago transit authority'].map(a => [a, CITIES.chicago]),
+    ...['oc transpo'].map(a => [a, CITIES.ottawa]),
+    ...['king county metro', 'sound transit', 'seattle streetcar'].map(a => [a, CITIES.seattle]),
+    ...['rtd'].map(a => [a, CITIES.denver]),
+    ...['calgary transit'].map(a => [a, CITIES.calgary]),
 ]);
 
 /** The city an agency belongs to: { city, lat, lng, flavour }. Toronto when it isn't one we know. */

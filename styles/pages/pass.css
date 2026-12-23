@@ -61,6 +61,8 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
    number; on screen 2 the night rides fly into a skyline as lit windows and the rest fade. */
 .pass-page .dots { position:absolute; inset:0; z-index:2; width:100%; height:100%; pointer-events:none; transition:opacity .6s ease; }
 .pass-page .dots.off { opacity:0; }
+/* As night turns to winter, the city fades out behind the hills and the snow, not over them. */
+.pass-page .phone.dawn .dots { z-index:-1; }
 
 /* Night: a pale full moon rises from behind the buildings as it gets dark. */
 .pass-page .sn .moon { position:absolute; z-index:1; right:calc(var(--u) * 13); top:44%; width:calc(var(--u) * 15); aspect-ratio:1; border-radius:50%;
@@ -90,9 +92,14 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .snowfall { position:absolute; inset:0; z-index:1; pointer-events:none; opacity:0; transition:opacity 1.2s ease; }
 .pass-page .snowfall.on { opacity:1; }
 .pass-page .snowfall i { position:absolute; top:calc(var(--u) * -4); border-radius:50%; background:#fff; opacity:.85; animation:snowFall linear infinite; }
+.pass-page .snowfall.rain i { top:calc(var(--u) * -10); width:calc(var(--u) * .4); border-radius:calc(var(--u) * .2); background:#dcebf4; opacity:.5; rotate:6deg; animation-name:rainFall; }
+@keyframes rainFall { to { transform:translate(0, calc(var(--u) * 200)); } }
 @keyframes snowFall { to { transform:translate(calc(var(--u) * -6), calc(var(--u) * 186)); } }
-.pass-page #months .snowman { opacity:0; transition:opacity 1.2s ease; }
-.pass-page #months[data-season="winter"] .snowman { opacity:1; }
+.pass-page #months :is(.snowman, .puddle) { opacity:0; transition:opacity 1.2s ease; }
+.pass-page #months[data-season="winter"] :is(.snowman, .puddle) { opacity:1; }
+.pass-page #months .plop { fill:none; stroke:#eef6fa; stroke-width:.6; transform-box:fill-box; transform-origin:center; animation:plop 1.4s ease-out infinite; }
+@keyframes plop { from { opacity:.9; transform:scale(.1); } to { opacity:0; transform:scale(1.2); } }
+@media (prefers-reduced-motion: reduce) { .pass-page #months .plop { animation:none; opacity:0; } }
 .pass-page #months .snowman .snow { fill:#fbfcfe; stroke:#cdd7e2; stroke-width:.6; }
 .pass-page #months .snowman .coal { fill:#2b2f36; }
 .pass-page #months .snowman .shine { fill:#fff; }
@@ -109,6 +116,18 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page #months.waving .snowman.friend .wave { animation-delay:.12s; animation-duration:.45s; }
 @keyframes wave { 0%, 100% { transform:rotate(0); } 25% { transform:rotate(-28deg); } 75% { transform:rotate(18deg); } }
 /* Summer: the train runs along a beach, with the lake behind and umbrellas on the sand. */
+/* San Francisco's summer: the bridge over the water and the fog rolling past its feet. */
+.pass-page #months #bridge, .pass-page #months #fog { opacity:0; transition:opacity 1.4s ease; }
+.pass-page #months[data-season="summer"] #bridge, .pass-page #months[data-season="summer"] #fog { opacity:1; }
+.pass-page #months #bridge { fill:#c2452d; } .pass-page #months #bridge .cable { fill:none; stroke:#c2452d; stroke-width:1.5; } .pass-page #months #bridge .hanger { stroke:#c2452d; stroke-width:.45; opacity:.7; }
+.pass-page #months #fog path { fill:url(#fogFade); opacity:.8; animation:fogRoll 26s linear infinite; }
+.pass-page #months #fog .front { opacity:.7; animation-duration:17s; }
+@keyframes fogRoll { from { transform:translateX(-120px); } to { transform:translateX(0); } }
+@media (prefers-reduced-motion: reduce) { .pass-page #months #fog path { animation:none; } }
+/* Far mountains (Seattle, Vancouver): the North Shore loses its snow in summer; Rainier keeps it all year. */
+.pass-page #months .slope { fill:#4f6480; opacity:.55; } .pass-page #months .shade { fill:#33455f; opacity:.3; }
+.pass-page #months .peakSnow { fill:#f6f9fc; opacity:.9; transition:opacity 1.4s ease; }
+.pass-page #months[data-season="summer"][data-city="Vancouver"] .peakSnow { opacity:.12; }
 .pass-page #months #lake { opacity:0; transition:opacity 1.4s ease; }
 .pass-page #months[data-season="summer"] #lake { opacity:1; }
 .pass-page #months[data-season="summer"] .hills { opacity:0; }
@@ -138,6 +157,8 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page #months[data-season="fall"] .pumpkin { opacity:1; }
 .pass-page #months .critter .flutter { animation:catFlutter 2.4s ease-in-out infinite; }
 @keyframes catFlutter { 25% { transform:translate(-3px, -2px); } 50% { transform:translate(1px, -3.5px); } 75% { transform:translate(3px, -1px); } }
+.pass-page #months .critter .swim { animation:catSwim 2.6s ease-in-out infinite alternate; }
+@keyframes catSwim { from { transform:translateY(-.4px) rotate(-1.2deg); } to { transform:translateY(1px) rotate(1.2deg); } }
 .pass-page #months .critter .zzz { animation:catZzz 2.2s ease-in-out infinite; }
 @keyframes catZzz { 0% { opacity:0; transform:translate(0, 0); } 30% { opacity:1; } 100% { opacity:0; transform:translate(-3px, -6px); } }
 .pass-page #months .critter .leafup { transform-box:fill-box; transform-origin:center; animation:catLeaves 1.8s ease-out infinite; }
@@ -153,7 +174,7 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page #months .leafdrop { animation:leafFall 2.4s linear infinite; }
 @keyframes leafFall { 0% { opacity:0; transform:translate(0, 0); } 15% { opacity:1; } 100% { opacity:0; transform:translate(10px, 42px) rotate(90deg); } }
 .pass-page #months .post { stroke:rgba(255,255,255,.75); stroke-width:2; }
-.pass-page #months .plate { fill:rgba(255,255,255,.88); }
+.pass-page #months .plate { fill:#f3f5f7; }
 .pass-page #months .sign text { text-anchor:middle; fill:#1e2733; font-weight:700; }
 .pass-page #months .sm1 { font-size:11px; } .pass-page #months .sm2 { font-size:8.5px; font-weight:600; opacity:.75; }
 .pass-page #months .sign.big .plate { fill:#fff; }
@@ -202,7 +223,7 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 /* Inside the tunnel: the scene and the posters on its wall (seasons.js moves them). */
 .pass-page #tunnelScene { position:absolute; inset:0; width:100%; height:100%; }
 .pass-page .tunnelAds { position:absolute; inset:0; }
-.pass-page .tunnelAds .ad { position:absolute; left:0; top:calc(var(--u) * 58); width:calc(var(--u) * 72); height:calc(var(--u) * 46); margin:0; box-sizing:border-box;
+.pass-page .tunnelAds .ad { position:absolute; left:0; transform-origin:0 0; top:calc(var(--u) * 58); width:calc(var(--u) * 72); height:calc(var(--u) * 46); margin:0; box-sizing:border-box;
   padding:calc(var(--u) * 4.6) calc(var(--u) * 5.4); border-radius:calc(var(--u) * .8); overflow:hidden; will-change:transform;
   border:calc(var(--u) * 1.4) solid #9aa4ae; box-shadow:0 0 0 calc(var(--u) * .5) #3a4049, 0 calc(var(--u) * 1.5) calc(var(--u) * 10) rgba(255,226,170,.28);
   background-image:linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0) 38%); }
@@ -221,7 +242,7 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .s3.arriving .dark { opacity:0; transition:none; }
 .pass-page .cutscreens { transition:none !important; }
 /* After the board: the view pans down to a fare machine, which prints the nickname ticket. */
-.pass-page .s3 .rig { position:absolute; inset:0; z-index:3; transition:transform 1.2s cubic-bezier(.6,0,.3,1); }
+.pass-page .s3 .rig { position:absolute; inset:0; z-index:3; transform-origin:0 0; transition:transform 1.2s cubic-bezier(.6,0,.3,1); }
 .pass-page .s3.pan .rig { transform:translateY(calc(var(--u) * -110)); }
 .pass-page .s3.away .rig { transform:translateY(calc(var(--u) * -260)); transition-duration:1.3s; }
 .pass-page .machine { position:absolute; left:calc(var(--u) * 6); width:calc(var(--u) * 88); top:calc(var(--u) * 185); height:calc(var(--u) * 120); background:linear-gradient(#4a505b, #353a43); border-radius:calc(var(--u) * 3) calc(var(--u) * 3) 0 0; box-shadow:inset 0 0 0 calc(var(--u) * .6) #5a616d; }

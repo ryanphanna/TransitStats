@@ -127,6 +127,15 @@ describe('Annual Pass copy', () => {
         const old = { seasonSay: model.seasonSay, decSay: model.decSay };
         expect(seasonLines(old, () => 0.99)).toEqual(old);
     });
+    it.each(['Vancouver', 'San Francisco', 'Seattle'])('never mentions snow or cold in %s, where winter is rain', city => {
+        // Rides spread evenly but for August, so winter and spring get their varied endings.
+        const model = { ...build(trips, [3, 3, 3, 3, 3, 3, 3, 9, 3, 3, 3, 3]), skylineCity: city };
+        for (let k = 0; k < 1; k += 0.2) {
+            const { seasonSay, decSay } = seasonLines(model, () => k + 0.01);
+            expect([...seasonSay, decSay].join(' ')).not.toMatch(/snow|cold|bundled/);
+        }
+        expect(seasonLines({ ...model, skylineCity: 'Toronto' }, () => 0.21).seasonSay[1]).toContain('as the snow melted');
+    });
     it('puts the longest ride, busiest day and first ride on the tunnel posters', () => {
         const model = build(trips, months);
         expect(model.ads.map(a => a.kicker)).toEqual(expect.arrayContaining([expect.stringMatching(/^First ride of \d{4}$/)]));
