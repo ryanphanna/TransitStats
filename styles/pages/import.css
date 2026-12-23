@@ -84,8 +84,7 @@
   .import-page .presto-flow { gap: 18px; }
   #import-active:has([data-screen="source"]:not(.hidden)) { row-gap: 18px; }
   .import-page .presto-screen { gap: 14px; }
-  .import-page .presto-file-layout { grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr)); }
-  .import-page .presto-way-picture { height: clamp(72px, 13svh, 150px); }
+  .import-page .presto-way-picture { height: clamp(72px, 12svh, 150px); }
   .import-page .presto-way-words { gap: 8px; padding: 18px 22px 20px; }
   .import-page .presto-howto { line-height: 1.45; }
   .import-page .presto-howto li + li { margin-top: 5px; }
