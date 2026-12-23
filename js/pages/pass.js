@@ -22,7 +22,8 @@ const statusEl = document.getElementById('passStatus');
 const retryEl = document.getElementById('passRetry');
 // Once the story is on screen nothing replaces it with a status line.
 let storyShown = false;
-const setStatus = (message, { retry = false } = {}) => {
+const setStatus = (message, { retry = false, addRides = false } = {}) => {
+    document.getElementById('passAddRides').hidden = !addRides;
     if (storyShown) return;
     statusEl.hidden = !message; statusEl.textContent = message;
     retryEl.hidden = !(message && retry);
@@ -49,7 +50,7 @@ async function start() {
     const rides = latestRides;
     const W = Stats.computeYearWrapped(rides, year, new Date());
     if (!W.trips) {
-        setStatus(`No rides in ${year} yet.`);   // the dots stay settled in the middle above it
+        setStatus(`No rides in ${year} yet.`, { addRides: true });   // the dots stay settled in the middle above it
         return;
     }
     const yearRides = rides.filter(trip => tripLocalDay(trip)?.year === year);

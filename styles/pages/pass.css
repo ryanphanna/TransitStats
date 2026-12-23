@@ -340,6 +340,8 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page #landingIntro { align-items:flex-start; gap:calc(var(--u) * 7); }
 .pass-page .landing h1.say { color:#fff; }
 .pass-page .landingBtn { padding:calc(var(--u) * 3.4) calc(var(--u) * 7); border:0; border-radius:calc(var(--u) * 8); background:#fff; color:#2b3a48; font:700 calc(var(--u) * 4.4) 'Schibsted Grotesk', sans-serif; cursor:pointer; }
+.pass-page .addRides { position:absolute; z-index:12; left:calc(var(--u) * 6); top:calc(var(--u) * 32); text-decoration:none; }
+.pass-page .addRides[hidden] { display:none; }
 .pass-page .landingBtn:disabled { opacity:.7; cursor:default; }
 .pass-page .landingInput { width:100%; padding:calc(var(--u) * 3.6) calc(var(--u) * 6); border:2px solid rgba(255,255,255,.55); border-radius:calc(var(--u) * 8); background:rgba(0,0,0,.16); color:#fff; font:700 max(16px, calc(var(--u) * 5)) 'Schibsted Grotesk', sans-serif; -webkit-user-select:text; user-select:text; outline:none; }
 .pass-page .landingInput:focus { border-color:#fff; }
