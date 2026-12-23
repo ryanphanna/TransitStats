@@ -29,6 +29,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **Clearer message after typing an email to log in**: it no longer says a link was sent and that you need an invite code at the same time.
 - **A long first name no longer pushes Change off the edge in Settings.**
 - **A ride texted again after DISCARD starts**: it was mistaken for a repeat of the first text and ignored for five minutes.
+- **Chatty texts explain how to log a ride**: a text like "im on the bus lol" was taken as a stats question, so new riders were told it's a premium feature.
 - **Say where you got off when you forgot to end a ride**: texting a new ride before ending the last one now lets you reply END and a stop. The old ride keeps that stop, and the new one starts. Texting "START 504" with the stop on the next line no longer saves the route as "START 504".
 - **Let your AI get your PRESTO file**: copy ready-made instructions for an AI that can use your browser. You still sign in yourself.
 - **Log in with your phone or your email in the same field**: an email gets a sign-in link, so people who joined with an invite code can get back in. The invite code link is bigger, so it's no longer easy to miss.

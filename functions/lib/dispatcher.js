@@ -429,6 +429,14 @@ async function handleTripFlow(phoneNumber, user, body, receivedAt = Date.now(), 
   return false;
 }
 
+/** True for a text of two words or more that asks something: "how many trips", "whats my top route", "...?". */
+function looksLikeQuestion(body) {
+  const words = body.trim();
+  if (!/\s/.test(words)) return false;
+  return words.includes('?') ||
+    /^(how|what|when|where|which|who|why|whats|what['’]s|wheres|where['’]s|tell me|show me|give me|lmk|list|count|compare|did i|do i|have i|am i|is my|are my)\b/i.test(words);
+}
+
 /**
  * AI fallback for unstructured messages
  */
@@ -436,16 +444,17 @@ async function handleAIIntent(phoneNumber, user, body, receivedAt = Date.now(), 
   const trace = traceId || generateTraceIdLocal();
   const aiResult = await parseWithClaude(body, trace);
 
-  // If the AI missed a query (returned OTHER/null), fall back to a word-count
-  // heuristic. By this point in the dispatch chain all trip command formats
-  // have already been ruled out, so a multi-word sentence is almost certainly
-  // a natural-language question that the AI mis-classified.
+  // The AI can miss a question (OTHER), or not answer at all (null). Only a text that reads like a
+  // question goes to ASK: that is Premium, so sending chat there told new riders to pay.
   if (!aiResult || aiResult.intent === 'OTHER') {
-    if (body.trim().split(/\s+/).length >= 2) {
+    if (looksLikeQuestion(body)) {
       await handlers.handleQuery(phoneNumber, user, body.trim(), trace);
       return true;
     }
-    return false;
+    // No answer from the AI: this could still be a ride, so the fallback keeps it for review.
+    if (!aiResult) return false;
+    await sendSmsReply(phoneNumber, text.NOT_UNDERSTOOD, { rideNotSaved: true });
+    return true;
   }
 
   const defaultAgency = await getDefaultAgency(user.userId);
@@ -499,8 +508,8 @@ async function handleAIIntent(phoneNumber, user, body, receivedAt = Date.now(), 
  */
 async function handleFallback(phoneNumber, user, body) {
   // A bare small number is almost certainly a reply to a disambiguation
-  // prompt whose pending state expired. Explain instead of "Could not
-  // understand", and don't log a junk needs_review trip for it.
+  // prompt whose pending state expired. Explain that instead of
+  // how to log a ride, and don't log a junk needs_review trip for it.
   if (/^\d{1,2}$/.test(body.trim())) {
     await sendSmsReply(phoneNumber, text.CHOICE_EXPIRED, { rideNotSaved: true });
     return;

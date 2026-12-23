@@ -304,7 +304,7 @@ const REPLY_LIMIT_NOTICE = 'You\'ve reached today\'s text limit. Replies are off
 
 const TRIP_CANCELLED = 'Trip cancelled.';
 const CHOICE_EXPIRED = 'That choice expired, so there is nothing to select. Text STATUS to check your trip.';
-const NOT_UNDERSTOOD = 'Could not understand. Try:\n[Route]\n[Stop]';
+const NOT_UNDERSTOOD = 'To log a ride, text the route and stop:\n504\nKing Station';
 
 function newTripCancelled(activeRouteDisplay, activeStopDisplay) {
   activeStopDisplay = shown(activeStopDisplay);

@@ -262,7 +262,7 @@ describe('UNLINK command', () => {
 describe('Unknown / fallback', () => {
   test('unrecognized message gets a fallback reply', async () => {
     const reply = await sms('xyzzy');
-    // Fallback sends "Could not understand" or similar, and also writes to trips
+    // Fallback sends how to log a ride, and also writes to trips
     // Clean up the fallback trip that gets created
     const trip = await getLatestTrip();
     if (trip?.source === 'sms_fallback') {

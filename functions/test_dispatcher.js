@@ -20,6 +20,7 @@ function buildHarness({
   handlers: handlerOverrides = {},
   tripDocs = {},
   stopCheck = async (code) => (code ? { status: 'found', stop: { stopCode: code, hubId: null } } : { status: 'notFound', stop: null }),
+  aiResult = null,
 } = {}) {
   const calls = {
     checkIdempotency: 0,
@@ -142,7 +143,7 @@ function buildHarness({
   };
 
   const claude = {
-    parseWithClaude: async () => null,
+    parseWithClaude: async () => aiResult,
   };
 
   const parsing = {
@@ -816,8 +817,8 @@ test('dispatcher: confirm_stop unrecognized input clears the optional prompt', a
 
   assert.equal(calls.clearPendingState, 1, 'should clear the optional prompt');
   assert.equal(calls.handleTripLog, 0, 'should not start a new trip');
-  assert.equal(calls.handleQuery, 1, 'should continue normal dispatch');
-  assert.equal(calls.sendSmsReply.length, 0, 'should not send the old reminder');
+  assert.equal(calls.sendSmsReply.length, 1, 'should continue normal dispatch, not send the old reminder');
+  assert.match(calls.sendSmsReply[0].message, /^To log a ride/);
 });
 
 test('dispatcher: confirm_stop END falls through so the trip can be ended', async () => {
@@ -907,7 +908,7 @@ test('dispatcher: bare number with no pending state gets expiry note, not fallba
 
   assert.equal(calls.sendSmsReply.length, 1, 'should send one reply');
   assert.match(calls.sendSmsReply[0].message, /choice expired/i);
-  assert.doesNotMatch(calls.sendSmsReply[0].message, /Could not understand/);
+  assert.doesNotMatch(calls.sendSmsReply[0].message, /To log a ride/);
 });
 
 test('dispatcher: confirm_stop STATUS falls through to normal dispatch', async () => {
@@ -1199,4 +1200,25 @@ test('dispatcher: START before a ride on several lines is not part of the route'
   const { dispatch, calls } = buildHarness({ user: { userId: 'u_start' } });
   await dispatch('+14165550842', 'START 504\nKing Station\nTTC', 'SM_START_LINES');
   assert.equal(calls.parsedRide, '504\nKing Station\nTTC');
+});
+
+test('dispatcher: chat gets how to log a ride, not the Premium stats reply, and is not saved as a ride', async () => {
+  for (const [n, body] of ['im on the bus lol', 'good morning', 'thanks'].entries()) {
+    const { dispatch, calls } = buildHarness({ user: { userId: 'u_chat' }, aiResult: { intent: 'OTHER' } });
+    await dispatch('+14165550843', body, `SM_CHAT_${n}`);
+    assert.equal(calls.handleQuery, 0, body);
+    assert.equal(calls.sendSmsReply.length, 1, body);
+    assert.match(calls.sendSmsReply[0].message, /^To log a ride, text the route and stop:/);
+  }
+});
+
+test('dispatcher: a question the AI missed, or that it could not read, still gets an answer', async () => {
+  const questions = ['how many trips last week', 'whats my top route', 'trips last week?', 'tell me my stats'];
+  for (const aiResult of [{ intent: 'OTHER' }, null]) {
+    for (const [n, body] of questions.entries()) {
+      const { dispatch, calls } = buildHarness({ user: { userId: 'u_question' }, aiResult });
+      await dispatch('+14165550844', body, `SM_QUESTION_${n}`);
+      assert.equal(calls.handleQuery, 1, body);
+    }
+  }
 });

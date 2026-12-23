@@ -367,7 +367,7 @@ function createPendingHandlers({
     if (passesThrough(upperBody)) return false;
 
     // Anything else (e.g. "1", another trip attempt) gets a reminder instead of
-    // falling through to "Could not understand."
+    // falling through to the how-to-log reply.
     const newTripDisplay = getRouteDisplay(state.newTrip?.route, state.newTrip?.direction);
     await sendSmsReply(phoneNumber, text.confirmStartReminder(newTripDisplay));
     return true;
