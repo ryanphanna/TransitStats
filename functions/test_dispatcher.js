@@ -79,6 +79,7 @@ function buildHarness({
       return idempotent;
     },
     releaseDedupeMarkers: async (...args) => { calls.released.push(args); },
+    forgetEarlierTexts: async (...args) => { calls.forgotten = (calls.forgotten || []).concat([args]); },
     checkContentDuplicate: async () => {
       calls.checkContentDuplicate++;
       return contentDuplicate;
@@ -1183,4 +1184,13 @@ test('dispatcher: a stop typed for a photo starts on the only scheduled route wi
   assert.equal(calls.handleTripLog, 1);
   assert.equal(calls.handleTripLogArgs[0][3], '506');
   assert.equal(calls.setPendingState.length, 0);
+});
+
+test('dispatcher: after DISCARD the same ride can be texted again; other texts keep the repeat guard', async () => {
+  const { dispatch, calls } = buildHarness({ user: { userId: 'u_again' } });
+  await dispatch('+14165550841', 'STATUS', 'SM_AGAIN_1');
+  await dispatch('+14165550841', 'FORGOT', 'SM_AGAIN_2');
+  assert.equal(calls.forgotten, undefined);
+  await dispatch('+14165550841', 'Discard', 'SM_AGAIN_3');
+  assert.deepEqual(calls.forgotten, [['+14165550841', 'Discard']]);
 });

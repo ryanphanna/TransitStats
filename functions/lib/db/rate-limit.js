@@ -162,10 +162,13 @@ async function checkIdempotency(messageSid) {
   }
 }
 
+const senderKey = (phoneNumber) => crypto.createHash('sha256').update(String(phoneNumber)).digest('hex');
+
 async function checkContentDuplicate(phoneNumber, body) {
   if (process.env.TS_TEST_MODE) return false;
   if (!phoneNumber || !body) return false;
   const key = crypto.createHash('sha256').update(phoneNumber + '|' + body).digest('hex');
+  const sender = senderKey(phoneNumber);
   const ref = db.collection('processedMessages').doc('content_' + key);
   // Wide enough to absorb carrier-level SMS retries on spotty signal (subway,
   // tunnels, inclines), which can redeliver the same text a couple minutes
@@ -174,6 +177,7 @@ async function checkContentDuplicate(phoneNumber, body) {
 
   try {
     await ref.create({
+      sender,
       processedAt: FieldValue.serverTimestamp(),
       expiresAt: Timestamp.fromDate(new Date(Date.now() + WINDOW_MS)),
     });
@@ -185,6 +189,7 @@ async function checkContentDuplicate(phoneNumber, body) {
         const processedAt = doc.data().processedAt?.toDate?.();
         if (processedAt && (Date.now() - processedAt.getTime()) < WINDOW_MS) return true;
         await ref.set({
+          sender,
           processedAt: FieldValue.serverTimestamp(),
           expiresAt: Timestamp.fromDate(new Date(Date.now() + WINDOW_MS)),
         });
@@ -215,7 +220,24 @@ async function releaseDedupeMarkers(messageSid, phoneNumber, body, { sid = true,
   }
 }
 
+/**
+ * After DISCARD, the rider's earlier texts may be sent again: texting the same ride afterwards is a
+ * fresh start, not the carrier repeating itself. The DISCARD's own marker stays, so a repeat of it
+ * can't delete the new ride. Best effort: never throws.
+ */
+async function forgetEarlierTexts(phoneNumber, body) {
+  if (process.env.TS_TEST_MODE) return;
+  try {
+    const own = 'content_' + crypto.createHash('sha256').update(phoneNumber + '|' + body).digest('hex');
+    const snap = await db.collection('processedMessages').where('sender', '==', senderKey(phoneNumber)).limit(50).get();
+    await Promise.all(snap.docs.filter(doc => doc.id !== own).map(doc => doc.ref.delete()));
+  } catch (e) {
+    console.warn('Could not forget earlier texts:', e.message);
+  }
+}
+
 module.exports = {
+  forgetEarlierTexts,
   DAILY_REPLY_LIMIT,
   DAILY_UNSAVED_RIDE_REPLY_LIMIT,
   countReply,

@@ -2,7 +2,7 @@
  * Database module — re-exports all domain modules
  */
 const { admin, db, FieldValue, Timestamp } = require('./core');
-const { DAILY_REPLY_LIMIT, DAILY_UNSAVED_RIDE_REPLY_LIMIT, countReply, isRateLimited, isGeminiRateLimited, shouldRespondToUnknown, checkIdempotency, checkContentDuplicate, releaseDedupeMarkers } = require('./rate-limit');
+const { DAILY_REPLY_LIMIT, DAILY_UNSAVED_RIDE_REPLY_LIMIT, countReply, isRateLimited, isGeminiRateLimited, shouldRespondToUnknown, checkIdempotency, checkContentDuplicate, releaseDedupeMarkers, forgetEarlierTexts } = require('./rate-limit');
 const {
   getAuthUidByEmail,
   getUserByPhone,
@@ -31,6 +31,7 @@ module.exports = {
   checkIdempotency,
   checkContentDuplicate,
   releaseDedupeMarkers,
+  forgetEarlierTexts,
   getAuthUidByEmail,
   getUserByPhone,
   getUserProfile,

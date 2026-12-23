@@ -20,6 +20,7 @@ const {
   checkIdempotency,
   checkContentDuplicate,
   releaseDedupeMarkers,
+  forgetEarlierTexts,
   getFirestore,
   getPendingState,
   getUserByPhone,
@@ -134,7 +135,9 @@ async function dispatch(phoneNumber, body, messageSid, media = {}, traceId = nul
   const isHelp = String(body || '').toUpperCase() === 'HELP';
   try {
     if (media.apiOwner) return await run();
-    return await (isHelp ? withoutReplyLimit(run) : limitReplies(run));
+    const result = await (isHelp ? withoutReplyLimit(run) : limitReplies(run));
+    if (marks.content && /^DISCARD$/i.test(body.trim())) await forgetEarlierTexts(phoneNumber, body);
+    return result;
   } catch (err) {
     // Processing failed: free the dedupe markers so Twilio's retry (same MessageSid) and the
     // rider's resend (same text) get processed instead of silently dropped.
