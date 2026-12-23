@@ -3,6 +3,7 @@ import { defineConfig, loadEnv } from 'vite';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { syncPageTemplates } from './scripts/sync-page-templates.mjs';
+import { restoreStyleOrder } from './scripts/style-order.mjs';
 import { devSignIn } from './scripts/dev-sign-in.mjs';
 
 const requireFunctions = createRequire(import.meta.url);
@@ -71,6 +72,14 @@ export default defineConfig(({ mode, command }) => {
         plugins: [
             // `npm run dev:me`: localhost signed in to the account named in .env.local.
             ...(command === 'serve' && mode === 'me' ? [devSignIn({ uid: env.DEV_SIGN_IN_UID, keyPath: env.DEV_SIGN_IN_KEY })] : []),
+            {
+                name: 'style-order',
+                apply: 'build',
+                transformIndexHtml: {
+                    order: 'post',
+                    handler: (html, { filename }) => restoreStyleOrder(html, fs.readFileSync(filename, 'utf8')),
+                },
+            },
             {
                 // /user/** and /pass/<link> are served by functions from copies of the built pages;
                 // keep those copies identical to dist after every build.

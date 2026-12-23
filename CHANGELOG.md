@@ -24,6 +24,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **Clearer messages when something's off**: a file that isn't from PRESTO says what to choose instead, in red, and logging in says you need an invite code if you're new.
 - **Invite codes are easier to type and give less away**: "PASS 26" with a space works, an address that can't get a sign-in link no longer uses up a spot, and the form no longer reveals who already has an account.
 - **Only invited riders can publish a shared Annual Pass**: someone with just an email address could have put up their own page.
+- **"Do it yourself" is back on the import page**: on the live site the steps for getting your PRESTO file were missing, and the file card covered the AI option. The live site now uses the same style order as local development.
 - **Shorter homepage**: the sections take less scrolling, on computers and phones.
 - **Clearer message after typing an email to log in**: it no longer says a link was sent and that you need an invite code at the same time.
 - **A long first name no longer pushes Change off the edge in Settings.**
