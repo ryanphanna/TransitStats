@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const fb = vi.hoisted(() => ({ currentUser: null, isSignInWithEmailLink: vi.fn(), onAuthStateChanged: vi.fn() }));
 const Auth = vi.hoisted(() => ({
     sendMagicLink: vi.fn(), redeemInvite: vi.fn(), savedLinkEmail: vi.fn(), completeMagicLinkSignIn: vi.fn(),
-    checkWhitelist: vi.fn(), signOut: vi.fn(), syncSharedSession: vi.fn(), restoreSharedSession: vi.fn(),
+    requestPhoneCode: vi.fn(), checkWhitelist: vi.fn(), signOut: vi.fn(), syncSharedSession: vi.fn(), restoreSharedSession: vi.fn(),
 }));
 vi.mock('../js/firebase.js', () => ({ auth: fb }));
 vi.mock('../js/auth.js', () => ({ Auth }));
@@ -36,11 +36,19 @@ beforeEach(() => vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('off
 describe('logging in by email', () => {
     it('emails a link that comes back to the page the rider wanted', async () => {
         await open('/?next=%2Fpass');
-        $('btn-auth-email-mode').click();
-        $('auth-email').value = 'a@example.com';
-        $('btn-auth-email-login').click();
+        $('auth-phone').value = 'a@example.com';
+        $('btn-auth-request-code').click();
         await vi.waitFor(() => expect(status()).toBe('Check a@example.com for your sign-in link.'));
         expect(Auth.sendMagicLink).toHaveBeenCalledWith('a@example.com', '/?next=%2Fpass');
+    });
+
+    it('texts a code when the same field holds a phone number', async () => {
+        await open('/');
+        Auth.requestPhoneCode.mockResolvedValue({ isAdmin: true });
+        $('auth-phone').value = '519 555 0143';
+        $('btn-auth-request-code').click();
+        await vi.waitFor(() => expect(Auth.requestPhoneCode).toHaveBeenCalledWith('+15195550143', 'token'));
+        expect(Auth.sendMagicLink).not.toHaveBeenCalled();
     });
 
     it('sends a person with an invite code to the welcome page', async () => {
@@ -83,8 +91,8 @@ describe('logging in by email', () => {
         Auth.completeMagicLinkSignIn.mockRejectedValue({ code: 'auth/invalid-action-code' });
         await import('../js/pages/login.js');
         await vi.waitFor(() => expect(status()).toContain('expired or was already used'));
-        await vi.waitFor(() => expect($('btn-auth-email-login').disabled).toBe(false));
-        $('btn-auth-email-login').click();
+        expect($('auth-phone').value).toBe('a@example.com');
+        $('btn-auth-request-code').click();
         await vi.waitFor(() => expect(Auth.sendMagicLink).toHaveBeenCalledWith('a@example.com', '/?next=%2Fdashboard'));
     });
 });

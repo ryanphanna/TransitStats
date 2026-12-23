@@ -18,7 +18,6 @@ const DOM = {
     codeInput: document.getElementById('auth-code'),
     codeWrap: document.querySelector('.auth-code-wrap'),
     requestCode: document.getElementById('btn-auth-request-code'),
-    emailMode: document.getElementById('btn-auth-email-mode'),
     phoneMode: document.getElementById('btn-auth-phone-mode'),
     emailInput: document.getElementById('auth-email'),
     emailLogin: document.getElementById('btn-auth-email-login'),
@@ -181,7 +180,7 @@ function updateRequestButton() {
         return;
     }
     DOM.requestCode.disabled = false;
-    DOM.requestCode.innerHTML = 'Text me a code <i data-lucide="arrow-right" aria-hidden="true"></i>';
+    DOM.requestCode.innerHTML = 'Continue <i data-lucide="arrow-right" aria-hidden="true"></i>';
     refreshIcons();
 }
 
@@ -205,15 +204,6 @@ function startResendCooldown(skipCooldown = false) {
 
 function wait(milliseconds) {
     return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
-}
-
-function showEmailStep() {
-    clearStatus();
-    DOM.phoneStep.classList.add('hidden');
-    DOM.codeStep.classList.add('hidden');
-    DOM.emailStep.classList.remove('hidden');
-    DOM.heading.textContent = 'Log in with email';
-    DOM.emailInput.focus();
 }
 
 function showInviteStep() {
@@ -249,6 +239,7 @@ async function redeemInvite() {
 
 function showPhoneStep() {
     clearStatus();
+    emailLink = null;
     DOM.inviteStep.classList.add('hidden');
     DOM.emailStep.classList.add('hidden');
     DOM.codeStep.classList.add('hidden');
@@ -259,25 +250,26 @@ function showPhoneStep() {
 
 function submitEmail() {
     const email = DOM.emailInput.value.trim();
-    if (!email.includes('@')) {
+    if (!isEmail(email)) {
         setStatus('Enter your email address.');
         DOM.emailInput.focus();
         return;
     }
-    if (emailLink) finishEmailLink(email);
-    else sendEmailLink(email);
+    finishEmailLink(email);
 }
 
 async function sendEmailLink(email) {
     clearStatus();
-    setBusy(DOM.emailLogin, true, 'Sending…', 'Email me a sign-in link');
+    requestBusy = true;
+    setBusy(DOM.requestCode, true, 'Sending…', 'Continue');
     try {
         await Auth.sendMagicLink(email, loginUrlFor(safeReturnPath(window.location.search)));
         setStatus(`Check ${email} for your sign-in link.`, 'success');
     } catch (error) {
         setStatus(error.code === 'auth/invalid-email' ? 'Enter a valid email address.' : 'Could not send the link. Please try again.');
     } finally {
-        setBusy(DOM.emailLogin, false, '', 'Email me a sign-in link');
+        requestBusy = false;
+        syncButtons();
     }
 }
 
@@ -287,15 +279,15 @@ async function openEmailLink() {
     emailLink = { url: window.location.href, next: safeReturnPath(window.location.search) };
     window.history.replaceState({}, '', `${loginUrlFor(emailLink.next)}#sign-in`);
     document.documentElement.classList.remove('auth-pending');
-    showEmailStep();
+    DOM.phoneStep.classList.add('hidden');
+    DOM.emailStep.classList.remove('hidden');
+    DOM.heading.textContent = 'Confirm your email';
+    DOM.emailInput.focus();
     const email = Auth.savedLinkEmail();
     if (email) {
         DOM.emailInput.value = email;
         await finishEmailLink(email);
-        return;
     }
-    DOM.heading.textContent = 'Confirm your email';
-    setBusy(DOM.emailLogin, false, '', 'Log in');
 }
 
 async function finishEmailLink(email) {
@@ -312,7 +304,6 @@ async function finishEmailLink(email) {
             return;
         }
         await Auth.signOut();
-        emailLink = null;
         showPhoneStep();
         setStatus("That email isn't on TransitStats yet. Log in with your phone, or join with an invite code.");
     } catch (error) {
@@ -321,13 +312,13 @@ async function finishEmailLink(email) {
         } else if (error.code === 'auth/network-request-failed') {
             setStatus('Could not reach TransitStats. Please check your connection and try again.');
         } else {
-            emailLink = null;
-            DOM.heading.textContent = 'Log in with email';
+            showPhoneStep();
+            DOM.phoneInput.value = email;
             setStatus('That link has expired or was already used. Send yourself a new one.');
         }
     }
     finishingLink = false;
-    setBusy(DOM.emailLogin, false, '', emailLink ? 'Log in' : 'Email me a sign-in link');
+    setBusy(DOM.emailLogin, false, '', 'Log in');
 }
 
 async function transitionAuthStep(fromStep, toStep) {
@@ -361,12 +352,20 @@ async function changeNumber() {
     DOM.phoneInput.focus();
 }
 
+function isEmail(value) {
+    return /^\S+@\S+\.\S+$/.test(value.trim());
+}
+
 function hasValidPhone() {
-    return normalizePhone(DOM.phoneInput.value).replace(/\D/g, '').length >= 10;
+    return !DOM.phoneInput.value.includes('@') && normalizePhone(DOM.phoneInput.value).replace(/\D/g, '').length >= 10;
 }
 
 async function requestCode() {
     if (requestBusy) return;
+    if (isEmail(DOM.phoneInput.value)) {
+        await sendEmailLink(DOM.phoneInput.value.trim());
+        return;
+    }
     if (!hasValidPhone()) {
         clearStatus();
         DOM.phoneWrap.classList.remove('auth-input-shake');
@@ -385,7 +384,7 @@ async function requestCode() {
     }
     clearStatus();
     requestBusy = true;
-    setBusy(DOM.requestCode, true, 'Sending…', 'Text me a code');
+    setBusy(DOM.requestCode, true, 'Sending…', 'Continue');
 
     try {
         const turnstileToken = await turnstile.getToken();
@@ -405,7 +404,7 @@ async function requestCode() {
         setStatus(error.message);
     } finally {
         requestBusy = false;
-        setBusy(DOM.requestCode, false, 'Sending…', 'Text me a code');
+        setBusy(DOM.requestCode, false, 'Sending…', 'Continue');
         syncButtons();
     }
 }
@@ -442,7 +441,6 @@ function setupListeners() {
         if (event.key === 'Enter' && !DOM.verifyCode.disabled) verifyCode();
     });
     DOM.requestCode.addEventListener('click', requestCode);
-    DOM.emailMode.addEventListener('click', showEmailStep);
     DOM.phoneMode.addEventListener('click', showPhoneStep);
     DOM.emailLogin.addEventListener('click', submitEmail);
     DOM.emailInput.addEventListener('keydown', (event) => {

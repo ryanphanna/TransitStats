@@ -85,11 +85,9 @@ try {
         await page.reload({ waitUntil: 'domcontentloaded' });
         await page.waitForFunction(() => document.activeElement?.id === 'auth-phone');
     }
-    assert.equal(await phone.getAttribute('type'), 'tel');
-    assert.match(await page.locator('#btn-auth-request-code').textContent(), /Text me a code/);
+    assert.equal(await phone.getAttribute('placeholder'), 'Phone or email');
+    assert.match(await page.locator('#btn-auth-request-code').textContent(), /Continue/);
     assert.equal(await page.locator('#btn-auth-invite-mode').isVisible(), true);
-    await page.locator('#btn-auth-email-mode').click();
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'auth-email');
 
     // A sign-in link opened in another browser asks which email it was sent to.
     await page.goto(`${baseUrl}/privacy`, { waitUntil: 'domcontentloaded' });
