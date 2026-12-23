@@ -195,15 +195,36 @@ test('regular OTP requests enforce the rolling daily limit', async () => {
   const { handlers, sentMessages } = createOtpHarness({
     [`phoneNumbers/${phone}`]: { userId: 'user-1' },
     'profiles/user-1': { isAdmin: false },
-    [`phoneLoginOtpLimits/${phone}`]: { sentAt: [now, now, now, now, now] },
+    [`phoneLoginOtpLimits/${phone}`]: { sentAt: Array(10).fill(now) },
   });
 
   const response = new FakeResponse();
   await handlers.handleRequestOtp({ body: { phoneNumber: phone } }, response, 'trace-1');
 
   assert.equal(response.statusCode, 429);
-  assert.match(response.body.error, /Daily text limit/);
+  assert.match(response.body.error, /Daily text limit reached\. Try again in 24 hours\./);
   assert.equal(sentMessages.length, 0);
+});
+
+test('the daily limit allows a tenth text, and says when the oldest one stops counting', async () => {
+  const phone = '+15195550143', now = Date.now(), hour = 60 * 60 * 1000;
+  const ask = async sentAt => {
+    const { handlers, sentMessages } = createOtpHarness({
+      [`phoneNumbers/${phone}`]: { userId: 'user-1' },
+      'profiles/user-1': { isAdmin: false },
+      [`phoneLoginOtpLimits/${phone}`]: { sentAt },
+    });
+    const response = new FakeResponse();
+    await handlers.handleRequestOtp({ body: { phoneNumber: phone } }, response, 'trace-1');
+    return { response, sent: sentMessages.length };
+  };
+  const nine = Array(9).fill(now - hour);
+  const tenth = await ask(nine);
+  assert.equal(tenth.response.statusCode, 200);
+  assert.equal(tenth.sent, 1);
+  const soon = await ask([...nine, now - 24 * hour + 20 * 60 * 1000]);
+  assert.equal(soon.response.statusCode, 429);
+  assert.match(soon.response.body.error, /Try again in 20 minutes\./);
 });
 
 function otpReq(phone, forwardedFor) {

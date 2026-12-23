@@ -204,7 +204,7 @@ test('only invited, verified-email accounts can link, and Turnstile and the cool
 
 test('the daily per-number cap is shared with phone sign-in', async () => {
   const now = Date.now();
-  const h = harness({ [`phoneLoginOtpLimits/${MY_PHONE}`]: { sentAt: [1, 2, 3, 4, 5].map(i => now - i * 1000) } });
+  const h = harness({ [`phoneLoginOtpLimits/${MY_PHONE}`]: { sentAt: Array.from({ length: 10 }, (_, i) => now - (i + 1) * 1000) } });
   const res = await h.call('handleRequestLink', { phoneNumber: MY_PHONE });
   assert.equal(res.statusCode, 429);
   assert.match(res.body.error, /Daily text limit/);

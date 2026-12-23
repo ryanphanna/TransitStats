@@ -7,7 +7,7 @@ const { OTP_UNCONFIRMED_TEXT: PHONE_LOGIN_UNCONFIRMED, otpLoginCode } = require(
 const DECOY_DELAY_MIN_MS = 300;
 const DECOY_DELAY_SPREAD_MS = 500;
 const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
-const OTP_DAILY_LIMIT = 5;
+const OTP_DAILY_LIMIT = 10;
 const OTP_LIMIT_WINDOW_MS = 24 * 60 * 60 * 1000;
 // Per-phone limits don't stop one client cycling through many registered
 // numbers, so also cap sends per source IP and per day across everyone.
@@ -17,9 +17,9 @@ const OTP_IP_WINDOW_MS = 60 * 60 * 1000;
 // by everyone; the last 50 only go to numbers that completed a text sign-in in
 // the last 30 days, so someone who knows enough linked numbers to use up the
 // shared part can't lock everyone out. An attacker can take at most
-// 5 (OTP_DAILY_LIMIT) x (recently active numbers) from the reserve, so 50 holds
-// while fewer than 10 numbers are active. Revisit it if text sign-in grows past
-// about 10 active numbers.
+// 10 (OTP_DAILY_LIMIT) x (recently active numbers) from the reserve, so 50 holds
+// while fewer than 5 numbers are active. Revisit it if text sign-in grows past
+// about 5 active numbers.
 const OTP_GLOBAL_SHARED_LIMIT = 150;
 const OTP_GLOBAL_RESERVE_LIMIT = 50;
 const OTP_GLOBAL_DAILY_LIMIT = OTP_GLOBAL_SHARED_LIMIT + OTP_GLOBAL_RESERVE_LIMIT;
@@ -34,6 +34,13 @@ function getTrustedClientIp(req) {
   const header = Array.isArray(forwarded) ? forwarded.join(',') : String(forwarded || '');
   const entries = header.split(',').map(entry => entry.trim()).filter(Boolean);
   return entries.length ? entries[entries.length - 1] : (req?.socket?.remoteAddress || 'unknown');
+}
+
+// "20 minutes", "1 hour", "5 hours": rounded up, so it's never too early to try again.
+function waitText(ms) {
+  const minutes = Math.max(1, Math.ceil(ms / 60000)), hours = Math.ceil(minutes / 60);
+  if (minutes < 60) return minutes === 1 ? '1 minute' : `${minutes} minutes`;
+  return hours === 1 ? '1 hour' : `${hours} hours`;
 }
 
 function ipLimitKey(ip) {
@@ -122,6 +129,7 @@ function createOtpHandlers({ db, adminAuth, sendSmsReply, verifyTurnstile, getTu
     const expiresAt = Timestamp.fromDate(new Date(Date.now() + 10 * 60 * 1000));
     let secondsRemaining = 0;
     let dailyLimitReached = false;
+    let dailyLimitEndsAt = 0;
     let ipLimitReached = false;
     let globalLimitReached = false;
     const clientIp = getTrustedClientIp(req);
@@ -160,6 +168,7 @@ function createOtpHandlers({ db, adminAuth, sendSmsReply, verifyTurnstile, getTu
         : [];
       if (recentSentAt.length >= OTP_DAILY_LIMIT) {
         dailyLimitReached = true;
+        dailyLimitEndsAt = Math.min(...recentSentAt.map(Number)) + OTP_LIMIT_WINDOW_MS;
         return;
       }
 
@@ -221,7 +230,7 @@ function createOtpHandlers({ db, adminAuth, sendSmsReply, verifyTurnstile, getTu
     }
 
     if (dailyLimitReached) {
-      res.status(429).json({ error: 'Daily text limit reached. Try again tomorrow.' });
+      res.status(429).json({ error: `Daily text limit reached. Try again in ${waitText(dailyLimitEndsAt - Date.now())}.` });
       return;
     }
 
