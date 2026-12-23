@@ -70,12 +70,26 @@
 .import-page .presto-howto { margin-bottom: 8px; }
 .import-page .presto-drop:hover { border-color: var(--border); background: var(--bg-card); }
 .import-page .presto-drop:is(.is-over, :has(input:focus-visible)) { outline: 3px solid var(--green); outline-offset: 3px; background: var(--bg-card); }
-.import-page .presto-note { font-size: .95rem; }
+/* Rides older than two years are a Settings detail; a first import doesn't need it. */
+.import-page .presto-note { display: none; }
 .import-page .presto-lede, .import-page .presto-facts, .import-page .presto-import-status { font-size: 1.02rem; }
 .import-page .presto-big { font-size: 1.3rem; }
 .import-page .presto-big strong { font: 900 clamp(3rem, 7vw, 5rem)/1 'Schibsted Grotesk', Inter, sans-serif; letter-spacing: -.04em; }
 .import-page .presto-actions .btn { padding: 14px 26px; border-radius: 14px; font-size: 1rem; text-decoration: none; }
 
+/* Desktop: every step fits on one screen without scrolling. */
+@media (min-width: 961px) {
+  .import-page { padding-bottom: 24px; }
+  .import-page h1 { margin: clamp(0px, 1.5svh, 24px) auto clamp(18px, 3svh, 36px); font-size: clamp(2.4rem, min(3.6vw, 6.4svh), 3.6rem); }
+  .import-page .presto-flow { gap: 18px; }
+  #import-active:has([data-screen="source"]:not(.hidden)) { row-gap: 18px; }
+  .import-page .presto-screen { gap: 14px; }
+  .import-page .presto-file-layout { grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr)); }
+  .import-page .presto-way-picture { height: clamp(72px, 13svh, 150px); }
+  .import-page .presto-way-words { gap: 8px; padding: 18px 22px 20px; }
+  .import-page .presto-howto { line-height: 1.45; }
+  .import-page .presto-howto li + li { margin-top: 5px; }
+}
 @media (max-width: 960px) {
   .import-page .presto-file-layout { grid-template-columns: 1fr; gap: 14px; }
   .import-page .presto-way-picture { height: 96px; }
