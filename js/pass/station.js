@@ -20,7 +20,7 @@ function stationMascot(name) {
 // The same train as on the seasons screen, at the same size and track height (that screen draws
 // its scene at .476 phone units per unit with the rail at 149.4), so it pulls in looking identical.
 // The tunnel draws it too, at the spot where the station's train starts rolling in.
-export const RAIL = 149.4, TRAIN_FROM = -4;
+export const RAIL = 149.4, TRAIN_FROM = -4, TRAIN_REST = 6.7;
 export function trainMarkup(stripe) {
   const K = .476;
   const car = (x, front) => `<g transform="translate(${x} 0)"><rect width="100" height="26" rx="${front ? 7 : 5}" fill="#f5f7fa"/><rect y="15" width="100" height="3" fill="${stripe}"/>
@@ -36,7 +36,8 @@ export function buildStation(model) {
   // The same train as on the seasons screen, at the same size and track height (that screen draws
   // its scene at .476 phone units per unit with the rail at 149.4), so it pulls in looking identical.
   const trainSvg = trainMarkup(stripe);
-  st.innerHTML = `
+  st.innerHTML = `<g class="slides">
+    <rect x="-3" width="3" height="177.8" fill="#0b0d10"/>
     <rect width="100" height="177.8" fill="#2a2f38"/>
     <rect y="0" width="100" height="40" fill="#15181e"/>
     ${[12, 37, 62, 87].map(x => `<rect x="${x - 6}" y="38" width="12" height="1.6" rx=".8" fill="#fff6dc" opacity=".9"/>`).join('')}
@@ -54,7 +55,9 @@ export function buildStation(model) {
     <rect y="${RAIL - 1}" width="100" height="1.4" fill="#2b2f36"/>
     <rect y="${RAIL + .4}" width="100" height="4" fill="#111317"/>
     <rect y="${RAIL + 4.4}" width="100" height="40" fill="#8d939c"/><rect y="${RAIL + 4.4}" width="100" height="1.4" fill="#f0c43c"/>
+    </g>
     <g id="stationTrain">${trainSvg}</g>
+    <g class="slides">
     <g fill="#272b33">
       <rect x="12.6" y="40" width="4.4" height="130"/><rect x="83" y="40" width="4.4" height="130"/>
     </g>
@@ -62,7 +65,7 @@ export function buildStation(model) {
     ${[[22, 160], [60, 160]].map(([x, y]) => `<g><rect x="${x}" y="${y}" width="20" height="2" rx=".5" fill="#3c424d"/><rect x="${x + 1.5}" y="${y + 2}" width="1.2" height="5" fill="#2b2f37"/><rect x="${x + 17.3}" y="${y + 2}" width="1.2" height="5" fill="#2b2f37"/></g>`).join('')}
     ${[[27, 153, '#4b5563', '#d2b8a0', 1], [34, 153, '#5a4b57', '#c9ad98', .8]].map(([x, y, c, h, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-2" y="0" width="4" height="7" rx="1.6" fill="${c}"/><rect x="-2" y="6" width="7" height="1.8" rx=".8" fill="${c}"/><circle cy="-2.2" r="1.7" fill="${h}"/></g>`).join('')}
     ${[[50, 168, '#44556a', '#d2b8a0', 1.15], [57, 169, '#5a4a40', '#b99a86', .95], [72, 168, '#4a5a4d', '#d8c0aa', 1.1]].map(([x, y, c, h, k]) => `<g transform="translate(${x} ${y}) scale(${k})"><rect x="-1.5" y="-5" width="1.2" height="5" fill="#23262d"/><rect x=".3" y="-5" width="1.2" height="5" fill="#23262d"/><rect x="-2.2" y="-12" width="4.4" height="8" rx="1.8" fill="${c}"/><circle cy="-14.2" r="1.8" fill="${h}"/></g>`).join('')}
-    ${stationMascot(model.mascot)}`;
+    ${stationMascot(model.mascot)}</g>`;
   // The rider's most-used stop on a wall sign, set as text; with no known stop there is no sign.
   if (model.stationName) {
     const NS = 'http://www.w3.org/2000/svg', g = st.querySelector('#stationSign'), el = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
@@ -88,23 +91,42 @@ export function buildStation(model) {
     board.appendChild(row);
   });
 }
-export function runStation() {
-  const s3 = document.querySelector('.s3'), train = document.getElementById('stationTrain'), rows = [...document.querySelectorAll('#board .row')];
+/** How much sooner the board comes up when the train is already standing there, in ms. */
+export const ARRIVED_EARLY = 2200;
+// Back to an empty platform, before the train comes in (again).
+export function clearStation() {
+  const s3 = document.querySelector('.s3');
   (runStation.timers || []).forEach(clock.cancel); cancelAnimationFrame(runStation.raf);
-  s3.classList.remove('zoom', 'lit', 'pan', 'away'); rows.forEach(r => r.classList.remove('in'));
-  // The lights come up as the train rolls in out of the tunnel.
-  requestAnimationFrame(() => requestAnimationFrame(() => s3.classList.add('lit')));
+  s3.classList.remove('zoom', 'lit', 'pan', 'away', 'arriving');
+  document.querySelectorAll('#board .row').forEach(r => r.classList.remove('in'));
+}
+// Everything but the train, `x` phone units to the right of where it stands. The tunnel slides it in (tunnel.js).
+export function placeStation(x, trainX) {
+  const s3 = document.querySelector('.s3');
+  s3.classList.toggle('arriving', x < 110);   // drawn just before it comes into view
+  if (x >= 110) return;
+  s3.querySelectorAll('.slides').forEach(g => g.setAttribute('transform', `translate(${x.toFixed(2)} 0)`));
+  s3.querySelector('.rig').style.translate = x > 0 ? `calc(var(--u) * ${x.toFixed(2)}) 0` : '';
+  document.getElementById('stationTrain').setAttribute('transform', `translate(${trainX.toFixed(2)} 0)`);
+}
+/** Runs the station. `arrived`: the train already pulled in from the tunnel, so it goes straight on to the board. */
+export function runStation({ arrived = false } = {}) {
+  const s3 = document.querySelector('.s3'), train = document.getElementById('stationTrain'), rows = [...document.querySelectorAll('#board .row')];
+  clearStation(); placeStation(0, arrived ? TRAIN_REST : TRAIN_FROM); s3.classList.remove('arriving');
+  if (arrived) s3.classList.add('lit');
+  // Any other way in, the lights come up as the train rolls in.
+  else requestAnimationFrame(() => requestAnimationFrame(() => s3.classList.add('lit')));
   // The train glides in and eases to a stop at the platform.
-  const t0 = clock.now(), from = TRAIN_FROM, to = 6.7;
+  const t0 = clock.now(), from = TRAIN_FROM, to = TRAIN_REST, early = arrived ? ARRIVED_EARLY : 0;
   const frame = () => {
     const p = Math.min(1, Math.max(0, (clock.now() - t0) / 2300)), e = 1 - Math.pow(1 - p, 3);
     train.setAttribute('transform', `translate(${(from + (to - from) * e).toFixed(2)} 0)`);
     if (p < 1 && story.cur === TOPROUTES) runStation.raf = requestAnimationFrame(frame);
   };
-  runStation.raf = requestAnimationFrame(frame);
-  runStation.timers = [clock.after(() => s3.classList.add('zoom'), 2900)];
+  if (!arrived) runStation.raf = requestAnimationFrame(frame);
+  runStation.timers = [clock.after(() => s3.classList.add('zoom'), 2900 - early)];
   // Rows flip in from 5th up to 1st.
-  [...rows].reverse().forEach((r, k) => runStation.timers.push(clock.after(() => r.classList.add('in'), 4500 + k * 850)));
+  [...rows].reverse().forEach((r, k) => runStation.timers.push(clock.after(() => r.classList.add('in'), 4500 - early + k * 850)));
 }
 
 // 4: the top routes draw themselves one after another, on one map, biggest first.

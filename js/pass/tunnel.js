@@ -1,11 +1,13 @@
 // Inside the tunnel, between the seasons screen and the station.
-import { RAIL, TRAIN_FROM, trainMarkup } from './station.js';
+import { RAIL, TRAIN_FROM, TRAIN_REST, clearStation, placeStation, trainMarkup } from './station.js';
 
 // Inside the tunnel the camera rides with the train: the train sits where the station's train starts
 // rolling in, and the tunnel wall (ribs, lamps, posters) streams past at one steady speed, slow enough to
 // read the posters (Ryan, 2026-12-22: no slowing down at each one). Positions are in phone units (100 wide).
 const SPEED = 40, AD_W = 72, AD_FIRST_AT = 105, AD_SPACING = 90, RIB = 11, LAMP = 25;
-const TUNNEL = { length: .95 };
+// Once the last poster is out of sight the train brakes, and the station slides in from the right and stops with it.
+const BRAKE = 2.5, BRAKE_RUN = SPEED * BRAKE / 2;   // seconds, and how far it rolls in that time
+const TUNNEL = { brakeAt: 0 };
 export function buildTunnel(model) {
   const scene = document.getElementById('tunnelScene'), wall = document.getElementById('tunnelAds'), ads = model.ads || [];
   scene.innerHTML = `
@@ -26,15 +28,20 @@ export function buildTunnel(model) {
     if (cut > 0) foot.textContent = `${foot.textContent.slice(0, cut + 1)}\n${foot.textContent.slice(cut + 2)}`;
     return fig;
   }));
-  // Until the last poster has gone by.
-  TUNNEL.length = ads.length ? (AD_FIRST_AT + AD_SPACING * (ads.length - 1) + AD_W) / SPEED : .95;
+  // With no posters, a short stretch of plain tunnel first.
+  TUNNEL.brakeAt = (ads.length ? AD_FIRST_AT + AD_SPACING * (ads.length - 1) + AD_W : 90) / SPEED;
 }
 // Where the wall is, t seconds after the dark starts opening out.
 export function placeTunnel(t) {
-  const off = Math.max(0, t) * SPEED, u = document.querySelector('.phone').getBoundingClientRect().width / 100;
+  const braking = Math.min(BRAKE, Math.max(0, t - TUNNEL.brakeAt)), k = braking / BRAKE;
+  const off = Math.min(Math.max(0, t), TUNNEL.brakeAt) * SPEED + SPEED * braking * (1 - k / 2);
+  const train = TRAIN_FROM + (TRAIN_REST - TRAIN_FROM) * k * k * (3 - 2 * k);   // it rolls forward a little as it stops
+  document.getElementById('tunTrain')?.setAttribute('transform', `translate(${train.toFixed(2)} 0)`);
+  if (t <= 0) clearStation(); else placeStation(TUNNEL.brakeAt * SPEED + BRAKE_RUN - off, train);
+  const u = document.querySelector('.phone').getBoundingClientRect().width / 100;
   document.getElementById('tunRibs')?.setAttribute('transform', `translate(${(-(off % RIB)).toFixed(2)} 0)`);
   document.getElementById('tunLamps')?.setAttribute('transform', `translate(${(-(off % LAMP)).toFixed(2)} 0)`);
   for (const fig of document.getElementById('tunnelAds').children) fig.style.transform = `translateX(${((+fig.dataset.at - off) * u).toFixed(1)}px)`;
 }
-/** How long the ride through the tunnel takes, in seconds. */
-export const tunnelLength = () => TUNNEL.length;
+/** How long the ride through the tunnel takes, in seconds, up to standing still in the station. */
+export const tunnelLength = () => TUNNEL.brakeAt + BRAKE;

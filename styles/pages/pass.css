@@ -8,12 +8,6 @@ html, body.pass-page { height:100%; background:#f2f2f4; }
    the bright thing. The fallback is the colour of everything shown before the story starts. */
 @media not all and (max-width:600px) {
   html, body.pass-page { --side:color-mix(in srgb, var(--scene, #7f93a6) 55%, #000); background-color:var(--side); }
-  /* The share preview darkens the story, so the sides darken by the same amount. */
-  html:has(.sharePreview.open), html:has(.sharePreview.open) body.pass-page { background-color:color-mix(in srgb, #0a0c10 94%, var(--side)); }
-  /* That fades at the preview's own speed, over the scene's fade that story.js sets inline. */
-  @media (prefers-reduced-motion: no-preference) {
-    html:has(.sharePreview.open), html:has(.sharePreview.open) body.pass-page { transition:background-color .25s ease !important; }
-  }
 }
 /* On phones the page's bottom half (behind Safari's toolbar) takes the colour at the scene's bottom edge. */
 body.pass-page::before { content:''; position:fixed; left:0; right:0; bottom:0; height:50%; background:var(--edge-bottom, transparent); transition:background-color .9s cubic-bezier(.4,0,.2,1); pointer-events:none; }
@@ -212,7 +206,9 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .tunnelAds .brand { position:absolute; right:calc(var(--u) * 3.6); bottom:calc(var(--u) * 2.8); font-size:calc(var(--u) * 2.8); font-weight:800; opacity:.6; }
 .pass-page #months .portal { fill:none; stroke:#eef3f8; stroke-width:2.4; stroke-linejoin:round; }
 .pass-page .cutscreens .screen { transition:none !important; }
-.pass-page .screen.linger { opacity:1; visibility:visible; transition:none; }
+/* The station slides in over the tunnel, already lit. */
+.pass-page .s3.arriving { z-index:7; opacity:1; visibility:visible; transition:none; }
+.pass-page .s3.arriving .dark { opacity:0; transition:none; }
 .pass-page .cutscreens { transition:none !important; }
 /* After the board: the view pans down to a fare machine, which prints the nickname ticket. */
 .pass-page .s3 .rig { position:absolute; inset:0; z-index:3; transition:transform 1.2s cubic-bezier(.6,0,.3,1); }
@@ -281,20 +277,7 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .retry[hidden] { display:none; }
 .pass-page .status:empty, .pass-page .status[hidden] { display:none; }
 
-/* A share picture shown full size, with Back and Share under it. */
-.pass-page .sharePreview { position:absolute; z-index:13; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:calc(var(--u) * 5); padding:calc(var(--u) * 8) calc(var(--u) * 8) calc(var(--u) * 6); background:rgba(10,12,16,.94); opacity:0; transition:opacity .25s ease; }
-.pass-page .sharePreview[hidden] { display:none; }
-.pass-page .sharePreview.open { opacity:1; }
-.pass-page .sharePreviewPic { flex:1; min-height:0; width:100%; display:flex; align-items:center; justify-content:center; }
-.pass-page .sharePreviewPic canvas { display:block; width:auto; height:auto; max-width:100%; max-height:100%; aspect-ratio:9 / 16; border-radius:calc(var(--u) * 3); box-shadow:0 calc(var(--u) * 2) calc(var(--u) * 8) rgba(0,0,0,.5); transform:scale(.94); transition:transform .3s cubic-bezier(.2,.8,.2,1); }
-.pass-page .sharePreview.open canvas { transform:none; }
-.pass-page .sharePreviewActions { flex:none; display:flex; gap:calc(var(--u) * 3); }
-.pass-page .sharePreviewActions button { padding:calc(var(--u) * 2.6) calc(var(--u) * 7); border-radius:calc(var(--u) * 7); font:700 calc(var(--u) * 4.2) 'Schibsted Grotesk', sans-serif; cursor:pointer; }
-.pass-page .spBack { border:1px solid rgba(255,255,255,.35); background:none; color:#fff; }
-.pass-page .spShare { border:0; background:#fff; color:#1b1f27; }
-@media (prefers-reduced-motion: reduce) { .pass-page .sharePreview, .pass-page .sharePreview canvas { transition:none; } }
-.pass-page .shareItem { flex:1; min-width:0; padding:0; border:0; border-radius:calc(var(--u) * 2); overflow:hidden; background:none; cursor:pointer; box-shadow:0 0 0 1px rgba(255,255,255,.18); }
-.pass-page .shareItem:disabled { opacity:.5; cursor:default; }
+.pass-page .shareItem { flex:1; min-width:0; padding:0; border:0; border-radius:calc(var(--u) * 2); overflow:hidden; background:none; box-shadow:0 0 0 1px rgba(255,255,255,.18); }
 .pass-page .shareItem canvas { display:block; width:100%; height:auto; }
 
 /* The plain screens: a train crossing a bridge on a clear day (ride.js), with the words above it. */
@@ -335,9 +318,6 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .landingLinks { display:flex; justify-content:center; gap:calc(var(--u) * 7); margin:0; }
 .pass-page .landingLinks :is(a, button) { padding:calc(var(--u) * 1); border:0; background:none; color:rgba(255,255,255,.85); font:600 calc(var(--u) * 3.8) 'Schibsted Grotesk', sans-serif; text-decoration:none; cursor:pointer; }
 .pass-page .landingLinks button:disabled { opacity:.6; cursor:default; }
-.pass-page .stopShare { display:block; margin:calc(var(--u) * -4) auto 0; padding:calc(var(--u) * 1.5) calc(var(--u) * 3); border:0; background:none; color:rgba(255,255,255,.7); font:600 calc(var(--u) * 3.4) 'Schibsted Grotesk', sans-serif; cursor:pointer; }
-.pass-page .stopShare[hidden] { display:none; }
-.pass-page .stopShare.armed { color:#ff6b6b; }
 /* The end screen, over the last screen once its bar fills. */
 .pass-page .passEnd { position:absolute; z-index:11; inset:0; display:flex; flex-direction:column; justify-content:center; gap:calc(var(--u) * 8); padding:calc(var(--u) * 8) calc(var(--u) * 6); box-sizing:border-box; background:rgba(10,12,16,0); opacity:0; transition:opacity .45s ease, background-color .45s ease; }
 .pass-page .passEnd.open { opacity:1; background:rgba(10,12,16,.78); }
@@ -364,7 +344,17 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .passEnd.full .endPic { flex-basis:calc(var(--u) * 70); scroll-snap-align:center; }
 .pass-page .passEnd.full .endPicShare { top:auto; bottom:calc(var(--u) * -7); right:auto; left:50%; transform:translateX(-50%); background:#fff; color:#2b3a38; box-shadow:0 calc(var(--u) * .6) calc(var(--u) * 2.4) rgba(0,0,0,.3); }
 .pass-page .passEnd.full .endAgain { top:calc(var(--u) * 6.6); width:calc(var(--u) * 10); height:calc(var(--u) * 10); }
-.pass-page .passEnd.full .stopShare { margin-top:calc(var(--u) * -1); }
+.pass-page .passEnd.full .endSettings { right:calc(var(--u) * 19); }
+.pass-page .endSettings[hidden] { display:none; }
+.pass-page .endMenu { position:absolute; z-index:2; top:calc(var(--u) * 18.4); right:calc(var(--u) * 6); padding:calc(var(--u) * 3.4) calc(var(--u) * 4.4); border-radius:calc(var(--u) * 3.4); background:#fff; color:#2b3a38; box-shadow:0 calc(var(--u) * 1.4) calc(var(--u) * 6) rgba(0,0,0,.35); }
+.pass-page .endMenu[hidden] { display:none; }
+.pass-page .endMenu label { display:flex; align-items:center; gap:calc(var(--u) * 6); font:700 calc(var(--u) * 4) 'Schibsted Grotesk', sans-serif; cursor:pointer; }
+.pass-page .endMenu input { appearance:none; -webkit-appearance:none; position:relative; width:calc(var(--u) * 12.4); height:calc(var(--u) * 7.4); margin:0; border:0; border-radius:calc(var(--u) * 4); background:#b9c2c1; cursor:pointer; transition:background-color .2s ease; }
+.pass-page .endMenu input::before { content:''; position:absolute; top:calc(var(--u) * .7); left:calc(var(--u) * .7); width:calc(var(--u) * 6); height:calc(var(--u) * 6); border-radius:50%; background:#fff; transition:transform .2s ease; }
+.pass-page .endMenu input:checked { background:#2f8f5b; }
+.pass-page .endMenu input:checked::before { transform:translateX(calc(var(--u) * 5)); }
+.pass-page .endMenu input:focus-visible { outline:2px solid #2b3a38; outline-offset:2px; }
+.pass-page .endMenu input:disabled { opacity:.6; }
 @media (prefers-reduced-motion: reduce) { .pass-page .passEnd { transition:none; } }
 /* A shared story's last screen: the date top right, and Get yours / See Ryan's profile along the bottom. */
 .pass-page .topDate { position:absolute; z-index:8; top:calc(var(--u) * 7); right:calc(var(--u) * 6); margin:0; font-weight:700; font-size:calc(var(--u) * 4); opacity:0; transition:opacity .5s ease; }

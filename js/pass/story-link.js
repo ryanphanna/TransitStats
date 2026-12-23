@@ -1,15 +1,15 @@
 import { db } from '../firebase.js';
 
 // A shared Annual Pass: a saved copy of the story's model in passShares/{id}, which anyone with the link
-// can open. Nothing is saved until the rider taps Share link; each rider has one link per year, refreshed
+// can open. Nothing is saved until the rider taps Share story link; each rider has one link per year, refreshed
 // with their latest numbers every time they share it.
 
 const SHARES = 'passShares';
 const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), b => b.toString(36).padStart(2, '0')).join('').slice(0, 20);
 
 /** Saves (or refreshes) the rider's shared copy of this year's story and returns its link. */
-export async function saveStoryLink(model, uid, preview = null) {
-    const id = (await findStoryLink(uid, model.YEAR)) || randomId();
+export async function saveStoryLink(model, uid, preview = null, lastId = null) {
+    const id = (await findStoryLink(uid, model.YEAR)) || lastId || randomId();   // lastId: a link turned off a moment ago comes back as the same link
     // preview: the link's preview picture as a JPEG data URL, served to apps by the passPage function.
     const doc = { ownerId: uid, year: model.YEAR, model: JSON.stringify(model), updatedAt: Date.now() };
     if (preview) doc.preview = preview;

@@ -74,7 +74,9 @@ async function start() {
     // profile's username is never shown or saved.
     model.profileUser = Profile.data?.isPublic && Profile.data?.username ? Profile.data.username : null;
     const friendModel = { ...buildModel({ W, facts, name: first, route, forFriend: true }), skylineCity: model.skylineCity, stationName: model.stationName, mascot: model.mascot, profileUser: model.profileUser };
-    await startPass(model, { screen, uid: user?.uid || null, friendModel });
+    // Dev only: &link=demo plays the story as a rider with a story link, without saving anything.
+    const demoLink = demoParam('link') ? { find: async () => 'demo', save: async () => `${location.origin}/pass/demo`, stop: async () => {} } : undefined;
+    await startPass(model, { screen, uid: user?.uid || (demoLink ? 'demo' : null), friendModel, links: demoLink });
     storyShown = true;
 }
 

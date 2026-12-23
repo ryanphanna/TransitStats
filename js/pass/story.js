@@ -2,7 +2,7 @@
 import { ctx, MONTHS, TOPROUTES, NICK, SUMMARY } from './ctx.js';
 import { DOTS, startDawn } from './dots.js';
 import { runMonths, beginTunnel } from './seasons.js';
-import { runStation } from './station.js';
+import { ARRIVED_EARLY, runStation } from './station.js';
 import * as clock from './clock.js';
 
 let phone, screens, bars, cur = -1, M = null;
@@ -69,7 +69,8 @@ export function go(n) {
   }
   if (cur === MONTHS && n === TOPROUTES) {
     // The train drives into the snowy mountain's tunnel, the dark opens out from the portal and fills
-    // the screen, then the station lights up. No fade between.
+    // the screen, then the train pulls into the station, which slides in and stops (tunnel.js). The switch to
+    // the station's own screen changes nothing on screen, so there is no cut to see.
     busy = true;
     clock.cancel(AUTO.timer);
     screens[MONTHS].classList.add('tunnel');
@@ -79,28 +80,24 @@ export function go(n) {
     clock.after(() => {
       busy = false;
       phone.classList.add('cutscreens');
-      // The tunnel stays up under the station for a moment: Safari can take a frame to draw the station,
-      // and without this that frame showed as a black flash.
-      screens[MONTHS].classList.add('linger');
-      show(n);
+      show(n, { arrived: !!ms });
       requestAnimationFrame(() => requestAnimationFrame(() => phone.classList.remove('cutscreens')));
-      clock.after(() => screens[MONTHS].classList.remove('linger'), 400);
     }, ms || 1650);
     return;
   }
   show(n);
 }
-function show(n) {
+function show(n, { arrived = false } = {}) {
   const prev = cur;
   if (n === MONTHS) screens[MONTHS].classList.remove('running', 'tunnel', 'dive');
   cur = ctx.cur = n;
   phone.classList.toggle('dawn', cur === MONTHS && prev === 1);
   phone.style.setProperty('--bg', screens[cur].dataset.bg);
   screens.forEach((s, i) => s.classList.toggle('on', i === cur));
-  [...bars.children].forEach((b, i) => { b.className = i < cur ? 'done' : ''; b.style.setProperty('--dur', (screens[i].dataset.dur || 8) + 's'); });
+  [...bars.children].forEach((b, i) => { b.className = i < cur ? 'done' : ''; b.style.setProperty('--dur', (screens[i].dataset.dur || 8) - (arrived && i === cur ? ARRIVED_EARLY / 1000 : 0) + 's'); });
   void bars.offsetWidth;
   bars.children[cur].className = 'on';
-  startAuto();
+  startAuto(arrived ? ARRIVED_EARLY : 0);
   // The dots live on screens 1 and 2 only.
   const dots = document.getElementById('dots');
   clock.cancel(DOTS.dawnTimer);
@@ -112,7 +109,7 @@ function show(n) {
   DOTS.target = cur === 1 ? 1 : 0;
   if (cur > 1) DOTS.t = DOTS.target = 0;
   if (cur === MONTHS && prev !== MONTHS) runMonths(M);
-  if (cur === TOPROUTES && prev !== TOPROUTES) runStation();
+  if (cur === TOPROUTES && prev !== TOPROUTES) runStation({ arrived });
   phone.classList.toggle('ticketed', cur === NICK);
   // On the summary the year tag reads "Ryan's 2026", in the same spot as the plain year on the others.
   phone.classList.toggle('noYear', cur === SUMMARY);
@@ -123,11 +120,11 @@ function show(n) {
 // Auto-advance: each screen moves on when its bar fills; the last screen stays. Holding a finger down pauses the bar and the timer.
 const AUTO = { timer:null, held:false };
 // The auto-advance timer runs on the story's clock, so it freezes and resumes with everything else.
-function startAuto() {
+function startAuto(early = 0) {
   clock.cancel(AUTO.timer);
   const sc = screens[cur], last = cur === screens.length - 1;
   // When the last screen's bar fills, the end screen comes up over it (end-screen.js).
-  AUTO.timer = clock.after(() => (last ? ctx.onEnd?.() : go(cur + 1)), (sc.dataset.dur || 8) * 1000);
+  AUTO.timer = clock.after(() => (last ? ctx.onEnd?.() : go(cur + 1)), (sc.dataset.dur || 8) * 1000 - early);
 }
 
 /** Wires the screens up. Call once the markup is on the page and the model is built. */
