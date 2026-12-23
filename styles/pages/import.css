@@ -1,11 +1,17 @@
 /* The import page: the homepage's look (home.css) around the importer it shares with Settings.
-   "Picking" is the first step, choosing a card; the later steps sit in one white panel. */
+   "Picking" is the first step, choosing a card; the later steps sit in one white panel.
+   The heading and the progress steps stay in the same place on every step. */
 .import-page { min-height: 100svh; padding-bottom: 48px; }
 .import-page .home-nav { max-width: 1240px; margin: 0 auto; }
 .import-page .logo-text { display: inline; }
 .import-page h1 { max-width: 1240px; margin: clamp(12px, 4svh, 48px) auto clamp(28px, 5svh, 52px); padding: 0 var(--gutter); font-size: clamp(2.3rem, 4.6vw, 4.2rem); font-weight: 900; line-height: 1; letter-spacing: -.035em; text-wrap: balance; }
+.import-page.is-importing h1 { min-height: 2em; }
 .import-page h1 span { display: none; color: var(--text-muted); }
-.import-page.is-importing:has([data-screen="source"]:not(.hidden)) h1 span { display: block; }
+.import-page.is-importing:has([data-screen="source"]:not(.hidden)) h1 [data-for="source"],
+.import-page.is-importing:has([data-screen="file"]:not(.hidden)) h1 [data-for="file"],
+.import-page.is-importing:has([data-screen="review"]:not(.hidden)) h1 [data-for="review"],
+.import-page.is-importing:has([data-screen="saving"]:not(.hidden)) h1 [data-for="saving"],
+.import-page.is-importing:has([data-screen="done"]:not(.hidden)) h1 [data-for="done"] { display: block; }
 
 /* Signed out: the sign-in card. Nothing but a short line while the account is checked. */
 .import-page .auth-card { width: auto; max-width: 460px; margin: 0 var(--gutter); }
@@ -15,14 +21,15 @@
 .import-page.is-importing .auth-card { display: none; }
 
 #import-active { max-width: 1240px; margin: 0 auto; padding: 0 var(--gutter); }
-.import-page .presto-flow { padding: clamp(20px, 3vw, 40px); gap: 26px; border: 1px solid var(--border); border-radius: 26px; background: var(--bg-card); box-shadow: 0 20px 50px rgb(20 40 40 / 10%); }
+.import-page .presto-flow { padding: 0; gap: 24px; }
+.import-page .presto-screen:not([data-screen="source"]) { padding: clamp(20px, 3vw, 40px); border: 1px solid var(--border); border-radius: 26px; background: var(--bg-card); box-shadow: 0 20px 50px rgb(20 40 40 / 10%); }
 .import-page:not(:has([data-screen="source"]:not(.hidden))) .import-request { display: none; }
 
 /* Picking: two picture cards. */
 #import-active:has([data-screen="source"]:not(.hidden)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 #import-active:has([data-screen="source"]:not(.hidden)) :is(#presto-import-group, .presto-flow) { display: contents; }
 #import-active:has([data-screen="source"]:not(.hidden)) .presto-steps { grid-column: 1 / -1; }
-.import-page [data-screen="source"] .presto-title { display: none; }
+.import-page :is([data-screen="source"], [data-screen="file"], [data-screen="saving"]) .presto-title { display: none; }
 .import-page [data-screen="source"], .import-page .import-sources { flex: 1; }
 .import-page .import-source, .import-page .import-request { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; height: 100%; padding: 0; border: 1px solid var(--border); border-radius: 26px; background: var(--bg-card); box-shadow: 0 20px 50px rgb(20 40 40 / 10%); overflow: hidden; }
 .import-page .import-source:hover:not(:disabled) { background: var(--bg-card); border-color: var(--border); }
@@ -61,7 +68,9 @@
 
 @media (max-width: 760px) {
   #import-active:has([data-screen="source"]:not(.hidden)) { grid-template-columns: 1fr; gap: 14px; }
-  .import-page h1 { margin-bottom: 22px; }
+  .import-page h1 { margin-bottom: 22px; font-size: min(2.3rem, 9.2vw); }
+  .import-page.is-importing h1 { min-height: 3em; }
+  .import-page .presto-flow { gap: 14px; }
   .import-page .import-source::before, .import-other-picture { height: 112px; }
   .import-page .import-source-text, .import-request-words { padding: 16px 18px 18px; }
   .import-page .import-source-name, .import-request-words h2 { font-size: 1.25rem; }

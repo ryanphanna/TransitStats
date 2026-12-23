@@ -49,7 +49,14 @@
                 <span class="logo-text">TransitStats</span>
             </a>
         </header>
-        <h1>Import your rides. <span>Which card do you have?</span></h1>
+        <!-- The second line follows the step (import.css shows one), so the page keeps its height. -->
+        <h1>Import your rides.
+            <span data-for="source">Which card do you have?</span>
+            <span data-for="file">Get your file from PRESTO.</span>
+            <span data-for="review">Check it looks right.</span>
+            <span data-for="saving">Saving them now.</span>
+            <span data-for="done">All done.</span>
+        </h1>
 
         <div class="auth-card card">
             <div class="auth-card-heading">
