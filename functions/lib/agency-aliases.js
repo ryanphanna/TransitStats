@@ -94,6 +94,10 @@ const AGENCY_ALIASES = {
   'la dot': 'LADOT',
   // Amtrak
   'amtrak': 'Amtrak',
+  // VIA Rail Canada
+  'via': 'VIA Rail',
+  'via rail': 'VIA Rail',
+  'via rail canada': 'VIA Rail',
   // Golden Gate Transit
   'golden gate transit': 'Golden Gate Transit',
   'ggt': 'Golden Gate Transit',

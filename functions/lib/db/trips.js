@@ -5,7 +5,7 @@ const { db, FieldValue, Timestamp } = require('./core');
 const { getUserProfile } = require('./users');
 const { timezoneForAgency } = require('../constants');
 const { amtrakTimezone, isAmtrak, stationZones } = require('../amtrak-timezone');
-const { ACTIVE_TRIP_WINDOW_MS } = require('../trip-stats');
+const { LONG_TRAIN_WINDOW_MS, isActiveTrip } = require('../trip-stats');
 const { normalizeDirection, withoutUndefined } = require('../utils');
 const { canonicalHistory } = require('../trip-stop-identity');
 
@@ -30,20 +30,20 @@ function hasBlockingCorrection(trip) {
 
 async function getActiveTrip(userId) {
   const now = new Date();
-  // Same 6-hour window the dashboard and public profile use (js/shared/trip-stats.js).
-  const sixHoursAgo = Timestamp.fromDate(new Date(now.getTime() - ACTIVE_TRIP_WINDOW_MS));
+  // Read back as far as the longest window, then apply each trip's own (js/shared/trip-stats.js, the
+  // rule the dashboard and public profile use). No limit(1): a newer bus ride that was never ended
+  // would hide a train still under way.
+  const oldestStart = Timestamp.fromDate(new Date(now.getTime() - LONG_TRAIN_WINDOW_MS));
 
   const snapshot = await db.collection('trips')
     .where('userId', '==', userId)
     .where('endTime', '==', null)
-    .where('startTime', '>=', sixHoursAgo)
+    .where('startTime', '>=', oldestStart)
     .orderBy('startTime', 'desc')
-    .limit(1)
     .get();
 
-  if (snapshot.empty) return null;
-  const doc = snapshot.docs[0];
-  return { id: doc.id, ...doc.data() };
+  const doc = snapshot.docs.find(candidate => isActiveTrip(candidate.data(), now.getTime()));
+  return doc ? { id: doc.id, ...doc.data() } : null;
 }
 
 /** The zone of the rider's latest ride, or null when there is none or it can't be read. */

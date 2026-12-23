@@ -17,11 +17,20 @@ import { summaryTrips } from './ride-merge.js';
 // A trip with no end time stays "active" (off the history) for this long.
 export const ACTIVE_TRIP_WINDOW_MS = 6 * 60 * 60 * 1000;
 
+// Amtrak and VIA trains can run for days (the Canadian is about 97 hours before delays).
+export const LONG_TRAIN_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const LONG_TRAIN_AGENCIES = new Set(['Amtrak', 'VIA Rail']);
+
+/** How long this trip stays active with no end time. */
+export function activeTripWindowMs(trip) {
+    return LONG_TRAIN_AGENCIES.has(tripAgency(trip)) ? LONG_TRAIN_WINDOW_MS : ACTIVE_TRIP_WINDOW_MS;
+}
+
 // Trips with no stored timezone and no known agency are assumed to be in the Toronto area.
 export const DEFAULT_TRIP_TIME_ZONE = 'America/Toronto';
 
 export const AGENCY_COUNTRIES = new Map([
-    ...['TTC', 'GO', 'GO Transit', 'MiWay', 'YRT', 'Brampton Transit', 'Durham Transit', 'HSR', 'GRT', 'Grand River Transit', 'OC Transpo', 'STM', 'TransLink', 'Oakville Transit', 'GTAA Terminal Link', 'Flagship Cruises & Events', 'Exo', 'CDPQ Infra', 'Niagara Region Transit'].map(agency => [agency.toLowerCase(), 'Canada']),
+    ...['TTC', 'GO', 'GO Transit', 'MiWay', 'YRT', 'Brampton Transit', 'Durham Transit', 'HSR', 'GRT', 'Grand River Transit', 'OC Transpo', 'STM', 'TransLink', 'Oakville Transit', 'GTAA Terminal Link', 'Flagship Cruises & Events', 'Exo', 'CDPQ Infra', 'Niagara Region Transit', 'VIA Rail'].map(agency => [agency.toLowerCase(), 'Canada']),
     ...['NYC MTA', 'New York City Transit', 'LA Metro', 'LADOT', 'Los Angeles Department of Transportation', 'Big Blue Bus', 'Culver CityBus', 'BART', 'Muni', 'Caltrain', 'VTA', 'AC Transit', 'SamTrans', 'MTS', 'Amtrak', 'Golden Gate Transit', 'SMART', 'Santa Rosa CityBus', 'CDTA', 'NFTA Metro', 'TriMet', 'C-Tran', 'Sound Transit', 'King County Metro', 'Utah Transit Authority', 'Sacramento Regional Transit', 'GCRTA'].map(agency => [agency.toLowerCase(), 'United States']),
     ...['RATP', 'SNCF Transilien'].map(agency => [agency.toLowerCase(), 'France']),
     ...['TMB'].map(agency => [agency.toLowerCase(), 'Spain']),
@@ -45,16 +54,16 @@ function tripStartMs(trip) {
     return date ? date.getTime() : NaN;
 }
 
-/** Still in progress: no end time, not discarded, and started under 6 hours ago. */
+/** Still in progress: no end time, not discarded, and inside its window (6 hours; 7 days on Amtrak and VIA). */
 export function isActiveTrip(trip, now = Date.now()) {
     if (trip?.endTime || trip?.discarded) return false;
-    return now - tripStartMs(trip) < ACTIVE_TRIP_WINDOW_MS;
+    return now - tripStartMs(trip) < activeTripWindowMs(trip);
 }
 
-/** Belongs in history: finished, discarded, or started 6+ hours ago. */
+/** Belongs in history: finished, discarded, or past its window. */
 export function isHistoryTrip(trip, now = Date.now()) {
     if (trip?.endTime || trip?.discarded) return true;
-    return now - tripStartMs(trip) >= ACTIVE_TRIP_WINDOW_MS;
+    return now - tripStartMs(trip) >= activeTripWindowMs(trip);
 }
 
 /**

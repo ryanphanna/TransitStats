@@ -43,11 +43,19 @@ Commands:
 ${commands.join('\n')}`;
 }
 
+/** "25 min ago"; past 6 hours (only Amtrak and VIA rides stay open that long) "10 hours ago" or "2 days ago". */
+function startedAgo(elapsedMin) {
+  if (elapsedMin <= 360) return `${elapsedMin} min ago`;
+  const hours = Math.floor(elapsedMin / 60);
+  if (hours < 48) return `${hours} hours ago`;
+  return `${Math.floor(hours / 24)} days ago`;
+}
+
 function activeTripStatus(routeDisplay, startStopDisplay, timeStr, elapsedMin) {
   startStopDisplay = shown(startStopDisplay);
   return `Active trip:
 ${routeDisplay} from ${startStopDisplay}
-Started ${timeStr} (${elapsedMin} min ago)
+Started ${timeStr} (${startedAgo(elapsedMin)})
 
 END [stop] to finish. FORGOT if you forgot to end. INFO for help.`;
 }
@@ -189,7 +197,7 @@ function startedAfterIncomplete(oldRouteDisplay, routeDisplay, stopDisplay, agen
 function activeTripConflict(stale, activeRouteDisplay, activeStopDisplay, elapsedMin, newRouteDisplay, newStopDisplay) {
   activeStopDisplay = shown(activeStopDisplay);
   newStopDisplay = shown(newStopDisplay);
-  const timePhrase = `${elapsedMin} min ago`;
+  const timePhrase = startedAgo(elapsedMin);
   const promptPrefix = stale
     ? `${activeRouteDisplay} from ${activeStopDisplay} looks like it ended (started ${timePhrase}).`
     : `${activeRouteDisplay} from ${activeStopDisplay} was not ended (started ${timePhrase}).`;

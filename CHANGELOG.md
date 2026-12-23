@@ -18,6 +18,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **"See your map" shows your rides right after an import**: it could still say 0 rides for a moment.
 - **Settings fill in properly on a brand-new account**: loading the profile stopped partway when you hadn't picked an emoji link yet.
 - **The Annual Pass works for a year that came from a PRESTO file**: those files have no routes or ride times, so it now ranks your top stops and leaves out what it can't know, instead of saying "0 routes" and "less than an hour on board".
+- **VIA and Amtrak rides can stay open for up to 7 days**, so you can text the end of a long or late train. After 6 hours the end used to be refused and the ride saved without an exit. VIA Rail is now a known agency too. Everything else still closes after 6 hours.
 - **Your first text no longer fails for not naming an agency**: it uses the agency on your imported rides, or asks which one and then starts the ride. Texts from an account with no settings saved yet also get a reply now, instead of none.
 - **Settings tidied up on phones**: the gaps and the Share button that ran off the edge are gone, "identity" is now just "emoji link", and there's no password row if you never set one.
 - **Clearer messages when something's off**: a file that isn't from PRESTO says what to choose instead, in red, and logging in says you need an invite code if you're new.

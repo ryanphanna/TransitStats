@@ -59,6 +59,7 @@ export const AGENCY_TIMEZONE = {
   'RTD': 'America/Denver',
   // National
   'Amtrak': 'America/New_York',
+  'VIA Rail': 'America/Toronto',
 };
 
 /**

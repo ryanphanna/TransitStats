@@ -44,6 +44,7 @@ exports.KNOWN_AGENCIES = [
   'SDMTS',
   // Other
   'Amtrak',
+  'VIA Rail',
   'SMART',
   'Golden Gate Transit',
   'GGT',
@@ -101,6 +102,7 @@ exports.AGENCY_CITY = {
   'SamTrans': 'Peninsula',
   'MTS': 'San Diego',
   'Amtrak': 'Amtrak',
+  'VIA Rail': 'VIA Rail',
   'Golden Gate Transit': 'Marin / Sonoma',
   'SMART': 'Sonoma / Marin',
   'Santa Rosa CityBus': 'Santa Rosa',

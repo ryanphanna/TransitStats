@@ -135,6 +135,20 @@ describe('trip-stats helpers', () => {
         expect(isActiveTrip({ startTime: 'bad' }, at(1))).toBe(false);
         expect(isHistoryTrip({ startTime: 'bad' }, at(1))).toBe(false);
     });
+
+    it('keeps an Amtrak or VIA trip active for 7 days', () => {
+        const start = toronto(10, 26, 6);
+        const at = (hours) => start.getTime() + hours * HOUR;
+        for (const agency of ['Amtrak', 'VIA Rail', 'VIA', 'via rail canada']) {
+            const open = { startTime: start, agency };
+            expect(isActiveTrip(open, at(142))).toBe(true);
+            expect(isHistoryTrip(open, at(142))).toBe(false);
+            expect(isActiveTrip(open, at(168))).toBe(false);
+            expect(isHistoryTrip(open, at(168))).toBe(true);
+            expect(isHistoryTrip({ ...open, endTime: start }, at(1))).toBe(true);
+        }
+        expect(isActiveTrip({ startTime: start, agency: 'GO Transit' }, at(7))).toBe(false);
+    });
 });
 
 describe('functions/lib/trip-stats.js', () => {

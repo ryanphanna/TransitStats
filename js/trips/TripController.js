@@ -23,14 +23,14 @@ export const TripController = {
                 this.fromCache = snap.metadata?.fromCache === true;
                 const docs = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
-                // Active is < 6h old and has no end time; history is finished,
+                // Active is under 6h old (7 days on Amtrak and VIA) with no end time; history is finished,
                 // discarded, or timed out. Same rule as the public profile.
                 this.activeTrip = docs.find(t => isActiveTrip(t, now));
                 this.allTrips = docs.filter(t => isHistoryTrip(t, now));
 
                 if (onUpdate) onUpdate(this.allTrips, this.activeTrip);
 
-                // An open trip moves to history after 6 hours even with no new
+                // An open trip moves to history when its window ends even with no new
                 // writes, so recheck while one is open.
                 clearInterval(this._ageTimer);
                 if (this.activeTrip) {

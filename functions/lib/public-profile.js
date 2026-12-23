@@ -18,7 +18,7 @@ const { getMapStopMode } = require('./profile-fields');
 const { unmatchedImportedRides, projectPrestoTripsForStats, importedRideTime } = require('./ride-merge');
 const { buildPrestoTrips } = require('./presto-trips');
 const {
-  ACTIVE_TRIP_WINDOW_MS,
+  activeTripWindowMs,
   countedTrips,
   computeSummaryStats,
   isActiveTrip,
@@ -209,7 +209,7 @@ function periodRange(period, now = Date.now(), timeZone = DEFAULT_PERIOD_TIME_ZO
  * Also returns what a saved copy needs to stay exact as time passes:
  * recentStarts (start times of counted rides from the last 31 days, so the
  * 7- and 30-day counts can be recounted at view time) and validUntil (when an
- * unfinished trip turns six hours old and starts counting, or null).
+ * unfinished trip's active window ends and it starts counting, or null).
  */
 function publicProfileRides(tripDocs, prestoRecords, { now = Date.now(), countUnreadableTexts, range = null } = {}) {
   const allHistory = countedTrips(tripDocs, now, countUnreadableTexts);
@@ -239,7 +239,7 @@ function publicProfileRides(tripDocs, prestoRecords, { now = Date.now(), countUn
     if (!isActiveTrip(trip, now)) continue;
     const startMs = tripStartDate(trip)?.getTime();
     if (!Number.isFinite(startMs)) continue;
-    const countsFrom = startMs + ACTIVE_TRIP_WINDOW_MS;
+    const countsFrom = startMs + activeTripWindowMs(trip);
     if (validUntil === null || countsFrom < validUntil) validUntil = countsFrom;
   }
   // First and last ride as whole days (not exact times) for the picture's date range.

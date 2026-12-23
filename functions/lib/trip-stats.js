@@ -18,11 +18,20 @@ const { summaryTrips } = require('./ride-merge');
 // A trip with no end time stays "active" (off the history) for this long.
 const ACTIVE_TRIP_WINDOW_MS = 6 * 60 * 60 * 1000;
 
+// Amtrak and VIA trains can run for days (the Canadian is about 97 hours before delays).
+const LONG_TRAIN_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const LONG_TRAIN_AGENCIES = new Set(['Amtrak', 'VIA Rail']);
+
+/** How long this trip stays active with no end time. */
+function activeTripWindowMs(trip) {
+    return LONG_TRAIN_AGENCIES.has(tripAgency(trip)) ? LONG_TRAIN_WINDOW_MS : ACTIVE_TRIP_WINDOW_MS;
+}
+
 // Trips with no stored timezone and no known agency are assumed to be in the Toronto area.
 const DEFAULT_TRIP_TIME_ZONE = 'America/Toronto';
 
 const AGENCY_COUNTRIES = new Map([
-    ...['TTC', 'GO', 'GO Transit', 'MiWay', 'YRT', 'Brampton Transit', 'Durham Transit', 'HSR', 'GRT', 'Grand River Transit', 'OC Transpo', 'STM', 'TransLink', 'Oakville Transit', 'GTAA Terminal Link', 'Flagship Cruises & Events', 'Exo', 'CDPQ Infra', 'Niagara Region Transit'].map(agency => [agency.toLowerCase(), 'Canada']),
+    ...['TTC', 'GO', 'GO Transit', 'MiWay', 'YRT', 'Brampton Transit', 'Durham Transit', 'HSR', 'GRT', 'Grand River Transit', 'OC Transpo', 'STM', 'TransLink', 'Oakville Transit', 'GTAA Terminal Link', 'Flagship Cruises & Events', 'Exo', 'CDPQ Infra', 'Niagara Region Transit', 'VIA Rail'].map(agency => [agency.toLowerCase(), 'Canada']),
     ...['NYC MTA', 'New York City Transit', 'LA Metro', 'LADOT', 'Los Angeles Department of Transportation', 'Big Blue Bus', 'Culver CityBus', 'BART', 'Muni', 'Caltrain', 'VTA', 'AC Transit', 'SamTrans', 'MTS', 'Amtrak', 'Golden Gate Transit', 'SMART', 'Santa Rosa CityBus', 'CDTA', 'NFTA Metro', 'TriMet', 'C-Tran', 'Sound Transit', 'King County Metro', 'Utah Transit Authority', 'Sacramento Regional Transit', 'GCRTA'].map(agency => [agency.toLowerCase(), 'United States']),
     ...['RATP', 'SNCF Transilien'].map(agency => [agency.toLowerCase(), 'France']),
     ...['TMB'].map(agency => [agency.toLowerCase(), 'Spain']),
@@ -46,16 +55,16 @@ function tripStartMs(trip) {
     return date ? date.getTime() : NaN;
 }
 
-/** Still in progress: no end time, not discarded, and started under 6 hours ago. */
+/** Still in progress: no end time, not discarded, and inside its window (6 hours; 7 days on Amtrak and VIA). */
 function isActiveTrip(trip, now = Date.now()) {
     if (trip?.endTime || trip?.discarded) return false;
-    return now - tripStartMs(trip) < ACTIVE_TRIP_WINDOW_MS;
+    return now - tripStartMs(trip) < activeTripWindowMs(trip);
 }
 
-/** Belongs in history: finished, discarded, or started 6+ hours ago. */
+/** Belongs in history: finished, discarded, or past its window. */
 function isHistoryTrip(trip, now = Date.now()) {
     if (trip?.endTime || trip?.discarded) return true;
-    return now - tripStartMs(trip) >= ACTIVE_TRIP_WINDOW_MS;
+    return now - tripStartMs(trip) >= activeTripWindowMs(trip);
 }
 
 /**
@@ -567,4 +576,4 @@ function computeSummaryStats(trips, options = {}) {
     };
 }
 
-module.exports = { ACTIVE_TRIP_WINDOW_MS, DEFAULT_TRIP_TIME_ZONE, AGENCY_COUNTRIES, agencyCountry, tripStartDate, isActiveTrip, isHistoryTrip, isUnreadableText, COUNT_UNREADABLE_TEXTS, isCountedTrip, countedTrips, countedRides, finishedTrips, storedTripTimeZone, tripDayKey, DAY_NAMES, weekStartKey, tripLocalDay, tripLocalHour, tripsBetweenDays, sortedCounts, tripsByDate, ridingStreaks, recentWindowCounts, computePeriodCounts, tripAgency, tripsByAgency, countAgencies, countCountries, routeCounts, tripsByRoute, countRoutes, boardingStop, exitStop, stopIdentityResolver, stopLabeler, tripsByStop, durationSummary, totalTripHours, computeSummaryStats };
+module.exports = { ACTIVE_TRIP_WINDOW_MS, LONG_TRAIN_WINDOW_MS, activeTripWindowMs, DEFAULT_TRIP_TIME_ZONE, AGENCY_COUNTRIES, agencyCountry, tripStartDate, isActiveTrip, isHistoryTrip, isUnreadableText, COUNT_UNREADABLE_TEXTS, isCountedTrip, countedTrips, countedRides, finishedTrips, storedTripTimeZone, tripDayKey, DAY_NAMES, weekStartKey, tripLocalDay, tripLocalHour, tripsBetweenDays, sortedCounts, tripsByDate, ridingStreaks, recentWindowCounts, computePeriodCounts, tripAgency, tripsByAgency, countAgencies, countCountries, routeCounts, tripsByRoute, countRoutes, boardingStop, exitStop, stopIdentityResolver, stopLabeler, tripsByStop, durationSummary, totalTripHours, computeSummaryStats };

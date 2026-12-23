@@ -3,6 +3,7 @@
  */
 const { NetworkEngine } = require('./network.js');
 const { tripStartHour } = require('./trip-hour');
+const { activeTripWindowMs } = require('./trip-stats');
 
 /**
  * Determine if an active trip is likely stale (forgotten).
@@ -11,8 +12,8 @@ const { tripStartHour } = require('./trip-hour');
 async function determineStaleness(db, userId, activeTrip) {
   const elapsedMin = Math.round((Date.now() - activeTrip.startTime.toDate().getTime()) / 60000);
 
-  // If > 6 hours, it's definitely stale (hard cutoff)
-  if (elapsedMin > 360) return { stale: true, reason: 'hard_cutoff', elapsedMin };
+  // Past its active window (6 hours; 7 days on Amtrak and VIA), it's definitely stale (hard cutoff)
+  if (elapsedMin > activeTripWindowMs(activeTrip) / 60000) return { stale: true, reason: 'hard_cutoff', elapsedMin };
 
   // Try route-aware staleness
   try {

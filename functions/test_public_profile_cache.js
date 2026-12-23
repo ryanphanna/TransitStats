@@ -253,6 +253,14 @@ test('publicProfile: an unfinished trip starts counting at six hours even with n
   assert.ok(Math.abs(saved.validUntil - (startMs + 6 * HOUR)) < 5000);
 });
 
+test('publicProfile: an open Amtrak ride starts counting at seven days', async () => {
+  const db = fakeDb(seed(trip('t1', 2 * DAY), trip('active', 30 * HOUR, { endTime: null, agency: 'Amtrak' })));
+  const mod = loadPublicProfile(db, { u1: { isPublic: true, username: 'r' } });
+  assert.equal((await get(mod, 'r')).body.totalTrips, 1);
+  const saved = db.docs.get('publicProfileCache/u1');
+  assert.ok(Math.abs(saved.validUntil - (Date.now() - 30 * HOUR + 7 * DAY)) < 5000);
+});
+
 test('publicProfile: released names are 404 and private profiles 403 even with a saved copy', async () => {
   const now = Date.now();
   const db = fakeDb({
