@@ -191,3 +191,45 @@ describe('Annual Pass copy', () => {
         expect(plain.nickEmoji).toBe('🚌');
     });
 });
+
+describe('a year that came from a PRESTO file', () => {
+    const resolveStop = (trip, side) => (side === 'boarding' && trip.startStopName ? { key: trip.startStopName, name: trip.startStopName } : null);
+    const imported = (i, stop, hour = 12) => ({ startTime: new Date(Date.UTC(2026, 6, 1 + (i % 28), hour + 4)), agency: 'TTC', imported: true, startStopName: stop });
+    const months = [0, 0, 0, 0, 0, 0, 12, 0, 0, 0, 0, 0];
+    const buildYear = trips => buildModel({ W: wrapped(months, { hours: 0, daysRidden: 9 }), facts: passFacts(trips, { resolveStop }), name: '', route });
+    const trips = [...Array.from({ length: 8 }, (_, i) => imported(i, 'Spadina Station')), ...Array.from({ length: 4 }, (_, i) => imported(i + 8, '<b>Union</b> Station'))];
+    const everyWord = m => [m.introSay, m.nightSay, m.sumSay, m.sumPic, m.listPic, m.ticketSay, ...m.ads.flatMap(a => [a.big, a.foot])].join(' ');
+
+    it('never mentions routes or time on board, which the file does not have', () => {
+        const m = buildYear(trips);
+        expect(everyWord(m)).not.toMatch(/route|hour|minute|on board|undefined|NaN/i);
+        expect(m.introSay).toBe('This was your year on transit. <b>9 days</b> of riding and <b>2 stops</b>.');
+        expect(m.sumSay).toContain('these were <b>your top 2 stops</b>');
+    });
+    it('ranks stops, most rides first, with no badge or map line', () => {
+        const m = buildYear(trips);
+        expect(m.rankedBy).toBe('stops');
+        expect(m.top5.map(r => [r.key, r.name, r.count, r.hasShape])).toEqual([['', 'Spadina Station', 8, false], ['', '<b>Union</b> Station', 4, false]]);
+        expect(m.nickname.text).toBe('The Spadina Raccoon');
+        expect(m.listPic).toContain('<b>Spadina Station</b> came out on top');
+    });
+    it('counts a station used on two agencies once', () => {
+        const both = [...trips, { ...imported(3, 'Spadina Station'), agency: 'GO Transit' }];
+        expect(passFacts(both, { resolveStop: (t, side) => { const r = resolveStop(t, side); return r && { ...r, key: `${t.agency}${r.key}` }; } }).topStops[0]).toEqual({ name: 'Spadina Station', count: 9 });
+    });
+    it('still ranks stops with a few logged rides, and routes once most rides are logged', () => {
+        expect(buildYear([...trips, ride(6, 3, 12)]).rankedBy).toBe('stops');
+        expect(buildYear([...trips, ...Array.from({ length: 13 }, (_, i) => ride(6, 1 + i, 12))]).rankedBy).toBe('routes');
+    });
+    it('works when no ride matched a stop', () => {
+        const m = buildYear(trips.map(t => ({ ...t, startStopName: undefined })));
+        expect(m.top5).toEqual([]);
+        expect(m.sumSay).toMatch(/12 rides<\/b>\./);
+        expect(everyWord(m)).not.toMatch(/top 0|0 stops|undefined/);
+        expect(m.nickname.text).toBe('The Raccoon');
+    });
+    it('leaves no stray full stop when there is nothing to add about the night rides', () => {
+        const winter = { startTime: new Date(Date.UTC(2026, 11, 7, 11, 30)), agency: 'TTC', imported: true };   // 6:30 am, before sunrise
+        expect(buildYear([winter]).nightSay).toBe('<b>1 of your rides</b> was after dark. Mostly a daytime rider.');
+    });
+});

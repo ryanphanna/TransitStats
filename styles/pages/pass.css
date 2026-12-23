@@ -209,6 +209,9 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .s3.zoom .board .head { opacity:1; transition:opacity .35s ease .75s; }
 .pass-page .board .row { display:grid; grid-template-columns:calc(var(--u) * 11) 1fr auto; align-items:center; gap:calc(var(--u) * 3); height:calc(var(--u) * 11); border-bottom:1px solid #1b1e24;
   font-weight:700; font-size:calc(var(--u) * 4.4); transform-origin:50% 0; transform:rotateX(-90deg); opacity:0; transition:transform .55s cubic-bezier(.3,1.4,.5,1), opacity .2s ease; }
+.pass-page .board .row.noBadge { grid-template-columns:minmax(0, 1fr) auto; }
+.pass-page .board .row.noBadge span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.pass-page .board[hidden] { display:none; }
 .pass-page .board .row:last-child { border-bottom:0; }
 .pass-page .board .row.in { transform:none; opacity:1; }
 .pass-page .board .row .badge { display:flex; align-items:center; justify-content:center; height:calc(var(--u) * 7); border-radius:calc(var(--u) * 1.4); font-size:calc(var(--u) * 3.8); font-weight:800; }
@@ -257,7 +260,7 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .t-top, .pass-page .t-foot { display:flex; justify-content:space-between; font-weight:700; font-size:calc(var(--u) * 3.2); color:#8a7f6c; }
 .pass-page .t-name { margin:calc(var(--u) * 3) 0 calc(var(--u) * 4.2); font-weight:800; font-size:calc(var(--u) * 9.6); line-height:1; letter-spacing:-.02em; }
 .pass-page .t-rule { border-top:calc(var(--u) * .5) dashed #cdbfa3; margin:0 calc(var(--u) * -2) calc(var(--u) * 3.6); }
-.pass-page .t-say { font-weight:600; font-size:calc(var(--u) * 4); line-height:1.3; color:#5b5160; padding-right:calc(var(--u) * 21); }  /* clear of the stamp */
+.pass-page .t-say { font-weight:600; font-size:calc(var(--u) * 4); line-height:1.3; color:#5b5160; padding-right:calc(var(--u) * 25); }  /* clear of the stamp */
 .pass-page .t-say b { color:#2a2230; }
 .pass-page .t-foot { margin-top:calc(var(--u) * 4); }
 .pass-page .t-foot .num { font-variant-numeric:tabular-nums; }

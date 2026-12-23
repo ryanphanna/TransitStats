@@ -61,7 +61,9 @@ async function start() {
     const route = await loadRouteData(wanted, { shapesFor }).catch(() => ({ shapes: {}, names: {} }));
     // Dev only: ?noshape=501,2 drops those map lines, to check the screens without them.
     if (DEMO) (new URLSearchParams(location.search).get('noshape') || '').split(',').filter(Boolean).forEach(k => { delete route.shapes[k]; });
-    const first = String(DEMO ? 'Sam' : Profile.getDisplayName?.(currentUser()) || '').trim().split(/\s+/)[0];
+    // "Traveler" is what an account is called until its rider picks a name, so the story leaves it out.
+    const saved = DEMO ? 'Sam' : Profile.getDisplayName?.(currentUser());
+    const first = saved === 'Traveler' ? '' : String(saved || '').trim().split(/\s+/)[0];
     const screen = DEMO ? Number(new URLSearchParams(location.search).get('screen') || 0) : 0;
     const model = buildModel({ W, facts, name: first, route });
     if (DEMO && new URLSearchParams(location.search).has('city')) model.skylineCity = new URLSearchParams(location.search).get('city');
@@ -100,6 +102,8 @@ async function load() {
         if (fail === 'before' && !load.retried) { load.retried = true; onTripsFailed(new Error('demo failure')); return; }
         latestRides = demoRides(demo.demoYearTrips(), demo.demoPrestoRides());
         if (demoParam('empty') !== null) latestRides = [];
+        // Dev only: &imported=1 is a year that came only from a PRESTO file (no routes, no ride times).
+        if (demoParam('imported') !== null) latestRides = demo.demoImportedYear();
         stopsReady = true;
         await start();
         if (fail === 'after') setTimeout(() => onTripsFailed(new Error('demo failure after start')), 1500);

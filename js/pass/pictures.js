@@ -14,6 +14,8 @@ const EMOJI_FONT = "'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', s
 const H_U = 100 * 16 / 9;
 const FOOT_RIGHT = 'Annual Pass';
 const BG = { nickname: '#4a3d5c', summary: '#b06a5c', board: '#1b1f27', list: '#3d5a73', blank: '#b06a5c' };
+// What the board ranks: a year from a PRESTO file has no routes, so its stops.
+const ranks = model => (model.rankedBy === 'stops' ? 'stops' : 'routes');
 const NUMBER_WORDS = ['no', 'one', 'two', 'three', 'four', 'five'];
 
 /** The web fonts the pictures use must be loaded before anything is drawn on a canvas. */
@@ -121,7 +123,7 @@ function drawNickname(c, model, u) {
     // The nickname shrinks, rather than overflowing, when a line is long.
     const lines = model.nickname.lines;
     const nameSize = fitSize(c, lines, 800, 9.6, 5, inner, -.02);
-    const say = layoutRich(c, model.ticketParts, inner - 21, { weight: 600, boldWeight: 800, size: 4, em: 0 });
+    const say = layoutRich(c, model.ticketParts, inner - 25, { weight: 600, boldWeight: 800, size: 4, em: 0 });
     const sayLh = 4 * 1.3, topLh = 3.2 * 1.2;
     const sayTop = 2.2 + 4 + topLh + 3 + lines.length * nameSize + 4.2 + .3 + 3.4;
     const h = sayTop + say.length * sayLh + 4 + topLh + 4.4;
@@ -219,7 +221,7 @@ function drawBoard(c, model, u) {
     c.restore();
 
     c.fillStyle = '#c98a2e'; font(c, 700, 3.4); spacing(c, 0, 3.4);
-    c.textAlign = 'left'; textAt(c, 'Top routes', x + pad, y + pad, headLh);
+    c.textAlign = 'left'; textAt(c, `Top ${ranks(model)}`, x + pad, y + pad, headLh);
     c.textAlign = 'right'; textAt(c, 'Rides', x + w - pad, y + pad, headLh);
     c.fillStyle = '#262a31'; c.fillRect(x + pad, y + pad + headLh + 2.2, innerW, .1);
 
@@ -227,17 +229,19 @@ function drawBoard(c, model, u) {
         const top = rowsTop + i * 11, first = i === 0;
         if (i < rows.length - 1) { c.fillStyle = '#1b1e24'; c.fillRect(x + pad, top + 10.9, innerW, .1); }
         // A named line (Lakeshore West) gets its initials on the badge and its full name beside it.
-        const tag = tagOf(r.key);
-        const bx = x + pad, bw = 11;
-        c.fillStyle = r.color; roundRect(c, bx, top + 2, bw, 7, 1.4); c.fill();
-        const tagSize = fitSize(c, [tag], 800, 3.8, 2, bw - 1.6);
-        font(c, 800, tagSize); spacing(c, 0, tagSize);
-        c.fillStyle = badgeText(r.color); c.textAlign = 'center'; textAt(c, tag, bx + bw / 2, top + 2, 7);
+        // A stop has no badge, so its name starts at the edge.
+        const tag = tagOf(r.key), bx = x + pad, bw = 11, nameAt = tag ? bw + 3 : 0;
+        if (tag) {
+            c.fillStyle = r.color; roundRect(c, bx, top + 2, bw, 7, 1.4); c.fill();
+            const tagSize = fitSize(c, [tag], 800, 3.8, 2, bw - 1.6);
+            font(c, 800, tagSize); spacing(c, 0, tagSize);
+            c.fillStyle = badgeText(r.color); c.textAlign = 'center'; textAt(c, tag, bx + bw / 2, top + 2, 7);
+        }
         font(c, 700, 4.4); spacing(c, 0, 4.4);
         const countText = String(r.count), countW = c.measureText(countText).width;
         if (first) { c.shadowColor = 'rgba(255,170,60,.6)'; c.shadowBlur = 2 * u; }
         c.textAlign = 'left'; c.fillStyle = first ? '#ffd98f' : '#ffbf57';
-        textAt(c, fit(c, r.name, innerW - bw - 3 - 3 - countW), bx + bw + 3, top, 11);
+        textAt(c, fit(c, r.name, innerW - nameAt - 3 - countW), bx + nameAt, top, 11);
         c.textAlign = 'right'; c.fillStyle = first ? '#ffd98f' : '#ffcf7a';
         textAt(c, countText, x + w - pad, top, 11);
         c.shadowColor = 'transparent'; c.shadowBlur = 0; c.textAlign = 'left';
@@ -247,7 +251,7 @@ function drawBoard(c, model, u) {
     // Only when the board leaves routes out: "5 routes in all, and these five" says nothing.
     if (model.routeCount > rows.length && rows.length) {
         const k = rows.length, these = k <= 5 ? NUMBER_WORDS[k] : String(k);
-        const html = `<b>${model.routeCount} routes</b> in all, and these ${these} came out on top.`;
+        const html = `<b>${model.routeCount} ${ranks(model)}</b> in all, and these ${these} came out on top.`;
         const opts = { weight: 600, boldWeight: 800, size: 6.2, em: 0, color: '#fff', boldColor: '#fff' };
         const lines = layoutRich(c, runsOfHtml(html), 84, opts);
         drawRich(c, lines, 8, y + h + 11, 6.2 * 1.2, opts);
@@ -298,15 +302,17 @@ function drawRows(c, rows, bg, bottom) {
     rows.forEach((r, i) => {
         const top = top0 + i * rowH;
         if (i) { c.fillStyle = 'rgba(255,255,255,.16)'; c.fillRect(x, top, w, .25); }
-        const tag = tagOf(r.key), bw = 13.3, bh = 7.5, by = top + (rowH - bh) / 2;
-        c.fillStyle = r.color; roundRect(c, x, by, bw, bh, 1.6); c.fill();
-        const tagSize = fitSize(c, [tag], 800, 3.9, 2, bw - 2);
-        font(c, 800, tagSize); spacing(c, 0, tagSize);
-        c.fillStyle = badgeText(r.color); c.textAlign = 'center'; textAt(c, tag, x + bw / 2, by, bh);
+        const tag = tagOf(r.key), bw = 13.3, bh = 7.5, by = top + (rowH - bh) / 2, nameAt = tag ? bw + 3.3 : 0;
+        if (tag) {
+            c.fillStyle = r.color; roundRect(c, x, by, bw, bh, 1.6); c.fill();
+            const tagSize = fitSize(c, [tag], 800, 3.9, 2, bw - 2);
+            font(c, 800, tagSize); spacing(c, 0, tagSize);
+            c.fillStyle = badgeText(r.color); c.textAlign = 'center'; textAt(c, tag, x + bw / 2, by, bh);
+        }
         font(c, 700, 4.7); spacing(c, 0, 4.7);
         const countText = String(r.count), countW = c.measureText(countText).width;
         c.textAlign = 'left'; c.fillStyle = '#fff';
-        textAt(c, fit(c, r.name, w - bw - 3.3 - 3 - countW), x + bw + 3.3, top, rowH);
+        textAt(c, fit(c, r.name, w - nameAt - 3 - countW), x + nameAt, top, rowH);
         c.textAlign = 'right'; c.fillStyle = mixWhite(bg, .75);
         textAt(c, countText, x + w, top, rowH);
     });

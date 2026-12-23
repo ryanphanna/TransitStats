@@ -104,7 +104,9 @@ export function buildStation(model) {
   }
   // Names and numbers reach the page as text, never as markup.
   const board = document.getElementById('board');
-  board.innerHTML = `<div class="arriveSign" aria-hidden="true">Now arriving</div><div class="head"><span>Top routes</span><span>Rides</span></div>`;   // the sign gives way to the routes as the view zooms in
+  board.innerHTML = `<div class="arriveSign" aria-hidden="true">Now arriving</div><div class="head"><span>Top ${model.rankedBy === 'stops' ? 'stops' : 'routes'}</span><span>Rides</span></div>`;   // the sign gives way to the routes as the view zooms in
+  // Nothing to rank (no ride matched to a stop): no board, just the platform.
+  board.hidden = !model.top5.length;
   model.top5.forEach((r, i) => {
     // A named line (Lakeshore West) gets its initials on the badge and its full name beside it.
     const tag = /^[A-Za-z]/.test(r.key) && r.key.length > 4 ? r.key.split(/\s+/).map(w => w[0]).join('').toUpperCase() : r.key;
@@ -115,7 +117,8 @@ export function buildStation(model) {
     badge.className = 'badge'; badge.style.background = r.color; badge.style.color = badgeText(r.color); badge.textContent = tag;
     name.textContent = r.name;
     n.className = 'n'; n.textContent = r.count;
-    row.append(badge, name, n);
+    // A stop has no number of its own, so its row is just the name and the count.
+    if (r.key) row.append(badge, name, n); else { row.classList.add('noBadge'); row.append(name, n); }
     board.appendChild(row);
   });
 }
@@ -159,7 +162,7 @@ export function runStation({ arrived = false } = {}) {
     if (p < 1 && story.cur === TOPROUTES) runStation.raf = requestAnimationFrame(frame);
   };
   if (!arrived) runStation.raf = requestAnimationFrame(frame);
-  runStation.timers = [clock.after(() => s3.classList.add('zoom'), 2900 - early)];
+  runStation.timers = rows.length ? [clock.after(() => s3.classList.add('zoom'), 2900 - early)] : [];
   // Rows flip in from 5th up to 1st.
   [...rows].reverse().forEach((r, k) => runStation.timers.push(clock.after(() => r.classList.add('in'), 4500 - early + k * 850)));
 }

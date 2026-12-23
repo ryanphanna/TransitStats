@@ -10,6 +10,7 @@ import {
     pickHabit,
     seasonTotals,
     shortRouteName,
+    shortStopName,
 } from '../shared/pass-stats.js';
 import { NEUTRAL_ROUTE } from './ctx.js';
 
@@ -20,19 +21,20 @@ const esc = Utils.hide;
 const fmt = n => Number(n).toLocaleString('en-US');
 const rides = n => (n === 0 ? 'No rides' : `${fmt(n)} ${n === 1 ? 'ride' : 'rides'}`);
 const count = (n, one, many) => `${fmt(n)} ${n === 1 ? one : many}`;
+const listText = parts => (parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0]);
 const hoursText = (h, opens = false) => (h < 1 ? (opens ? 'Less than an hour' : 'less than an hour') : count(Math.round(h), 'hour', 'hours'));
 
 /** Which routes need a name or a line from Atlas: the board, the stripe, and the nickname's place. */
 export function routesWanted(facts) {
     const wanted = new Map();
     const add = route => { if (route?.key && !wanted.has(route.key)) wanted.set(route.key, { key: route.key, agency: route.agency }); };
-    facts.top5.forEach(add);
+    if (!facts.byStop) facts.top5.forEach(add);
     add(facts.recentRoute);
     add(facts.nightTop);
     add(facts.longest);
     add(facts.firstRide);
     add(pickHabit(facts).place);
-    return { wanted: [...wanted.values()], shapesFor: new Set([...facts.top5.map(r => r.key), facts.recentRoute?.key].filter(Boolean)) };
+    return { wanted: [...wanted.values()], shapesFor: new Set([...(facts.byStop ? [] : facts.top5).map(r => r.key), facts.recentRoute?.key].filter(Boolean)) };
 }
 
 /**
@@ -57,29 +59,32 @@ export function buildModel({ W, facts, name, route, forFriend = false }) {
     const stripeKey = facts.recentRoute?.key || null;
     const stripeColor = stripeKey ? colorOf(stripeKey) : NEUTRAL_ROUTE;
 
-    // The board: top 5 merged routes, badge colour from the route's own colour.
-    const order = facts.top5.map(r => r.key);
-    const top5 = facts.top5.map(r => ({
+    // The board: top 5 merged routes, badge colour from the route's own colour. For a year that mostly came
+    // from a PRESTO file (no routes in it), the top 5 stops: just names, no badges and no map lines.
+    const byStop = !!facts.byStop;
+    const topRoutes = byStop ? [] : facts.top5;
+    const order = topRoutes.map(r => r.key);
+    const top5 = byStop ? facts.topStops.map(s => ({ key: '', name: s.name, count: s.count, color: NEUTRAL_ROUTE, hasShape: false })) : topRoutes.map(r => ({
         key: r.key,
         count: r.count,
         name: boardRouteName(names[r.key]) || (/^[A-Za-z]/.test(r.key) ? r.key : ''),
         color: colorOf(r.key),
         hasShape: !!shapes[r.key],
     }));
-    const rideCounts = Object.fromEntries(facts.top5.map(r => [r.key, r.count]));
+    const rideCounts = Object.fromEntries(topRoutes.map(r => [r.key, r.count]));
 
     // The nickname.
     const pick = pickHabit(facts);
     // Only cities on our list get a flavour word; anywhere else uses the plain names (Night Owl, Explorer).
     const city = knowsCity(facts.mainAgency) ? cityOfAgency(facts.mainAgency) : { city: null, flavour: null };
-    const placeWord = pick.place ? (shortRouteName(names[pick.place.key]) || pick.place.key) : null;
+    const placeWord = byStop ? (facts.topStops.length ? shortStopName(facts.topStops[0].name) : null) : pick.place ? (shortRouteName(names[pick.place.key]) || pick.place.key) : null;
     const nickname = formatNickname({ habit: pick.habit, placeWord, city });
     const stat = habitStat(facts, pick, routeLabel);
 
     // Copy ---------------------------------------------------------------------------------
     const BUSY = W.busiestMonth.monthIndex;
     const N = facts.night;
-    const nightTop = facts.nightTop;
+    const nightTop = byStop ? null : facts.nightTop;
     const where = !nightTop ? ''
         : nightTop.count === N ? (N === 1 ? `It was on <b>${esc(routeLabel(nightTop))}</b>` : `All of them were on <b>${esc(routeLabel(nightTop))}</b>`)
             : `More of them were on <b>${esc(routeLabel(nightTop))}</b> than on any other route`;
@@ -89,37 +94,43 @@ export function buildModel({ W, facts, name, route, forFriend = false }) {
     const late = facts.latest ? `${yr} latest was at <b>${esc(facts.latest.at)}</b>` : '';
     // A few rides at the start of the story or a few after dark: one "just a few" line per rider, never both.
     const fewRides = W.trips < MIN_RIDES_FOR_HABIT, fewNight = !fewRides && N > 0 && N < 5;
+    const nightMore = [where, late].filter(Boolean).join(', and ');
     const nightSay = N === 0 ? `<b>None of ${yr} rides</b> were after dark.` // not shown: the story skips the night screen
-        : `<b>${fmt(N)} of ${yr} rides</b> ${N === 1 ? 'was' : 'were'} after dark. ${[where, late].filter(Boolean).join(', and ')}.${fewNight ? ' Mostly a daytime rider.' : ''}`.replace('. your', '. Your').replace('. their', '. Their');
+        : `<b>${fmt(N)} of ${yr} rides</b> ${N === 1 ? 'was' : 'were'} after dark.${nightMore ? ` ${nightMore}.` : ''}${fewNight ? ' Mostly a daytime rider.' : ''}`.replace('. your', '. Your').replace('. their', '. Their');
 
-    const introSay = `${forFriend ? (NAME ? `This was <b>${esc(NAME)}’s</b> year` : 'This was their year') : `${NAME ? `<b>${esc(NAME)}</b>, this` : 'This'} was your year`} on transit. <b>${count(facts.routes.length, 'route', 'routes')}</b>, <b>${count(W.stops, 'stop', 'stops')}</b> and <b>${hoursText(W.hours)}</b> on board.${fewRides ? ' Just getting started.' : ''}`;
-    const k = top5.length;
+    // Only what's known: a PRESTO file has no routes or ride times, so its year is days and stops.
+    const introFacts = byStop
+        ? `${listText([`<b>${count(W.daysRidden, 'day', 'days')}</b> of riding`, facts.stopCount && `<b>${count(facts.stopCount, 'stop', 'stops')}</b>`].filter(Boolean))}.`
+        : `<b>${count(facts.routes.length, 'route', 'routes')}</b>, <b>${count(W.stops, 'stop', 'stops')}</b> and <b>${hoursText(W.hours)}</b> on board.`;
+    const introSay = `${forFriend ? (NAME ? `This was <b>${esc(NAME)}’s</b> year` : 'This was their year') : `${NAME ? `<b>${esc(NAME)}</b>, this` : 'This'} was your year`} on transit. ${introFacts}${fewRides ? ' Just getting started.' : ''}`;
+    const k = top5.length, ranked = byStop ? 'stop' : 'route';
     // A best streak of one day isn't a streak, so it's left out.
     // One sentence for both: on the screen it speaks to the rider ("your best"); on the share picture it
     // can't ("at best"), since whoever sees the picture isn't the rider.
-    const sumText = forPicture => `<b>${rides(W.trips)}</b>${facts.agencyCount > 1 ? ` on <b>${facts.agencyCount} agencies</b>` : ''}. <b>${hoursText(W.hours, true)}</b> on board.${W.bestStreak > 1 ? ` <b>${W.bestStreak} days</b> in a row at ${forPicture ? '' : `${yr} `}best.` : ''} And ${forPicture
-        ? (k === 1 ? 'this was the <b>top route</b>' : `these were the <b>top ${k} routes</b>`)
-        : (k === 1 ? `this was <b>${yr} top route</b>` : `these were <b>${yr} top ${k} routes</b>`)}.`;
+    const sumText = forPicture => `<b>${rides(W.trips)}</b>${facts.agencyCount > 1 ? ` on <b>${facts.agencyCount} agencies</b>` : ''}.${byStop ? '' : ` <b>${hoursText(W.hours, true)}</b> on board.`}${W.bestStreak > 1 ? ` <b>${W.bestStreak} days</b> in a row at ${forPicture ? '' : `${yr} `}best.` : ''}${k === 0 ? '' : ` And ${forPicture
+        ? (k === 1 ? `this was the <b>top ${ranked}</b>` : `these were the <b>top ${k} ${ranked}s</b>`)
+        : (k === 1 ? `this was <b>${yr} top ${ranked}</b>` : `these were <b>${yr} top ${k} ${ranked}s</b>`)}.`}`;
     // The posters on the tunnel wall: the longest ride, the busiest day and the first ride of the year. Plain text (the
     // page sets textContent); a route reads as on the board, without "the".
-    const L = facts.longest, F = facts.firstRide, D = facts.busiestDay;
+    const L = byStop ? null : facts.longest, F = byStop ? facts.firstStop : facts.firstRide, D = facts.busiestDay;
     const shortDay = key => `${MONTH_NAMES[Number(key.slice(5, 7)) - 1].slice(0, 3)} ${Number(key.slice(8, 10))}`;
     const longTime = L && (L.minutes < 60 ? `${L.minutes} min` : `${Math.floor(L.minutes / 60)} h${L.minutes % 60 ? ` ${L.minutes % 60} min` : ''}`);
     const plainRoute = r => routeLabel(r).replace(/^the /, '').replace(/\u2060/g, '');
     const ads = [
         L && { kicker: 'Longest ride', big: longTime, foot: `${plainRoute(L)}. Worth every minute.` },
         D && { kicker: 'Busiest day', big: `${D.count} rides`, foot: `${shortDay(D.dayKey)}. Who needs a car?` },
-        F && { kicker: `First ride of ${YEAR}`, big: shortDay(F.dayKey), foot: `${plainRoute(F)}. Where it all started.` },
+        F && { kicker: `First ride of ${YEAR}`, big: shortDay(F.dayKey), foot: `${byStop ? F.name : plainRoute(F)}. Where it all started.` },
     ].filter(Boolean);
     const sumSay = sumText(false);
     // The ranked-list share picture: different numbers from the summary picture, so the two don't repeat.
-    const avg = facts.habits.longHaul.minutes, top = facts.routes[0];
+    const avg = byStop ? 0 : facts.habits.longHaul.minutes, top = byStop ? null : facts.routes[0];
     const topShown = top ? routeDisplayName(top.key, top.agency) : '';
     const listPic = [
-        `<b>${count(facts.routes.length, 'route', 'routes')}</b> ridden.`,
+        byStop ? (facts.stopCount ? `<b>${count(facts.stopCount, 'stop', 'stops')}</b> used.` : '') : `<b>${count(facts.routes.length, 'route', 'routes')}</b> ridden.`,
         avg > 0 ? `<b>${count(avg, 'minute', 'minutes')}</b> a ride on average.` : '',
         W.busiestMonth.count > 0 ? `<b>${MONTH_NAMES[BUSY]}</b> was the busiest month.` : '',
         top && facts.routes.length > 1 ? `And ${topShown !== top.key ? `<b>${esc(topShown)}</b>` : `the <b>${esc(routeLabel(top).replace(/^the /, ''))}</b>`} came out on top.` : '',
+        byStop && facts.stopCount > 1 ? `And <b>${esc(facts.topStops[0].name)}</b> came out on top.` : '',
     ].filter(Boolean).join(' ');
     const through = W.throughMonthIndex === 11 && W.throughDay === 31 ? '' : `${MONTH_NAMES[W.throughMonthIndex].slice(0, 3)} ${W.throughDay}`;
 
@@ -153,10 +164,11 @@ export function buildModel({ W, facts, name, route, forFriend = false }) {
 
     return {
         mascot: city.flavour || null,
-        stationName: facts.topStop ? facts.topStop.name : null,
+        stationName: (byStop ? facts.topStops[0] : facts.topStop)?.name || null,
+        rankedBy: byStop ? 'stops' : 'routes', // what the board, the last screen and the pictures rank
         YEAR, NAME, total: W.trips, night: N, months: m, BUSY,
         order, top5, rideCounts, stripeKey, stripeColor, shapes,
-        skylineCity: city.city, nickname, ticketParts: stat, nickEmoji: emoji, routeCount: facts.routes.length, picLabel: NAME ? `${NAME}’s ${YEAR}` : String(YEAR), ticketSay, ticketNo: String(W.trips).padStart(6, '0'),
+        skylineCity: city.city, nickname, ticketParts: stat, nickEmoji: emoji, routeCount: byStop ? facts.stopCount : facts.routes.length, picLabel: NAME ? `${NAME}’s ${YEAR}` : String(YEAR), ticketSay, ticketNo: String(W.trips).padStart(6, '0'),
         introSay, nightSay, sumSay, sumPic: sumText(true), listPic, sumLabel: NAME ? `${NAME}’s ${YEAR}` : `Your ${YEAR}`, through,
         seasonSay, decSay, seasonSays, decSays, finalSay, ads,
         nickIntro: forFriend ? `If ${NAME ? esc(NAME) : 'they'} had a <b>transit nickname</b>, it'd be…` : 'If you had a <b>transit nickname</b>, it\'d be…',

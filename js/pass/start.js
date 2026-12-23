@@ -1,5 +1,5 @@
 import { profileAddress } from '../shared/short-links.js';
-import { ctx } from './ctx.js';
+import { ctx, TOPROUTES } from './ctx.js';
 import { buildDots } from './dots.js';
 import { drawSummaryList } from './summary-list.js';
 import { drawMonths, monthsPlan } from './seasons.js';
@@ -28,7 +28,8 @@ export async function startPass(model, { screen = 0, uid = null, shared = false,
     $('sumLabel').textContent = model.sumLabel;
     $('sumSay').innerHTML = model.sumSay;
     if (model.nickIntro) $('nickIntro').innerHTML = model.nickIntro;
-    if (shared) $('board').setAttribute('aria-label', 'Top routes');
+    const ranks = model.rankedBy === 'stops' ? 'stops' : 'routes';
+    $('board').setAttribute('aria-label', shared ? `Top ${ranks}` : `Your top ${ranks}`);
     $('through').textContent = model.through;
     if (model.profileUser && !shared) $('footSite').textContent = profileAddress(model.profileUser);
     const name = $('ticketName');
@@ -38,6 +39,7 @@ export async function startPass(model, { screen = 0, uid = null, shared = false,
 
     initStory(model);
     initShare(model, { uid, shared, friendModel, links });
+    if (!model.top5.length) ctx.screens[TOPROUTES].dataset.dur = 4; // an empty platform has nothing to read
     ctx.screens[2].dataset.dur = monthsPlan(model).total.toFixed(1);
     buildStation(model);
     drawMonths(model);

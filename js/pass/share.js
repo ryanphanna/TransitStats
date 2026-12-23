@@ -140,7 +140,9 @@ function pictureRow(model) {
     return async (into, shownWidth) => {
         await loadPictureFonts();
         const width = Math.min(1080, Math.ceil(shownWidth * (devicePixelRatio || 1)));
-        for (const { id, label } of PICTURES) {
+        const pictures = PICTURES.filter(({ id }) => id !== 'board' || model.top5.length);
+        for (const { id, label: name } of pictures) {
+            const label = id === 'board' && model.rankedBy === 'stops' ? 'Top stops' : name;
             const item = document.createElement('div');
             item.className = 'shareItem'; item.setAttribute('role', 'img'); item.setAttribute('aria-label', `The ${label.toLowerCase()} picture`);
             item.appendChild(renderPicture(model, id, width));
@@ -148,7 +150,7 @@ function pictureRow(model) {
             frame.className = 'endPic'; frame.append(item, shareIcon(id, label));
             into.appendChild(frame);
         }
-        for (const { id } of PICTURES) await readyFile(id).catch(() => {});
+        for (const { id } of pictures) await readyFile(id).catch(() => {});
     };
 }
 

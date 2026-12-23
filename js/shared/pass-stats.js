@@ -214,6 +214,12 @@ export function boardRouteName(longName) {
     return String(longName || '').trim().replace(/\s+Line$/i, '').replace(/\s*-\s*/g, '–');
 }
 
+/** A stop's name as a place word in a nickname: "Spadina Station" is "Spadina", "Union Station GO" is "Union". */
+export function shortStopName(name) {
+    const full = String(name || '').trim();
+    return full.replace(/\s+(at|\/)\s+.*$/i, '').replace(/\s+(Station|GO|Terminal|Bus)\b.*$/i, '').trim() || full;
+}
+
 /** A short place word from a route's long name: "Yonge-University Line" is "Yonge", "Spadina" stays. */
 export function shortRouteName(longName) {
     const name = String(longName || '').trim().replace(/\s+Line$/i, '');
@@ -317,8 +323,29 @@ export function passFacts(trips, { resolveStop = null } = {}) {
     }));
     const topStop = [...stopUse.values()].sort((a, b) => b.count - a.count)[0];
 
+    // PRESTO files carry no routes and no ride times. When most of the year came from one, the few routes and
+    // minutes that were logged say little about it, so the story ranks stops and leaves those numbers out.
+    const byStop = routes.length === 0 || rides.filter(trip => trip.imported).length * 2 > total;
+    const stopRides = new Map();
+    let firstNamed = null;
+    if (byStop && resolveStop) [...rides].sort((a, b) => tripStartDate(a) - tripStartDate(b)).forEach(trip => {
+        // An import saves the matched stop's own name, so it's good even when our stop list doesn't have the stop.
+        const nameOf = r => r?.name || (trip.imported ? r?.spelled : null) || null;
+        const stops = new Map(['boarding', 'exit'].map(side => resolveStop(trip, side))
+            // By name, so Union Station on the TTC and on GO is one row.
+            .filter(nameOf).map(r => [nameOf(r).toLowerCase(), nameOf(r)]));
+        stops.forEach((name, key) => { const e = stopRides.get(key) || { name, count: 0 }; e.count++; stopRides.set(key, e); });
+        const from = nameOf(resolveStop(trip, 'boarding')), day = tripLocalDay(trip);
+        if (!firstNamed && from && day) firstNamed = { name: from, dayKey: day.dayKey };
+    });
+    const topStops = [...stopRides.values()].sort((a, b) => b.count - a.count).slice(0, 5);
+
     return {
         total,
+        byStop,
+        topStops,
+        stopCount: stopRides.size,
+        firstStop: firstNamed,
         topStop: topStop && topStop.count >= 2 ? { name: topStop.name, count: topStop.count } : null,
         night: night.length,
         nightTop: nightTop && { key: nightTop.key, count: nightTop.count, agency: nightTop.agency },
@@ -350,20 +377,29 @@ function habitRatio(name, h) {
     return h.of > 0 ? (h.count / h.of) / HABIT_BARS[name] : 0;
 }
 
+/** The habit furthest past its bar, or null when none clears it (or there are too few rides to say). */
+function bestHabit(facts, names) {
+    if (facts.total < MIN_RIDES_FOR_HABIT) return null;
+    let best = null;
+    for (const name of names) {
+        const ratio = habitRatio(name, facts.habits[name]);
+        if (ratio >= 1 && (!best || ratio > best.ratio)) best = { habit: name, ratio };
+    }
+    return best;
+}
+
 /**
  * The habit that wins: the biggest value/bar ratio that reaches 1, the earlier habit on a tie.
  * { habit, place } where place is { key, agency } for a route, or null (Exploring uses the city;
  * a rider with no habit is a Regular on their top route).
  */
 export function pickHabit(facts) {
+    // With most rides imported, no route is the rider's own and the average time covers only a few rides.
+    if (facts.byStop) return { habit: bestHabit(facts, HABIT_ORDER.filter(n => !['loyal', 'longHaul'].includes(n)))?.habit || 'regular', place: null };
     if (facts.total < MIN_RIDES_FOR_HABIT) return { habit: 'regular', place: facts.routes[0] || null };
-    let best = null;
     // Loyal is only a fallback: riding one route a lot says less than any other habit, so it wins
     // only when no other habit clears its bar.
-    for (const name of HABIT_ORDER.filter(n => n !== 'loyal')) {
-        const ratio = habitRatio(name, facts.habits[name]);
-        if (ratio >= 1 && (!best || ratio > best.ratio)) best = { habit: name, ratio };
-    }
+    let best = bestHabit(facts, HABIT_ORDER.filter(n => n !== 'loyal'));
     if (!best && habitRatio('loyal', facts.habits.loyal) >= 1) best = { habit: 'loyal', ratio: 1 };
     const habit = best ? best.habit : 'regular';
     const place = habit === 'exploring' ? null : (best ? facts.habits[habit].place : facts.routes[0]) || facts.routes[0] || null;
@@ -418,7 +454,8 @@ export function habitStat(facts, pick, routeLabel) {
         case 'transferring': return route
             ? [b(rides(h.count)), t(' were part of a transfer, most on '), b(route), t('.')]
             : [b(rides(h.count)), t(' were part of a transfer.')];
-        default: return route
+        default: if (facts.topStops?.length) return [b(rides(facts.total)), t(', '), b(String(facts.topStops[0].count)), t(' at '), b(facts.topStops[0].name), t('.')];
+            return route
             ? [b(rides(facts.total)), t(', most on '), b(route), t('.')]
             : [b(rides(facts.total)), t('.')];
     }

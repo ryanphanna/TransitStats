@@ -14,7 +14,7 @@ export function drawSummaryList(model) {
     Object.assign(list.style, { position: 'absolute', left: u(6), right: u(6), bottom: 0, margin: 0, padding: 0, listStyle: 'none', color: '#fff' });
     rows.forEach((r, i) => {
         const li = document.createElement('li');
-        Object.assign(li.style, { display: 'grid', gridTemplateColumns: `${u(13.3)} 1fr auto`, alignItems: 'center', gap: u(3.3), height: u(11.7),
+        Object.assign(li.style, { display: 'grid', gridTemplateColumns: r.key ? `${u(13.3)} 1fr auto` : '1fr auto', alignItems: 'center', gap: u(3.3), height: u(11.7),
             borderTop: i ? '1px solid rgba(255,255,255,.16)' : 'none', fontWeight: 700, fontSize: u(4.7) });
         const badge = document.createElement('span');
         badge.textContent = tagOf(r.key);
@@ -26,7 +26,7 @@ export function drawSummaryList(model) {
         const count = document.createElement('span');
         count.textContent = String(r.count);
         Object.assign(count.style, { fontVariantNumeric: 'tabular-nums', opacity: .8 });
-        li.append(badge, name, count);
+        li.append(...(r.key ? [badge] : []), name, count);
         list.append(li);
     });
     pic.querySelector('#echo').replaceChildren();

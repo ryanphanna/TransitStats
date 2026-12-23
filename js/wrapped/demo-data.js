@@ -33,3 +33,12 @@ export function demoYearTrips() {
     });
     return trips;
 }
+
+// A year from a PRESTO file for /pass?demo=1&imported=1: where each ride began, and nothing about routes or time.
+export function demoImportedYear() {
+    const stops = ['Spadina Station', 'Union Station', 'Spadina Station', 'Kennedy Station', 'Bloor-Yonge Station', 'Union Station', 'Spadina Station', 'St George Station', 'Queen St West at Spadina Ave'];
+    return Array.from({ length: 300 }, (_, i) => ({
+        startTime: new Date(2026, 0, 2 + Math.floor(i / 2) * 2.35, i % 2 ? 17 + (i % 5 === 0 ? 5 : 0) : 8, (i * 7) % 60),
+        agency: i % 9 ? 'TTC' : 'GO Transit', startStopName: stops[(i * 5 + (i >> 2)) % stops.length], imported: true,
+    }));
+}
