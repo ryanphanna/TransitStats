@@ -54,6 +54,7 @@ export const IMPORT_SOURCES = [
 const STEP_LABELS = ['Card', 'Get file', 'Review', 'Done'];
 // Finished steps are buttons that go back to these screens.
 const STEP_SCREENS = ['source', 'file'];
+const OUTCOME_SCREENS = ['review', 'saving', 'done'];
 const STEP_FOR_SCREEN = { source: 0, file: 1, review: 2, saving: 2, done: 3 };
 
 function monthLabel(sortKey) {
@@ -150,49 +151,29 @@ function importerMarkup() {
                 <p class="presto-note">For rides from more than two years ago, also add each year's <strong>Transit Usage Report</strong> from PRESTO.</p>
             </section>
 
-            <section class="presto-screen hidden" data-screen="review">
+            <!-- Review, saving and done share one card, so only its words and button change. -->
+            <section class="presto-outcome hidden" data-outcome>
                 <div class="presto-result">
                     <p class="presto-big"><strong data-review-count></strong> <span data-review-noun></span></p>
-                    <div class="presto-result-words">
+                    <div class="presto-screen hidden" data-screen="review">
                         <ul class="presto-facts" data-review-facts></ul>
                         <div class="presto-actions">
                             <button id="presto-import-button" class="btn btn-primary" type="button"></button>
                         </div>
                     </div>
-                </div>
-                <div class="presto-map hidden" data-review-map></div>
-            </section>
-
-            <section class="presto-screen hidden" data-screen="saving">
-                <div class="presto-result">
-                    <h3 class="presto-title">Saving your rides…</h3>
-                    <div class="presto-result-words">
-                        <progress class="presto-progress" max="1" value="0"></progress>
+                    <div class="presto-screen hidden" data-screen="saving">
                         <p class="presto-lede" data-saving-text></p>
+                        <div class="presto-actions"><progress class="presto-progress" max="1"></progress></div>
                     </div>
-                </div>
-            </section>
-
-            <section class="presto-screen hidden" data-screen="done">
-                <div class="presto-result">
-                    <h3 class="presto-title" data-done-title></h3>
-                    <div class="presto-result-words">
+                    <div class="presto-screen hidden" data-screen="done">
                         <p class="presto-lede" data-done-text></p>
                         <div class="presto-actions">
+                            <button type="button" class="btn btn-ghost" data-go="file">Add another file</button>
                             <a class="btn btn-primary" href="/dashboard">See your map</a>
                         </div>
                     </div>
                 </div>
-                <div class="presto-result is-another">
-                    ${WAY_PICTURES.file}
-                    <div class="presto-result-words">
-                        <h4 class="presto-way-title">Got another card?</h4>
-                        <p class="presto-way-text">Add its file the same way.</p>
-                        <div class="presto-actions">
-                            <button type="button" class="btn btn-ghost" data-go="file">Import another file</button>
-                        </div>
-                    </div>
-                </div>
+                <div class="presto-map hidden" data-review-map></div>
             </section>
 
             <p id="presto-import-status" class="presto-import-status hidden" role="status" aria-live="polite"></p>
@@ -232,6 +213,7 @@ export function initPrestoImporter({ user, useAddress = false }) {
         screenName = name;
         if (!fromAddress) updateAddress(name);
         group.querySelectorAll('.presto-screen').forEach(screen => show(screen, screen.dataset.screen === name));
+        show($('[data-outcome]'), OUTCOME_SCREENS.includes(name));
         const stepIndex = STEP_FOR_SCREEN[name];
         group.querySelectorAll('.presto-steps li').forEach(item => {
             const index = Number(item.dataset.step);
@@ -242,7 +224,7 @@ export function initPrestoImporter({ user, useAddress = false }) {
             if (button) button.disabled = index >= stepIndex || name === 'saving' || name === 'done';
         });
         show(statusElement, false);
-        if (name !== 'review') clearPreviewMap();
+        if (!OUTCOME_SCREENS.includes(name)) clearPreviewMap();
         if (name === 'source') refreshImported();
     };
 
@@ -257,6 +239,11 @@ export function initPrestoImporter({ user, useAddress = false }) {
         } catch {
             show(line, false);
         }
+    };
+
+    const showCount = (count, noun, ending) => {
+        $('[data-review-count]').textContent = count.toLocaleString('en-CA');
+        $('[data-review-noun]').textContent = `${noun}${count === 1 ? '' : 's'} ${ending}`;
     };
 
     let copiedTimer = null;
@@ -403,8 +390,7 @@ export function initPrestoImporter({ user, useAddress = false }) {
             matched = stops ? fareRecords.map(record => prestoMatchFields(record, stops)).filter(fields => fields.stopMatchStatus === 'matched') : [];
             const later = fareRecords.length - matched.length;
 
-            $('[data-review-count]').textContent = fareRecords.length.toLocaleString('en-CA');
-            $('[data-review-noun]').textContent = `new ride${fareRecords.length === 1 ? '' : 's'} to add`;
+            showCount(fareRecords.length, 'new ride', 'to add');
             const facts = [
                 rangeLabel(fareRecords),
                 stops ? `${matched.length.toLocaleString('en-CA')} matched to a stop${later ? `; ${later.toLocaleString('en-CA')} will be matched later` : ''}` : null,
@@ -448,8 +434,10 @@ export function initPrestoImporter({ user, useAddress = false }) {
             })));
             const before = await db.collection('prestoTransactions').where('userId', '==', user.uid).get();
             for (let start = 0; start < records.length; start += 400) {
-                progress.value = start / records.length;
-                savingText.textContent = `Saved ${start.toLocaleString('en-CA')} of ${records.length.toLocaleString('en-CA')}`;
+                if (start) progress.value = start / records.length;
+                savingText.textContent = start
+                    ? `Saved ${start.toLocaleString('en-CA')} of ${records.length.toLocaleString('en-CA')}`
+                    : 'Saving your rides…';
                 const batch = db.batch();
                 records.slice(start, start + 400).forEach(record => {
                     // Doc ids are uid + content fingerprint: one user's re-imports
@@ -469,7 +457,7 @@ export function initPrestoImporter({ user, useAddress = false }) {
             const matchLine = stops
                 ? `${matchedNow.toLocaleString('en-CA')} matched to a stop${later ? `; ${later.toLocaleString('en-CA')} will be matched later` : ''}. `
                 : 'Stops will be matched later. ';
-            $('[data-done-title]').textContent = added > 0 ? `Added ${plural(added, 'ride')}` : 'Already up to date';
+            showCount(Math.max(added, 0), added > 0 ? 'ride' : 'new ride', 'added');
             $('[data-done-text]').textContent = added > 0
                 ? `${matchLine}${added < records.length ? `${plural(records.length - added, 'ride')} were already imported. ` : ''}You now have ${plural(after.size, 'PRESTO ride')} on your map.`
                 : `Every ride in this file was already imported. You have ${plural(after.size, 'PRESTO ride')} on your map.`;
@@ -478,6 +466,7 @@ export function initPrestoImporter({ user, useAddress = false }) {
             showScreen('done');
         } catch (error) {
             console.error('PRESTO import failed:', error);
+            showCount(fareRecords.length, 'new ride', 'to add');
             showScreen('review');
             status(statusElement, "Something went wrong partway through. It's safe to try again: rides already saved won't be added twice.");
         } finally {

@@ -50,6 +50,7 @@ function setupDom(uid = 'user_1', options = {}) {
         importButton: document.getElementById('presto-import-button'),
         status: document.getElementById('presto-import-status'),
         screen: name => group.querySelector(`[data-screen="${name}"]`),
+        count: () => group.querySelector('.presto-big').textContent, // the big number on review, saving and done
     };
 }
 
@@ -174,18 +175,18 @@ describe('PRESTO import screens', () => {
         dom.group.querySelector('[data-source="presto"]').click();
         expect(visible(dom.screen('file'))).toBe(true);
         await chooseFile(dom, csv(fare('1/1/2026 8:00:00 AM'), fare('1/2/2026 8:00:00 AM')));
-        expect(dom.screen('review').textContent).toMatch(/2\s*new rides to add/);
+        expect(dom.count()).toMatch(/2\s*new rides to add/);
         expect(dom.importButton.textContent).toBe('Add 2 rides');
         await runImport(dom);
-        expect(dom.screen('done').textContent).toMatch(/Added 2 rides/);
+        expect(dom.count()).toMatch(/2\s*rides added/);
     });
 
     it('counts a ride PRESTO lists twice only once', async () => {
         const dom = setupDom();
         await chooseFile(dom, csv(fare('1/1/2026 8:00:00 AM'), fare('1/1/2026 8:00:00 AM'), fare('1/2/2026 8:00:00 AM')));
-        expect(dom.screen('review').textContent).toMatch(/2\s*new rides to add/);
+        expect(dom.count()).toMatch(/2\s*new rides to add/);
         await runImport(dom);
-        expect(dom.screen('done').textContent).toMatch(/Added 2 rides/);
+        expect(dom.count()).toMatch(/2\s*rides added/);
         expect(dom.screen('done').textContent).not.toMatch(/already imported/);
     });
 
