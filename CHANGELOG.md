@@ -10,7 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Website
 
-- **A welcome screen for new people**: after joining with an invite code, you choose how to add your rides: import from PRESTO, connect your phone to text them, or look around first. An empty dashboard and an Annual Pass with no rides link to it too.
+- **A welcome screen for new people**: after joining with an invite code, you choose how to add your rides: import them, connect your phone to text them, or look around first. An empty dashboard and an Annual Pass with no rides link to it too.
 - **Log in with your phone or your email in the same field**: an email gets a sign-in link, so people who joined with an invite code can get back in. The invite code link is bigger, so it's no longer easy to miss.
 - **The dashboard's Annual Pass button now says your year, with a party popper** that throws a little confetti when you point at it.
 - **The Annual Pass fills the whole window on a computer**: the sides take a darker shade of each screen and change with the story, instead of plain grey.

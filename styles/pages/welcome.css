@@ -9,7 +9,7 @@
 .welcome-card:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
 .welcome-picture { height: clamp(200px, 36svh, 320px); overflow: hidden; }
 .welcome-picture svg { display: block; width: 100%; height: 100%; }
-.is-presto { background: #066b4b; }
+.is-import { background: #066b4b; }
 .is-text { display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 24px; background: #102a2a; }
 .is-text .home-sms { max-width: 90%; font-size: 1.1rem; font-weight: 600; }
 .is-text .them { background: #fff; color: #102a2a; }
