@@ -36,74 +36,35 @@
     <meta name="robots" content="noindex">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Schibsted+Grotesk:wght@600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles/main.css">
+    <link rel="stylesheet" href="styles/pages/home.css">
+    <link rel="stylesheet" href="styles/pages/welcome.css">
 </head>
 <body>
-    <main id="app-root">
-        <section id="view-auth" class="view auth-view welcome-view active">
-            <!-- Where an invite code's sign-in link lands: a new person's first choice of how to add rides. -->
-            <div class="auth-column">
-            <header class="auth-header">
-                <a href="/dashboard" class="logo" aria-label="TransitStats dashboard">
-                    <div class="logo-icon"><i data-lucide="zap"></i></div>
-                    <span class="logo-text">TransitStats</span>
-                </a>
-            </header>
-
-            <div class="auth-content">
-                <div class="auth-copy">
-                    <h1 class="auth-title">Welcome!</h1>
-                </div>
-
-                <div class="auth-card card">
-                    <div class="auth-card-heading"><div><h2>How do you want to add your rides?</h2></div></div>
-                    <div class="import-sources">
-                        <a class="import-source" href="/import">
-                            <span class="import-source-text"><span class="import-source-name">Import from PRESTO</span><span class="import-source-desc">Bring in your past rides</span></span>
-                            <span class="import-source-go" aria-hidden="true">→</span>
-                        </a>
-                        <a class="import-source" href="/dashboard#connect-phone">
-                            <span class="import-source-text"><span class="import-source-name">Text your rides</span><span class="import-source-desc">Connect your phone and log as you go</span></span>
-                            <span class="import-source-go" aria-hidden="true">→</span>
-                        </a>
-                        <a class="import-source" href="/dashboard">
-                            <span class="import-source-text"><span class="import-source-name">Look around first</span><span class="import-source-desc">Go to your dashboard</span></span>
-                            <span class="import-source-go" aria-hidden="true">→</span>
-                        </a>
-                    </div>
-                </div>
-            </div>
-
-            <div class="auth-legal-links">
-                <a href="/terms">Terms</a>
-                <span aria-hidden="true">·</span>
-                <a href="/privacy">Privacy</a>
-            </div>
-            </div>
-
-            <div class="auth-visual" aria-hidden="true">
-                <div class="auth-visual-grid"></div>
-                <svg class="auth-route-map" viewBox="0 0 760 900" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path class="auth-route auth-route-gold" pathLength="1" d="M-80 640C95 600 110 405 270 415C410 424 382 690 560 655C695 629 625 380 840 290" stroke="#f8c84b" stroke-width="14" stroke-linecap="round"/>
-                    <path class="auth-route auth-route-blue" pathLength="1" d="M40 120C178 214 176 350 310 350C462 350 485 166 720 116" stroke="#4a6cf7" stroke-width="11" stroke-linecap="round"/>
-                    <path class="auth-route auth-route-red" pathLength="1" d="M158 940C228 815 338 785 342 618C347 456 527 465 616 352C679 272 637 170 790 38" stroke="#ee6a52" stroke-width="10" stroke-linecap="round"/>
-                    <path class="auth-route auth-route-green" pathLength="1" d="M-40 270C120 260 164 510 316 514C469 518 472 767 808 760" stroke="#3bb58a" stroke-width="9" stroke-linecap="round"/>
-                    <g class="auth-station">
-                        <circle cx="270" cy="415" r="7"/><circle cx="342" cy="618" r="7"/><circle cx="485" cy="166" r="7"/>
-                        <circle cx="560" cy="655" r="7"/><circle cx="316" cy="514" r="7"/>
-                    </g>
-                    <g class="auth-route-dots" fill="#17213d">
-                        <circle cx="119" cy="610" r="4"/><circle cx="205" cy="406" r="4"/><circle cx="430" cy="353" r="4"/><circle cx="636" cy="352" r="4"/><circle cx="530" cy="760" r="4"/>
-                    </g>
-                </svg>
-                <div class="auth-visual-caption">
-                    <span class="auth-live-dot"></span>
-                    <span>Your city, in motion.</span>
-                </div>
-                <div class="auth-stat-card auth-stat-card-top"><strong>Every ride</strong><span>mapped here</span></div>
-            </div>
-        </section>
+    <!-- Where an invite code's sign-in link lands: a new person's first choice of how to add rides. -->
+    <main id="app-root" class="home welcome">
+        <header class="home-nav">
+            <a href="/dashboard" class="logo" aria-label="TransitStats dashboard">
+                <div class="logo-icon"><i data-lucide="zap"></i></div>
+                <span class="logo-text">TransitStats</span>
+            </a>
+        </header>
+        <h1>Welcome! <span>How do you want to add your rides?</span></h1>
+        <div class="welcome-cards">
+            <a class="welcome-card" href="/import">
+                <div class="welcome-picture is-presto" aria-hidden="true"><svg viewBox="0 0 360 300" preserveAspectRatio="xMidYMid slice"><g transform="rotate(-9 180 150)"><rect x="66" y="78" width="228" height="144" rx="16" fill="#102a2a"/><path d="M66 176C130 150 200 206 294 160V206a16 16 0 0 1-16 16H82a16 16 0 0 1-16-16Z" fill="#7cc04b"/><text x="88" y="122" fill="#fff" font-size="27" font-weight="900" letter-spacing="1" font-family="Schibsted Grotesk, Inter, sans-serif">PRESTO</text><g fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"><path d="M250 104a13 13 0 0 1 0 18"/><path d="M259 96a25 25 0 0 1 0 34"/><path d="M268 88a37 37 0 0 1 0 50"/></g></g></svg></div>
+                <div class="welcome-words"><h2>Import from PRESTO</h2><p>Bring in your past rides.</p></div>
+            </a>
+            <a class="welcome-card" href="/dashboard#connect-phone">
+                <div class="welcome-picture is-text" aria-hidden="true"><div class="home-sms me">on the 510 at spadina</div><div class="home-sms them">Started 510 Spadina.</div></div>
+                <div class="welcome-words"><h2>Text your rides</h2><p>Connect your phone and log as you go.</p></div>
+            </a>
+            <a class="welcome-card" href="/dashboard">
+                <div class="welcome-picture is-map" aria-hidden="true"><svg viewBox="420 60 560 467" preserveAspectRatio="xMidYMid slice"><rect width="1440" height="760" fill="#ebeeea"/><g fill="#d5e8d2"><rect x="262" y="250" width="118" height="132" rx="10"/><rect x="930" y="126" width="112" height="84" rx="10"/><path d="M1180 470c60-30 150-20 190 30s-20 100-100 90-130-90-90-120Z"/></g><path d="M40 -20V660M114 -20V660M188 -20V660M262 -20V660M336 -20V660M410 -20V660M484 -20V660M558 -20V660M632 -20V660M706 -20V660M780 -20V660M854 -20V660M928 -20V660M1002 -20V660M1076 -20V660M1150 -20V660M1224 -20V660M1298 -20V660M1372 -20V660M-20 36H1460M-20 86H1460M-20 136H1460M-20 186H1460M-20 236H1460M-20 286H1460M-20 336H1460M-20 386H1460M-20 436H1460M-20 486H1460M-20 536H1460M-20 586H1460M-20 636H1460" stroke="#fff" stroke-width="5" fill="none"/><path d="M-20 430H1460M-20 230H1460M400 -20V660M640 -20V660M900 -20V660M1060 -20V660M-20 530H1460M-20 330H640" stroke="#fff" stroke-width="13" fill="none"/><path d="M-20 130C260 160 330 300 520 330S880 300 1020 180 1300 40 1460 20" stroke="#fbe3a6" stroke-width="12" fill="none"/><path d="M-20 648C180 618 330 668 520 644S830 610 1010 642 1290 698 1460 648V780H-20Z" fill="#c4dde8"/><g stroke="#eaf8f2" stroke-width="2.5"><g class="ride" style="--at:0.00s"><circle cx="250" cy="430" r="9" fill="#4d9c7e"/><circle cx="275" cy="430" r="9" fill="#3d9072"/><circle cx="299" cy="430" r="9" fill="#3a8f70"/><circle cx="329" cy="430" r="9" fill="#409375"/></g><g class="ride" style="--at:0.08s"><circle cx="362" cy="430" r="9" fill="#388d6f"/><circle cx="394" cy="430" r="9" fill="#2f8769"/><circle cx="418" cy="430" r="9" fill="#1f7c5d"/><circle cx="459" cy="430" r="9" fill="#1f7c5d"/></g><g class="ride" style="--at:0.18s"><circle cx="486" cy="430" r="9" fill="#0a6e4e"/><circle cx="529" cy="430" r="9" fill="#066b4b"/><circle cx="560" cy="430" r="9" fill="#066b4b"/><circle cx="583" cy="430" r="9" fill="#066b4b"/></g><g class="ride" style="--at:0.27s"><circle cx="612" cy="430" r="9" fill="#066b4b"/><circle cx="636" cy="430" r="9" fill="#066b4b"/><circle cx="677" cy="430" r="9" fill="#066b4b"/><circle cx="712" cy="430" r="9" fill="#066b4b"/></g><g class="ride" style="--at:0.37s"><circle cx="742" cy="430" r="9" fill="#066b4b"/><circle cx="765" cy="430" r="9" fill="#0f7151"/><circle cx="792" cy="430" r="9" fill="#066b4b"/><circle cx="824" cy="430" r="9" fill="#117353"/></g><g class="ride" style="--at:0.45s"><circle cx="859" cy="430" r="9" fill="#157556"/><circle cx="888" cy="430" r="9" fill="#117353"/><circle cx="925" cy="430" r="9" fill="#2a8465"/><circle cx="961" cy="430" r="9" fill="#2b8465"/></g><g class="ride" style="--at:0.56s"><circle cx="1003" cy="430" r="9" fill="#2f8769"/><circle cx="1031" cy="430" r="9" fill="#308769"/><circle cx="1055" cy="430" r="9" fill="#469779"/><circle cx="1095" cy="430" r="9" fill="#59a486"/></g><g class="ride" style="--at:0.65s"><circle cx="1128" cy="430" r="9" fill="#61a98d"/><circle cx="1165" cy="430" r="9" fill="#56a284"/></g><g class="ride" style="--at:0.10s"><circle cx="640" cy="100" r="9" fill="#2e8668"/><circle cx="640" cy="128" r="9" fill="#258061"/><circle cx="640" cy="162" r="9" fill="#167656"/><circle cx="640" cy="194" r="9" fill="#066b4b"/></g><g class="ride" style="--at:0.28s"><circle cx="640" cy="236" r="9" fill="#066b4b"/><circle cx="640" cy="272" r="9" fill="#066b4b"/><circle cx="640" cy="309" r="9" fill="#066b4b"/><circle cx="640" cy="352" r="9" fill="#066b4b"/></g><g class="ride" style="--at:0.46s"><circle cx="640" cy="379" r="9" fill="#066b4b"/><circle cx="640" cy="470" r="9" fill="#177757"/><circle cx="640" cy="509" r="9" fill="#298364"/><circle cx="640" cy="535" r="9" fill="#2f8769"/></g><g class="ride" style="--at:0.72s"><circle cx="640" cy="576" r="9" fill="#4e9c7e"/></g><g class="ride" style="--at:0.20s"><circle cx="180" cy="230" r="9" fill="#5aa587"/><circle cx="243" cy="230" r="9" fill="#469779"/><circle cx="305" cy="230" r="9" fill="#4a997c"/><circle cx="351" cy="230" r="9" fill="#3f9274"/></g><g class="ride" style="--at:0.35s"><circle cx="414" cy="230" r="9" fill="#227e5f"/><circle cx="451" cy="230" r="9" fill="#338a6b"/><circle cx="492" cy="230" r="9" fill="#2b8465"/><circle cx="540" cy="230" r="9" fill="#1a7959"/></g><g class="ride" style="--at:0.46s"><circle cx="582" cy="230" r="9" fill="#278162"/><circle cx="680" cy="230" r="9" fill="#086c4c"/><circle cx="736" cy="230" r="9" fill="#187758"/><circle cx="790" cy="230" r="9" fill="#197858"/></g><g class="ride" style="--at:0.62s"><circle cx="824" cy="230" r="9" fill="#177657"/><circle cx="883" cy="230" r="9" fill="#217d5e"/><circle cx="943" cy="230" r="9" fill="#398e70"/><circle cx="989" cy="230" r="9" fill="#4a997c"/></g><g class="ride" style="--at:0.76s"><circle cx="1043" cy="230" r="9" fill="#55a184"/><circle cx="1077" cy="230" r="9" fill="#58a386"/><circle cx="1115" cy="230" r="9" fill="#5ba588"/><circle cx="1149" cy="230" r="9" fill="#61a98d"/></g><g class="ride" style="--at:0.85s"><circle cx="1186" cy="230" r="9" fill="#61a98d"/><circle cx="1231" cy="230" r="9" fill="#61a98d"/></g><g class="ride" style="--at:0.30s"><circle cx="400" cy="80" r="9" fill="#61a98c"/><circle cx="400" cy="127" r="9" fill="#4a997c"/><circle cx="400" cy="205" r="9" fill="#3b9071"/><circle cx="400" cy="275" r="9" fill="#348b6c"/></g><g class="ride" style="--at:0.68s"><circle cx="400" cy="343" r="9" fill="#439577"/><circle cx="400" cy="401" r="9" fill="#439577"/><circle cx="400" cy="490" r="9" fill="#529f82"/><circle cx="400" cy="555" r="9" fill="#4a997c"/></g><g class="ride" style="--at:0.35s"><circle cx="420" cy="530" r="9" fill="#4c9b7d"/><circle cx="452" cy="530" r="9" fill="#54a083"/><circle cx="491" cy="530" r="9" fill="#4e9c7f"/><circle cx="523" cy="530" r="9" fill="#3e9173"/></g><g class="ride" style="--at:0.52s"><circle cx="580" cy="530" r="9" fill="#47977a"/><circle cx="690" cy="530" r="9" fill="#3b8f71"/><circle cx="723" cy="530" r="9" fill="#53a083"/><circle cx="779" cy="530" r="9" fill="#479779"/></g><g class="ride" style="--at:0.78s"><circle cx="812" cy="530" r="9" fill="#48987a"/><circle cx="840" cy="530" r="9" fill="#4a9a7c"/><circle cx="898" cy="530" r="9" fill="#459678"/><circle cx="947" cy="530" r="9" fill="#5aa588"/></g><g class="ride" style="--at:0.97s"><circle cx="986" cy="530" r="9" fill="#61a98c"/><circle cx="1037" cy="530" r="9" fill="#5ba588"/></g><g class="ride" style="--at:0.52s"><circle cx="900" cy="293" r="9" fill="#2d8567"/><circle cx="900" cy="336" r="9" fill="#419375"/><circle cx="900" cy="375" r="9" fill="#439577"/><circle cx="900" cy="473" r="9" fill="#3d9072"/></g><g class="ride" style="--at:1.07s"><circle cx="900" cy="576" r="9" fill="#61a98d"/></g><g class="ride" style="--at:0.45s"><circle cx="180" cy="330" r="9" fill="#5ca689"/><circle cx="273" cy="330" r="9" fill="#47987a"/><circle cx="328" cy="330" r="9" fill="#529f82"/><circle cx="381" cy="330" r="9" fill="#358b6d"/></g><g class="ride" style="--at:0.91s"><circle cx="467" cy="330" r="9" fill="#419376"/><circle cx="555" cy="330" r="9" fill="#1e7c5d"/></g><g class="ride" style="--at:0.50s"><circle cx="1060" cy="60" r="9" fill="#529f81"/><circle cx="1060" cy="145" r="9" fill="#56a284"/><circle cx="1060" cy="215" r="9" fill="#61a98d"/><circle cx="1060" cy="300" r="9" fill="#59a487"/></g><g class="ride" style="--at:1.12s"><circle cx="1060" cy="386" r="9" fill="#47987a"/></g></g></svg></div>
+                <div class="welcome-words"><h2>Look around first</h2><p>Go to your dashboard.</p></div>
+            </a>
+        </div>
     </main>
 
     <script type="module" src="js/pages/welcome.js"></script>

@@ -175,7 +175,7 @@
 .import-source {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
   padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-card);
-  box-shadow: var(--shadow-sm); color: var(--text-primary); font-family: inherit; text-align: left; text-decoration: none; cursor: pointer;
+  box-shadow: var(--shadow-sm); color: var(--text-primary); font-family: inherit; text-align: left; cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 .import-source:hover:not(:disabled), .import-source:focus-visible { border-color: var(--accent); background: var(--bg-muted); }

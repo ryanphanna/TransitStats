@@ -1,0 +1,35 @@
+/* The welcome page: the homepage's look (home.css), with one picture card for each way to add rides. */
+.welcome { min-height: 100svh; padding-bottom: 48px; }
+.welcome .home-nav { max-width: 1240px; margin: 0 auto; }
+.welcome .logo-text { display: inline; }
+.welcome h1 { max-width: 1240px; margin: clamp(12px, 4svh, 48px) auto clamp(28px, 5svh, 52px); padding: 0 var(--gutter); font-size: clamp(2.3rem, 4.6vw, 4.2rem); font-weight: 900; line-height: 1; letter-spacing: -.035em; text-wrap: balance; }
+.welcome h1 span { display: block; color: var(--text-muted); }
+.welcome-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; max-width: 1240px; margin: 0 auto; padding: 0 var(--gutter); }
+.welcome-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 26px; background: var(--bg-card); color: var(--ink); text-decoration: none; overflow: hidden; box-shadow: 0 20px 50px rgb(20 40 40 / 10%); }
+.welcome-card:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
+.welcome-picture { height: clamp(200px, 36svh, 320px); overflow: hidden; }
+.welcome-picture svg { display: block; width: 100%; height: 100%; }
+.is-presto { background: #066b4b; }
+.is-text { display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 24px; background: #102a2a; }
+.is-text .home-sms { max-width: 90%; font-size: 1.1rem; font-weight: 600; }
+.is-text .them { background: #fff; color: #102a2a; }
+.welcome-words { padding: 22px 24px 26px; }
+.welcome-words h2 { margin: 0; font-size: 1.5rem; font-weight: 800; line-height: 1.1; letter-spacing: -.02em; }
+.welcome-words p { margin: 8px 0 0; color: var(--muted); font-size: 1rem; line-height: 1.4; }
+
+/* On a phone each card lies on its side, so all three fit on one screen. */
+@media (max-width: 760px) {
+  .welcome-cards { grid-template-columns: 1fr; gap: 14px; }
+  .welcome-card { flex-direction: row; align-items: center; border-radius: 22px; }
+  .welcome-picture { flex: 0 0 42%; height: 136px; }
+  .is-text { gap: 7px; padding: 10px; }
+  .is-text .home-sms { max-width: 96%; padding: 7px 10px; border-radius: 14px; font-size: .74rem; }
+  .welcome-words { padding: 14px 16px; }
+  .welcome-words h2 { font-size: 1.15rem; }
+  .welcome-words p { margin-top: 5px; font-size: .88rem; }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .welcome-card { transition: transform .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s ease; }
+  .welcome-card:hover { transform: translateY(-8px); box-shadow: 0 34px 70px rgb(20 40 40 / 18%); }
+}
