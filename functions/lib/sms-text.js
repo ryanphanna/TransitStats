@@ -304,7 +304,8 @@ const REPLY_LIMIT_NOTICE = 'You\'ve reached today\'s text limit. Replies are off
 
 const TRIP_CANCELLED = 'Trip cancelled.';
 const CHOICE_EXPIRED = 'That choice expired, so there is nothing to select. Text STATUS to check your trip.';
-const NOT_UNDERSTOOD = 'To log a ride, text the route and stop:\n504\nKing Station';
+const NOT_UNDERSTOOD = 'Not sure what to do with that one. To log a ride, text the route and stop, like:\n504\nKing Station';
+const WHICH_RIDE = 'Nice! Which one? Text the route and stop to log it, like:\n504\nKing Station';
 
 function newTripCancelled(activeRouteDisplay, activeStopDisplay) {
   activeStopDisplay = shown(activeStopDisplay);
@@ -534,6 +535,7 @@ module.exports = {
   TRIP_CANCELLED,
   CHOICE_EXPIRED,
   NOT_UNDERSTOOD,
+  WHICH_RIDE,
   newTripCancelled,
   activeSavedNewCancelled,
   confirmStartReminder,

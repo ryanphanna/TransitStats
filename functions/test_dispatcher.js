@@ -818,7 +818,7 @@ test('dispatcher: confirm_stop unrecognized input clears the optional prompt', a
   assert.equal(calls.clearPendingState, 1, 'should clear the optional prompt');
   assert.equal(calls.handleTripLog, 0, 'should not start a new trip');
   assert.equal(calls.sendSmsReply.length, 1, 'should continue normal dispatch, not send the old reminder');
-  assert.match(calls.sendSmsReply[0].message, /^To log a ride/);
+  assert.match(calls.sendSmsReply[0].message, /To log a ride/);
 });
 
 test('dispatcher: confirm_stop END falls through so the trip can be ended', async () => {
@@ -1203,12 +1203,22 @@ test('dispatcher: START before a ride on several lines is not part of the route'
 });
 
 test('dispatcher: chat gets how to log a ride, not the Premium stats reply, and is not saved as a ride', async () => {
-  for (const [n, body] of ['im on the bus lol', 'good morning', 'thanks'].entries()) {
+  for (const [n, body] of ['good morning', 'thanks', 'my bus never came', 'left my bag on the bus', 'im not on the bus', 'stuck on the train', 'the bus is late'].entries()) {
     const { dispatch, calls } = buildHarness({ user: { userId: 'u_chat' }, aiResult: { intent: 'OTHER' } });
     await dispatch('+14165550843', body, `SM_CHAT_${n}`);
     assert.equal(calls.handleQuery, 0, body);
     assert.equal(calls.sendSmsReply.length, 1, body);
-    assert.match(calls.sendSmsReply[0].message, /^To log a ride, text the route and stop:/);
+    assert.match(calls.sendSmsReply[0].message, /^Not sure what to do with that one\. To log a ride, text the route and stop/);
+  }
+});
+
+test('dispatcher: saying you are on a bus or train asks which one', async () => {
+  const texts = ['im on the bus lol', 'I’m on the train', 'hey just got on the streetcar!', 'on the subway', 'taking the bus haha'];
+  for (const [n, body] of texts.entries()) {
+    const { dispatch, calls } = buildHarness({ user: { userId: 'u_riding' }, aiResult: { intent: 'OTHER' } });
+    await dispatch('+14165550844', body, `SM_RIDING_${n}`);
+    assert.equal(calls.sendSmsReply.length, 1, body);
+    assert.match(calls.sendSmsReply[0].message, /^Nice! Which one\?/, body);
   }
 });
 

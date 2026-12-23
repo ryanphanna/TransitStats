@@ -438,6 +438,16 @@ function looksLikeQuestion(body) {
 }
 
 /**
+ * "im on the bus lol": says they're riding, but not which ride. Only when the text opens with it and
+ * nothing sounds wrong, so "my bus never came" or "left my bag on the bus" doesn't get a "Nice!".
+ */
+function saysRiding(body) {
+  const words = body.trim().replace(/’/g, '\'');
+  if (/\d|n't\b|\b(not|never|no|dont|cant|wont|isnt|stuck|late|delayed|broke|broken|lost|forgot|left|sick|hate|worst|awful|crash|crashed|accident|help)\b/i.test(words)) return false;
+  return /^(?:(?:hey|hi|hello|yo|ok|okay|lol|haha|so|well|omg)[\s,!.]+)*(?:(?:i'?m|i am|we'?re|we are|i|we)\s+)?(?:(?:just|now|currently|finally|back)\s+)*(?:on|riding|taking|catching|boarding|boarded|caught|got on|hopped on|getting on)\s+(?:(?:the|a|my|this)\s+)?(?:bus|train|streetcar|subway|tram|lrt|ferry)\b/i.test(words);
+}
+
+/**
  * AI fallback for unstructured messages
  */
 async function handleAIIntent(phoneNumber, user, body, receivedAt = Date.now(), traceId = null) {
@@ -453,7 +463,7 @@ async function handleAIIntent(phoneNumber, user, body, receivedAt = Date.now(), 
     }
     // No answer from the AI: this could still be a ride, so the fallback keeps it for review.
     if (!aiResult) return false;
-    await sendSmsReply(phoneNumber, text.NOT_UNDERSTOOD, { rideNotSaved: true });
+    await sendSmsReply(phoneNumber, saysRiding(body) ? text.WHICH_RIDE : text.NOT_UNDERSTOOD, { rideNotSaved: true });
     return true;
   }
 
@@ -523,7 +533,7 @@ async function handleFallback(phoneNumber, user, body) {
     source: 'sms_fallback',
   });
 
-  await sendSmsReply(phoneNumber, text.NOT_UNDERSTOOD, { rideNotSaved: true });
+  await sendSmsReply(phoneNumber, saysRiding(body) ? text.WHICH_RIDE : text.NOT_UNDERSTOOD, { rideNotSaved: true });
 }
 
 /**
