@@ -84,12 +84,17 @@ function skyTop(canvas) {
 }
 
 // Landmarks, drawn in u (1% of the width) from the ground up, centred on x = 0. Blocks are buildings
-// with windows; parts are plain silhouette (spires, pods, antennas); lights are red tips.
+// with windows; parts are plain silhouette (spires, pods, antennas); lights are red tips; glow is what's lit up at
+// night: [shape, colour at its foot, colour at its top].
 const LANDMARKS = {
   Toronto: { // The CN Tower.
     parts: [[[-2.6, 0], [-1.3, 60], [1.3, 60], [2.6, 0]], [[-5.2, 59], [-5.6, 62], [-4.4, 66], [4.4, 66], [5.6, 62], [5.2, 59]],
       [[-1.2, 66], [-1.2, 77], [1.2, 77], [1.2, 66]], [[-1.9, 77], [-1.9, 79.5], [1.9, 79.5], [1.9, 77]], [[-.5, 79.5], [-.2, 98], [.2, 98], [.5, 79.5]]],
     lights: [[0, 98]],
+    // Lit red, as it is most nights: up the elevator shaft, around both pods, with the restaurant's windows on.
+    glow: [[[[-.75, 0], [-.5, 59], [.5, 59], [.75, 0]], 'rgba(226,59,59,.25)', '#ff5a52'], [[[-.5, 66.4], [-.5, 76.6], [.5, 76.6], [.5, 66.4]], '#ff5a52', '#ff5a52'],
+      [[[-5.45, 60.6], [-5.55, 61.9], [5.55, 61.9], [5.45, 60.6]], '#ff5a52', '#ff5a52'], [[[-1.8, 77.8], [-1.8, 78.7], [1.8, 78.7], [1.8, 77.8]], '#ff5a52', '#ff5a52'],
+      ...[-3.9, -2.6, -1.3, 0, 1.3, 2.6, 3.9].map(x => [[[x - .4, 63.3], [x - .4, 64.3], [x + .4, 64.3], [x + .4, 63.3]], '#ffd27a', '#ffd27a'])],
   },
   'New York': { // The Empire State Building.
     blocks: [[-11, 40, 22], [-8, 58, 16], [-5.5, 70, 11]],
@@ -134,8 +139,13 @@ export function landmarkFor(city, { PW, PH, u, top }) {
     [[0, 52], [14, 70], [26, 58], [40, 80], [55, 62], [68, 74], [84, 56], [100, 66]].forEach(([x, y]) => far.lineTo(x * PW / 100, Y(y)));
     far.lineTo(PW, PH); far.closePath();
   }
+  const glow = (L.glow || []).map(([points, foot, top]) => {
+    const path = new Path2D(); points.forEach(([x, y], i) => (i ? path.lineTo(X(x), Y(y)) : path.moveTo(X(x), Y(y)))); path.closePath();
+    const ys = points.map(p => p[1]);
+    return { path, foot, top, from: Y(Math.min(...ys)), to: Y(Math.max(...ys)) };
+  });
   const xs = pts.map(p => X(p[0]));
-  return { span: [Math.min(...xs) - u, Math.max(...xs) + u], shape, blocks, far, lights: (L.lights || []).map(([x, y]) => [X(x), Y(y)]) };
+  return { span: [Math.min(...xs) - u, Math.max(...xs) + u], shape, blocks, far, glow, lights: (L.lights || []).map(([x, y]) => [X(x), Y(y)]) };
 }
 
 export const ease = p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
@@ -165,6 +175,11 @@ function tick() {
       // Mountains sit back in the haze; the landmark's spires and pods match the buildings.
       if (DOTS.mark.far) { ctx.fillStyle = '#1a2340'; ctx.fill(DOTS.mark.far); ctx.fillStyle = '#0a0f1d'; }
       ctx.fill(DOTS.mark.shape);
+      for (const g of DOTS.mark.glow) {
+        const fill = ctx.createLinearGradient(0, g.from, 0, g.to); fill.addColorStop(0, g.foot); fill.addColorStop(1, g.top);
+        ctx.shadowBlur = 12; ctx.shadowColor = g.top; ctx.fillStyle = fill; ctx.fill(g.path);
+      }
+      ctx.shadowBlur = 0; ctx.fillStyle = '#0a0f1d';
     }
     for (const [x, y, w, h] of DOTS.buildings) ctx.fillRect(x, y + sink, w, h);
     if (DOTS.mark) {

@@ -102,14 +102,31 @@ export function drawMonths(model) {
   const pumpkin = (x, k) => `<g class="pumpkin" transform="translate(${x.toFixed(1)} ${(track + 11 + R() * 18).toFixed(1)}) rotate(${((R() - .5) * 26).toFixed(1)}) scale(${k.toFixed(2)})">
       <ellipse rx="7.5" ry="5.6" class="pk"/><ellipse rx="3.4" ry="5.6" class="pk2"/><path d="M0 -5.2q.6 -2.6 2.4 -3.4" class="stem"/></g>`;
   let pumpkins = ''; for (let x = x0 + sp * 8.6; x < x0 + sp * 9.9; x += 18 + R() * 40) { pumpkins += pumpkin(x, .65 + R() * .65); if (R() < .3) pumpkins += pumpkin(x + 9 + R() * 4, .5 + R() * .25); }
+  // Spring flowers in the grass, in loose clumps: tulips, daffodils and daisies. They have their own random
+  // numbers, so nothing else along the track moves.
+  const F = rand(23), BLOOMS = [
+    c => `<path d="M-1.9 -9.6q-.4 4 1.9 4t1.9 -4l-1.1 1.2l-.8 -1.6l-.8 1.6z" fill="${c}"/>`,
+    c => `<circle cy="-8" r="2.3" fill="${c}"/><circle cy="-8" r="1" fill="#f0a030"/>`,
+  ];
+  const flower = (x, y, k) => { const tulip = F() < .55, c = (tulip ? ['#e5464f', '#f4a3c4', '#f7c948', '#b57bd0'] : ['#ffffff', '#ffe06b'])[Math.floor(F() * (tulip ? 4 : 2))];
+    return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k.toFixed(2)})"><path d="M0 0V-6.5M0 -1q-2.4 -.6 -2.8 -3.4M0 -1q2.4 -.6 2.8 -3.4" fill="none" stroke="#4f8a45" stroke-width=".9" stroke-linecap="round"/>${BLOOMS[tulip ? 0 : 1](c)}</g>`; };
+  const bed = [];
+  for (let x = x0 + sp * 1.62; x < x0 + sp * 4.4; x += 13 + F() * 24) {
+    const y = track + 15 + F() * 34;
+    for (let i = 0, n = 2 + Math.floor(F() * 3); i < n; i++) bed.push([x + (i - n / 2) * 5.5 + F() * 3, y + F() * 6, .8 + F() * .45]);
+  }
+  const flowers = `<g class="flowers">${bed.sort((a, b) => a[1] - b[1]).map(f => flower(...f)).join('')}</g>`;
   const critter = critterMarkup(model.mascot, TRIP);
-  // Beach umbrellas along the summer stretch of track.
-  let umbrellas = '';
+  // Beach umbrellas along the summer stretch of track, nearer and farther from it. A nearer one is a little bigger and drawn on top.
+  const beach = [];
+  let row = F();
   for (let x = x0 + sp * 4.6; x < x0 + sp * 7.5; x += 34 + R() * 30) {
     if (critter && Math.abs(x - (x0 + sp * 6.2)) < 34) continue;   // keep clear of the summer critter
     const c = ['#e05a4f', '#f2b33d', '#3f8fc4'][Math.floor(R() * 3)];
-    umbrellas += `<g class="umbrella" transform="translate(${x.toFixed(1)} ${track + 34})"><path d="M0 0V-20" class="pole"/><path d="M-12 -18a12 8 0 0 1 24 0z" fill="${c}"/><path d="M-4 -18a4 8 0 0 1 8 0z" fill="#fff" opacity=".85"/><ellipse cx="7" cy="1" rx="8" ry="2.2" class="towel" fill="${c}"/></g>`;
+    row = (row + .3 + F() * .4) % 1;   // never the same distance twice in a row
+    beach.push([row, `<g class="umbrella" transform="translate(${x.toFixed(1)} ${(track + 28 + row * 25).toFixed(1)}) scale(${(.85 + row * .35).toFixed(2)})"><path d="M0 0V-20" class="pole"/><path d="M-12 -18a12 8 0 0 1 24 0z" fill="${c}"/><path d="M-4 -18a4 8 0 0 1 8 0z" fill="#fff" opacity=".85"/><ellipse cx="7" cy="1" rx="8" ry="2.2" class="towel" fill="${c}"/></g>`]);
   }
+  const umbrellas = beach.sort((a, b) => a[0] - b[0]).map(u => u[1]).join('');
   // Ties: all there from the start (the middle ones used to fade in late, which looked odd).
   let ties = ''; for (let x = 4; x < end; x += 14) ties += `<rect class="tie" x="${x}" y="${track - 1}" width="6" height="7" rx="1.5"/>`;
   svg.innerHTML = `
@@ -123,7 +140,7 @@ export function drawMonths(model) {
     <g id="gulls">${[[0, 128, 22, .62, 0], [1, 146, 27, .7, -9], [2, 118, 31, .56, -17]].map(([i, y, dur, flap, delay]) =>
       `<g class="gull" style="--y:${y}px;animation-duration:${dur}s;animation-delay:${delay}s"><g class="wings" style="animation-duration:${flap}s"><path d="M-5 0q2.5 -3.4 5 0q2.5 -3.4 5 0"/></g></g>`).join('')}</g>
     <g id="mid">${trees}</g>
-    <g id="near"><g transform="translate(${PEAK_X} 0)"><use href="#mtnShape"/></g>${signs}${ties}${snowmen}${pumpkins}${critter}${umbrellas}</g>
+    <g id="near"><g transform="translate(${PEAK_X} 0)"><use href="#mtnShape"/></g>${signs}${ties}${flowers}${snowmen}${pumpkins}${critter}${umbrellas}</g>
     <path id="sep" d="M0 ${track - 2}H${W}" class="rail"/>
     <path class="run" pathLength="1" d="M${TRIP.trainX + 50} ${track - 2}H${W + 60}" stroke="${model.stripeColor}" stroke-width="5"/>
     <g id="train" transform="translate(${TRIP.trainX - 96} ${track - 30})">

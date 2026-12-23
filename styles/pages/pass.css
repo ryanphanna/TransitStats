@@ -132,6 +132,8 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page #months[data-season="summer"] .umbrella { opacity:1; }
 .pass-page #months .umbrella .pole { stroke:#6b5240; stroke-width:1.2; }
 .pass-page #months .umbrella .towel { opacity:.8; }
+.pass-page #months .flowers { opacity:0; transition:opacity 1.2s ease; }
+.pass-page #months[data-season="spring"] .flowers { opacity:1; }
 .pass-page #months .pumpkin { opacity:0; transition:opacity 1.2s ease; }
 .pass-page #months[data-season="fall"] .pumpkin { opacity:1; }
 .pass-page #months .critter .flutter { animation:catFlutter 2.4s ease-in-out infinite; }
