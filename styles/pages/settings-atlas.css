@@ -196,36 +196,31 @@
 }
 .presto-howto { margin: 0; padding-left: 20px; color: var(--text-secondary); font-size: 0.78rem; line-height: 1.55; }
 .presto-howto li + li { margin-top: 2px; }
-.presto-howto a { color: var(--accent); }
-.presto-copy { justify-self: start; padding: 7px 12px; border: 1px solid var(--border); border-radius: 10px; background: none; color: var(--text-primary); font: inherit; font-size: 0.76rem; font-weight: 700; cursor: pointer; }
-.presto-copy:hover { border-color: var(--accent); }
+.presto-way-button { display: inline-block; align-self: flex-start; margin-top: 8px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 10px; background: none; color: var(--text-primary); font: inherit; font-size: 0.76rem; font-weight: 700; text-decoration: none; cursor: pointer; }
+.presto-way-button:hover { border-color: var(--accent); }
+.is-ai .presto-way-button { margin-top: 0; }
+.presto-drop-text { color: var(--text-secondary); font-size: 0.76rem; }
+.presto-drop .presto-way-button { align-self: center; }
 .presto-file-layout { display: grid; gap: 10px; }
 /* The /import page turns these three into picture cards; here they stay compact. */
-.presto-way-picture, .presto-way h4, .presto-way-text { display: none; }
-.presto-way .presto-details { margin-top: 8px; }
+.presto-way-picture, .presto-way-title, .presto-way-text { display: none; }
 .presto-drop .presto-way-words { display: flex; flex-direction: column; gap: 4px; }
 /* Wide enough: the drop area sits beside the steps so it's on screen without scrolling. */
 @container (min-width: 600px) {
   .presto-file-layout { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; }
   .presto-file-layout .presto-drop { grid-area: 1 / 2 / span 2; align-self: stretch; justify-content: center; }
 }
-.presto-details .presto-note { margin-top: 4px; font-size: 0.76rem; }
 .presto-drop {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px;
   padding: 16px 14px; border: 2px dashed var(--border); border-radius: 14px; text-align: center; cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 .presto-drop:hover, .presto-drop.is-over, .presto-drop:focus-within { border-color: var(--accent); background: var(--bg-muted); }
-.presto-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.presto-drop-main { color: var(--text-primary); font-size: 0.84rem; font-weight: 700; }
-.presto-drop-sub { color: var(--text-secondary); font-size: 0.72rem; }
+/* The label takes the clicks; otherwise the browser shows a "No file chosen" bubble. */
+.presto-drop input { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .presto-big { margin: 0; color: var(--text-secondary); font-size: 0.9rem; }
 .presto-big strong { margin-right: 4px; color: var(--text-primary); font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; }
-.presto-facts, .presto-details ul { margin: 0; padding-left: 18px; color: var(--text-primary); font-size: 0.8rem; line-height: 1.6; }
-.presto-details { color: var(--text-secondary); font-size: 0.76rem; }
-.presto-details summary { cursor: pointer; font-weight: 700; }
-.presto-details ul { margin-top: 6px; color: var(--text-secondary); }
-.presto-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.presto-facts, .presto-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .presto-progress { -webkit-appearance: none; appearance: none; width: 100%; height: 8px; border: 0; border-radius: 999px; overflow: hidden; background: var(--border-color, #dfe7e3); color: var(--accent); }
 .presto-progress::-webkit-progress-bar { background: var(--border-color, #dfe7e3); border-radius: 999px; }
 .presto-progress::-webkit-progress-value { background: var(--accent); border-radius: 999px; transition: width 0.3s ease; }

@@ -21,9 +21,9 @@ function status(element, message, type = '') {
 // The import flow is a few screens, one per phase: pick a source, get the
 // file, review it, save, done. Both hosts (Settings → Import and the
 // /import page) supply an empty #presto-import-group and this fills it.
-const PRESTO_LINK = '<a href="https://www.prestocard.ca" target="_blank" rel="noopener">prestocard.ca</a>';
+const PRESTO_URL = 'https://www.prestocard.ca/en/sign-in';
 const HOWTO_STEPS = [
-    `Sign in at ${PRESTO_LINK} and open <strong>Transaction History</strong>`,
+    'Sign in to PRESTO and open <strong>Transaction History</strong>',
     'Pick the card you ride with most',
     'Click <strong>Filter</strong>, then <strong>Custom Date Range</strong>. Go back two years and click <strong>Apply</strong>',
     'Click <strong>Load More</strong> until the button is gone',
@@ -113,33 +113,32 @@ function importerMarkup() {
                     <div class="presto-way is-manual">
                         ${WAY_PICTURES.manual}
                         <div class="presto-way-words">
-                            <h4>Do it yourself</h4>
+                            <h4 class="presto-way-title">Do it yourself</h4>
                             <ol class="presto-howto">
                                 ${HOWTO_STEPS.map(step => `<li>${step}</li>`).join('')}
                             </ol>
-                            <details class="presto-details">
-                                <summary>Older rides?</summary>
-                                <p class="presto-note">Transaction History goes back two years. For each earlier year, also add that year's <strong>Transit Usage Report</strong> (Export CSV).</p>
-                            </details>
+                            <a class="presto-way-button" href="${PRESTO_URL}" target="_blank" rel="noopener">Open PRESTO</a>
                         </div>
                     </div>
                     <div class="presto-way is-ai">
                         ${WAY_PICTURES.ai}
                         <div class="presto-way-words">
-                            <h4>Or let your AI do it</h4>
+                            <h4 class="presto-way-title">Or let your AI do it</h4>
                             <p class="presto-way-text">If it can use your browser, it can get the file for you. You just sign in.</p>
-                            <button type="button" class="presto-copy" data-copy-ai aria-live="polite">Copy instructions for your AI</button>
+                            <button type="button" class="presto-way-button" data-copy-ai aria-live="polite">Copy instructions for your AI</button>
                         </div>
                     </div>
                     <label class="presto-way presto-drop" data-drop>
                         ${WAY_PICTURES.file}
                         <input id="presto-file-input" type="file" accept=".csv,text/csv" multiple>
                         <span class="presto-way-words">
-                            <span class="presto-drop-main">Drop your file here or <u>choose it</u></span>
-                            <span class="presto-drop-sub">Nothing is saved until you confirm.</span>
+                            <span class="presto-way-title">Then add your file</span>
+                            <span class="presto-drop-text">Drop your file here. Nothing is saved until you confirm.</span>
+                            <span class="presto-way-button">Choose file</span>
                         </span>
                     </label>
                 </div>
+                <p class="presto-note">For rides from more than two years ago, also add each year's <strong>Transit Usage Report</strong> from PRESTO.</p>
             </section>
 
             <section class="presto-screen hidden" data-screen="review">
@@ -239,7 +238,7 @@ export function initPrestoImporter({ user, useAddress = false }) {
             return;
         }
         show(statusElement, false);
-        button.textContent = 'Copied. Paste it to your AI';
+        button.textContent = 'Copied';
         clearTimeout(copiedTimer);
         copiedTimer = setTimeout(() => { button.textContent = 'Copy instructions for your AI'; }, 3000);
     };
