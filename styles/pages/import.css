@@ -90,10 +90,10 @@
 .import-page .presto-actions { min-height: 47px; align-items: center; }
 .import-page .presto-progress { height: 12px; }
 @media (prefers-reduced-motion: no-preference) {
-  .import-page .presto-result .presto-screen > * { animation: import-words-in .3s ease; }
+  .import-page .presto-result .presto-screen:not([data-screen="review"]) > * { animation: import-words-in .3s ease; }
   @keyframes import-words-in { from { opacity: 0; } }
 }
-.import-page .presto-map { height: auto; min-height: 260px; border: 1px solid var(--border); border-radius: 26px; box-shadow: 0 20px 50px rgb(20 40 40 / 10%); isolation: isolate; }
+.import-page .presto-map { height: auto; background: #e6e9e8; min-height: 260px; border: 1px solid var(--border); border-radius: 26px; box-shadow: 0 20px 50px rgb(20 40 40 / 10%); isolation: isolate; }
 .import-page .minimal-basemap { filter: grayscale(1) saturate(.2) brightness(1.08); }
 
 /* Desktop: every step fits on one screen without scrolling. */
@@ -141,26 +141,18 @@
   .import-page .has-steps .is-ai { opacity: 0; transform: scale(.94); transition-delay: 0s, 0s, .5s; }
 }
 @media (max-width: 960px) and (prefers-reduced-motion: no-preference) {
-  .import-page .has-steps .is-steps, .import-page .presto-file-layout:not(.has-steps) .is-ai { animation: import-card-in .35s cubic-bezier(.2,.8,.2,1); }
+  .import-page .has-steps .is-steps { animation: import-card-in .35s cubic-bezier(.2,.8,.2,1); }
   @keyframes import-card-in { from { opacity: 0; transform: translateY(-18px); } }
 }
-/* Moving between steps: the cards slide the way you're going; the heading and progress steps stay put. */
-.import-page.is-importing h1 [data-for] { view-transition-name: import-heading; }
-.import-page .presto-steps { view-transition-name: import-steps; }
-#import-active { view-transition-name: import-cards; }
-html[data-import-move]::view-transition-old(root) { display: none; }
-html[data-import-move]::view-transition-new(root) { animation: none; }
-html[data-import-move]::view-transition-group(*) { animation-duration: .45s; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
-html[data-import-move]::view-transition-old(import-cards) { animation: import-cards-out .18s ease-in both; }
-html[data-import-move]::view-transition-new(import-cards) { animation: import-cards-in .45s .12s cubic-bezier(.2,.8,.2,1) both; }
-html[data-import-move]::view-transition-old(import-heading) { animation: import-line-out .12s ease-in both; }
-html[data-import-move]::view-transition-new(import-heading) { animation: import-line-in .25s .12s ease-out both; }
-@keyframes import-line-out { to { opacity: 0; } }
-@keyframes import-line-in { from { opacity: 0; } }
-html[data-import-move="forward"] { --import-from: 70px; --import-to: -50px; }
-html[data-import-move="back"] { --import-from: -70px; --import-to: 50px; }
-@keyframes import-cards-out { to { opacity: 0; transform: translateX(var(--import-to)); } }
-@keyframes import-cards-in { from { opacity: 0; transform: translateX(var(--import-from)); } }
+/* Moving between steps: the old cards clear, then the new ones arrive one after another, the way
+   the homepage's texts do (home.css "arrive"). The heading and progress steps stay put. */
+@media (prefers-reduced-motion: no-preference) {
+  :where(.import-page) :is(.import-source, .is-manual, .presto-result) { animation: import-arrive .4s cubic-bezier(.2,.8,.2,1) backwards; }
+  :where(.import-page) :is(.is-ai, .import-request, .presto-map) { animation: import-arrive .4s cubic-bezier(.2,.8,.2,1) .09s backwards; }
+  :where(.import-page) .presto-drop { animation: import-arrive .4s cubic-bezier(.2,.8,.2,1) .18s backwards; }
+  .import-page.is-clearing :is(.presto-screen, .presto-outcome, .import-request) { opacity: 0; transition: opacity .12s ease-out; }
+  @keyframes import-arrive { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+}
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .import-page .import-source { transition: transform .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s ease; }
   .import-page .import-source:hover:not(:disabled) { transform: translateY(-8px); box-shadow: 0 34px 70px rgb(20 40 40 / 18%); }

@@ -238,28 +238,22 @@ export function initPrestoImporter({ user, useAddress = false }) {
         if (name === 'source') refreshImported();
     };
 
-    // Resolves once the screen is showing. On /import, moving between steps slides
-    // (import.css); review, saving and done share a card, so they change in place.
-    const showScreen = async (name, { fromAddress = false, skipSlide = false } = {}) => {
-        const from = STEP_FOR_SCREEN[screenName];
-        const to = STEP_FOR_SCREEN[name];
+    // Resolves once the screen is showing. On /import the old cards clear first, then the new
+    // ones arrive (import.css); review, saving and done share a card, so they change in place.
+    const page = group.closest('.import-page');
+    const showScreen = async (name, { fromAddress = false, skipMotion = false } = {}) => {
         const inPlace = OUTCOME_SCREENS.includes(screenName) && OUTCOME_SCREENS.includes(name);
-        const slides = !skipSlide && Boolean(group.closest('.import-page')) && from !== undefined && from !== to && !inPlace && Boolean(document.startViewTransition)
+        const animates = page && !skipMotion && screenName && screenName !== name && !inPlace
             && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         screenName = name;
         if (!fromAddress) updateAddress(name);
-        if (!slides) {
-            drawScreen(name);
-            return;
+        if (animates) {
+            page.classList.add('is-clearing');
+            await new Promise(resolve => { setTimeout(resolve, 130); });
         }
-        document.documentElement.dataset.importMove = to > from ? 'forward' : 'back';
-        const transition = document.startViewTransition(() => {
-            drawScreen(screenName);
-            window.scrollTo(0, 0);
-        });
-        transition.ready.catch(() => {}); // a quick second click skips the first slide
-        transition.finished.catch(() => {});
-        await transition.updateCallbackDone;
+        page?.classList.remove('is-clearing');
+        drawScreen(screenName); // the latest one asked for, if there was a second click meanwhile
+        if (animates) window.scrollTo(0, 0);
     };
 
     // A muted line on the PRESTO card: what's already imported, or nothing.
@@ -430,6 +424,8 @@ export function initPrestoImporter({ user, useAddress = false }) {
             ];
             $('[data-review-facts]').innerHTML = facts.filter(Boolean).map(fact => `<li>${Utils.hide(fact)}</li>`).join('');
             importButton.textContent = `Add ${plural(fareRecords.length, 'ride')}`;
+            // Hold the map's place from the start, so it doesn't pop in after the cards.
+            show($('[data-review-map]'), matched.length > 0 && typeof window.L !== 'undefined');
             await showScreen('review');
         } catch (error) {
             pendingRecords = [];
@@ -437,6 +433,11 @@ export function initPrestoImporter({ user, useAddress = false }) {
             input.value = '';
             status(statusElement, error.message || 'Could not read this PRESTO file.');
             return;
+        }
+        // Drawing the map is heavy enough to freeze the cards while they arrive, so it waits for them.
+        if (page) {
+            await new Promise(resolve => { setTimeout(resolve, 520); });
+            if (!OUTCOME_SCREENS.includes(screenName)) return; // they've gone back meanwhile
         }
         // The map is a nice-to-have: if it fails, hide it and keep the import.
         try {
@@ -522,7 +523,7 @@ export function initPrestoImporter({ user, useAddress = false }) {
         if (name === 'done' || (name === 'review' && !fareRecords.length)) name = 'file';
         if (name === 'file') input.value = '';
         // Some browsers slide the page themselves on a back swipe.
-        showScreen(name, { fromAddress: true, skipSlide: Boolean(event.hasUAVisualTransition) });
+        showScreen(name, { fromAddress: true, skipMotion: Boolean(event.hasUAVisualTransition) });
     };
     window.addEventListener('popstate', onPopState);
     window.history.replaceState(null, '', window.location.pathname);
