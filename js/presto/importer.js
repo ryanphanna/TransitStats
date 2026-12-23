@@ -24,9 +24,9 @@ function status(element, message, type = '') {
 const PRESTO_LINK = '<a href="https://www.prestocard.ca" target="_blank" rel="noopener">prestocard.ca</a>';
 const HOWTO_STEPS = [
     `Sign in at ${PRESTO_LINK} and open <strong>Transaction History</strong>`,
-    'Pick the card you ride with',
-    'Click <strong>Filter</strong>, choose <strong>Custom Date Range</strong> and set the start date as early as it goes, then <strong>Apply</strong>',
-    'Click <strong>Load More</strong> until it stops: PRESTO only exports the rides showing on the page',
+    'Pick the card you ride with most',
+    'Click <strong>Filter</strong>, then <strong>Custom Date Range</strong>. Go back two years and click <strong>Apply</strong>',
+    'Click <strong>Load More</strong> until the button is gone',
     'Click <strong>Export CSV</strong>',
 ];
 
@@ -111,8 +111,8 @@ function importerMarkup() {
                     </div>
                     <label class="presto-drop" data-drop>
                         <input id="presto-file-input" type="file" accept=".csv,text/csv" multiple>
-                        <span class="presto-drop-main">Drop your CSV files here or <u>choose files</u></span>
-                        <span class="presto-drop-sub">Nothing is saved until you confirm, and no ride is added twice.</span>
+                        <span class="presto-drop-main">Drop your file here or <u>choose it</u></span>
+                        <span class="presto-drop-sub">Nothing is saved until you confirm.</span>
                     </label>
                 </div>
                 <details class="presto-details">
