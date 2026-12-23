@@ -72,9 +72,16 @@ export function buildDots(model) {
   // Below means below the digits over the words: a comma's tail only pushes them down when they'd run into it.
   const left = below.getBoundingClientRect().left - c.getBoundingClientRect().left - PW * .02;
   const numBottom = Math.max(...pts.filter(p => p[0] > left).map(p => p[1]));
-  above.style.top = (numTop - above.offsetHeight - PW * .02) + 'px';
-  below.style.top = (numBottom + PW * .03) + 'px';
+  // In --u, so they stay with the number when the window changes size.
+  above.style.top = `calc(var(--u) * ${((numTop - above.offsetHeight) / u - 2).toFixed(2)})`;
+  below.style.top = `calc(var(--u) * ${(numBottom / u + 3).toFixed(2)})`;
   Object.assign(DOTS, { ctx, PW, PH, r, buildings, u, windows, mark });
+  // The drawing keeps its layout at a new size; only its pixels are redone, so it stays sharp.
+  new ResizeObserver(() => {
+    if (!c.clientWidth || c.width === Math.round(c.clientWidth * dpr)) return;
+    c.width = Math.round(c.clientWidth * dpr); c.height = Math.round(c.clientHeight * dpr);
+    ctx.scale(c.width / PW, c.height / PH);
+  }).observe(c);
   requestAnimationFrame(tick);
 }
 // Where the sky starts: just under the night screen's words, so a tall landmark never runs into them.
