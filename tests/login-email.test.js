@@ -38,7 +38,7 @@ describe('logging in by email', () => {
         await open('/?next=%2Fpass');
         $('auth-phone').value = 'a@example.com';
         $('btn-auth-request-code').click();
-        await vi.waitFor(() => expect(status()).toBe("Check a@example.com for your sign-in link. New here? You'll need an invite code to join."));
+        await vi.waitFor(() => expect(status()).toBe("If a@example.com has an account, its sign-in link is on the way."));
         expect(Auth.sendMagicLink).toHaveBeenCalledWith('a@example.com', '/?next=%2Fpass');
     });
 

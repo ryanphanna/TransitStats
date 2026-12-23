@@ -46,7 +46,7 @@
 .home .home-aside { margin-top: 18px; font-size: .95rem; }
 
 /* Text it: a deep band, the messages on the left and the words on the right. */
-.home-band { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(32px, 5vw, 80px); align-items: center; padding: 110px max(var(--gutter), calc((100% - 1440px) / 2 + var(--gutter))); background: #102a2a; color: #fff; overflow: hidden; }
+.home-band { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(32px, 5vw, 80px); align-items: center; padding: 70px max(var(--gutter), calc((100% - 1440px) / 2 + var(--gutter))); background: #102a2a; color: #fff; overflow: hidden; }
 .home-text-copy { order: 2; }
 .home-text h2 span { color: rgb(255 255 255 / 50%); }
 .home-text p { max-width: 460px; color: rgb(255 255 255 / 82%); }
@@ -61,11 +61,11 @@
 .text-thread .home-sms.me { font-size: 1.35rem; font-weight: 700; }
 
 /* See it: the words across the top, then the map as wide as the page allows. */
-.home-see { max-width: 1440px; margin: 0 auto; padding: 120px var(--gutter) 40px; }
+.home-see { max-width: 1440px; margin: 0 auto; padding: 88px var(--gutter) 24px; }
 .home-see-copy { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(24px, 5vw, 80px); align-items: end; }
 .home-see-copy p:first-child { margin-top: 0; }
-.see-shot { position: relative; margin-top: 56px; }
-.see-map { height: 700px; border: 1px solid var(--border); border-radius: 34px; overflow: hidden; box-shadow: 0 30px 70px rgb(20 40 40 / 14%); }
+.see-shot { position: relative; margin-top: 40px; }
+.see-map { height: 540px; border: 1px solid var(--border); border-radius: 34px; overflow: hidden; box-shadow: 0 30px 70px rgb(20 40 40 / 14%); }
 .see-map svg { display: block; width: 100%; height: 100%; }
 .see-numbers, .see-routes { position: absolute; background: var(--bg-card); border-radius: 26px; box-shadow: 0 30px 70px rgb(20 40 40 / 22%); }
 .see-numbers { left: -12px; bottom: -40px; display: flex; gap: clamp(24px, 4vw, 60px); padding: 30px 40px; }
@@ -76,16 +76,16 @@
 .see-routes i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--green); }
 
 /* Ask it: the type is the picture. */
-.home-ask { display: flex; flex-direction: column; align-items: center; max-width: 1180px; margin: 0 auto; padding: 130px var(--gutter) 130px; text-align: center; }
+.home-ask { display: flex; flex-direction: column; align-items: center; max-width: 1180px; margin: 0 auto; padding: 100px var(--gutter) 88px; text-align: center; }
 .home-ask h2 { max-width: 900px; }
-.ask-shot { display: flex; flex-direction: column; width: 100%; margin-top: 64px; text-align: left; font-family: 'Schibsted Grotesk', Inter, sans-serif; letter-spacing: -.025em; }
+.ask-shot { display: flex; flex-direction: column; width: 100%; margin-top: 44px; text-align: left; font-family: 'Schibsted Grotesk', Inter, sans-serif; letter-spacing: -.025em; }
 .ask-q { align-self: flex-end; max-width: 76%; padding: 28px 38px; border-radius: 44px 44px 10px 44px; background: var(--green); color: #fff; font-size: clamp(1.5rem, 3.4vw, 2.9rem); font-weight: 800; line-height: 1.12; }
 .ask-a { align-self: flex-start; max-width: 84%; margin-top: -6px; padding: 34px 46px 40px; border: 1px solid var(--border); border-radius: 48px 48px 48px 10px; background: var(--bg-card); box-shadow: 0 40px 90px rgb(20 40 40 / 16%); color: var(--muted); font-size: clamp(1.5rem, 3.4vw, 2.9rem); font-weight: 700; line-height: 1.15; }
-.ask-a b { display: block; color: var(--ink); font-size: clamp(3.2rem, 10vw, 8.5rem); font-weight: 900; line-height: 1; letter-spacing: -.045em; }
+.ask-a b { display: block; color: var(--ink); font-size: clamp(3.2rem, 8vw, 6.8rem); font-weight: 900; line-height: 1; letter-spacing: -.045em; }
 /* Asking needs Premium: the same pill shape as "Coming soon", but outlined, so the two don't read as one thing. */
 .home-keep { white-space: nowrap; }
 .home-premium { display: inline-block; margin-left: 6px; padding: 1px 10px; border: 1px solid var(--text-muted); border-radius: 999px; background: var(--bg-card); color: var(--ink); font-size: .8rem; font-weight: 700; vertical-align: 2px; }
-.home .home-soon { max-width: 620px; margin-top: 52px; font-size: .95rem; }
+.home .home-soon { max-width: 620px; margin-top: 36px; font-size: .95rem; }
 .home-soon span { display: inline-block; margin-right: 6px; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: #086b4a; font-size: .8rem; font-weight: 700; }
 
 /* The pictures play once (index.html adds wait, then play). Same easing as the story cards. */
@@ -103,7 +103,7 @@
 }
 
 /* The Annual Pass, on its own colours. */
-.home-pass { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; padding: 110px max(var(--gutter), calc((100% - 1440px) / 2 + var(--gutter))); background: var(--pass); color: #fff; overflow: hidden; }
+.home-pass { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: center; padding: 76px max(var(--gutter), calc((100% - 1440px) / 2 + var(--gutter))); background: var(--pass); color: #fff; overflow: hidden; }
 .home-pass h2 { margin: 0; font-size: clamp(2.6rem, 5.4vw, 5rem); font-weight: 800; line-height: 1; letter-spacing: -.035em; color: rgb(255 255 255 / 50%); }
 .home-pass h2 b { color: #fff; font-weight: 800; }
 .home-pass p { max-width: 500px; margin: 26px 0 0; color: rgb(255 255 255 / 85%); font-size: 1.15rem; line-height: 1.6; }
@@ -124,10 +124,10 @@
 .fan-ticket em { margin-top: 10px; font-size: .78rem; font-style: normal; opacity: .7; }
 
 /* The end of the page: one line, very large, and the way in. */
-.home-start { display: flex; flex-direction: column; align-items: center; padding: clamp(96px, 14vw, 200px) var(--gutter) clamp(72px, 9vw, 130px); background: #066b4b; color: #fff; text-align: center; }
+.home-start { display: flex; flex-direction: column; align-items: center; padding: clamp(72px, 9vw, 130px) var(--gutter) clamp(56px, 6.5vw, 94px); background: #066b4b; color: #fff; text-align: center; }
 .home-start h2 { margin: 0; font-size: clamp(3.6rem, 13vw, 11.5rem); font-weight: 900; line-height: .94; letter-spacing: -.045em; text-wrap: balance; }
 .home-start h2 span { color: rgb(255 255 255 / 55%); }
-.home-start .home-cta { margin-top: 52px; padding: 20px 44px; background: #fff; color: #066b4b; font-size: 1.2rem; }
+.home-start .home-cta { margin-top: 40px; padding: 20px 44px; background: #fff; color: #066b4b; font-size: 1.2rem; }
 .home .home-start .auth-invite-note { margin-top: 22px; color: rgb(255 255 255 / 85%); font-size: .9rem; }
 .home-start a:focus-visible, .home-start + .home-footer a:focus-visible { outline-color: #fff; }
 .home-footer { display: flex; justify-content: center; gap: 10px; padding: 24px 0 max(28px, env(safe-area-inset-bottom)); border-top: 1px solid rgb(255 255 255 / 16%); background: #066b4b; color: rgb(255 255 255 / 80%); font-size: .85rem; }
@@ -161,22 +161,22 @@ html { scroll-behavior: smooth; }
   .fan-summary { left: calc(50% - 88px); }
   .fan-card p { font-size: 1rem; }
   .fan-ticket strong { font-size: 1.15rem; }
-  .home-band { padding-top: 72px; padding-bottom: 72px; }
+  .home-band { padding-top: 56px; padding-bottom: 56px; }
   .text-shot { height: auto; display: flex; flex-direction: column; }
-  .text-photo { position: relative; width: 92%; height: 450px; }
+  .text-photo { position: relative; width: 92%; height: 390px; }
   .text-photo .home-sms { bottom: 52px; max-width: 92%; font-size: .94rem; }
   .text-thread { position: relative; bottom: auto; width: 100%; margin-top: -40px; padding: 18px 16px; gap: 12px; }
   .text-thread .home-sms { font-size: 1.05rem; }
   .text-thread .home-sms.me { font-size: 1.2rem; }
-  .home-see { padding-top: 80px; padding-bottom: 0; }
+  .home-see { padding-top: 64px; padding-bottom: 0; }
   .see-shot { margin-top: 36px; display: flex; flex-direction: column; }
-  .see-map { height: 420px; border-radius: 26px; }
+  .see-map { height: 340px; border-radius: 26px; }
   .see-numbers, .see-routes { position: relative; left: auto; right: auto; top: auto; bottom: auto; width: auto; margin: 0 10px; }
   .see-numbers { justify-content: space-between; gap: 10px; margin-top: -48px; padding: 20px 18px; }
   .see-numbers b { font-size: 2.3rem; }
   .see-numbers span { font-size: .85rem; }
   .see-routes { margin-top: 14px; padding: 20px; }
-  .home-ask { padding-top: 100px; padding-bottom: 90px; }
+  .home-ask { padding-top: 76px; padding-bottom: 64px; }
   .ask-shot { margin-top: 40px; }
   .ask-q { max-width: 92%; padding: 18px 22px; border-radius: 28px 28px 8px 28px; }
   .ask-a { max-width: 100%; margin-top: 12px; padding: 22px 24px 26px; border-radius: 30px 30px 30px 8px; }

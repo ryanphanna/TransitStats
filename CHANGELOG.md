@@ -24,6 +24,8 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **Clearer messages when something's off**: a file that isn't from PRESTO says what to choose instead, in red, and logging in says you need an invite code if you're new.
 - **Invite codes are easier to type and give less away**: "PASS 26" with a space works, an address that can't get a sign-in link no longer uses up a spot, and the form no longer reveals who already has an account.
 - **Only invited riders can publish a shared Annual Pass**: someone with just an email address could have put up their own page.
+- **Shorter homepage**: the sections take less scrolling, on computers and phones.
+- **Clearer message after typing an email to log in**: it no longer says a link was sent and that you need an invite code at the same time.
 - **A long first name no longer pushes Change off the edge in Settings.**
 - **A ride texted again after DISCARD starts**: it was mistaken for a repeat of the first text and ignored for five minutes.
 - **Say where you got off when you forgot to end a ride**: texting a new ride before ending the last one now lets you reply END and a stop. The old ride keeps that stop, and the new one starts. Texting "START 504" with the stop on the next line no longer saves the route as "START 504".
