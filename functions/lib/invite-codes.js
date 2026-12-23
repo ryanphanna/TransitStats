@@ -4,12 +4,14 @@
  * email goes on the invite list (allowedUsers) and one use is spent, in one transaction. The
  * page then emails them a sign-in link, so only the email's owner can get in.
  *
- * Behind the same Turnstile check as phone sign-in. An email already on the list spends no use.
+ * Behind the same Turnstile check as phone sign-in. An email already on the list spends no use, but
+ * only a working code (or the one they joined with) says ok, so the form never shows who has an account.
  */
 const CODE = /^[A-Z0-9-]{4,32}$/;
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Plain characters only: a sign-in link can't be sent to an emoji address, and a slash can't be in a doc id.
+const EMAIL = /^[\x21-\x2e\x30-\x3f\x41-\x7e]+@[a-z0-9.-]+\.[a-z0-9-]+$/;
 
-const normalizeCode = value => String(value || '').trim().toUpperCase();
+const normalizeCode = value => String(value || '').toUpperCase().replace(/[^A-Z0-9-]/g, ''); // "PASS 26", "pass26."
 const normalizeEmail = value => String(value || '').trim().toLowerCase();
 
 /** @returns {Promise<'ok'|'already'|'unknown'|'used-up'|'bad-email'>} */
@@ -21,9 +23,9 @@ async function redeemInviteCode({ db, FieldValue, code, email }) {
   const userRef = db.collection('allowedUsers').doc(theEmail);
   return db.runTransaction(async (tx) => {
     const [codeSnap, userSnap] = await Promise.all([tx.get(codeRef), tx.get(userRef)]);
-    if (userSnap.exists) return 'already';
     if (!codeSnap.exists) return 'unknown';
     const usesLeft = Number(codeSnap.data()?.usesLeft) || 0;
+    if (userSnap.exists && (usesLeft > 0 || userSnap.data()?.inviteCode === theCode)) return 'already';
     if (usesLeft <= 0) return 'used-up';
     tx.update(codeRef, { usesLeft: usesLeft - 1, lastUsedAt: FieldValue.serverTimestamp() });
     tx.set(userRef, { email: theEmail, isAdmin: false, inviteCode: theCode, updatedAt: FieldValue.serverTimestamp() });

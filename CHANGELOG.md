@@ -21,6 +21,9 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **Your first text no longer fails for not naming an agency**: it uses the agency on your imported rides, or asks which one and then starts the ride. Texts from an account with no settings saved yet also get a reply now, instead of none.
 - **Settings tidied up on phones**: the gaps and the Share button that ran off the edge are gone, "identity" is now just "emoji link", and there's no password row if you never set one.
 - **Clearer messages when something's off**: a file that isn't from PRESTO says what to choose instead, in red, and logging in says you need an invite code if you're new.
+- **Invite codes are easier to type and give less away**: "PASS 26" with a space works, an address that can't get a sign-in link no longer uses up a spot, and the form no longer reveals who already has an account.
+- **Only invited riders can publish a shared Annual Pass**: someone with just an email address could have put up their own page.
+- **A ride texted again after DISCARD starts**: it was mistaken for a repeat of the first text and ignored for five minutes.
 - **Let your AI get your PRESTO file**: copy ready-made instructions for an AI that can use your browser. You still sign in yourself.
 - **Log in with your phone or your email in the same field**: an email gets a sign-in link, so people who joined with an invite code can get back in. The invite code link is bigger, so it's no longer easy to miss.
 - **The dashboard's Annual Pass button now says your year, with a party popper** that throws a little confetti when you point at it.

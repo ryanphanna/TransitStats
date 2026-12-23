@@ -854,7 +854,12 @@ describe('firestore.rules: shared Annual Pass stories', () => {
     beforeAll(async () => {
         testEnv = await initializeTestEnvironment({ projectId: PROJECT_ID, firestore: { rules: readFileSync(RULES_PATH, 'utf8') } });
     });
-    beforeEach(async () => { if (testEnv) await testEnv.clearFirestore(); });
+    beforeEach(async () => {
+        if (!testEnv) return;
+        await testEnv.clearFirestore();
+        await invite('u1@example.com');
+        await invite('u2@example.com');
+    });
     afterAll(async () => { if (testEnv) await testEnv.cleanup(); });
 
     const share = (ownerId) => ({ ownerId, year: 2026, model: '{}', updatedAt: 1 });
@@ -873,6 +878,10 @@ describe('firestore.rules: shared Annual Pass stories', () => {
     test('the owner saves their story and anyone can open it by its link', async () => {
         await assertSucceeds(setDoc(doc(authedDb('u1', 'u1@example.com'), 'passShares/abc123def'), share('u1')));
         await assertSucceeds(getDoc(doc(testEnv.unauthenticatedContext().firestore(), 'passShares/abc123def')));
+    });
+
+    test('someone without an invite cannot publish a story page', async () => {
+        await assertFails(setDoc(doc(authedDb('stranger', 'stranger@example.com'), 'passShares/spam1spam'), share('stranger')));
     });
 
     test('nobody saves a story under someone else, or overwrites theirs', async () => {

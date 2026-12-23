@@ -256,7 +256,8 @@ service cloud.firestore {
     }
     function passShareOk() {
       let d = request.resource.data;
-      return request.auth != null && d.ownerId == request.auth.uid
+      // Invited riders only: these pages are public, so a stranger with just an email can't publish one.
+      return isInvited() && d.ownerId == request.auth.uid
         && d.keys().hasOnly(['ownerId', 'year', 'model', 'updatedAt', 'preview'])
         && d.year is int && d.model is string && d.model.size() < 100000 && d.updatedAt is int
         && (!('preview' in d) || (d.preview is string && d.preview.size() < 400000 && d.preview.matches('^data:image/jpeg;base64,.*')));
