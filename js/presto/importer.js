@@ -149,7 +149,13 @@ function importerMarkup() {
         </div>`;
 }
 
-export function initPrestoImporter({ user }) {
+const PRESTO_PATH = '/import/presto';
+let onPopState = null;
+
+// useAddress: on the /import page each step is a browser history entry, so Back
+// goes back a step, and /import/presto opens on the PRESTO steps. Settings
+// leaves the address alone.
+export function initPrestoImporter({ user, useAddress = false }) {
     const group = document.getElementById('presto-import-group');
     if (!group) return;
     group.innerHTML = importerMarkup();
@@ -163,7 +169,18 @@ export function initPrestoImporter({ user }) {
     let pendingRecords = [];
     let fareRecords = [];
 
-    const showScreen = name => {
+    let screenName = null;
+    const updateAddress = name => {
+        // Saving isn't a step to come back to; "done" takes the review step's place.
+        if (!useAddress || name === 'saving') return;
+        const current = window.history.state?.importStep;
+        const method = !current || current === name || name === 'done' ? 'replaceState' : 'pushState';
+        window.history[method]({ importStep: name }, '', name === 'source' ? '/import' : PRESTO_PATH);
+    };
+
+    const showScreen = (name, { fromAddress = false } = {}) => {
+        screenName = name;
+        if (!fromAddress) updateAddress(name);
         group.querySelectorAll('.presto-screen').forEach(screen => show(screen, screen.dataset.screen === name));
         const stepIndex = STEP_FOR_SCREEN[name];
         group.querySelectorAll('.presto-steps li').forEach(item => {
@@ -410,7 +427,24 @@ export function initPrestoImporter({ user }) {
         }
     });
 
-    showScreen('source');
+    if (onPopState) window.removeEventListener('popstate', onPopState);
+    onPopState = null;
+    if (!useAddress) {
+        showScreen('source');
+        return;
+    }
+    const stepFromAddress = () => (window.location.pathname === PRESTO_PATH ? 'file' : 'source');
+    onPopState = event => {
+        if (screenName === 'saving') return;
+        let name = event.state?.importStep || stepFromAddress();
+        // Review and done only make sense while this page still has their rides.
+        if (name === 'done' || (name === 'review' && !fareRecords.length)) name = 'file';
+        if (name === 'file') input.value = '';
+        showScreen(name, { fromAddress: true });
+    };
+    window.addEventListener('popstate', onPopState);
+    window.history.replaceState(null, '', window.location.pathname);
+    showScreen(stepFromAddress());
 }
 
 export function importedNoteText(rows) {

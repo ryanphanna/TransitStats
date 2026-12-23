@@ -11,7 +11,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 ### Website
 
 - **A welcome screen for new people**: after joining with an invite code, you choose how to add your rides: import them, connect your phone to text them, or look around first. An empty dashboard and an Annual Pass with no rides link to it too.
-- **The import page matches the homepage**: pick your card from two picture cards, or tell us which one you have if it isn't there yet.
+- **The import page matches the homepage**: pick your card from two picture cards, or tell us which one you have if it isn't there yet. Your browser's Back button now goes back a step instead of leaving.
 - **Let your AI get your PRESTO file**: copy ready-made instructions for an AI that can use your browser. You still sign in yourself.
 - **Log in with your phone or your email in the same field**: an email gets a sign-in link, so people who joined with an invite code can get back in. The invite code link is bigger, so it's no longer easy to miss.
 - **The dashboard's Annual Pass button now says your year, with a party popper** that throws a little confetti when you point at it.

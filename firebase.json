@@ -116,7 +116,7 @@
           ]
         },
         {
-          "source": "/{dashboard,public,pass,pass/*,import,welcome,recap,privacy,terms}",
+          "source": "/{dashboard,public,pass,pass/*,import,import/presto,welcome,recap,privacy,terms}",
           "headers": [
             {
               "key": "Cache-Control",
@@ -196,6 +196,10 @@
         },
         {
           "source": "/import",
+          "destination": "/import.html"
+        },
+        {
+          "source": "/import/presto",
           "destination": "/import.html"
         },
         {

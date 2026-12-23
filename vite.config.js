@@ -104,6 +104,8 @@ export default defineConfig(({ mode, command }) => {
                     const isUserProfilePath = url === '/user' || url.startsWith('/user/');
                     if (targets.includes(url)) {
                         req.url = url + '.html' + (req.url.includes('?') ? '?' + req.url.split('?')[1] : '');
+                    } else if (url === '/import/presto') {
+                        req.url = '/import.html' + (req.url.includes('?') ? '?' + req.url.split('?')[1] : '');
                     } else if (url.startsWith('/pass/')) {
                         // A shared Annual Pass link (/pass/<code>) is the Pass page.
                         req.url = '/pass.html' + (req.url.includes('?') ? '?' + req.url.split('?')[1] : '');

@@ -40,9 +40,9 @@ const csv = (...rows) => [HEADER, ...rows].join('\n');
 const fare = (date, amount = '$-3.30', agency = 'Toronto Transit Commission', location = 'BAY STATION') =>
     `${date},${agency},${location},Fare Payment,${amount}`;
 
-function setupDom(uid = 'user_1') {
+function setupDom(uid = 'user_1', options = {}) {
     document.body.innerHTML = '<div id="presto-import-group" class="hidden"></div>';
-    initPrestoImporter({ user: { uid } });
+    initPrestoImporter({ user: { uid }, ...options });
     const group = document.getElementById('presto-import-group');
     return {
         group,
@@ -248,6 +248,35 @@ describe('PRESTO import screens', () => {
         await chooseFile(dom, csv(fare('1/1/2026 8:00:00 AM')));
         await runImport(dom);
         expect([step('source').disabled, step('file').disabled]).toEqual([true, true]);
+    });
+
+    it('on the import page, Back goes back a step and /import/presto opens the PRESTO steps', async () => {
+        history.replaceState(null, '', '/import');
+        let dom = setupDom('user_1', { useAddress: true });
+        const back = () => { history.back(); return new Promise(done => window.addEventListener('popstate', () => setTimeout(done), { once: true })); };
+        dom.group.querySelector('[data-source="presto"]').click();
+        expect(location.pathname).toBe('/import/presto');
+        await chooseFile(dom, csv(fare('1/1/2026 8:00:00 AM')));
+        await back();
+        expect(visible(dom.screen('file'))).toBe(true);
+        await back();
+        expect(location.pathname).toBe('/import');
+        expect(visible(dom.screen('source'))).toBe(true);
+        // Once rides are saved, Back can't return to a review that would add them again.
+        dom.group.querySelector('[data-source="presto"]').click();
+        await chooseFile(dom, csv(fare('1/1/2026 8:00:00 AM')));
+        await runImport(dom);
+        await back();
+        expect(visible(dom.screen('file'))).toBe(true);
+
+        history.replaceState(null, '', '/import/presto');
+        dom = setupDom('user_1', { useAddress: true });
+        expect(visible(dom.screen('file'))).toBe(true);
+        // Settings has the same steps but leaves the address alone.
+        history.replaceState(null, '', '/dashboard');
+        dom = setupDom();
+        dom.group.querySelector('[data-source="presto"]').click();
+        expect(location.pathname).toBe('/dashboard');
     });
 
     it('copies instructions for an AI, and says so when it can\'t', async () => {

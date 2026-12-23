@@ -63,7 +63,7 @@ async function sendLink() {
     DOM.sendLink.disabled = true;
     DOM.sendLink.textContent = 'Sending…';
     try {
-        await Auth.sendMagicLink(email, '/import');
+        await Auth.sendMagicLink(email, window.location.pathname);
         DOM.sentTo.textContent = email;
         DOM.heading.textContent = 'Check your email';
         showStep('checkEmailStep');
@@ -147,7 +147,7 @@ async function handleSignedInUser(user) {
     DOM.heading.textContent = 'Import your rides';
     document.getElementById('view-auth')?.classList.add('is-importing');
     showStep('active');
-    initPrestoImporter({ user });
+    initPrestoImporter({ user, useAddress: true });
     initImportRequest({ user });
 }
 
