@@ -36,11 +36,11 @@ export const AI_INSTRUCTIONS = `Help me download my PRESTO card rides as a CSV f
 
 1. Open https://www.prestocard.ca/en/sign-in and wait while I sign in myself. Don't ask for my password.
 2. Open Transaction History (in the menu, under Reports).
-3. My cards are at the top, including any credit or debit card I tap with. If there's more than one, list them and ask which ones I've used for transit (it can be more than one), then do steps 4 to 6 for each.
+3. My cards are at the top, including any credit or debit card I tap with. If there's more than one, ask me which one I ride with most and use only that one.
 4. Click Filter and choose Custom Date Range. Set From to two years ago today and To to today, then click Apply. The dates are MM/DD/YYYY; type only the numbers, because the slashes fill themselves in.
 5. Scroll to the bottom and click Load More until that button is gone. PRESTO only exports the rides showing on the page.
 6. Click Export CSV. If my browser asks where to save the file, let me do that.
-7. Tell me when it's done. I'll add the files at https://transitstats.fyi/import.
+7. Tell me when it's done. I'll add the file at https://transitstats.fyi/import, and I can add my other cards later.
 
 Don't buy anything, load money or change anything on my PRESTO account.`;
 
