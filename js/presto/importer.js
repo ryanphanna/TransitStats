@@ -151,26 +151,47 @@ function importerMarkup() {
             </section>
 
             <section class="presto-screen hidden" data-screen="review">
-                <p class="presto-big"><strong data-review-count></strong> <span data-review-noun></span></p>
-                <ul class="presto-facts" data-review-facts></ul>
-                <div class="presto-map hidden" data-review-map></div>
-                <div class="presto-actions">
-                    <button id="presto-import-button" class="btn btn-primary" type="button"></button>
+                <div class="presto-result">
+                    <p class="presto-big"><strong data-review-count></strong> <span data-review-noun></span></p>
+                    <div class="presto-result-words">
+                        <ul class="presto-facts" data-review-facts></ul>
+                        <div class="presto-actions">
+                            <button id="presto-import-button" class="btn btn-primary" type="button"></button>
+                        </div>
+                    </div>
                 </div>
+                <div class="presto-map hidden" data-review-map></div>
             </section>
 
             <section class="presto-screen hidden" data-screen="saving">
-                <h3 class="presto-title">Saving your rides…</h3>
-                <progress class="presto-progress" max="1" value="0"></progress>
-                <p class="presto-lede" data-saving-text></p>
+                <div class="presto-result">
+                    <h3 class="presto-title">Saving your rides…</h3>
+                    <div class="presto-result-words">
+                        <progress class="presto-progress" max="1" value="0"></progress>
+                        <p class="presto-lede" data-saving-text></p>
+                    </div>
+                </div>
             </section>
 
             <section class="presto-screen hidden" data-screen="done">
-                <h3 class="presto-title" data-done-title></h3>
-                <p class="presto-lede" data-done-text></p>
-                <div class="presto-actions">
-                    <button type="button" class="btn btn-ghost" data-go="file">Import another file</button>
-                    <a class="btn btn-primary" href="/dashboard">See your map</a>
+                <div class="presto-result">
+                    <h3 class="presto-title" data-done-title></h3>
+                    <div class="presto-result-words">
+                        <p class="presto-lede" data-done-text></p>
+                        <div class="presto-actions">
+                            <a class="btn btn-primary" href="/dashboard">See your map</a>
+                        </div>
+                    </div>
+                </div>
+                <div class="presto-result is-another">
+                    ${WAY_PICTURES.file}
+                    <div class="presto-result-words">
+                        <h4 class="presto-way-title">Got another card?</h4>
+                        <p class="presto-way-text">Add its file the same way.</p>
+                        <div class="presto-actions">
+                            <button type="button" class="btn btn-ghost" data-go="file">Import another file</button>
+                        </div>
+                    </div>
                 </div>
             </section>
 
@@ -294,8 +315,8 @@ export function initPrestoImporter({ user, useAddress = false }) {
         previewMap = null;
     };
     // A small map of the stops this file adds; stops not already on the
-    // rider's map are highlighted. Only drawn where Leaflet is loaded (the
-    // dashboard); elsewhere the review screen just skips it.
+    // rider's map are highlighted. Skipped if Leaflet
+    // didn't load.
     async function drawPreviewMap(matchedStops, savedRows) {
         const container = $('[data-review-map]');
         const points = matchedStops.filter(stop => Number.isFinite(stop?.location?.lat) && Number.isFinite(stop?.location?.lng));
@@ -306,7 +327,7 @@ export function initPrestoImporter({ user, useAddress = false }) {
             savedRows.forEach(row => { const loc = row.matchedStop?.location; if (Number.isFinite(loc?.lat)) known.add(keyOf(loc)); });
             const { MapEngine } = await import('../map/map-engine.js');
             MapEngine.points.forEach(point => known.add(keyOf(point)));
-        } catch { /* no comparison: every stop shows as plain */ }
+        } catch { /* no comparison: every stop shows as new */ }
         const unique = new Map();
         points.forEach(stop => unique.set(keyOf(stop.location), stop));
         const fresh = [...unique.keys()].filter(key => !known.has(key)).length;
@@ -325,7 +346,7 @@ export function initPrestoImporter({ user, useAddress = false }) {
         const muted = style.getPropertyValue('--text-secondary').trim() || '#888';
         const latLngs = [];
         unique.forEach((stop, key) => {
-            const isNew = known.size > 0 && !known.has(key);
+            const isNew = !known.has(key); // on a first import, that's all of them
             const ll = [stop.location.lat, stop.location.lng];
             latLngs.push(ll);
             window.L.circleMarker(ll, { radius: isNew ? 5 : 3.5, weight: 0, fillOpacity: isNew ? 0.95 : 0.5, fillColor: isNew ? accent : muted })
