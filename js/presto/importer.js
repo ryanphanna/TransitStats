@@ -37,7 +37,7 @@ export const IMPORT_SOURCES = [
     { id: 'presto', name: 'PRESTO', description: 'Fares from your PRESTO card, exported from prestocard.ca.', status: 'live' },
 ];
 
-const STEP_LABELS = ['Source', 'Get file', 'Review', 'Done'];
+const STEP_LABELS = ['Card', 'Get file', 'Review', 'Done'];
 const STEP_FOR_SCREEN = { source: 0, file: 1, review: 2, saving: 2, done: 3 };
 
 function monthLabel(sortKey) {
@@ -85,7 +85,7 @@ function importerMarkup() {
             </section>
 
             <section class="presto-screen hidden" data-screen="file">
-                <button type="button" class="presto-back" data-go="source">← Choose a different source</button>
+                <button type="button" class="presto-back" data-go="source">← Choose a different card</button>
                 <h3 class="presto-title">Export your PRESTO rides</h3>
                 <div class="presto-file-layout">
                     <ol class="presto-howto">

@@ -194,6 +194,7 @@ async function init() {
 
     auth.onAuthStateChanged((user) => {
         if (user) handleSignedInUser(user);
+        else if (!DOM.loadingStep.classList.contains('hidden')) showStep('emailStep');
     });
 
     refreshIcons();

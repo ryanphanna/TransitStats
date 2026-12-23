@@ -1,0 +1,74 @@
+/* The import page: the homepage's look (home.css) around the importer it shares with Settings.
+   "Picking" is the first step, choosing a card; the later steps sit in one white panel. */
+.import-page { min-height: 100svh; padding-bottom: 48px; }
+.import-page .home-nav { max-width: 1240px; margin: 0 auto; }
+.import-page .logo-text { display: inline; }
+.import-page h1 { max-width: 1240px; margin: clamp(12px, 4svh, 48px) auto clamp(28px, 5svh, 52px); padding: 0 var(--gutter); font-size: clamp(2.3rem, 4.6vw, 4.2rem); font-weight: 900; line-height: 1; letter-spacing: -.035em; text-wrap: balance; }
+.import-page h1 span { display: none; color: var(--text-muted); }
+.import-page.is-importing:has([data-screen="source"]:not(.hidden)) h1 span { display: block; }
+
+/* Signed out: the sign-in card. Nothing but a short line while the account is checked. */
+.import-page .auth-card { width: auto; max-width: 460px; margin: 0 var(--gutter); }
+@media (min-width: 1240px) { .import-page .auth-card { margin-left: calc((100% - 1240px) / 2 + var(--gutter)); } }
+.import-page .auth-card:has(#import-loading-step:not(.hidden)) { padding: 0; border: 0; background: none; box-shadow: none; }
+.import-page .auth-card:has(#import-loading-step:not(.hidden)) .auth-card-heading,
+.import-page.is-importing .auth-card { display: none; }
+
+#import-active { max-width: 1240px; margin: 0 auto; padding: 0 var(--gutter); }
+.import-page .presto-flow { padding: clamp(20px, 3vw, 40px); gap: 26px; border: 1px solid var(--border); border-radius: 26px; background: var(--bg-card); box-shadow: 0 20px 50px rgb(20 40 40 / 10%); }
+.import-page:not(:has([data-screen="source"]:not(.hidden))) .import-request { display: none; }
+
+/* Picking: two picture cards. */
+#import-active:has([data-screen="source"]:not(.hidden)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+#import-active:has([data-screen="source"]:not(.hidden)) :is(#presto-import-group, .presto-flow) { display: contents; }
+#import-active:has([data-screen="source"]:not(.hidden)) .presto-steps { grid-column: 1 / -1; }
+.import-page [data-screen="source"] .presto-title { display: none; }
+.import-page [data-screen="source"], .import-page .import-sources { flex: 1; }
+.import-page .import-source, .import-page .import-request { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; height: 100%; padding: 0; border: 1px solid var(--border); border-radius: 26px; background: var(--bg-card); box-shadow: 0 20px 50px rgb(20 40 40 / 10%); overflow: hidden; }
+.import-page .import-source:hover:not(:disabled) { background: var(--bg-card); border-color: var(--border); }
+.import-page .import-source:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
+.import-page .import-source::before, .import-other-picture { content: ''; display: block; flex: none; width: 100%; height: clamp(190px, 34svh, 300px); }
+.import-page .import-source::before { background: #066b4b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 480 240'%3E%3Cg transform='rotate(-9 240 120)'%3E%3Crect x='135' y='54' width='210' height='132' rx='15' fill='%23102a2a'/%3E%3Cpath d='M135 144C194 120 258 172 345 129V171a15 15 0 0 1-15 15H150a15 15 0 0 1-15-15Z' fill='%237cc04b'/%3E%3Ctext x='155' y='95' fill='%23fff' font-size='25' font-weight='900' letter-spacing='1' font-family='Inter, Helvetica, Arial, sans-serif'%3EPRESTO%3C/text%3E%3Cg fill='none' stroke='%23fff' stroke-width='4' stroke-linecap='round'%3E%3Cpath d='M304 78a12 12 0 0 1 0 17'/%3E%3Cpath d='M312 71a23 23 0 0 1 0 31'/%3E%3Cpath d='M320 64a34 34 0 0 1 0 45'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; }
+.import-other-picture { background: #7f93a6; }
+.import-page .import-source-text, .import-request-words { gap: 8px; padding: 22px 24px 26px; }
+.import-page .import-source-name, .import-request-words h2 { margin: 0; font: 800 1.5rem/1.1 'Schibsted Grotesk', Inter, sans-serif; letter-spacing: -.02em; }
+.import-page .import-source-desc { font-size: 1rem; }
+.import-page .import-source-note { font-size: .88rem; }
+.import-page .import-source-go { display: none; }
+.import-request-row { display: flex; gap: 10px; margin-top: 14px; }
+.import-request-row input { flex: 1; min-width: 0; height: 48px; padding: 0 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-muted); color: var(--ink); font: 500 1rem Inter, sans-serif; }
+.import-request-row input:focus { border-color: var(--green); outline: none; }
+.import-request-row button { height: 48px; padding: 0 22px; border: 0; border-radius: 14px; background: var(--green); color: #fff; font: 700 1rem Inter, sans-serif; cursor: pointer; }
+.import-request-row button:disabled { opacity: .5; }
+.import-request-words p { margin: 10px 0 0; color: var(--muted); font-size: .95rem; }
+
+/* The later steps, at the page's size rather than the Settings panel's. */
+.import-page .presto-screen { gap: 18px; }
+.import-page .presto-steps li { font-size: .85rem; }
+.import-page .presto-steps li.is-done { border-color: color-mix(in srgb, var(--green) 50%, transparent); }
+.import-page .presto-title { font: 800 1.8rem/1.1 'Schibsted Grotesk', Inter, sans-serif; letter-spacing: -.02em; }
+.import-page .presto-back { font-size: .95rem; }
+.import-page .presto-howto { font-size: 1.02rem; line-height: 1.6; }
+.import-page .presto-howto li + li { margin-top: 8px; }
+.import-page .presto-file-layout { gap: 28px; }
+.import-page .presto-drop { min-height: 200px; border-radius: 20px; }
+.import-page .presto-drop-main { font-size: 1.1rem; }
+.import-page .presto-drop-sub, .import-page .presto-details, .import-page .presto-details .presto-note { font-size: .92rem; }
+.import-page .presto-lede, .import-page .presto-facts, .import-page .presto-import-status { font-size: 1.02rem; }
+.import-page .presto-big { font-size: 1.3rem; }
+.import-page .presto-big strong { font: 900 clamp(3rem, 7vw, 5rem)/1 'Schibsted Grotesk', Inter, sans-serif; letter-spacing: -.04em; }
+.import-page .presto-actions .btn { padding: 14px 26px; border-radius: 14px; font-size: 1rem; text-decoration: none; }
+
+@media (max-width: 760px) {
+  #import-active:has([data-screen="source"]:not(.hidden)) { grid-template-columns: 1fr; gap: 14px; }
+  .import-page h1 { margin-bottom: 22px; }
+  .import-page .import-source::before, .import-other-picture { height: 112px; }
+  .import-page .import-source-text, .import-request-words { padding: 16px 18px 18px; }
+  .import-page .import-source-name, .import-request-words h2 { font-size: 1.25rem; }
+  .import-page .presto-title { font-size: 1.45rem; }
+  .import-page .presto-drop { min-height: 130px; }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .import-page .import-source { transition: transform .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s ease; }
+  .import-page .import-source:hover:not(:disabled) { transform: translateY(-8px); box-shadow: 0 34px 70px rgb(20 40 40 / 18%); }
+}

@@ -205,7 +205,7 @@ describe('PRESTO import screens', () => {
         const cards = [...dom.group.querySelectorAll('[data-source]')];
         expect(cards.map(card => card.dataset.source)).toEqual(IMPORT_SOURCES.map(source => source.id));
         expect(dom.screen('source').textContent).toMatch(/PRESTO/);
-        expect(dom.group.querySelector('.presto-steps li.is-current').textContent).toBe('Source');
+        expect(dom.group.querySelector('.presto-steps li.is-current').textContent).toBe('Card');
     });
 
     it('shows what is already imported on the PRESTO card, and nothing when empty', async () => {

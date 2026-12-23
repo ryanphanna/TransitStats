@@ -36,124 +36,89 @@
     <meta name="robots" content="noindex">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Schibsted+Grotesk:wght@600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles/main.css">
+    <link rel="stylesheet" href="styles/pages/home.css">
+    <link rel="stylesheet" href="styles/pages/import.css">
 </head>
 <body>
-    <main id="app-root">
-        <section id="view-auth" class="view auth-view import-view active">
-            <!-- Same column as the sign-in page, so the gutter and the map panel line up. -->
-            <div class="auth-column">
-            <header class="auth-header">
-                <a href="/dashboard" class="logo" aria-label="TransitStats dashboard">
-                    <div class="logo-icon"><i data-lucide="zap"></i></div>
-                    <span class="logo-text">TransitStats</span>
-                </a>
-            </header>
+    <main id="view-auth" class="home import-page">
+        <header class="home-nav">
+            <a href="/dashboard" class="logo" aria-label="TransitStats dashboard">
+                <div class="logo-icon"><i data-lucide="zap"></i></div>
+                <span class="logo-text">TransitStats</span>
+            </a>
+        </header>
+        <h1>Import your rides. <span>Which card do you have?</span></h1>
 
-            <div class="auth-content">
-                <div class="auth-copy">
-                    <h1 class="auth-title">Import your ride <em>history.</em></h1>
-                    <p class="auth-subtitle">Upload your transit history and see it mapped.</p>
+        <div class="auth-card card">
+            <div class="auth-card-heading">
+                <div>
+                    <h2 id="import-heading">Sign in to import</h2>
                 </div>
+            </div>
 
-                <div class="auth-card card">
-                    <div class="auth-card-heading">
-                        <div>
-                            <h2 id="import-heading">Sign in to import</h2>
-                        </div>
-                        <i data-lucide="upload" aria-hidden="true"></i>
-                    </div>
-
-                    <div id="import-phone-step" class="hidden">
-                        <label class="sr-only" for="import-phone">Phone number</label>
-                        <div class="auth-input-wrap" id="import-phone-wrap">
-                            <i data-lucide="smartphone" aria-hidden="true"></i>
-                            <input type="tel" id="import-phone" inputmode="tel" autocomplete="off" placeholder="Phone number">
-                        </div>
-                        <button id="btn-import-request-code" class="btn btn-primary full-width" type="button">Text me a code <i data-lucide="arrow-right" aria-hidden="true"></i></button>
-                        <button id="btn-import-use-email" class="btn btn-link full-width" type="button">Use email instead</button>
-                    </div>
-
-                    <div id="import-code-step" class="hidden">
-                        <label class="sr-only" for="import-code">Verification code</label>
-                        <div class="auth-code-wrap">
-                            <input type="text" id="import-code" class="auth-code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
-                        </div>
-                        <button id="btn-import-verify-code" class="btn btn-primary full-width" type="button" disabled>Continue <i data-lucide="arrow-right" aria-hidden="true"></i></button>
-                    </div>
-
-                    <div id="import-email-step">
-                        <label class="sr-only" for="import-email">Email address</label>
-                        <div class="auth-input-wrap">
-                            <i data-lucide="mail" aria-hidden="true"></i>
-                            <input type="email" id="import-email" autocomplete="email" placeholder="Email address">
-                        </div>
-                        <button id="btn-import-send-link" class="btn btn-primary full-width" type="button">Email me a sign-in link <i data-lucide="arrow-right" aria-hidden="true"></i></button>
-                        <button id="btn-import-use-phone" class="btn btn-link full-width" type="button">Use phone instead</button>
-                    </div>
-
-                    <div id="import-check-email-step" class="hidden">
-                        <p class="auth-help">Check <strong id="import-sent-to"></strong> for a sign-in link. It'll bring you right back here.</p>
-                    </div>
-
-                    <div id="import-denied-step" class="hidden">
-                        <p class="auth-help" id="import-denied-message">This account isn't set up for importing yet.</p>
-                        <p class="auth-help"><a href="/dashboard">Back to your dashboard</a></p>
-                    </div>
-
-                    <div id="import-loading-step" class="hidden">
-                        <p class="loading-state">Checking your account…</p>
-                    </div>
-
-                    <div id="import-active" class="hidden">
-                        <div id="presto-import-group"></div>
-                        <form id="import-request-form" class="import-request" novalidate>
-                            <label class="sr-only" for="import-request-text">Which card or transit system?</label>
-                            <div class="auth-input-wrap">
-                                <input type="text" id="import-request-text" maxlength="500" autocomplete="off" placeholder="Which card or transit system?">
-                            </div>
-                            <button id="btn-import-request" class="btn btn-ghost full-width" type="submit">Ask for this card</button>
-                            <p id="import-request-status" class="auth-help hidden" role="status" aria-live="polite"></p>
-                        </form>
-                    </div>
-
-                    <div id="import-turnstile" class="auth-turnstile"></div>
-                    <div id="import-status" class="status-msg hidden" role="status" aria-live="polite"></div>
+            <div id="import-phone-step" class="hidden">
+                <label class="sr-only" for="import-phone">Phone number</label>
+                <div class="auth-input-wrap" id="import-phone-wrap">
+                    <i data-lucide="smartphone" aria-hidden="true"></i>
+                    <input type="tel" id="import-phone" inputmode="tel" autocomplete="off" placeholder="Phone number">
                 </div>
-
-                <p class="auth-invite-note"><i data-lucide="lock-keyhole" aria-hidden="true"></i> Invite-only for now.</p>
+                <button id="btn-import-request-code" class="btn btn-primary full-width" type="button">Text me a code <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+                <button id="btn-import-use-email" class="btn btn-link full-width" type="button">Use email instead</button>
             </div>
 
-            <div class="auth-legal-links">
-                <a href="/terms">Terms</a>
-                <span aria-hidden="true">·</span>
-                <a href="/privacy">Privacy</a>
-            </div>
-            </div>
-
-            <div class="auth-visual" aria-hidden="true">
-                <div class="auth-visual-grid"></div>
-                <svg class="auth-route-map" viewBox="0 0 760 900" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path class="auth-route auth-route-gold" pathLength="1" d="M-80 640C95 600 110 405 270 415C410 424 382 690 560 655C695 629 625 380 840 290" stroke="#f8c84b" stroke-width="14" stroke-linecap="round"/>
-                    <path class="auth-route auth-route-blue" pathLength="1" d="M40 120C178 214 176 350 310 350C462 350 485 166 720 116" stroke="#4a6cf7" stroke-width="11" stroke-linecap="round"/>
-                    <path class="auth-route auth-route-red" pathLength="1" d="M158 940C228 815 338 785 342 618C347 456 527 465 616 352C679 272 637 170 790 38" stroke="#ee6a52" stroke-width="10" stroke-linecap="round"/>
-                    <path class="auth-route auth-route-green" pathLength="1" d="M-40 270C120 260 164 510 316 514C469 518 472 767 808 760" stroke="#3bb58a" stroke-width="9" stroke-linecap="round"/>
-                    <g class="auth-station">
-                        <circle cx="270" cy="415" r="7"/><circle cx="342" cy="618" r="7"/><circle cx="485" cy="166" r="7"/>
-                        <circle cx="560" cy="655" r="7"/><circle cx="316" cy="514" r="7"/>
-                    </g>
-                    <g class="auth-route-dots" fill="#17213d">
-                        <circle cx="119" cy="610" r="4"/><circle cx="205" cy="406" r="4"/><circle cx="430" cy="353" r="4"/><circle cx="636" cy="352" r="4"/><circle cx="530" cy="760" r="4"/>
-                    </g>
-                </svg>
-                <div class="auth-visual-caption">
-                    <span class="auth-live-dot"></span>
-                    <span>Your city, in motion.</span>
+            <div id="import-code-step" class="hidden">
+                <label class="sr-only" for="import-code">Verification code</label>
+                <div class="auth-code-wrap">
+                    <input type="text" id="import-code" class="auth-code-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
                 </div>
-                <div class="auth-stat-card auth-stat-card-top"><strong>Every ride</strong><span>mapped here</span></div>
+                <button id="btn-import-verify-code" class="btn btn-primary full-width" type="button" disabled>Continue <i data-lucide="arrow-right" aria-hidden="true"></i></button>
             </div>
-        </section>
+
+            <div id="import-email-step" class="hidden">
+                <label class="sr-only" for="import-email">Email address</label>
+                <div class="auth-input-wrap">
+                    <i data-lucide="mail" aria-hidden="true"></i>
+                    <input type="email" id="import-email" autocomplete="email" placeholder="Email address">
+                </div>
+                <button id="btn-import-send-link" class="btn btn-primary full-width" type="button">Email me a sign-in link <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+                <button id="btn-import-use-phone" class="btn btn-link full-width" type="button">Use phone instead</button>
+            </div>
+
+            <div id="import-check-email-step" class="hidden">
+                <p class="auth-help">Check <strong id="import-sent-to"></strong> for a sign-in link. It'll bring you right back here.</p>
+            </div>
+
+            <div id="import-denied-step" class="hidden">
+                <p class="auth-help" id="import-denied-message">This account isn't set up for importing yet.</p>
+                <p class="auth-help"><a href="/dashboard">Back to your dashboard</a></p>
+            </div>
+
+            <div id="import-loading-step">
+                <p class="loading-state">Checking your account…</p>
+            </div>
+
+            <div id="import-turnstile" class="auth-turnstile"></div>
+            <div id="import-status" class="status-msg hidden" role="status" aria-live="polite"></div>
+        </div>
+
+        <!-- The importer (js/presto/importer.js) fills the first part; import.css gives its steps this page's look. -->
+        <div id="import-active" class="hidden">
+            <div id="presto-import-group"></div>
+            <form id="import-request-form" class="import-request" novalidate>
+                <svg class="import-other-picture" viewBox="0 0 480 240" aria-hidden="true"><g transform="rotate(8 240 120)"><rect x="150" y="50" width="210" height="132" rx="15" fill="#3d5a73"/></g><g transform="rotate(-1 240 120)"><rect x="138" y="54" width="210" height="132" rx="15" fill="#b06a5b"/></g><g transform="rotate(-10 240 120)"><rect x="128" y="58" width="210" height="132" rx="15" fill="#f6f1e4"/><text x="233" y="150" text-anchor="middle" fill="#102a2a" font-size="78" font-weight="900" font-family="Schibsted Grotesk, Inter, sans-serif">?</text></g></svg>
+                <div class="import-request-words">
+                    <h2>Got a different card?</h2>
+                    <div class="import-request-row">
+                        <label class="sr-only" for="import-request-text">Which card or transit system?</label>
+                        <input type="text" id="import-request-text" maxlength="500" autocomplete="off" placeholder="Which one?">
+                        <button id="btn-import-request" type="submit">Send</button>
+                    </div>
+                    <p id="import-request-status" class="hidden" role="status" aria-live="polite"></p>
+                </div>
+            </form>
+        </div>
     </main>
 
     <script type="module" src="js/pages/import.js"></script>
