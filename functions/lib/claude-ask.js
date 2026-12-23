@@ -4,6 +4,7 @@
 const logger = require('./logger');
 const { ASK_FAILED } = require('./sms-text');
 const { buildPrestoTrips } = require('./presto-trips');
+const { sameAgency } = require('./agency-aliases');
 const { askStopNames, spaced } = require('./stop-display');
 const {
   boardingStop,
@@ -17,6 +18,7 @@ const {
   sortedCounts,
   stopIdentityResolver,
   storedTripTimeZone,
+  totalTripHours,
   tripAgency,
   tripLocalDay,
   tripLocalHour,
@@ -78,7 +80,32 @@ function requireDate(value) {
   return value;
 }
 
+// The API allows 16 nullable fields across all strict tools, so find_rides takes "" for "any" instead of null.
+const filterInput = (description) => ({ type: 'string', description: `${description}, or "" for any` });
+
 const QUERY_TOOLS = [
+  {
+    name: 'find_rides',
+    description: 'Search the rides with any mix of filters: dates, agency, route, stops, start hour, weekday and direction. ' +
+      'Returns the total, the first and last matching ride (dates included), the busiest days, the days with most recorded ' +
+      'riding time, the longest break between rides, days ridden, counts by month, weekday and direction, the top routes, boarding stops and exit stops, and recorded hours. Every matching ride is ' +
+      'listed when there are 30 or fewer. Call this for "when did I last/first ...?", "what was my busiest day?", "which ' +
+      'stops did I use most this year?", "longest I have gone without riding?", "more northbound or southbound?", "list my ' +
+      'rides on ...", hours spent riding, and any question that combines filters, such as a route at a time of day.',
+    input_schema: toolInput({
+      start_date: filterInput('First day, YYYY-MM-DD'),
+      end_date: filterInput('Last day, YYYY-MM-DD (inclusive)'),
+      agency: filterInput('Agency name (e.g. "TTC")'),
+      route: filterInput('Route; a plain number includes its branches ("510" also finds 510A and 510 Shuttle; see top_routes)'),
+      stop: filterInput('Part of a stop name, at either end of the ride'),
+      start_stop: filterInput('Part of the boarding stop name'),
+      end_stop: filterInput('Part of the exit stop name; rides with no exit recorded cannot match'),
+      direction: filterInput('Direction, e.g. "Northbound"'),
+      weekday: filterInput('A day name, "weekday" or "weekend"'),
+      from_hour: { type: 'integer', description: 'Local start hour from 0; use 0 with to_hour 24 for any time' },
+      to_hour: { type: 'integer', description: 'Hour to stop before, up to 24: 17 to 19 is 5:00 to 6:59 p.m., 22 to 4 runs past midnight' },
+    }),
+  },
   {
     name: 'get_all_time_stats',
     description: 'Get all-time totals: trips, different routes, stops and agencies, plus timedTrips, ' +
@@ -199,7 +226,7 @@ const QUERY_TOOLS = [
     input_schema: toolInput({
       route: {
         type: ['string', 'null'],
-        description: 'Route number to filter by (e.g. "505"), or null for all routes',
+        description: 'Route to filter by (e.g. "505", which includes 505A; see routes_counted), or null for all routes',
       },
       agency: { type: ['string', 'null'], description: 'Agency name (e.g. "TTC"), or null for all' },
     }),
@@ -251,6 +278,9 @@ const ASK_PRESTO_FIELDS = ['type', 'agency', 'agencySource', 'amountCents', 'occ
 // Most run times or routes one tool result may list.
 const MAX_LISTED_RUN_TIMES = 100;
 const MAX_LISTED_ROUTES = 50;
+// find_rides: rides listed one by one, and entries in each of its rankings.
+const MAX_LISTED_RIDES = 30;
+const MAX_RANKED = 10;
 
 /**
  * How ASK tells which stop a trip endpoint is: the app's stop resolution
@@ -312,7 +342,17 @@ function firstAndLastDay(trips, options) {
 }
 
 const onAgency = (agency) => (trip) =>
-  !agency || String(tripAgency(trip) || '').toLowerCase() === agency.toLowerCase();
+  !agency || (!!tripAgency(trip) && sameAgency(tripAgency(trip), agency));
+
+/** Whether a ride was on the asked route. A plain number takes in its branches: "510" covers 510A and "510 Shuttle", not 5100. */
+const onRoute = (asked) => {
+  const wanted = String(asked || '').trim().toUpperCase();
+  return (trip) => {
+    if (!wanted) return true;
+    const route = String(trip.route ?? '').trim().toUpperCase();
+    return route === wanted || (/^\d+$/.test(wanted) && route.startsWith(wanted) && !/\d/.test(route.charAt(wanted.length)));
+  };
+};
 
 /**
  * Trip counts per route, most first. A route number more than one agency uses
@@ -332,7 +372,7 @@ function routesByAgency(trips, rides) {
       tripsByRoute(group).counts.map(([route, count]) => ({ agency, route, count, key: route.toUpperCase() })));
   };
   const agencies = {};
-  perAgency(rides).forEach(({ key, agency }) => { (agencies[key] ||= new Set()).add(agency); });
+  perAgency(rides).forEach(({ key, agency }) => { agencies[key] = (agencies[key] || new Set()).add(agency); });
   return sortedCounts(Object.fromEntries(perAgency(trips)
     .map(({ agency, route, count, key }) => [agencies[key]?.size > 1 ? `${route} (${agency})` : route, count])));
 }
@@ -383,10 +423,123 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
   /** Rides in an optional period; a half-given one is refused before any read. */
   const ridesInPeriod = (startDate, endDate) =>
     (startDate == null && endDate == null ? allRides() : ridesBetween(startDate, endDate));
+  /** Tells whether a ride's boarding or exit stop is the asked one. */
+  const stopMatcher = async () => {
+    const [resolveStop, { label, display, short }] = await Promise.all([stopResolver(), stopNames()]);
+    // A stop matches when the asked name is part of its full name, a name
+    // tools report or how it was typed, or resolves to the same stop.
+    return (trip, side, asked) => {
+      if (!asked) return true;
+      const stop = label(trip, side);
+      if (!stop) return false;
+      const typed = side === 'boarding' ? boardingStop(trip) : exitStop(trip);
+      const query = asked.toLowerCase();
+      const names = [stop.label, display(stop.label), short(stop.label), typed].flatMap(name => [name, spaced(name)]);
+      if (names.some(name => String(name).toLowerCase().includes(query))) return true;
+      const askedStop = resolveStop({ agency: trip.agency, startStopName: asked }, 'boarding');
+      return !!askedStop && askedStop.key === stop.key;
+    };
+  };
+  /** One ride as a tool lists it. Single rides, not rows to count, so always the short stop name. */
+  const rideDetails = ({ label, short }) => {
+    const stopName = (trip, side) => {
+      const stop = label(trip, side);
+      return stop ? short(stop.label) : null;
+    };
+    return (trip) => ({
+      time: tripStartDate(trip)?.toLocaleTimeString('en-US', {
+        hour: 'numeric', minute: '2-digit', timeZone: storedTripTimeZone(trip),
+      }) || null,
+      agency: tripAgency(trip),
+      route: trip.route || 'Unknown',
+      direction: trip.direction || null,
+      from: stopName(trip, 'boarding') || 'Unknown',
+      to: stopName(trip, 'exit'),
+      duration_min: trip.duration || null,
+      // An imported PRESTO ride has only a time and an agency.
+      ...(trip.imported ? { source: 'PRESTO import' } : {}),
+    });
+  };
   // Totals shared by the tools that group trips by date.
   const dateTotals = (trips, dates) => ({ total_trips: trips.length, trips_without_date: dates.withoutDate });
 
   const toolExecutors = {
+    find_rides: async ({ start_date, end_date, agency, route, stop, start_stop, end_stop, direction, weekday, from_hour, to_hour }) => {
+      const from = start_date ? requireDate(start_date) : null;
+      const to = end_date ? requireDate(end_date) : null;
+      const [rides, matchesStop, names, resolveStop] = await Promise.all([allRides(), stopMatcher(), stopNames(), stopResolver()]);
+      const lower = (value) => String(value || '').trim().toLowerCase();
+      const wantedDay = lower(weekday);
+      const onDay = (trip) => {
+        if (!from && !to && !wantedDay) return true;
+        const local = tripLocalDay(trip, zone);
+        if (!local || (from && local.dayKey < from) || (to && local.dayKey > to)) return false;
+        const weekend = local.weekday === 'Saturday' || local.weekday === 'Sunday';
+        return !wantedDay || wantedDay === (weekend ? 'weekend' : 'weekday') || wantedDay === lower(local.weekday);
+      };
+      const firstHour = from_hour ?? 0;
+      const endHour = to_hour ?? 24;
+      const inHours = (trip) => {
+        if (firstHour === 0 && endHour === 24) return true;
+        const hour = tripLocalHour(trip, zone);
+        if (hour === null) return false;
+        return firstHour < endHour ? hour >= firstHour && hour < endHour : hour >= firstHour || hour < endHour;
+      };
+      const beforeExit = rides.filter((trip) => onDay(trip) && inHours(trip) && onAgency(agency)(trip) && onRoute(route)(trip) &&
+        (!direction || lower(trip.direction) === lower(direction)) && matchesStop(trip, 'boarding', start_stop) &&
+        (!stop || matchesStop(trip, 'boarding', stop) || matchesStop(trip, 'exit', stop)));
+      const matches = beforeExit.filter((trip) => matchesStop(trip, 'exit', end_stop));
+
+      const dates = tripsByDate(matches, zone);
+      const days = Object.keys(dates.byDay).sort();
+      // Whole days with no matching ride between two days that have one.
+      const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000) - 1;
+      const longestBreak = days.slice(1).reduce((best, day, index) => {
+        const free = daysBetween(days[index], day);
+        return free > (best?.days_without || 0) ? { days_without: free, last_ride_before: days[index], next_ride: day } : best;
+      }, null);
+      const details = rideDetails(names);
+      const listed = matches.filter(tripStartDate).sort((a, b) => tripStartDate(a) - tripStartDate(b))
+        .map((trip) => () => ({ date: tripLocalDay(trip, zone).dayKey, ...details(trip) }));
+      const stops = tripsByStop(matches, resolveStop);
+      const topStops = (rows) => rows.slice(0, MAX_RANKED).map(([name, count]) => [names.display(name), count]);
+      const byDirection = {};
+      matches.forEach((trip) => {
+        const heading = trip.direction || 'not recorded';
+        byDirection[heading] = (byDirection[heading] || 0) + 1;
+      });
+      const timed = durationSummary(matches);
+      const minutesByDay = {};
+      finishedTrips(matches).forEach((trip) => {
+        const day = tripLocalDay(trip, zone)?.dayKey;
+        if (day) minutesByDay[day] = (minutesByDay[day] || 0) + trip.duration;
+      });
+      return {
+        total: matches.length,
+        // So a misspelled or unridden agency doesn't read as a plain zero.
+        ...(agency && !rides.some(onAgency(agency)) ? { note: 'No ride has this agency. See get_agency_stats for the names used.' } : {}),
+        first_ride: listed[0]?.() || null,
+        last_ride: listed.at(-1)?.() || null,
+        ...(listed.length <= MAX_LISTED_RIDES ? { rides: listed.map((ride) => ride()) } : {}),
+        days_ridden: days.length,
+        busiest_days: sortedCounts(dates.byDay).slice(0, MAX_RANKED),
+        // From timed rides only, like recorded_hours.
+        days_with_most_recorded_minutes: sortedCounts(minutesByDay).slice(0, 3),
+        by_month: Object.fromEntries(Object.entries(dates.byMonth).sort(([a], [b]) => a.localeCompare(b))),
+        by_weekday: dates.byWeekday,
+        longest_break: longestBreak,
+        by_direction: sortedCounts(byDirection).slice(0, MAX_RANKED),
+        top_routes: routesByAgency(matches, rides).slice(0, MAX_RANKED),
+        trips_without_route: tripsByRoute(matches).withoutRoute,
+        top_boarding_stops: topStops(stops.boarding),
+        top_exit_stops: topStops(stops.exit),
+        // With an exit stop asked for: rides that fit everything else but have no exit to check.
+        trips_without_exit_stop: beforeExit.filter((trip) => !exitStop(trip)).length,
+        timed_trips: timed.count,
+        recorded_hours: totalTripHours(matches),
+        average_minutes: timed.average,
+      };
+    },
     get_all_time_stats: async () => {
       const trips = await allRides();
       return {
@@ -441,7 +594,7 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
     },
     get_average_trip_duration: async ({ route, agency }) => {
       const trips = (await allRides())
-        .filter((trip) => !route || trip.route?.toString() === route.toString())
+        .filter(onRoute(route))
         .filter(onAgency(agency));
       const timed = durationSummary(trips);
       const longest = finishedTrips(trips).filter((trip) => trip.duration === timed.longest)
@@ -464,24 +617,11 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
         })),
         timed_trips: timed.count,
         total_trips: trips.length,
+        ...(route ? { routes_counted: routesByAgency(trips, await allRides()).slice(0, MAX_LISTED_ROUTES) } : {}),
       };
     },
     get_stop_pair_stats: async ({ start_stop, end_stop }) => {
-      const [trips, resolveStop] = await Promise.all([allRides(), stopResolver()]);
-      const { label, display, short } = await stopNames();
-      // A stop matches when the asked name is part of its full name, a name
-      // tools report or how it was typed, or resolves to the same stop.
-      const matchesStop = (trip, side, asked) => {
-        if (!asked) return true;
-        const stop = label(trip, side);
-        if (!stop) return false;
-        const typed = side === 'boarding' ? boardingStop(trip) : exitStop(trip);
-        const query = asked.toLowerCase();
-        const names = [stop.label, display(stop.label), short(stop.label), typed].flatMap(name => [name, spaced(name)]);
-        if (names.some(name => String(name).toLowerCase().includes(query))) return true;
-        const askedStop = resolveStop({ agency: trip.agency, startStopName: asked }, 'boarding');
-        return !!askedStop && askedStop.key === stop.key;
-      };
+      const [trips, matchesStop] = await Promise.all([allRides(), stopMatcher()]);
       const matches = trips.filter((trip) =>
         matchesStop(trip, 'boarding', start_stop) && matchesStop(trip, 'exit', end_stop));
       const timed = durationSummary(matches);
@@ -489,7 +629,7 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
       return {
         total: matches.length,
         ...(end_stop ? {
-          trips_without_exit_stop: trips.filter((trip) => matchesStop(trip, 'boarding', start_stop) && !label(trip, 'exit')).length,
+          trips_without_exit_stop: trips.filter((trip) => matchesStop(trip, 'boarding', start_stop) && !exitStop(trip)).length,
         } : {}),
         by_day_of_week: tripsByDate(matches, zone).byWeekday,
         timed_trips: timed.count,
@@ -546,28 +686,8 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
       return { date, count: trips.length };
     },
     get_trip_details_for_date: async ({ date }) => {
-      const [dayRides, { label, short }] = await Promise.all([ridesBetween(date, date), stopNames()]);
-      // Single rides, not rows to count, so always the short name.
-      const stopName = (trip, side) => {
-        const stop = label(trip, side);
-        return stop ? short(stop.label) : null;
-      };
-      const trips = dayRides
-        .map((trip) => ({ trip, startTime: tripStartDate(trip) }))
-        .sort((a, b) => a.startTime - b.startTime)
-        .map(({ trip, startTime }) => ({
-          time: startTime.toLocaleTimeString('en-US', {
-            hour: 'numeric', minute: '2-digit', timeZone: storedTripTimeZone(trip),
-          }),
-          agency: tripAgency(trip),
-          route: trip.route || 'Unknown',
-          direction: trip.direction || null,
-          from: stopName(trip, 'boarding') || 'Unknown',
-          to: stopName(trip, 'exit'),
-          duration_min: trip.duration || null,
-          // An imported PRESTO ride has only a time and an agency.
-          ...(trip.imported ? { source: 'PRESTO import' } : {}),
-        }));
+      const [dayRides, names] = await Promise.all([ridesBetween(date, date), stopNames()]);
+      const trips = dayRides.sort((a, b) => tripStartDate(a) - tripStartDate(b)).map(rideDetails(names));
       return { date, trips };
     },
     get_day_of_week_stats_for_year: async ({ year: rawYear }) => {

@@ -455,6 +455,7 @@ test('answerQueryWithClaude declares every ASK tool in Claude format', async () 
     await claude.answerQueryWithClaude('user-1', 'q', [], STATS, []);
     const tools = requests[0].tools;
     assert.deepEqual(tools.map((t) => t.name).sort(), [
+      'find_rides',
       'get_agency_stats', 'get_all_time_route_stats', 'get_all_time_stats', 'get_all_time_stop_stats',
       'get_average_trip_duration', 'get_busiest_weeks', 'get_day_of_week_stats', 'get_day_of_week_stats_for_year',
       'get_monthly_trip_counts',
@@ -467,6 +468,9 @@ test('answerQueryWithClaude declares every ASK tool in Claude format', async () 
       assert.equal(typeof tool.description, 'string', tool.name);
       assert.equal('parameters' in tool, false, tool.name);
     }
+    // The API refuses the whole request past 20 strict tools or 16 nullable fields, which would break every question.
+    assert.ok(tools.length <= 20);
+    assert.ok(tools.flatMap((t) => Object.values(t.input_schema.properties)).filter((p) => Array.isArray(p.type)).length <= 16);
     // Strict mode: closed schemas with every property listed as required.
     for (const tool of tools) {
       assert.equal(tool.strict, true, tool.name);
@@ -709,6 +713,56 @@ test('every ASK tool counts the same trips for the same rider', async () => {
       assert.deepEqual(query.wheres, [['userId', '==', 'user-1']]);
       assert.ok(query.fields.length > 0 && !query.fields.includes('raw_text'));
     }
+  } finally {
+    restore();
+  }
+});
+
+test('find_rides combines filters and agrees with the other tools', async () => {
+  const { claude, restore } = loadClaude();
+  try {
+    const { db } = fakeTripsDb(AGREEMENT_TRIPS);
+    const tools = claude.buildQueryToolExecutors(db, 'user-1', 'America/Toronto');
+    const any = { start_date: '', end_date: '', agency: '', route: '', stop: '', start_stop: '', end_stop: '', direction: '', weekday: '', from_hour: 0, to_hour: 24 };
+    const find = (filters) => tools.find_rides({ ...any, ...filters });
+    const all = await find({});
+    // Everything: the undated trip is counted but not listed.
+    assert.deepEqual([all.total, all.rides.length, all.days_ridden, all.timed_trips, all.recorded_hours], [8, 7, 6, 3, 0.7]);
+    assert.deepEqual([all.first_ride.date, all.last_ride.date], ['2024-03-18', '2026-11-01']);
+    assert.deepEqual(all.busiest_days[0], ['2026-09-30', 2]);
+    assert.equal(all.longest_break.last_ride_before, '2024-03-18');
+    assert.deepEqual(all.days_with_most_recorded_minutes[0], ['2026-09-12', 20]);
+    assert.deepEqual(all.by_month, { '2024-03': 1, '2026-09': 3, '2026-10': 2, '2026-11': 1 });
+    assert.deepEqual(all.by_weekday, (await tools.get_day_of_week_stats()).by_day_of_week);
+    // One-sided dates, and days counted between rides across a clock change.
+    assert.deepEqual((await find({ start_date: '2026-10-01' })).longest_break,
+      { days_without: 28, last_ride_before: '2026-10-03', next_ride: '2026-11-01' });
+    assert.equal((await find({ end_date: '2026-09-30' })).total, 4);
+    // Filters together, and hours that run past midnight.
+    assert.deepEqual((await find({ route: '506', from_hour: 18, to_hour: 19 })).rides.map((r) => [r.date, r.time]), [['2026-09-30', '6:17 PM']]);
+    assert.equal((await find({ from_hour: 23, to_hour: 1 })).total, 3);
+    // Stops: either end, or one end, saying how many rides have no exit to check.
+    assert.equal((await find({ stop: 'union' })).total, 2);
+    const toUnion = await find({ start_stop: 'spadina', end_stop: 'union' });
+    assert.deepEqual([toUnion.total, toUnion.trips_without_exit_stop], [1, 1]);
+    assert.equal((await find({ weekday: 'weekend' })).total, (await tools.get_weekday_vs_weekend_stats()).weekends);
+    assert.equal((await find({ weekday: 'Wednesday' })).total, 2);
+    assert.equal((await find({ agency: 'ttc' })).note, undefined);
+    assert.match((await find({ agency: 'OC Transpo' })).note, /No ride has this agency/);
+    await assert.rejects(find({ start_date: 'last week' }), /YYYY-MM-DD/);
+  } finally {
+    restore();
+  }
+});
+
+test('a plain route number takes in its branches and no other route', async () => {
+  const { claude, restore } = loadClaude();
+  try {
+    const { db } = fakeTripsDb(['510', '510a', '510 Shuttle', '5100', '51', '5'].map((route, i) => (
+      { userId: 'user-1', agency: 'TTC', route, startTime: toronto(`2026-09-1${i}T09:00:00`), endTime: null })));
+    const tools = claude.buildQueryToolExecutors(db, 'user-1', 'America/Toronto');
+    const count = async (route) => (await tools.get_average_trip_duration({ route, agency: null })).total_trips;
+    assert.deepEqual([await count('510'), await count('510A'), await count('5'), await count(null)], [3, 1, 1, 6]);
   } finally {
     restore();
   }
