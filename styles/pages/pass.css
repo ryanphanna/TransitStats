@@ -346,15 +346,21 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .passEnd.full .endAgain { top:calc(var(--u) * 6.6); width:calc(var(--u) * 10); height:calc(var(--u) * 10); }
 .pass-page .passEnd.full .endSettings { right:calc(var(--u) * 19); }
 .pass-page .endSettings[hidden] { display:none; }
-.pass-page .endMenu { position:absolute; z-index:2; top:calc(var(--u) * 18.4); right:calc(var(--u) * 6); padding:calc(var(--u) * 3.4) calc(var(--u) * 4.4); border-radius:calc(var(--u) * 3.4); background:#fff; color:#2b3a38; box-shadow:0 calc(var(--u) * 1.4) calc(var(--u) * 6) rgba(0,0,0,.35); }
-.pass-page .endMenu[hidden] { display:none; }
-.pass-page .endMenu label { display:flex; align-items:center; gap:calc(var(--u) * 6); font:700 calc(var(--u) * 4) 'Schibsted Grotesk', sans-serif; cursor:pointer; }
-.pass-page .endMenu input { appearance:none; -webkit-appearance:none; position:relative; width:calc(var(--u) * 12.4); height:calc(var(--u) * 7.4); margin:0; border:0; border-radius:calc(var(--u) * 4); background:#b9c2c1; cursor:pointer; transition:background-color .2s ease; }
-.pass-page .endMenu input::before { content:''; position:absolute; top:calc(var(--u) * .7); left:calc(var(--u) * .7); width:calc(var(--u) * 6); height:calc(var(--u) * 6); border-radius:50%; background:#fff; transition:transform .2s ease; }
-.pass-page .endMenu input:checked { background:#2f8f5b; }
-.pass-page .endMenu input:checked::before { transform:translateX(calc(var(--u) * 5)); }
-.pass-page .endMenu input:focus-visible { outline:2px solid #2b3a38; outline-offset:2px; }
-.pass-page .endMenu input:disabled { opacity:.6; }
+/* The settings slide up from the bottom, in a darker shade of the end screen (end-sheet.js). */
+.pass-page .endSheet { position:absolute; z-index:13; inset:0; overflow:hidden; background:rgba(8,14,14,0); visibility:hidden; transition:background-color .32s ease, visibility 0s linear .32s; }
+.pass-page .endSheet.open { background:rgba(8,14,14,.55); visibility:visible; transition:background-color .32s ease, visibility 0s; }
+.pass-page .sheetPanel { position:absolute; left:0; right:0; bottom:0; padding:calc(var(--u) * 3) calc(var(--u) * 6) calc(var(--u) * 11); border-radius:calc(var(--u) * 6) calc(var(--u) * 6) 0 0; background:#203432; color:#fff; touch-action:none; transform:translateY(100%); transition:transform .32s cubic-bezier(.2,.8,.2,1); }
+.pass-page .endSheet.open .sheetPanel { transform:translateY(var(--drag, 0px)); }
+.pass-page .sheetPanel.dragging { transition:none; }
+.pass-page .sheetGrip { display:block; width:calc(var(--u) * 10); height:calc(var(--u) * 1.2); margin:0 auto calc(var(--u) * 5); border-radius:calc(var(--u) * 1); background:rgba(255,255,255,.3); }
+.pass-page .sheetPanel label { display:flex; align-items:center; justify-content:space-between; font:700 calc(var(--u) * 5) 'Schibsted Grotesk', sans-serif; cursor:pointer; }
+.pass-page .sheetPanel input { appearance:none; -webkit-appearance:none; position:relative; width:calc(var(--u) * 13); height:calc(var(--u) * 7.8); margin:0; border:0; border-radius:calc(var(--u) * 4); background:rgba(255,255,255,.22); cursor:pointer; transition:background-color .2s ease; }
+.pass-page .sheetPanel input::before { content:''; position:absolute; top:calc(var(--u) * .8); left:calc(var(--u) * .8); width:calc(var(--u) * 6.2); height:calc(var(--u) * 6.2); border-radius:50%; background:#fff; transition:transform .2s ease, background-color .2s ease; }
+.pass-page .sheetPanel input:checked { background:#fff; }
+.pass-page .sheetPanel input:checked::before { transform:translateX(calc(var(--u) * 5.2)); background:#34504d; }
+.pass-page .sheetPanel input:focus-visible { outline:2px solid #fff; outline-offset:2px; }
+.pass-page .sheetPanel input:disabled { opacity:.6; }
+@media (prefers-reduced-motion: reduce) { .pass-page .endSheet, .pass-page .sheetPanel { transition:none; } }
 @media (prefers-reduced-motion: reduce) { .pass-page .passEnd { transition:none; } }
 /* A shared story's last screen: the date top right, and Get yours / See Ryan's profile along the bottom. */
 .pass-page .topDate { position:absolute; z-index:8; top:calc(var(--u) * 7); right:calc(var(--u) * 6); margin:0; font-weight:700; font-size:calc(var(--u) * 4); opacity:0; transition:opacity .5s ease; }

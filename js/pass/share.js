@@ -2,6 +2,7 @@ import { profileAddress } from '../shared/short-links.js';
 import { UI } from '../ui-utils.js';
 import { getPublicProfileUrl } from '../shared/function-urls.js';
 import { endScreen } from './end-screen.js';
+import { endSheet } from './end-sheet.js';
 import { PICTURES, loadPictureFonts, renderPicture, renderLinkPreview } from './pictures.js';
 import { findStoryLink, saveStoryLink, stopStoryLink } from './story-link.js';
 
@@ -63,17 +64,14 @@ export function initShare(model, { uid = null, shared = false, friendModel = nul
 }
 
 // "Share story link". The link is made only when the rider taps it: nothing about their story is public before
-// that. Once there is one, the settings button beside the replay icon has a switch that turns it off, and back on.
+// that. Once there is one, the settings panel (the button beside the replay icon) has a switch that turns it off, and back on.
 function storyLinkButton(model, { uid, friendModel, links }) {
-    const linkBtn = document.createElement('button'), gear = $('endSettings'), menu = $('endMenu'), toggle = $('linkOn');
+    const linkBtn = document.createElement('button'), gear = $('endSettings'), toggle = $('linkOn');
     linkBtn.type = 'button'; linkBtn.className = 'storyBtn primary'; linkBtn.textContent = 'Share story link';
     let linkId = null;   // kept while the switch is off, so turning it back on brings back the same link
     const showLink = (id, on) => { linkId = id; gear.hidden = !id; toggle.checked = on; };
-    const openMenu = open => { menu.hidden = !open; gear.setAttribute('aria-expanded', String(open)); };
+    endSheet(gear);
     links.find(uid, model.YEAR).then(id => showLink(id, !!id)).catch(error => console.error('Annual Pass link check failed:', error));
-    gear.addEventListener('click', () => openMenu(menu.hidden));
-    $('passEnd').addEventListener('click', e => { if (!menu.hidden && !e.target.closest('#endMenu, #endSettings')) openMenu(false); });
-    addEventListener('keydown', e => { if (e.key === 'Escape') openMenu(false); });
     const save = async () => {
         const shared = friendModel || model;
         let preview = null;
