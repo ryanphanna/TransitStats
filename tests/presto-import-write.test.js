@@ -33,7 +33,7 @@ vi.mock('../js/firebase.js', () => ({
 }));
 vi.mock('../js/stops/atlas-stops.js', () => ({ loadAtlasStops: async () => [] }));
 
-import { IMPORT_SOURCES, importedNoteText, initPrestoImporter } from '../js/presto/importer.js';
+import { IMPORT_SOURCES, importedNoteText, initPrestoImporter, placedText } from '../js/presto/importer.js';
 
 const HEADER = 'Date,TransitAgency,Location,Type,Amount';
 const csv = (...rows) => [HEADER, ...rows].join('\n');
@@ -217,8 +217,16 @@ describe('PRESTO import screens', () => {
         store.set('prestoTransactions/b', { userId: 'user_1', occurredAtSortKey: Date.UTC(2026, 10, 20), passRide: true });
         dom = setupDom();
         await vi.waitFor(() => expect(visible(note())).toBe(true));
-        expect(note().textContent).toBe('2 rides imported · Nov 2024 – Nov 2026');
+        expect(note().textContent).toBe('2 rides imported · Nov 2024 to Nov 2026');
         expect(dom.screen('source').textContent).not.toMatch(/Already on your map/);
+    });
+
+    it('says plainly how many rides show on the map', () => {
+        expect(placedText(375, 412)).toBe("375 will go on your map. We'll keep trying to place the other 37.");
+        expect(placedText(1, 2, { saved: true })).toBe("1 is on your map. We'll keep trying to place the other one.");
+        expect(placedText(412, 412, { saved: true })).toBe('All 412 are on your map.');
+        expect(placedText(1, 1)).toBe('It will go on your map.');
+        expect(placedText(0, 5)).toMatch(/can't place these/);
     });
 
     it('words the imported note for one ride and for none', () => {

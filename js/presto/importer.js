@@ -67,11 +67,23 @@ function rangeLabel(records) {
     if (!keys.length) return null;
     const first = monthLabel(Math.min(...keys));
     const last = monthLabel(Math.max(...keys));
-    return first === last ? first : `${first} – ${last}`;
+    return first === last ? first : `${first} to ${last}`;
 }
 
 function plural(count, word) {
     return `${count.toLocaleString('en-CA')} ${word}${count === 1 ? '' : 's'}`;
+}
+
+// How many of these rides show on the map; the rest are saved and retried daily (rematch.js).
+export function placedText(placed, total, { saved = false } = {}) {
+    const missing = total - placed;
+    const count = placed.toLocaleString('en-CA');
+    if (!placed) return "We can't place these on the map yet, but we'll keep trying.";
+    const first = saved
+        ? `${missing ? count : total === 1 ? 'It' : `All ${count}`} ${placed === 1 ? 'is' : 'are'} on your map.`
+        : `${missing ? count : total === 1 ? 'It' : `All ${count}`} will go on your map.`;
+    if (!missing) return first;
+    return `${first} We'll keep trying to place the other ${missing === 1 ? 'one' : missing.toLocaleString('en-CA')}.`;
 }
 
 function sourceCardMarkup(source) {
@@ -388,12 +400,11 @@ export function initPrestoImporter({ user, useAddress = false }) {
             if (!fareRecords.length) throw new Error('Every ride in this file is already on your map.');
             const stops = await loadPrestoStops(fareRecords).catch(() => null);
             matched = stops ? fareRecords.map(record => prestoMatchFields(record, stops)).filter(fields => fields.stopMatchStatus === 'matched') : [];
-            const later = fareRecords.length - matched.length;
 
             showCount(fareRecords.length, 'new ride', 'to add');
             const facts = [
                 rangeLabel(fareRecords),
-                stops ? `${matched.length.toLocaleString('en-CA')} matched to a stop${later ? `; ${later.toLocaleString('en-CA')} will be matched later` : ''}` : null,
+                stops ? placedText(matched.length, fareRecords.length) : null,
             ];
             $('[data-review-facts]').innerHTML = facts.filter(Boolean).map(fact => `<li>${Utils.hide(fact)}</li>`).join('');
             importButton.textContent = `Add ${plural(fareRecords.length, 'ride')}`;
@@ -453,14 +464,15 @@ export function initPrestoImporter({ user, useAddress = false }) {
             window.dispatchEvent(new Event('ts:rides-changed')); // the dashboard behind this panel recounts
             const added = after.size - before.size;
             const matchedNow = records.filter(record => record.stopMatchStatus === 'matched').length;
-            const later = records.length - matchedNow;
-            const matchLine = stops
-                ? `${matchedNow.toLocaleString('en-CA')} matched to a stop${later ? `; ${later.toLocaleString('en-CA')} will be matched later` : ''}. `
-                : 'Stops will be matched later. ';
-            showCount(Math.max(added, 0), added > 0 ? 'ride' : 'new ride', 'added');
+            const repeats = records.length - added;
             $('[data-done-text]').textContent = added > 0
-                ? `${matchLine}${added < records.length ? `${plural(records.length - added, 'ride')} were already imported. ` : ''}You now have ${plural(after.size, 'PRESTO ride')} on your map.`
-                : `Every ride in this file was already imported. You have ${plural(after.size, 'PRESTO ride')} on your map.`;
+                ? [
+                    stops ? placedText(matchedNow, records.length, { saved: true }) : "We'll place them on your map soon.",
+                    repeats > 0 ? `${plural(repeats, 'ride')} ${repeats === 1 ? 'was' : 'were'} already imported.` : '',
+                    after.size > added ? `You now have ${plural(after.size, 'PRESTO ride')} in all.` : '',
+                ].filter(Boolean).join(' ')
+                : `Every ride in this file was already imported. You have ${plural(after.size, 'PRESTO ride')} in all.`;
+            showCount(Math.max(added, 0), added > 0 ? 'ride' : 'new ride', 'added');
             pendingRecords = [];
             fareRecords = [];
             showScreen('done');
