@@ -201,7 +201,7 @@ describe('calendar days across a clock change', () => {
 
     it('counts streaks in whole days even when a day is 23 or 25 hours long', () => {
         expect(ridingStreaks(trips, { ...ZONE, now: new Date('2026-11-03T12:00:00-05:00') }))
-            .toEqual({ longest: 3, current: 3, daysRidden: 6 });
+            .toEqual({ longest: 3, current: 3, daysRidden: 6, longestStart: '2026-03-07', longestEnd: '2026-03-09' });
         expect(ridingStreaks(trips, { ...ZONE, now: new Date('2026-11-04T00:30:00-05:00') }).current).toBe(0);
         expect(ridingStreaks([], ZONE)).toEqual({ longest: 0, current: 0, daysRidden: 0 });
     });

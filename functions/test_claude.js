@@ -458,7 +458,8 @@ test('answerQueryWithClaude declares every ASK tool in Claude format', async () 
       'get_agency_stats', 'get_all_time_route_stats', 'get_all_time_stats', 'get_all_time_stop_stats',
       'get_average_trip_duration', 'get_busiest_weeks', 'get_day_of_week_stats', 'get_day_of_week_stats_for_year',
       'get_monthly_trip_counts',
-      'get_riding_streak', 'get_route_stats_for_period', 'get_stop_pair_stats', 'get_trip_details_for_date',
+      'get_riding_streak', 'get_route_stats_for_period', 'get_stop_pair_stats', 'get_time_of_day_stats',
+      'get_trip_details_for_date',
       'get_trips_for_date', 'get_trips_for_date_range', 'get_unique_stops', 'get_weekday_vs_weekend_stats',
     ]);
     for (const tool of tools) {
@@ -671,7 +672,16 @@ test('every ASK tool counts the same trips for the same rider', async () => {
 
     // Durations cover the three finished trips only, and say so.
     assert.equal(all.timedTrips, 3);
-    assert.deepEqual(durations, { average_minutes: 14, longest_minutes: 20, timed_trips: 3, total_trips: 8 });
+    assert.deepEqual(durations, { average_minutes: 14, longest_minutes: 20, timed_trips: 3, total_trips: 8,
+      longest_trip_count: 1,
+      longest_trips: [{ date: '2026-09-12', agency: 'TTC', route: '510', from: 'Spadina', to: 'Union (TTC)' }] });
+    const toUnion = await tools.get_stop_pair_stats({ start_stop: 'Spadina', end_stop: 'Union' });
+    assert.deepEqual([toUnion.total, toUnion.trips_without_exit_stop], [1, 1]);
+    const hours = await tools.get_time_of_day_stats({ start_date: null, end_date: null });
+    assert.equal(sum(hours.by_hour), 7);
+    assert.equal(hours.by_hour['18h'], 3);
+    assert.equal(hours.trips_without_date, 1);
+    assert.deepEqual([streak.longest_streak_start, streak.longest_streak_end], ['2026-09-30', '2026-10-01']);
     assert.equal(pairs.timed_trips, 3);
     assert.deepEqual(pairs.run_times_minutes, [20, 10, 12]);
 
@@ -699,6 +709,24 @@ test('every ASK tool counts the same trips for the same rider', async () => {
       assert.deepEqual(query.wheres, [['userId', '==', 'user-1']]);
       assert.ok(query.fields.length > 0 && !query.fields.includes('raw_text'));
     }
+  } finally {
+    restore();
+  }
+});
+
+test('ASK keeps a route number two agencies share apart, and can look at one agency', async () => {
+  const { claude, restore } = loadClaude();
+  try {
+    const ride = (agency, route, day) => ({ userId: 'user-1', agency, route, startTime: toronto(`2026-09-${day}T09:00:00`), endTime: null });
+    const { db } = fakeTripsDb([ride('TTC', '1', 10), ride('TTC', '1', 11), ride('STM', '1', 12), ride('STM', '24', 13), ride('TTC', '510a', 14), ride('TTC', '510A', 15)]);
+    const tools = claude.buildQueryToolExecutors(db, 'user-1', 'America/Toronto');
+    const all = await tools.get_all_time_route_stats();
+    assert.deepEqual(Object.fromEntries(all.top_routes), { '1 (TTC)': 2, '510A': 2, '1 (STM)': 1, 24: 1 });
+    // Named the same way when only one of the agencies is in the period.
+    assert.deepEqual(await tools.get_route_stats_for_period({ start_date: '2026-09-10', end_date: '2026-09-11', agency: null }), { '1 (TTC)': 2 });
+    assert.deepEqual(await tools.get_route_stats_for_period({ start_date: null, end_date: null, agency: 'stm' }), { '1 (STM)': 1, 24: 1 });
+    assert.equal((await tools.get_average_trip_duration({ route: '1', agency: 'TTC' })).total_trips, 2);
+    await assert.rejects(tools.get_time_of_day_stats({ start_date: '2026-09-10', end_date: null }), /YYYY-MM-DD/);
   } finally {
     restore();
   }

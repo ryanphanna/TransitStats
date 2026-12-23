@@ -230,20 +230,28 @@ export function tripsByDate(trips, options = {}) {
 
 /**
  * Longest run of consecutive days ridden, and the current run (0 unless the
- * rider rode today or yesterday).
+ * rider rode today or yesterday). `longestStart` and `longestEnd` are the first
+ * run of that length, as YYYY-MM-DD (left out when there are no days).
  */
 export function ridingStreaks(trips, options = {}) {
     const days = Object.keys(tripsByDate(trips, options).byDay).map(dayNumber).sort((a, b) => a - b);
     let longest = 0;
+    let longestLast = null;
     let run = 0;
     days.forEach((day, index) => {
         run = index > 0 && day - days[index - 1] === 1 ? run + 1 : 1;
-        longest = Math.max(longest, run);
+        if (run > longest) { longest = run; longestLast = day; }
     });
+    const dayKey = number => new Date(number * 86400000).toISOString().slice(0, 10);
     const today = dayNumber(tripDayKey(options.now ? new Date(options.now) : new Date(), options.timeZone || null));
     const last = days[days.length - 1];
     const current = last === today || last === today - 1 ? run : 0;
-    return { longest, current, daysRidden: days.length };
+    return {
+        longest,
+        current,
+        daysRidden: days.length,
+        ...(longest ? { longestStart: dayKey(longestLast - longest + 1), longestEnd: dayKey(longestLast) } : {}),
+    };
 }
 
 /** Rides started in the last 7 and 30 days, from their start dates. */

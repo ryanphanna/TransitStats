@@ -64,7 +64,7 @@ async function run(name, input) {
 
 const TOOLS = QUERY_TOOLS.map(t => ({
   name: t.name,
-  description: `${t.description} (Ryan's own TransitStats trips; dates are Toronto local days.)`,
+  description: `${t.description} (Ryan's own TransitStats trips; each trip's date and time are local to where it happened.)`,
   inputSchema: t.input_schema || { type: 'object', properties: {} },
   annotations: { readOnlyHint: true, openWorldHint: false },
 }));
