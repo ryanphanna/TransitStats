@@ -112,6 +112,18 @@
   .import-page .import-source-name, .import-request-words h2 { font-size: 1.25rem; }
   .import-page .presto-title { font-size: 1.45rem; }
 }
+/* Opening the steps: they slide out from behind "Do it yourself" as the AI card fades back. */
+@media (min-width: 961px) and (prefers-reduced-motion: no-preference) {
+  .import-page .is-manual, .import-page .presto-drop { position: relative; z-index: 2; }
+  .import-page :is(.is-steps, .is-ai) { transition: transform .5s cubic-bezier(.2,.8,.2,1), opacity .3s ease, visibility 0s; }
+  .import-page .is-steps { z-index: 1; }
+  .import-page .presto-file-layout:not(.has-steps) .is-steps { transform: translateX(calc(-100% - 24px)); transition-delay: 0s, 0s, .5s; }
+  .import-page .has-steps .is-ai { opacity: 0; transform: scale(.94); transition-delay: 0s, 0s, .5s; }
+}
+@media (max-width: 960px) and (prefers-reduced-motion: no-preference) {
+  .import-page .has-steps .is-steps, .import-page .presto-file-layout:not(.has-steps) .is-ai { animation: import-card-in .35s cubic-bezier(.2,.8,.2,1); }
+  @keyframes import-card-in { from { opacity: 0; transform: translateY(-18px); } }
+}
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   .import-page .import-source { transition: transform .3s cubic-bezier(.2,.8,.2,1), box-shadow .3s ease; }
   .import-page .import-source:hover:not(:disabled) { transform: translateY(-8px); box-shadow: 0 34px 70px rgb(20 40 40 / 18%); }
