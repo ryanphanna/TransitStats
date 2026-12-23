@@ -29,7 +29,7 @@ export function buildTunnel(model) {
     return fig;
   }));
   // With no posters, a short stretch of plain tunnel first.
-  TUNNEL.brakeAt = (ads.length ? AD_FIRST_AT + AD_SPACING * (ads.length - 1) + AD_W : 90) / SPEED;
+  TUNNEL.brakeAt = (ads.length ? AD_FIRST_AT + AD_SPACING * (ads.length - 1) + AD_W : 155) / SPEED;
 }
 // Where the wall is, t seconds after the dark starts opening out.
 export function placeTunnel(t) {

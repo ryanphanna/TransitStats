@@ -30,6 +30,28 @@ export function trainMarkup(stripe) {
   return `<g transform="translate(0 ${(RAIL - 30 * K).toFixed(2)}) scale(${K})">${car(-106, false)}<rect x="-7" y="16" width="8" height="3" fill="#2b2f36"/>${car(0, true)}</g>`;
 }
 
+// Where the tunnel opens into the station, left of the station's own picture (so it's off the screen once the train
+// has stopped): the station's light falling along the tunnel wall, a concrete doorway, and the platform's end ramp.
+const MOUTH = 60;   // how far the light reaches back into the tunnel
+function tunnelMouth() {
+  const top = 40, floor = RAIL + 4.4;
+  return `<defs>
+      <linearGradient id="mouthDark"><stop offset="0" stop-color="#15181e" stop-opacity="0"/><stop offset="1" stop-color="#15181e"/></linearGradient>
+      <linearGradient id="mouthWall"><stop offset="0" stop-color="#3a414d" stop-opacity="0"/><stop offset=".55" stop-color="#3a414d" stop-opacity=".3"/><stop offset="1" stop-color="#4a5260" stop-opacity=".95"/></linearGradient>
+      <linearGradient id="mouthLight" x1="1" x2="0"><stop offset="0" stop-color="#ffe9bd" stop-opacity=".3"/><stop offset=".45" stop-color="#ffe9bd" stop-opacity=".08"/><stop offset="1" stop-color="#ffe9bd" stop-opacity="0"/></linearGradient>
+    </defs>
+    <rect x="${-MOUTH}" width="${MOUTH + 1}" height="${top}" fill="url(#mouthDark)"/>
+    <rect x="${-MOUTH}" y="34" width="${MOUTH - 13}" height="${RAIL - 35}" fill="url(#mouthWall)"/>
+    <rect x="${-MOUTH}" y="34" width="${MOUTH - 13}" height="${RAIL - 35}" fill="url(#mouthLight)"/>
+    <rect x="-8" y="${top}" width="9" height="${RAIL - 1 - top}" fill="#2a2f38"/><rect x="-8" y="0" width="9" height="${top}" fill="#15181e"/>
+    ${Array.from({ length: 17 }, (_, i) => `<path d="M-8 ${68 + i * 5}H1" stroke="#323843" stroke-width=".4"/>`).join('')}<path d="M-5.4 68V149" stroke="#2f343e" stroke-width=".4"/>
+    <rect x="-8" y="104" width="9" height="1.8" fill="#c94b3f"/>
+    <rect x="-14" width="7" height="${RAIL - 1}" fill="#535b68"/><rect x="-14" width="1.1" height="${RAIL - 1}" fill="#7d8795"/><rect x="-8" width="1" height="${RAIL - 1}" fill="#3d444f"/>
+    ${[26, 46, 66, 86, 106, 126].map(y => `<path d="M-12.9 ${y}H-8" stroke="#454c58" stroke-width=".5"/>`).join('')}
+    <rect x="${-MOUTH}" y="${RAIL - 1}" width="${MOUTH + 1}" height="1.4" fill="#2b2f36"/>
+    <path d="M-34 177.8L-9 ${floor}H1V177.8Z" fill="#8d939c"/><path d="M-34 177.8L-9 ${floor}H1" fill="none" stroke="#f0c43c" stroke-width="1.4" transform="translate(0 .7)"/>`;
+}
+
 // The station and departure board.
 export function buildStation(model) {
   const st = document.getElementById('station'), stripe = model.stripeColor;
@@ -37,7 +59,6 @@ export function buildStation(model) {
   // its scene at .476 phone units per unit with the rail at 149.4), so it pulls in looking identical.
   const trainSvg = trainMarkup(stripe);
   st.innerHTML = `<g class="slides">
-    <rect x="-3" width="3" height="177.8" fill="#0b0d10"/>
     <rect width="100" height="177.8" fill="#2a2f38"/>
     <rect y="0" width="100" height="40" fill="#15181e"/>
     ${[12, 37, 62, 87].map(x => `<rect x="${x - 6}" y="38" width="12" height="1.6" rx=".8" fill="#fff6dc" opacity=".9"/>`).join('')}
@@ -55,6 +76,7 @@ export function buildStation(model) {
     <rect y="${RAIL - 1}" width="100" height="1.4" fill="#2b2f36"/>
     <rect y="${RAIL + .4}" width="100" height="4" fill="#111317"/>
     <rect y="${RAIL + 4.4}" width="100" height="40" fill="#8d939c"/><rect y="${RAIL + 4.4}" width="100" height="1.4" fill="#f0c43c"/>
+    ${/* last, so its edge covers the join */ tunnelMouth()}
     </g>
     <g id="stationTrain">${trainSvg}</g>
     <g class="slides">
@@ -103,8 +125,9 @@ export function clearStation() {
 // Everything but the train, `x` phone units to the right of where it stands. The tunnel slides it in (tunnel.js).
 export function placeStation(x, trainX) {
   const s3 = document.querySelector('.s3');
-  s3.classList.toggle('arriving', x < 110);   // drawn just before it comes into view
-  if (x >= 110) return;
+  const near = x < 105 + MOUTH;   // drawn just before its light comes into view
+  s3.classList.toggle('arriving', near);
+  if (!near) return;
   s3.querySelectorAll('.slides').forEach(g => g.setAttribute('transform', `translate(${x.toFixed(2)} 0)`));
   s3.querySelector('.rig').style.translate = x > 0 ? `calc(var(--u) * ${x.toFixed(2)}) 0` : '';
   document.getElementById('stationTrain').setAttribute('transform', `translate(${trainX.toFixed(2)} 0)`);
