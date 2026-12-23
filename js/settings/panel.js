@@ -112,13 +112,6 @@ async function initPanelData() {
     refreshIcons();
 }
 
-/** Settings → Account with the phone form already open, for "Text your rides" on the welcome page. */
-export async function openPhoneLink() {
-    await openSettingsPanel({ tab: 'account' });
-    const link = document.getElementById('btn-link-phone');
-    if (link && !link.classList.contains('hidden')) link.click();
-}
-
 export async function openSettingsPanel({ tab } = {}) {
     injectPanel();
     ModalManager.init();

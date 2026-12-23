@@ -10,7 +10,7 @@ import { MapEngine } from '../map/map-engine.js';
 import { DashboardData } from '../map/dashboard-data.js';
 import { renderAtlasCard } from '../shared/atlas-card.js';
 import { openSharePanel } from '../shared/share-panel.js';
-import { openPhoneLink, openSettingsPanel } from '../settings/panel.js';
+import { openSettingsPanel } from '../settings/panel.js';
 import { rematchUnmatchedPresto } from '../presto/rematch.js';
 
 window.Utils = Utils;
@@ -56,10 +56,6 @@ async function init() {
         : '';
     initHeader({ currentPage: 'dashboard', profileHref, showPass: true });
     setupShareMap();
-    if (window.location.hash === '#connect-phone') {
-        window.history.replaceState(window.history.state, '', window.location.pathname);
-        void openPhoneLink();
-    }
 
     void DashboardData.start(user.uid).then(() => rematchUnmatchedPresto(user.uid)).then((matched) => {
         if (matched) DashboardData.refreshSoon();

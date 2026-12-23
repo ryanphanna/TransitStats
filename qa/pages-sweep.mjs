@@ -8,7 +8,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const plan = [
     ['pilot', ['/dashboard', '/import', '/recap', '/']],
     ['plain', ['/dashboard', '/import', '/recap']],
-    ['empty', ['/dashboard', '/import', '/welcome', '/recap']],
+    ['empty', ['/dashboard', '/import', '/welcome', '/connect-phone', '/recap']],
     ['admin', ['/dashboard', '/import']],
     [null, ['/', '/dashboard', '/import', '/recap', '/terms', '/privacy', '/user/qapublic', '/public?user=qapublic']],
 ];

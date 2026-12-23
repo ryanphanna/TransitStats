@@ -1,0 +1,45 @@
+/* Connecting a phone: the import page's look (import.css), with the form beside a sample chat. */
+.connect-page { min-height: 100svh; padding-bottom: 48px; }
+.connect-page > :is(.home-nav, h1, .presto-steps, .connect-cards) { max-width: 1240px; margin-inline: auto; }
+/* Nothing to fill in until we know who's signed in and whether they already have a phone. */
+.connect-page.is-loading > :is(h1, .presto-steps, .connect-cards) { display: none; }
+.connect-page .logo-text { display: inline; }
+.connect-page h1 { margin-block: clamp(0px, 1.5svh, 24px) clamp(18px, 3svh, 36px); padding: 0 var(--gutter); font-size: clamp(2.3rem, min(3.6vw, 6.4svh), 3.6rem); font-weight: 900; line-height: 1; letter-spacing: -.035em; }
+.connect-page h1 span { display: block; color: var(--text-muted); }
+.connect-page .presto-steps { padding: 0 var(--gutter); }
+.connect-page .presto-steps li { font-size: .85rem; }
+.connect-page .presto-steps li.is-done { border-color: color-mix(in srgb, var(--green) 50%, transparent); }
+.connect-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; padding: 18px var(--gutter) 0; }
+.connect-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 26px; background: var(--bg-card); overflow: hidden; box-shadow: 0 20px 50px rgb(20 40 40 / 10%); }
+.connect-top { display: flex; align-items: flex-end; min-height: clamp(130px, 22svh, 210px); padding: 24px; background: #066b4b; color: #fff; }
+.connect-top p { margin: 0; font: 900 clamp(1.9rem, 3.4vw, 3rem)/1 'Schibsted Grotesk', Inter, sans-serif; letter-spacing: -.035em; }
+.connect-words { display: flex; flex: 1; flex-direction: column; gap: 14px; min-height: 230px; padding: 20px 24px 24px; }
+.connect-words p { margin: 0; color: var(--text-secondary); line-height: 1.5; }
+.connect-words #connect-status { color: #b3261e; font-weight: 600; }
+#connect-turnstile:empty { display: none; }
+.connect-words input { width: 100%; padding: 13px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-muted); color: var(--ink); font: 600 1.1rem Inter, sans-serif; }
+.connect-words input:focus-visible { outline: 3px solid var(--green); outline-offset: 1px; }
+.connect-words :is(button, a) { margin-top: auto; padding: 13px 18px; border: 0; border-radius: 14px; background: var(--green); color: #fff; font: 700 1rem Inter, sans-serif; text-align: center; text-decoration: none; cursor: pointer; }
+.connect-words :is(button, a):focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
+.connect-words button:disabled { opacity: .6; cursor: default; }
+.connect-page .connect-words .hidden { display: none; }
+.connect-chat { justify-content: center; gap: 12px; padding: 28px; background: #102a2a; }
+.connect-chat .home-sms { font-size: 1.1rem; font-weight: 600; }
+.connect-chat .them { background: #fff; color: #102a2a; }
+
+@media (max-width: 760px) {
+  .connect-cards { grid-template-columns: 1fr; gap: 14px; }
+  .connect-page h1 { min-height: 3em; font-size: min(2.3rem, 9.2vw); }
+  .connect-top { min-height: 104px; padding: 18px; }
+  .connect-words { min-height: 222px; padding: 16px 18px 18px; }
+  .connect-chat { gap: 9px; padding: 18px; }
+  .connect-chat .home-sms { font-size: .95rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .connect-card { animation: connect-arrive .4s cubic-bezier(.2,.8,.2,1) backwards; }
+  .connect-chat { animation-delay: .09s; }
+  .connect-page.is-swapping :is(.connect-top p, .connect-words) { animation: connect-swap .3s ease; }
+  @keyframes connect-arrive { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+  @keyframes connect-swap { from { opacity: 0; } }
+}

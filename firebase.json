@@ -116,7 +116,7 @@
           ]
         },
         {
-          "source": "/{dashboard,public,pass,pass/*,import,import/presto,welcome,recap,privacy,terms}",
+          "source": "/{dashboard,public,pass,pass/*,import,import/presto,welcome,connect-phone,recap,privacy,terms}",
           "headers": [
             {
               "key": "Cache-Control",
@@ -205,6 +205,10 @@
         {
           "source": "/welcome",
           "destination": "/welcome.html"
+        },
+        {
+          "source": "/connect-phone",
+          "destination": "/connect-phone.html"
         },
         {
           "source": "/recap",
