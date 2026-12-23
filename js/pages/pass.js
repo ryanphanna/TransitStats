@@ -68,7 +68,7 @@ async function start() {
     // Dev only: ?mascot=Raccoon (Bagel, Bodega, Sourdough, Umbrella, Bean, Tulip, Espresso, Omelette, Caesar) previews that rider's mascot.
     if (DEMO && new URLSearchParams(location.search).has('mascot')) model.mascot = new URLSearchParams(location.search).get('mascot') || null;
     // Dev only: ?demo=1&s=demo plays the sample story the way a shared link would.
-    if (DEMO && SHARED_ID === 'demo') { await startPass(cleanModel(JSON.parse(JSON.stringify({ ...buildModel({ W, facts, name: first, route, forFriend: true }), profileUser: demoParam('profile') }))), { screen, shared: true }); storyShown = true; return; }
+    if (DEMO && SHARED_ID === 'demo') { await startPass(cleanModel(JSON.parse(JSON.stringify({ ...buildModel({ W, facts, name: first, route, forFriend: true }), profileUser: demoParam('profile') ? 'sam' : null }))), { screen, shared: true }); storyShown = true; return; }
     // What a shared link plays: the same story, worded for a friend ("Ryan's rides").
     // A public profile's address goes on the last screen, the pictures and the shared story; a private
     // profile's username is never shown or saved.
