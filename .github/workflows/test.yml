@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+env:
+  # Skips a GPU download onnxruntime-node doesn't need here; it failed a run on 2026-12-23.
+  ONNXRUNTIME_NODE_INSTALL: skip
+
 jobs:
   unit:
     runs-on: ubuntu-latest
