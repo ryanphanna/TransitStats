@@ -30,6 +30,19 @@ const HOWTO_STEPS = [
     'Click <strong>Export CSV</strong>',
 ];
 
+// The same steps for an AI that can use the rider's browser. It assumes nothing
+// is open yet, and the rider signs in and uploads the file themselves.
+export const AI_INSTRUCTIONS = `Help me download my PRESTO card rides as a CSV file, using my browser.
+
+1. Open https://www.prestocard.ca and wait while I sign in myself. Don't ask for my password.
+2. Open Transaction History. If I have more than one card, ask me which one.
+3. Click Filter, choose Custom Date Range and set the start date as early as it goes.
+4. Keep clicking Load More until there are no more rides. PRESTO only exports the rides showing on the page.
+5. Click Export CSV.
+6. Tell me the name of the file and where it was saved. I'll add it at https://transitstats.fyi/import.
+
+Don't buy anything, load money or change anything on my PRESTO account.`;
+
 // Where rides can be imported from: one card each on the first screen.
 // Adding a source is one entry here (status 'live' can be picked; anything
 // else shows as "Coming soon") plus its own get-file screen.
@@ -88,9 +101,12 @@ function importerMarkup() {
                 <button type="button" class="presto-back" data-go="source">← Choose a different card</button>
                 <h3 class="presto-title">Export your PRESTO rides</h3>
                 <div class="presto-file-layout">
-                    <ol class="presto-howto">
-                        ${HOWTO_STEPS.map(step => `<li>${step}</li>`).join('')}
-                    </ol>
+                    <div>
+                        <ol class="presto-howto">
+                            ${HOWTO_STEPS.map(step => `<li>${step}</li>`).join('')}
+                        </ol>
+                        <button type="button" class="presto-copy" data-copy-ai aria-live="polite">Copy instructions for your AI</button>
+                    </div>
                     <label class="presto-drop" data-drop>
                         <input id="presto-file-input" type="file" accept=".csv,text/csv" multiple>
                         <span class="presto-drop-main">Drop your CSV files here or <u>choose files</u></span>
@@ -172,12 +188,31 @@ export function initPrestoImporter({ user }) {
         }
     };
 
+    let copiedTimer = null;
+    const copyInstructions = async button => {
+        try {
+            await navigator.clipboard.writeText(AI_INSTRUCTIONS);
+        } catch {
+            status(statusElement, "Couldn't copy the instructions. Try again.");
+            return;
+        }
+        show(statusElement, false);
+        button.textContent = 'Copied. Paste it to your AI';
+        clearTimeout(copiedTimer);
+        copiedTimer = setTimeout(() => { button.textContent = 'Copy instructions for your AI'; }, 3000);
+    };
+
     group.addEventListener('click', event => {
         const source = event.target.closest('[data-source]');
         if (source && !source.disabled) {
             // PRESTO is the only live source; a new one would pick its own screen here.
             input.value = '';
             showScreen('file');
+            return;
+        }
+        const copy = event.target.closest('[data-copy-ai]');
+        if (copy) {
+            copyInstructions(copy);
             return;
         }
         const go = event.target.closest('[data-go]');

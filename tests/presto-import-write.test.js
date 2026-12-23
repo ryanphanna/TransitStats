@@ -234,6 +234,22 @@ describe('PRESTO import screens', () => {
         expect(dom.screen('file').textContent).toMatch(/Load More/);
         expect(dom.screen('file').textContent).toMatch(/Transit Usage Report/);
     });
+
+    it('copies instructions for an AI, and says so when it can\'t', async () => {
+        const writeText = vi.fn().mockResolvedValueOnce().mockRejectedValueOnce(new Error('blocked'));
+        vi.stubGlobal('navigator', { clipboard: { writeText } });
+        try {
+            const dom = setupDom();
+            const button = dom.group.querySelector('[data-copy-ai]');
+            button.click();
+            await vi.waitFor(() => expect(button.textContent).toMatch(/Copied/));
+            expect(writeText.mock.calls[0][0]).toMatch(/wait while I sign in myself/);
+            button.click();
+            await vi.waitFor(() => expect(dom.status.textContent).toMatch(/Couldn't copy/));
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
 });
 
 describe('PRESTO later re-match', () => {

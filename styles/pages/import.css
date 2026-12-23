@@ -57,6 +57,7 @@
 .import-page .presto-back { font-size: .95rem; }
 .import-page .presto-howto { font-size: 1.02rem; line-height: 1.6; }
 .import-page .presto-howto li + li { margin-top: 8px; }
+.import-page .presto-copy { margin-top: 18px; padding: 11px 18px; border-radius: 14px; font-size: .95rem; }
 .import-page .presto-file-layout { gap: 28px; }
 .import-page .presto-drop { min-height: 200px; border-radius: 20px; }
 .import-page .presto-drop-main { font-size: 1.1rem; }
