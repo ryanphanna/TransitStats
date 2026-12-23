@@ -25,7 +25,7 @@ const PRESTO_LINK = '<a href="https://www.prestocard.ca" target="_blank" rel="no
 const HOWTO_STEPS = [
     `Sign in at ${PRESTO_LINK} and open <strong>Transaction History</strong>`,
     'Pick the card you ride with',
-    'Click <strong>Filter</strong>, choose <strong>Custom Date Range</strong> and set the start date as early as it goes',
+    'Click <strong>Filter</strong>, choose <strong>Custom Date Range</strong> and set the start date as early as it goes, then <strong>Apply</strong>',
     'Click <strong>Load More</strong> until it stops: PRESTO only exports the rides showing on the page',
     'Click <strong>Export CSV</strong>',
 ];
@@ -34,12 +34,13 @@ const HOWTO_STEPS = [
 // is open yet, and the rider signs in and uploads the file themselves.
 export const AI_INSTRUCTIONS = `Help me download my PRESTO card rides as a CSV file, using my browser.
 
-1. Open https://www.prestocard.ca and wait while I sign in myself. Don't ask for my password.
-2. Open Transaction History. If I have more than one card, ask me which one.
-3. Click Filter, choose Custom Date Range and set the start date as early as it goes.
-4. Keep clicking Load More until there are no more rides. PRESTO only exports the rides showing on the page.
-5. Click Export CSV.
-6. Tell me the name of the file and where it was saved. I'll add it at https://transitstats.fyi/import.
+1. Open https://www.prestocard.ca/en/sign-in and wait while I sign in myself. Don't ask for my password.
+2. Open Transaction History (in the menu, under Reports).
+3. My cards are at the top, including any credit or debit card I tap with. If there's more than one, ask me which to use, then do steps 4 to 6 for each.
+4. Click Filter and choose Custom Date Range. Set From to two years ago today and To to today, then click Apply. The dates are MM/DD/YYYY; type only the numbers, because the slashes fill themselves in.
+5. Scroll to the bottom and click Load More until that button is gone. PRESTO only exports the rides showing on the page.
+6. Click Export CSV. If my browser asks where to save the file, let me do that.
+7. Tell me when it's done. I'll add the files at https://transitstats.fyi/import.
 
 Don't buy anything, load money or change anything on my PRESTO account.`;
 
