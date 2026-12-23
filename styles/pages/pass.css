@@ -176,6 +176,10 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .s3.zoom .station { transform:scale(2.5); opacity:.0; transition:transform 1.5s cubic-bezier(.6,0,.2,1), opacity 1s ease .7s; }
 .pass-page .s3.zoom .board { transform:scale(1); transition:transform 1.5s cubic-bezier(.6,0,.2,1); }
 .pass-page .board .head { display:flex; justify-content:space-between; font-weight:700; font-size:calc(var(--u) * 3.4); color:#c98a2e; padding-bottom:calc(var(--u) * 2.2); border-bottom:1px solid #262a31; margin-bottom:calc(var(--u) * 1); }
+.pass-page .board .arriveSign { position:absolute; inset:0; display:grid; place-items:center; font-weight:700; font-size:calc(var(--u) * 11); color:#ffb547; text-shadow:0 0 calc(var(--u) * 3) rgba(255,170,60,.45); }
+.pass-page .board .head { opacity:0; }
+.pass-page .s3.zoom .arriveSign { opacity:0; transform:rotateX(90deg); transition:transform .3s ease-in .35s, opacity .1s linear .6s; }
+.pass-page .s3.zoom .board .head { opacity:1; transition:opacity .35s ease .75s; }
 .pass-page .board .row { display:grid; grid-template-columns:calc(var(--u) * 11) 1fr auto; align-items:center; gap:calc(var(--u) * 3); height:calc(var(--u) * 11); border-bottom:1px solid #1b1e24;
   font-weight:700; font-size:calc(var(--u) * 4.4); transform-origin:50% 0; transform:rotateX(-90deg); opacity:0; transition:transform .55s cubic-bezier(.3,1.4,.5,1), opacity .2s ease; }
 .pass-page .board .row:last-child { border-bottom:0; }
@@ -336,10 +340,10 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .endPics[hidden] { display:none; }
 .pass-page .endActions { display:flex; flex-wrap:wrap; justify-content:center; gap:calc(var(--u) * 3); }
 .pass-page .endActions .storyBtn { cursor:pointer; border:0; }
-/* The end screen is a screen like the others: solid, under the bars, which stay. The year steps aside,
-   since every picture carries it. The picture in front is centred, its share icon on its bottom edge. */
+/* The end screen is a screen like the others: solid. The story's bars step aside, since it's over, and so does
+   the year, since every picture carries it. The picture in front is centred, its share icon on its bottom edge. */
 .pass-page .passEnd.full { z-index:9; justify-content:flex-start; gap:calc(var(--u) * 2.6); padding-top:calc(var(--u) * 19.5); background:var(--bg); transition:opacity .45s ease; }
-.pass-page .phone:has(.passEnd.full.open) .year { opacity:0; }
+.pass-page .phone:has(.passEnd.full.open) :is(.bars, .year) { opacity:0; }
 .pass-page .passEnd.full .endPics { flex:none; gap:calc(var(--u) * 5); padding:0 calc(var(--u) * 15) calc(var(--u) * 7.5); scroll-padding:0; }
 .pass-page .passEnd.full .endPic { flex-basis:calc(var(--u) * 70); scroll-snap-align:center; }
 .pass-page .passEnd.full .endPicShare { top:auto; bottom:calc(var(--u) * -7); right:auto; left:50%; transform:translateX(-50%); background:#fff; color:#2b3a38; box-shadow:0 calc(var(--u) * .6) calc(var(--u) * 2.4) rgba(0,0,0,.3); }

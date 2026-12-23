@@ -98,7 +98,7 @@ export function buildStation(model) {
   }
   // Names and numbers reach the page as text, never as markup.
   const board = document.getElementById('board');
-  board.innerHTML = `<div class="head"><span>Top routes</span><span>Rides</span></div>`;
+  board.innerHTML = `<div class="arriveSign" aria-hidden="true">Now arriving</div><div class="head"><span>Top routes</span><span>Rides</span></div>`;   // the sign gives way to the routes as the view zooms in
   model.top5.forEach((r, i) => {
     // A named line (Lakeshore West) gets its initials on the badge and its full name beside it.
     const tag = /^[A-Za-z]/.test(r.key) && r.key.length > 4 ? r.key.split(/\s+/).map(w => w[0]).join('').toUpperCase() : r.key;
