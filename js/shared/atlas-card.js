@@ -69,8 +69,8 @@ export function renderAtlasCard({ publicProfile = false, signedIn = false, loadi
         </div>
         ${action}
         <div id="atlas-empty-cta" class="atlas-empty-cta hidden">
-            <span>No rides yet. Import your trips to get started.</span>
-            <a class="atlas-card-cta" href="/import">Import your trips <span aria-hidden="true">→</span></a>
+            <span>No rides yet.</span>
+            <a class="atlas-card-cta" href="/welcome">Add your rides <span aria-hidden="true">→</span></a>
         </div>
     `;
 
