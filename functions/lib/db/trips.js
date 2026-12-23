@@ -4,6 +4,7 @@
 const { db, FieldValue, Timestamp } = require('./core');
 const { getUserProfile } = require('./users');
 const { timezoneForAgency } = require('../constants');
+const { amtrakTimezone, isAmtrak, stationZones } = require('../amtrak-timezone');
 const { ACTIVE_TRIP_WINDOW_MS } = require('../trip-stats');
 const { normalizeDirection } = require('../utils');
 const { canonicalHistory } = require('../trip-stop-identity');
@@ -45,6 +46,30 @@ async function getActiveTrip(userId) {
   return { id: doc.id, ...doc.data() };
 }
 
+/** The zone of the rider's latest ride, or null when there is none or it can't be read. */
+async function previousRideZone(userId) {
+  try {
+    const snapshot = await db.collection('trips')
+      .where('userId', '==', userId)
+      .orderBy('startTime', 'desc')
+      .limit(1)
+      .get();
+    return snapshot.empty ? null : snapshot.docs[0].data().timezone || null;
+  } catch (err) {
+    console.error('Previous ride zone lookup failed:', err.message);
+    return null;
+  }
+}
+
+/** The zone a new trip is stored with: its agency's, or for Amtrak its boarding station's. */
+async function newTripTimezone(tripData) {
+  if (!isAmtrak(tripData.agency)) return timezoneForAgency(tripData.agency);
+  const stopCode = tripData.startStopCode;
+  const stopName = tripData.startStopName || tripData.startStop;
+  const previousZone = stationZones(stopCode, stopName).length === 1 ? null : await previousRideZone(tripData.userId);
+  return amtrakTimezone({ stopCode, stopName, previousZone });
+}
+
 async function createTrip(tripData) {
   const hasBoardingStop = [tripData.startStopCode, tripData.startStopName, tripData.startStop]
     .some(value => value !== null && value !== undefined && String(value).trim() !== '');
@@ -59,7 +84,7 @@ async function createTrip(tripData) {
     : FieldValue.serverTimestamp();
 
   // Unknown agencies get no timezone (not 'UTC'), so readers fall back to their own default.
-  const timezone = timezoneForAgency(tripData.agency);
+  const timezone = await newTripTimezone(tripData);
   // Every new trip stores the app's direction words ("SOUTH", "sb" -> "Southbound"), whichever
   // path built it. Text that is not a known direction ("Downtown", "To SJ") is kept as typed.
   const direction = typeof restTripData.direction === 'string'

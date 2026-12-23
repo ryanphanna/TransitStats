@@ -22,6 +22,7 @@ const {
   getRouteDisplay,
 } = require('./utils');
 const { timezoneForAgency } = require('./constants');
+const { amtrakTimezone, isAmtrak } = require('./amtrak-timezone');
 const { tripStartHour } = require('./trip-hour');
 const logger = require('./logger');
 const text = require('./sms-text');
@@ -267,12 +268,18 @@ async function refreshStopMatchAfterCorrection(before, after, check = lookupStop
  * The timezone a trip should carry after its agency changed (a correction or any later edit):
  * the new agency's zone from constants.js AGENCY_TIMEZONE, or no timezone when the new agency
  * isn't in the table, so readers fall back to their own default instead of the old agency's zone.
+ * An Amtrak trip takes its boarding station's zone, so a corrected station counts as well.
  * @returns {object|null} the update to write ({ timezone }), or null when nothing needs to change
  */
 function timezoneUpdateAfterAgencyChange(before, after) {
   if (!before || !after) return null;
-  if ((before.agency ?? null) === (after.agency ?? null)) return null;
-  const timezone = timezoneForAgency(after.agency);
+  const agencyChanged = (before.agency ?? null) !== (after.agency ?? null);
+  const stationChanged = isAmtrak(after.agency)
+    && ['startStopCode', 'startStopName'].some(field => (before[field] ?? null) !== (after[field] ?? null));
+  if (!agencyChanged && !stationChanged) return null;
+  const timezone = isAmtrak(after.agency)
+    ? amtrakTimezone({ stopCode: after.startStopCode, stopName: after.startStopName, previousZone: after.timezone })
+    : timezoneForAgency(after.agency);
   if (timezone) return after.timezone === timezone ? null : { timezone };
   return after.timezone == null ? null : { timezone: FieldValue.delete() };
 }

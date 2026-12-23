@@ -33,6 +33,7 @@ const {
 } = require('./claude');
 const { buildPrestoTrips } = require('./presto-trips');
 const { countedTrips } = require('./trip-stats');
+const { isAmtrak } = require('./amtrak-timezone');
 const { recentRideStats } = require('./stats-summary');
 
 /**
@@ -75,7 +76,8 @@ async function handleQuery(phoneNumber, user, question, traceId = null) {
   }
 
   const recentAgency = trips[0]?.agency || null;
-  const timezone = await lookupAgencyTimezone(recentAgency, traceId);
+  // Amtrak has no single zone, so "today" comes from the ride itself.
+  const timezone = (isAmtrak(recentAgency) && trips[0].timezone) || await lookupAgencyTimezone(recentAgency, traceId);
   // The recent stops in the prompt group spellings of one stop, as the ASK tools do.
   const stats = aggregateTripStats(trips, timezone, await loadAskStopResolver());
   if (await isGeminiRateLimited(phoneNumber, !!profile?.isPremium, isAdmin)) {

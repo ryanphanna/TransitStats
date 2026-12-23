@@ -456,6 +456,18 @@ test('correcting the agency moves the trip to the new agency\'s timezone', () =>
   );
 });
 
+test('an Amtrak trip follows its boarding station when the agency or station is corrected', () => {
+  const { finalization } = loadFinalization();
+  const zoneAfter = (before, change) => finalization.timezoneUpdateAfterAgencyChange(before, { ...before, ...change });
+  const mts = endedTrip({ agency: 'MTS', startStopCode: null, startStopName: 'Santa Fe Depot', timezone: 'America/Los_Angeles' });
+  assert.equal(zoneAfter(mts, { agency: 'Amtrak' }), null);
+  const amtrak = { ...mts, agency: 'Amtrak' };
+  assert.deepEqual(zoneAfter(amtrak, { startStopName: 'Chicago Union Station' }), { timezone: 'America/Chicago' });
+  assert.equal(zoneAfter(amtrak, { startStopName: 'Track 4' }), null);
+  assert.equal(zoneAfter(amtrak, { endStopName: 'Chicago Union Station' }), null);
+  assert.equal(zoneAfter({ ...mts, agency: 'TTC' }, { startStopName: 'Chicago Union Station' }), null);
+});
+
 test('correcting to an unknown agency removes the old agency\'s timezone', () => {
   const { finalization } = loadFinalization();
   const before = endedTrip({ agency: 'TTC', timezone: 'America/Toronto' });

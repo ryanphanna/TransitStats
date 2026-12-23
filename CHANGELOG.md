@@ -86,6 +86,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Texting
 
+- **Amtrak rides use the local time of the station you boarded at**, instead of New York time everywhere.
 - **Stop names read the same in every text, ASK answers included**: extra tags like "- Subway" and "South Side" are dropped everywhere, and choices that would look identical show their full names.
 - **The "forgot to end your trip?" check now compares against the right time of day**: it looks at how long that ride usually takes around the hour you boarded, not an unrelated hour.
 - **Text replies now have a daily limit of 50 per rider.** Past it, one notice goes out and replies stop until the next day; trips are still saved, and a question needed to save one still gets through.
