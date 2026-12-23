@@ -13,7 +13,7 @@ vi.mock('../js/firebase.js', () => ({
     },
 }));
 
-import { IDENTITY_TAKEN_MESSAGE, initializeIdentityPicker, reserveUsername } from '../js/settings/identity-picker.js';
+import { IDENTITY_TAKEN_MESSAGE, initializeIdentityPicker, reserveUsername, syncIdentityPicker } from '../js/settings/identity-picker.js';
 
 function page() {
     document.body.innerHTML = `
@@ -60,6 +60,21 @@ describe('saving a public identity that is already reserved', () => {
         await reserveUsername(profile, 'bus-taco-panda');
         expect(batchSet).toHaveBeenCalledTimes(2);
         expect(document.getElementById('settings-identity-help').textContent).not.toContain('taken');
+    });
+
+    it('starts blank and can only be saved once all three are picked', async () => {
+        const profile = { data: {}, currentTriplet: [null, 'taco', 'panda'], activeSlot: null, syncUI: vi.fn() };
+        initializeIdentityPicker(profile);
+        syncIdentityPicker(profile, {});
+        const save = document.getElementById('btn-save-identity');
+        expect(document.querySelector('.emoji-slot').textContent).toBe('+');
+        expect(save.disabled).toBe(true);
+        await reserveUsername(profile, '-taco-panda');
+        expect(batchSet).not.toHaveBeenCalled();
+        document.querySelector('.emoji-slot').click();
+        document.querySelector('.emoji-item[data-key="bus"]').click();
+        expect(save.disabled).toBe(false);
+        expect(document.getElementById('settings-username-display').textContent).toBe('@bus-taco-panda');
     });
 
     it('picking a different emoji clears the taken note', () => {

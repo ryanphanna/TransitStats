@@ -1,0 +1,43 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+
+const docs = {};
+const set = vi.fn(async () => {});
+vi.mock('../js/firebase.js', () => ({
+    auth: { currentUser: null },
+    serverTimestamp: () => 'TS',
+    db: {
+        collection: name => ({
+            doc: id => ({ get: async () => ({ exists: () => `${name}/${id}` in docs, data: () => docs[`${name}/${id}`] }), set }),
+            where: () => ({ limit: () => ({ get: async () => ({ empty: true, docs: [] }) }) }),
+        }),
+    },
+}));
+vi.mock('../js/settings/sync.js', () => ({ syncSettingsUI: vi.fn() }));
+
+import { Profile } from '../js/profile/profile.js';
+
+beforeEach(() => {
+    Object.keys(docs).forEach(key => delete docs[key]);
+    set.mockClear();
+    Profile.data = null;
+    Profile.phone = null;
+});
+
+it("doesn't give a new account an emoji link", async () => {
+    await Profile.load({ uid: 'u1', email: 'a@example.com' });
+    expect(set.mock.calls[0][0]).not.toHaveProperty('username');
+    expect(Profile.data.username).toBeFalsy();
+});
+
+it('ignores an old random link that was never reserved, so they can pick one', async () => {
+    docs['profiles/u1'] = { username: 'bus-taco-panda' };
+    await Profile.load({ uid: 'u1', email: 'a@example.com' });
+    expect(Profile.data.username).toBeFalsy();
+});
+
+it('keeps a link that is really theirs', async () => {
+    docs['profiles/u1'] = { username: 'bus-taco-panda' };
+    docs['usernames/bus-taco-panda'] = { uid: 'u1' };
+    await Profile.load({ uid: 'u1', email: 'a@example.com' });
+    expect(Profile.data.username).toBe('bus-taco-panda');
+});

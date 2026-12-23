@@ -40,9 +40,9 @@ export function profilePaneMarkup() {
                                     <span class="settings-main-label">Emoji link</span>
                                     <div id="emoji-identity-picker" class="emoji-picker-container">
                                         <div class="emoji-slots">
-                                            <div class="emoji-slot" data-index="0">❓</div>
-                                            <div class="emoji-slot" data-index="1">❓</div>
-                                            <div class="emoji-slot" data-index="2">❓</div>
+                                            <div class="emoji-slot" data-index="0">+</div>
+                                            <div class="emoji-slot" data-index="1">+</div>
+                                            <div class="emoji-slot" data-index="2">+</div>
                                         </div>
                                         <button id="btn-save-identity" class="btn btn-sm btn-primary">Save identity</button>
                                     </div>

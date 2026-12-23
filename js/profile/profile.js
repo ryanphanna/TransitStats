@@ -1,6 +1,5 @@
 import { db, auth, serverTimestamp } from '../firebase.js';
 import { UI } from '../ui-utils.js';
-import { Identity } from './identity.js';
 import { hasLinkedPhone } from './fields.js';
 import { syncSettingsUI } from '../settings/sync.js';
 
@@ -13,7 +12,7 @@ export { displayAgencyName, formatPhoneNumber } from './fields.js';
 export const Profile = {
     data: null,
     phone: null,
-    currentTriplet: ['subway', 'subway', 'subway'],
+    currentTriplet: [null, null, null], // the emoji link being picked
     activeSlot: null,
 
     getDisplayName(user = auth.currentUser) {
@@ -55,6 +54,15 @@ export const Profile = {
             // shows up as the masked copy on the profile (see hasPhone()).
             this.phone = user.phoneNumber || null;
 
+            // Accounts made before 2026-12-23 were given a random emoji link that was never
+            // reserved, so it leads nowhere. Treat them as not having picked one.
+            if (this.data?.username && !this.data.usernameType) {
+                const reserved = await db.collection('usernames').doc(this.data.username).get();
+                if (!reserved.exists() || reserved.data()?.uid !== user.uid) {
+                    this.data = { ...this.data, username: null };
+                }
+            }
+
             if (!this.data?.username) {
                 const usernameSnap = await db.collection('usernames')
                     .where('uid', '==', user.uid)
@@ -78,11 +86,9 @@ export const Profile = {
      * Ensure a profile document exists for the user.
      */
     async ensureProfile(user) {
-        const triplet = Identity.generate();
         const defaultData = {
             userId: user.uid,
             displayName: user.displayName || 'Traveler',
-            username: Identity.toSlug(triplet), // Auto-generate themed slug
             defaultAgency: null,
             defaultAgencyMode: 'automatic',
             primaryAgency: null,

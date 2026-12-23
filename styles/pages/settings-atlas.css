@@ -369,6 +369,13 @@
   max-width: 100%;
 }
 
+/* Before a link is saved, there's a Save button beside the emojis. */
+.settings-public-profile-group .settings-identity-row:not(.is-reserved) > #emoji-identity-picker {
+  width: auto !important;
+  flex: none;
+  white-space: nowrap;
+}
+
 #emoji-identity-picker .emoji-slots {
   display: grid !important;
   grid-template-columns: repeat(3, 28px);

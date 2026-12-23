@@ -21,7 +21,10 @@ function setIdentityNote(message) {
 
 function updateUsernameDisplay(profile) {
     const display = document.getElementById('settings-username-display');
-    if (display) display.textContent = `@${Identity.toSlug(profile.currentTriplet)}`;
+    const complete = profile.currentTriplet.every(Boolean);
+    if (display) display.textContent = complete ? `@${Identity.toSlug(profile.currentTriplet)}` : '';
+    const saveBtn = document.getElementById('btn-save-identity');
+    if (saveBtn) saveBtn.disabled = !complete;
 }
 
 // Locks the picker once a name is reserved and shows the current triplet.
@@ -44,7 +47,7 @@ export function syncIdentityPicker(profile, { username, emojiUsername }) {
 
     document.querySelectorAll('.emoji-slot').forEach((slot, i) => {
         const key = profile.currentTriplet[i];
-        slot.textContent = Identity.LIBRARY[key] || '❓';
+        slot.textContent = Identity.LIBRARY[key] || '+';
         if (username) slot.style.cursor = 'default';
     });
 
@@ -102,6 +105,10 @@ export async function reserveUsername(profile, username) {
 
     if (profile.data?.username) {
         UI.showNotification('Identity changes are not supported.');
+        return;
+    }
+    if (!profile.currentTriplet.every(Boolean)) {
+        UI.showNotification('Pick three emojis first.');
         return;
     }
 
