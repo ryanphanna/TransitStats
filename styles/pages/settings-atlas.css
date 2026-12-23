@@ -140,6 +140,12 @@
   gap: 28px;
 }
 
+/* A long name wraps instead of pushing Change off the edge. */
+.settings-name-value-row > .settings-account-value {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .settings-name-value-row .minimal-input {
   min-width: min(260px, 100%);
 }
