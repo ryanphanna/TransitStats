@@ -146,10 +146,10 @@ function buildHarness({
   };
 
   const parsing = {
-    parseMultiLineTripFormat: () => null,
+    parseMultiLineTripFormat: (body) => { calls.parsedRide = body; return null; },
     parseSingleLineTripFormat: () => singleLineTrip,
     parseCasualTripFormat: () => null,
-    parseEndTripFormat: () => parseEndTripResult,
+    readEndText: body => parseEndTripResult || require('./lib/parsing').readEndText(body),
   };
 
   const utils = {
@@ -1193,4 +1193,10 @@ test('dispatcher: after DISCARD the same ride can be texted again; other texts k
   assert.equal(calls.forgotten, undefined);
   await dispatch('+14165550841', 'Discard', 'SM_AGAIN_3');
   assert.deepEqual(calls.forgotten, [['+14165550841', 'Discard']]);
+});
+
+test('dispatcher: START before a ride on several lines is not part of the route', async () => {
+  const { dispatch, calls } = buildHarness({ user: { userId: 'u_start' } });
+  await dispatch('+14165550842', 'START 504\nKing Station\nTTC', 'SM_START_LINES');
+  assert.equal(calls.parsedRide, '504\nKing Station\nTTC');
 });

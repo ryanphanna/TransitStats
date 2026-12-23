@@ -303,6 +303,28 @@ function parseEndTripFormat(body) {
   };
 }
 
+// "END TRIP", "stop the bus", "end now": filler after END/STOP is not a stop name.
+const END_FILLER_WORDS = new Set([
+  'the', 'my', 'this', 'trip', 'ride', 'journey', 'bus', 'streetcar', 'train', 'subway',
+  'now', 'here', 'it', 'please', 'pls',
+]);
+
+/** True when the text after END/STOP is only filler words (so the message is a plain END). */
+function isEndFiller(stopInput) {
+  if (typeof stopInput !== 'string') return false;
+  const words = stopInput.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
+  return words.length > 0 && words.every(w => END_FILLER_WORDS.has(w));
+}
+
+/** A text that ends a ride, on one line ("END Union") or several: { stop, route, notes }, or null for anything else. */
+function readEndText(body) {
+  const lines = parseEndTripFormat(body);
+  const oneLine = String(body || '').match(/^(END|STOP)\s+(\S.*)$/i);
+  if (!lines && !oneLine) return null;
+  const stop = oneLine ? oneLine[2] : lines.stop;
+  return { stop: isEndFiller(stop) ? null : stop, route: lines?.route || null, notes: lines?.notes || null };
+}
+
 /**
  * Parse agency override from end of message
  * @param {string} message - The full message
@@ -442,6 +464,7 @@ module.exports = {
   parseSingleLineTripFormat,
   parseCasualTripFormat,
   parseEndTripFormat,
+  readEndText,
   parseAgencyOverride,
   resolveKnownAgency,
   isHeuristicLogValid,

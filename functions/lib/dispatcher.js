@@ -37,7 +37,7 @@ const {
 const { sendSmsReply, getTwilioPhoneNumber } = require('./twilio');
 const { constructStopInput } = require('./gemini');
 const { parseWithClaude } = require('./claude');
-const { parseMultiLineTripFormat, parseSingleLineTripFormat, parseCasualTripFormat, parseEndTripFormat } = require('./parsing');
+const { parseMultiLineTripFormat, parseSingleLineTripFormat, parseCasualTripFormat, readEndText } = require('./parsing');
 const { isValidRoute, normalizeDirection, getRouteDisplay, getStopDisplay, normalizeAgency, generateVerificationCode } = require('./utils');
 const { getConfiguredPrimaryAgency } = require('./primary-agency');
 const handlers = require('./handlers');
@@ -285,7 +285,7 @@ async function dispatchMessage(phoneNumber, body, messageSid, media, traceId, ma
   // existing data (including the AI and fallback paths).
   if (locked) {
     if (!DATA_COMMANDS.test(body.trim())) {
-      const prefixed = body.match(/^START\s+(.{1,160})$/i);
+      const prefixed = body.match(/^START\s+([\s\S]{1,160})$/i);
       if (await handleTripFlow(phoneNumber, user, prefixed ? prefixed[1] : body, receivedAt, trace)) return '';
     }
     await promptUnlock(phoneNumber, user);
@@ -298,7 +298,7 @@ async function dispatchMessage(phoneNumber, body, messageSid, media, traceId, ma
 
   // 7. Core Trip Logic (Parsing & Heuristics)
   // Strip optional "START " prefix so "Start 2 Spadina West" works the same as "2 Spadina West"
-  const startPrefixMatch = body.match(/^START\s+(.{1,160})$/i);
+  const startPrefixMatch = body.match(/^START\s+([\s\S]{1,160})$/i);
   const tripBody = startPrefixMatch ? startPrefixMatch[1] : body;
 
   const tripHandled = await handleTripFlow(phoneNumber, user, tripBody, receivedAt, trace);
@@ -386,19 +386,6 @@ async function getDefaultAgency(userId) {
   return configuredAgency || (getLastTripAgency ? await getLastTripAgency(userId) : null);
 }
 
-// "END TRIP", "stop the bus", "end now": filler after END/STOP is not a stop name.
-const END_FILLER_WORDS = new Set([
-  'the', 'my', 'this', 'trip', 'ride', 'journey', 'bus', 'streetcar', 'train', 'subway',
-  'now', 'here', 'it', 'please', 'pls',
-]);
-
-/** True when the text after END/STOP is only filler words (so the message is a plain END). */
-function isEndFiller(stopInput) {
-  if (typeof stopInput !== 'string') return false;
-  const words = stopInput.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
-  return words.length > 0 && words.every(w => END_FILLER_WORDS.has(w));
-}
-
 /**
  * Handles explicit stop/start formats
  */
@@ -406,14 +393,10 @@ async function handleTripFlow(phoneNumber, user, body, receivedAt = Date.now(), 
   const trace = traceId || generateTraceIdLocal();
 
   // End Trip check
-  const endTripData = parseEndTripFormat(body);
-  const singleLineEndMatch = body.match(/^(END|STOP)\s+(\S.*)$/i);
-
-  if (endTripData || singleLineEndMatch) {
-    const rawStopInput = singleLineEndMatch ? singleLineEndMatch[2] : endTripData?.stop;
-    const stopInput = isEndFiller(rawStopInput) ? null : rawStopInput;
+  const end = readEndText(body);
+  if (end) {
     try {
-      await handlers.handleEndTrip(phoneNumber, user, stopInput, endTripData?.route, endTripData?.notes, trace);
+      await handlers.handleEndTrip(phoneNumber, user, end.stop, end.route, end.notes, trace);
     } catch (err) {
       logger.error('handleEndTrip failed', { error: err.message, stack: err.stack, traceId: trace }, trace);
       await sendSmsReply(phoneNumber, text.END_TRIP_FAILED, { rideNotSaved: true });

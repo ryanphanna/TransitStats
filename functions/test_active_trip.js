@@ -85,7 +85,7 @@ test('texts give long rides in hours or days, and short ones as before', () => {
   assert.match(status(360), /\(360 min ago\)/);
   assert.match(status(600), /\(10 hours ago\)/);
   assert.match(status(5760), /\(4 days ago\)/);
-  assert.match(text.activeTripConflict(false, 'Canadian', 'Union', 5760, '1', 'King'), /started 4 days ago/);
+  assert.match(text.activeTripConflict('Canadian', 'Union', 5760, '1', 'King'), /started 4 days ago/);
 });
 
 test('VIA at the end of a text is the agency; "via" in the middle is not', () => {

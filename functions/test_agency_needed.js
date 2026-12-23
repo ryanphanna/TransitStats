@@ -57,3 +57,29 @@ test('a waiting question is saved without undefined fields, which Firestore refu
   assert.deepEqual(saved, { type: 'x', direction: null, options: { startTime }, list: [{ b: 0 }] });
   assert.equal(saved.options.startTime, startTime);
 });
+
+test('"start the new ride?": END [stop] is passed on, a bare END asks again, FORGOT still works', async () => {
+  const state = { type: 'confirm_start', activeTrip: { id: 'old', route: '510', startTime: 1 }, newTrip: { route: '504' } };
+  const run = async (body) => {
+    const confirmed = [], sent = [], saved = [];
+    const { handlePendingState } = createPendingHandlers({
+      getRouteDisplay: (route) => route, getStopDisplay: (code, name) => name,
+      db: { collection: () => ({ doc: () => ({ update: async (fields) => { saved.push(fields); } }) }) },
+      handlers: { handleConfirmStart: async (...args) => { confirmed.push(args[4]); } },
+      sendSmsReply: async (phone, message) => { sent.push(message); },
+      clearPendingState: async () => {}, logger: { warn: () => {} }, generateTraceId: () => 't',
+    });
+    await handlePendingState('+1', body, body.toUpperCase(), state, 't', { user: { userId: 'u' } });
+    return { confirmed, sent, saved };
+  };
+  for (const body of ['END Union', 'end\nUnion', 'STOP Union']) {
+    assert.equal((await run(body)).confirmed[0].stop, 'Union', body);
+  }
+  assert.deepEqual((await run('START')).confirmed, [undefined]);
+  for (const body of ['END', 'end trip']) {
+    const { confirmed, sent } = await run(body);
+    assert.equal(confirmed.length, 0);
+    assert.match(sent[0], /^Reply END \[stop\] or START to begin 504/);
+  }
+  assert.equal((await run('FORGOT')).saved[0].incomplete, true);
+});

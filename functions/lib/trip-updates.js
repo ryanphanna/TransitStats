@@ -14,6 +14,20 @@ function incompleteTripUpdate(trip) {
   };
 }
 
+/**
+ * Fields for an unended trip whose rider says where they got off once the next one starts. They got off
+ * at some unknown earlier time, so it stays incomplete (no ride time, no learning) but keeps its end stop.
+ */
+function endedEarlierUpdate(trip, { stopCode, stopName, stopData }, notes = null) {
+  return {
+    ...incompleteTripUpdate(trip),
+    endStopCode: stopCode || null,
+    endStopName: stopName || null,
+    endHubId: stopData?.hubId || null,
+    ...(notes ? { notes } : {}),
+  };
+}
+
 /** Trip options for a trip started from a photo of the stop sign. */
 function mmsTripOptions(receivedAt) {
   return {
@@ -48,6 +62,7 @@ function tripDetailFields(source) {
 module.exports = {
   tripDetailFields,
   incompleteTripUpdate,
+  endedEarlierUpdate,
   mmsTripOptions,
   teachStopRoute,
 };

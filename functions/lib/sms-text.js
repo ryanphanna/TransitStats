@@ -193,20 +193,18 @@ function startedAfterIncomplete(oldRouteDisplay, routeDisplay, stopDisplay, agen
   return `${oldRouteDisplay} marked as incomplete.\n\nStarted ${routeDisplay} from ${stopDisplay}${agencySuffix}.`;
 }
 
-/** A new trip arrived while another is still active. */
-function activeTripConflict(stale, activeRouteDisplay, activeStopDisplay, elapsedMin, newRouteDisplay, newStopDisplay) {
-  activeStopDisplay = shown(activeStopDisplay);
-  newStopDisplay = shown(newStopDisplay);
-  const timePhrase = startedAgo(elapsedMin);
-  const promptPrefix = stale
-    ? `${activeRouteDisplay} from ${activeStopDisplay} looks like it ended (started ${timePhrase}).`
-    : `${activeRouteDisplay} from ${activeStopDisplay} was not ended (started ${timePhrase}).`;
+/** The rider said where they got off the old ride, then the new one started. */
+function startedAfterEnded(oldRouteDisplay, endStopDisplay, routeDisplay, stopDisplay, agencySuffix) {
+  return `${oldRouteDisplay} ended at ${shown(endStopDisplay)}.\n\nStarted ${routeDisplay} from ${shown(stopDisplay)}${agencySuffix}.`;
+}
 
-  return `${promptPrefix}
+/** A new trip arrived while another is still active. FORGOT still works here; it just isn't listed. */
+function activeTripConflict(activeRouteDisplay, activeStopDisplay, elapsedMin, newRouteDisplay, newStopDisplay) {
+  return `You didn't end your ${activeRouteDisplay} from ${shown(activeStopDisplay)} (started ${startedAgo(elapsedMin)}).
 
-START to begin ${newRouteDisplay} from ${newStopDisplay}, and save ${activeRouteDisplay} from ${activeStopDisplay} as incomplete.
+END [stop] if you know where you got off, or START to skip that. Both start your ${newRouteDisplay} from ${shown(newStopDisplay)}.
 
-FORGOT to save as incomplete. DISCARD to cancel new trip.`;
+DISCARD to cancel the ${newRouteDisplay}.`;
 }
 
 /** End-of-reply prompt after a trip start, listing up to three likely end stops. */
@@ -320,7 +318,7 @@ function activeSavedNewCancelled(activeRouteDisplay, activeStopDisplay) {
 }
 
 function confirmStartReminder(newTripDisplay) {
-  return `Reply START to begin ${newTripDisplay}, DISCARD to cancel, or FORGOT to save existing trip as incomplete.`;
+  return `Reply END [stop] or START to begin ${newTripDisplay}, or DISCARD to cancel it.`;
 }
 
 // --- Photo (MMS) trips ---
@@ -515,6 +513,7 @@ module.exports = {
   viaAgency,
   tripStarted,
   startedAfterIncomplete,
+  startedAfterEnded,
   activeTripConflict,
   endStopPrompt,
   ACHIEVEMENT_MILESTONES,

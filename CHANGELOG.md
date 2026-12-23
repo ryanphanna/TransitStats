@@ -25,6 +25,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **Invite codes are easier to type and give less away**: "PASS 26" with a space works, an address that can't get a sign-in link no longer uses up a spot, and the form no longer reveals who already has an account.
 - **Only invited riders can publish a shared Annual Pass**: someone with just an email address could have put up their own page.
 - **A ride texted again after DISCARD starts**: it was mistaken for a repeat of the first text and ignored for five minutes.
+- **Say where you got off when you forgot to end a ride**: texting a new ride before ending the last one now lets you reply END and a stop. The old ride keeps that stop, and the new one starts. Texting "START 504" with the stop on the next line no longer saves the route as "START 504".
 - **Let your AI get your PRESTO file**: copy ready-made instructions for an AI that can use your browser. You still sign in yourself.
 - **Log in with your phone or your email in the same field**: an email gets a sign-in link, so people who joined with an invite code can get back in. The invite code link is bigger, so it's no longer easy to miss.
 - **The dashboard's Annual Pass button now says your year, with a party popper** that throws a little confetti when you point at it.

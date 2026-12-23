@@ -2874,3 +2874,23 @@ test('an unconfirmed number is never answered from the owner\'s imported rides',
   assert.equal(read, false);
   assert.equal(calls.createTrip.length, 0);
 });
+
+test('END [stop] to "start the new ride?" gives the old ride its stop but no ride time, then starts the new one', async () => {
+  const startTime = { toDate: () => new Date(Date.now() - 20 * 60000) };
+  const state = {
+    activeTrip: { id: 'old', route: '510', direction: null, agency: 'TTC', startStopName: 'Spadina', startTime },
+    newTrip: { stopCode: null, stopName: 'King', route: '504', direction: null, agency: 'TTC' },
+  };
+  const { handlers, calls, restore } = loadHandlers({
+    dbModule: { lookupStop: async (code, name) => (name === 'Union' ? { id: 's', stopCode: '9', stopName: 'Union Station', hubId: 'h' } : null) },
+  });
+  try {
+    await handlers.handleConfirmStart('+14165550043', { userId: 'u43', email: 'user@example.com' }, state, null, { stop: 'Union', notes: null });
+  } finally { restore(); }
+  const saved = JSON.stringify(calls.docUpdates);
+  assert.match(saved, /"incomplete":true/);
+  assert.match(saved, /"duration":null/);
+  assert.match(saved, /"endStopName":"Union Station"/);
+  assert.equal(calls.createTrip.length, 1);
+  assert.match(calls.sendSmsReply[0].message, /^510 ended at .*\n\nStarted 504 from King/);
+});

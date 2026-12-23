@@ -31,7 +31,7 @@ const { NetworkEngine } = require('./network.js');
 const { HabitEngine } = require('./habit');
 const { isPhoneConfirmed, phoneTag, tripStartedByPhone } = require('./phone-confirmation');
 const text = require('./sms-text');
-const { incompleteTripUpdate, teachStopRoute, tripDetailFields } = require('./trip-updates');
+const { incompleteTripUpdate, endedEarlierUpdate, teachStopRoute, tripDetailFields } = require('./trip-updates');
 const logger = require('./logger');
 const finalization = require('./finalization');
 const { checkMlTasks } = require('./ml-tasks');
@@ -180,7 +180,7 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
     teachStop();
     const activeTripRouteDisplay = getRouteDisplay(activeTrip.route, activeTrip.direction);
     const newTripRouteDisplay = getRouteDisplay(route, direction);
-    const { stale, elapsedMin } = await determineStaleness(db, user.userId, activeTrip);
+    const { elapsedMin } = await determineStaleness(db, user.userId, activeTrip);
 
     await setPendingState(phoneNumber, {
       type: 'confirm_start',
@@ -207,7 +207,7 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
 
     const activeTripStopDisplay = getStopDisplay(activeTrip.startStopCode, activeTrip.startStopName, activeTrip.startStop);
     const message = text.activeTripConflict(
-      stale, activeTripRouteDisplay, activeTripStopDisplay, elapsedMin, newTripRouteDisplay, stopDisplay
+      activeTripRouteDisplay, activeTripStopDisplay, elapsedMin, newTripRouteDisplay, stopDisplay
     );
 
     await sendSmsReply(phoneNumber, message, { rideNotSaved: true });
@@ -415,7 +415,7 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
 /**
  * Handle confirmation of start after active trip
  */
-async function handleConfirmStart(phoneNumber, user, state, traceId = null) {
+async function handleConfirmStart(phoneNumber, user, state, traceId = null, ended = null) {
   // Starting over would mark the owner's active trip incomplete.
   if (!isPhoneConfirmed(user)) {
     await sendSmsReply(phoneNumber, text.LOCKED_TRIP_TEXT, { rideNotSaved: true });
@@ -425,6 +425,20 @@ async function handleConfirmStart(phoneNumber, user, state, traceId = null) {
   const newTrip = state.newTrip;
 
   const oldTripRouteDisplay = getRouteDisplay(activeTrip.route, activeTrip.direction);
+
+  // END [stop]: where the rider got off the old trip. A stop that can't be right leaves the question open.
+  let oldEndStop = null;
+  if (ended) {
+    // The saved question holds only part of the trip; the numbered choices are on the trip itself.
+    const fullTrip = await getActiveTrip(user.userId);
+    oldEndStop = await resolveEndStop(
+      fullTrip?.id === activeTrip.id ? fullTrip : activeTrip, ended.stop, await isEmailAdmin(user.email)
+    );
+    if (!oldEndStop) {
+      await sendSmsReply(phoneNumber, text.endStopNotUnderstood(oldTripRouteDisplay), { rideNotSaved: true });
+      return;
+    }
+  }
 
   let confirmDefaultAgency = 'TTC';
   const predictions = { endStopConstraintSource: 'none' };
@@ -487,7 +501,9 @@ async function handleConfirmStart(phoneNumber, user, state, traceId = null) {
     console.error('Error generating prediction at confirm start:', err);
   }
 
-  await db.collection('trips').doc(activeTrip.id).update(incompleteTripUpdate(activeTrip));
+  await db.collection('trips').doc(activeTrip.id).update(
+    oldEndStop ? endedEarlierUpdate(activeTrip, oldEndStop, ended.notes) : incompleteTripUpdate(activeTrip)
+  );
 
   await createTrip({
     sourcePhone: phoneTag(phoneNumber),
@@ -508,9 +524,10 @@ async function handleConfirmStart(phoneNumber, user, state, traceId = null) {
   const newStopDisplay = getStopDisplay(newTrip.stopCode, newTrip.stopName);
   const newRouteDisplay = getRouteDisplay(newTrip.route, normalizeDirection(newTrip.direction));
 
-  let confirmReplyBody = text.startedAfterIncomplete(
-    oldTripRouteDisplay, newRouteDisplay, newStopDisplay, agencySuffix(newTrip.agency, confirmDefaultAgency)
-  );
+  const newAgencySuffix = agencySuffix(newTrip.agency, confirmDefaultAgency);
+  let confirmReplyBody = oldEndStop
+    ? text.startedAfterEnded(oldTripRouteDisplay, getStopDisplay(oldEndStop.stopCode, oldEndStop.stopName), newRouteDisplay, newStopDisplay, newAgencySuffix)
+    : text.startedAfterIncomplete(oldTripRouteDisplay, newRouteDisplay, newStopDisplay, newAgencySuffix);
   const confirmShown = confirmIsAdmin ? getShownEndStopPredictions(predictions.endStopPredictions) : [];
   confirmReplyBody += formatPredictionPrompt(confirmShown);
 
@@ -558,42 +575,18 @@ async function endStopOffTrip(stopData, route, direction, agency) {
   return false;
 }
 
-async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification = null, notes = null, traceId = null) {
-  const activeTrip = await getActiveTrip(user.userId);
-  const unconfirmed = !isPhoneConfirmed(user);
-
-  // An unconfirmed number can only end a trip it started itself; anything else
-  // gets the same neutral reply, so it can't tell whether a trip exists.
-  if (unconfirmed && (!activeTrip || !tripStartedByPhone(activeTrip, phoneNumber))) {
-    await sendSmsReply(phoneNumber, text.LOCKED_TRIP_TEXT, { rideNotSaved: true });
-    return;
-  }
-
-  if (!activeTrip) {
-    await sendSmsReply(phoneNumber, text.NO_ACTIVE_TRIP_TO_END, { rideNotSaved: true });
-    return;
-  }
-
-  const routeDisplay = getRouteDisplay(activeTrip.route, activeTrip.direction);
-
-  if (routeVerification && !endRouteMatches(activeTrip.route, routeVerification)) {
-    await sendSmsReply(phoneNumber, text.routeMismatch(routeDisplay, routeVerification), { rideNotSaved: true });
-    return;
-  }
-
-  const [endProfile, endIsAdmin] = await Promise.all([
-    getUserProfile(user.userId),
-    isEmailAdmin(user.email),
-  ]);
-  const endDefaultAgency = getConfiguredPrimaryAgency(endProfile) || activeTrip.agency || null;
-
+/**
+ * The stop typed with END (or its number from the choices shown at boarding) on the given trip.
+ * Null when it can't be that trip's end stop, so the caller asks again.
+ */
+async function resolveEndStop(activeTrip, endStopInput, isAdmin) {
   // Resolve numbered shortcut (admin only): END 1/2/3 → the stop list shown at boarding.
   // A habit trip listed the usual end stop first; getShownEndStopChoices rebuilds that exact list.
   const bareChoiceNumber = /^[123]$/.test((endStopInput || '').trim());
   let choiceResolved = false;
   if (bareChoiceNumber) {
     const shown = getShownEndStopChoices(activeTrip.endStopPredictions, activeTrip.habitPrediction);
-    if (endIsAdmin && shown?.length && !activeTrip.routeTypoQuestion && !activeTrip.stopTypoQuestion) {
+    if (isAdmin && shown?.length && !activeTrip.routeTypoQuestion && !activeTrip.stopTypoQuestion) {
       const idx = parseInt(endStopInput.trim(), 10) - 1;
       const predicted = shown[idx];
       if (predicted) { endStopInput = predicted.stop; choiceResolved = true; }
@@ -602,15 +595,10 @@ async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification 
   // A bare 1-3 is a choice number, never a stop code: if no numbered choices were offered for
   // this trip (or the number is not one of them), ask instead of guessing a stop (#448).
   if (bareChoiceNumber && !choiceResolved) {
-    await sendSmsReply(phoneNumber, text.endStopNotUnderstood(routeDisplay), { rideNotSaved: true });
-    return;
+    return null;
   }
 
   const parsedEndStop = parseStopInput(endStopInput);
-  const endTime = Timestamp.now();
-  const startTime = activeTrip.startTime.toDate();
-  const duration = Math.round((endTime.toDate().getTime() - startTime.getTime()) / 60000);
-
   const agency = activeTrip.agency || null;
   const tripRoute = activeTrip.route || null;
   const tripDirection = activeTrip.direction || null;
@@ -643,12 +631,59 @@ async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification 
 
   // A stop typed as a code must be on this route, heading the same way; otherwise keep the trip open.
   if (parsedEndStop.stopCode && endStopData && await endStopOffTrip(endStopData, tripRoute, tripDirection, agency)) {
-    await sendSmsReply(phoneNumber, text.endStopNotUnderstood(routeDisplay), { rideNotSaved: true });
+    return null;
+  }
+
+  return {
+    stopData: endStopData,
+    typedName: parsedEndStop.stopName,
+    stopCode: endStopData ? endStopData.stopCode : parsedEndStop.stopCode,
+    stopName: endStopData ? endStopData.stopName : parsedEndStop.stopName,
+  };
+}
+
+async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification = null, notes = null, traceId = null) {
+  const activeTrip = await getActiveTrip(user.userId);
+  const unconfirmed = !isPhoneConfirmed(user);
+
+  // An unconfirmed number can only end a trip it started itself; anything else
+  // gets the same neutral reply, so it can't tell whether a trip exists.
+  if (unconfirmed && (!activeTrip || !tripStartedByPhone(activeTrip, phoneNumber))) {
+    await sendSmsReply(phoneNumber, text.LOCKED_TRIP_TEXT, { rideNotSaved: true });
     return;
   }
 
-  const endStopCodeFinal = endStopData ? endStopData.stopCode : parsedEndStop.stopCode;
-  const endStopNameFinal = endStopData ? endStopData.stopName : parsedEndStop.stopName;
+  if (!activeTrip) {
+    await sendSmsReply(phoneNumber, text.NO_ACTIVE_TRIP_TO_END, { rideNotSaved: true });
+    return;
+  }
+
+  const routeDisplay = getRouteDisplay(activeTrip.route, activeTrip.direction);
+
+  if (routeVerification && !endRouteMatches(activeTrip.route, routeVerification)) {
+    await sendSmsReply(phoneNumber, text.routeMismatch(routeDisplay, routeVerification), { rideNotSaved: true });
+    return;
+  }
+
+  const [endProfile, endIsAdmin] = await Promise.all([
+    getUserProfile(user.userId),
+    isEmailAdmin(user.email),
+  ]);
+  const endDefaultAgency = getConfiguredPrimaryAgency(endProfile) || activeTrip.agency || null;
+
+  const endStop = await resolveEndStop(activeTrip, endStopInput, endIsAdmin);
+  if (!endStop) {
+    await sendSmsReply(phoneNumber, text.endStopNotUnderstood(routeDisplay), { rideNotSaved: true });
+    return;
+  }
+  const { stopData: endStopData, stopCode: endStopCodeFinal, stopName: endStopNameFinal } = endStop;
+  const endTime = Timestamp.now();
+  const startTime = activeTrip.startTime.toDate();
+  const duration = Math.round((endTime.toDate().getTime() - startTime.getTime()) / 60000);
+
+  const agency = activeTrip.agency || null;
+  const tripRoute = activeTrip.route || null;
+  const tripDirection = activeTrip.direction || null;
   const endStopDisplay = getStopDisplay(endStopCodeFinal, endStopNameFinal);
 
   await db.collection('trips').doc(activeTrip.id).update({
@@ -690,14 +725,14 @@ async function handleEndTrip(phoneNumber, user, endStopInput, routeVerification 
     finalization.detectAnomaly(canonicalActive, endStopNameFinal, duration, agency),
     finalization.getNextLegSuggestion(canonicalActive, endStopNameFinal, agency, journeyNote),
     // Stop typo check (RYN-840): the trip has ended with what was typed; "1" switches it.
-    (!endStopData && parsedEndStop.stopName)
-      ? findStopSuggestion({ typed: parsedEndStop.stopName, agency, route: tripRoute, userId: user.userId, traceId })
+    (!endStopData && endStop.typedName)
+      ? findStopSuggestion({ typed: endStop.typedName, agency, route: tripRoute, userId: user.userId, traceId })
       : null,
   ]);
 
   if (endStopSuggestion) {
     await setPendingState(phoneNumber, stopTypoState({
-      tripId: activeTrip.id, field: 'end', typedStop: parsedEndStop.stopName, stop: endStopSuggestion,
+      tripId: activeTrip.id, field: 'end', typedStop: endStop.typedName, stop: endStopSuggestion,
       route: tripRoute, direction: tripDirection, agency,
     }));
   }

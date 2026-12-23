@@ -10,7 +10,7 @@
  */
 const text = require('./sms-text');
 const { normalizeRoute } = require('./utils');
-const { resolveKnownAgency, parseAgencyOverride } = require('./parsing');
+const { resolveKnownAgency, parseAgencyOverride, readEndText } = require('./parsing');
 const { isPhoneConfirmed } = require('./phone-confirmation');
 const { incompleteTripUpdate, mmsTripOptions, teachStopRoute } = require('./trip-updates');
 
@@ -326,10 +326,17 @@ function createPendingHandlers({
     return true;
   }
 
-  async function handleConfirmStartState(phoneNumber, upperBody, state, traceId = null, user = null) {
+  async function handleConfirmStartState(phoneNumber, body, upperBody, state, traceId = null, user = null) {
     const trace = traceId || generateTraceId();
     if (upperBody === 'START') {
       if (user) await handlers.handleConfirmStart(phoneNumber, user, state, trace);
+      return true;
+    }
+
+    // END [stop]: where they got off the old ride. It gets that stop, and the new ride starts.
+    const ended = readEndText(body);
+    if (ended?.stop) {
+      if (user) await handlers.handleConfirmStart(phoneNumber, user, state, trace, ended);
       return true;
     }
 
@@ -391,7 +398,7 @@ function createPendingHandlers({
       confirm_stop_typo: () => handleConfirmStopTypoState(phoneNumber, body, upperBody, state, trace, user),
       mms_stop_needed: () => handleMmsStopNeededState(phoneNumber, body, upperBody, state, trace, user),
       confirm_mms_route: () => handleConfirmMmsRouteState(phoneNumber, body, upperBody, state, trace, user),
-      confirm_start: () => handleConfirmStartState(phoneNumber, upperBody, state, trace, user),
+      confirm_start: () => handleConfirmStartState(phoneNumber, body, upperBody, state, trace, user),
     };
 
     if (stateHandlers[state.type]) {
