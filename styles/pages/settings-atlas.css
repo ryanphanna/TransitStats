@@ -197,13 +197,17 @@
 .presto-howto { margin: 0; padding-left: 20px; color: var(--text-secondary); font-size: 0.78rem; line-height: 1.55; }
 .presto-howto li + li { margin-top: 2px; }
 .presto-howto a { color: var(--accent); }
-.presto-copy { margin-top: 10px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 10px; background: none; color: var(--text-primary); font: inherit; font-size: 0.76rem; font-weight: 700; cursor: pointer; }
+.presto-copy { justify-self: start; padding: 7px 12px; border: 1px solid var(--border); border-radius: 10px; background: none; color: var(--text-primary); font: inherit; font-size: 0.76rem; font-weight: 700; cursor: pointer; }
 .presto-copy:hover { border-color: var(--accent); }
 .presto-file-layout { display: grid; gap: 10px; }
+/* The /import page turns these three into picture cards; here they stay compact. */
+.presto-way-picture, .presto-way h4, .presto-way-text { display: none; }
+.presto-way .presto-details { margin-top: 8px; }
+.presto-drop .presto-way-words { display: flex; flex-direction: column; gap: 4px; }
 /* Wide enough: the drop area sits beside the steps so it's on screen without scrolling. */
 @container (min-width: 600px) {
-  .presto-file-layout { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: stretch; }
-  .presto-file-layout .presto-drop { justify-content: center; }
+  .presto-file-layout { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; }
+  .presto-file-layout .presto-drop { grid-area: 1 / 2 / span 2; align-self: stretch; justify-content: center; }
 }
 .presto-details .presto-note { margin-top: 4px; font-size: 0.76rem; }
 .presto-drop {

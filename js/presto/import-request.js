@@ -29,7 +29,7 @@ export function initImportRequest({ user }) {
         try {
             await db.collection('importRequests').add({ userId: user.uid, text, createdAt: serverTimestamp() });
             input.value = '';
-            say('Thanks, we got it.');
+            say("Thanks. We'll see if we can add it.");
         } catch {
             say('Could not send that. Try again.');
         } finally {

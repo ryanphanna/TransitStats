@@ -86,6 +86,13 @@ function sourceCardMarkup(source) {
         </button>`;
 }
 
+// Drawn for the /import page's cards; Settings hides them (settings-atlas.css).
+const WAY_PICTURES = {
+    manual: '<svg class="presto-way-picture" viewBox="0 0 400 150" aria-hidden="true"><rect x="90" y="24" width="220" height="150" rx="14" fill="#f6f1e4"/><path d="M90 48V38a14 14 0 0 1 14-14h192a14 14 0 0 1 14 14v10Z" fill="#102a2a"/><g fill="#7cc04b"><circle cx="106" cy="36" r="4"/><circle cx="120" cy="36" r="4"/><circle cx="134" cy="36" r="4"/></g><g fill="#b9c4b4"><rect x="110" y="64" width="120" height="10" rx="5"/><rect x="110" y="86" width="150" height="10" rx="5"/></g><rect x="110" y="108" width="84" height="24" rx="8" fill="#0f9f6e"/><path d="M182 116l34 14-14 5-6 14Z" fill="#102a2a" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>',
+    ai: '<svg class="presto-way-picture" viewBox="0 0 400 150" aria-hidden="true"><rect x="80" y="26" width="176" height="44" rx="20" fill="#0f9f6e"/><rect x="100" y="43" width="120" height="10" rx="5" fill="#fff"/><rect x="150" y="84" width="170" height="44" rx="20" fill="#f6f1e4"/><rect x="170" y="101" width="92" height="10" rx="5" fill="#102a2a"/><path d="M292 92l4 10 10 4-10 4-4 10-4-10-10-4 10-4Z" fill="#0f9f6e"/></svg>',
+    file: '<svg class="presto-way-picture" viewBox="0 0 400 150" aria-hidden="true"><g transform="rotate(-6 200 75)"><path d="M158 18h62l30 30v80a12 12 0 0 1-12 12h-80a12 12 0 0 1-12-12V30a12 12 0 0 1 12-12Z" fill="#f6f1e4"/><path d="M220 18l30 30h-22a8 8 0 0 1-8-8Z" fill="#c9b98f"/><text x="198" y="78" text-anchor="middle" fill="#102a2a" font-size="24" font-weight="900" font-family="Inter, Helvetica, Arial, sans-serif">CSV</text><g fill="#0f9f6e"><rect x="164" y="92" width="68" height="8" rx="4"/><rect x="164" y="108" width="46" height="8" rx="4"/></g></g></svg>',
+};
+
 function importerMarkup() {
     return `
         <div class="presto-flow">
@@ -103,22 +110,36 @@ function importerMarkup() {
             <section class="presto-screen hidden" data-screen="file">
                 <h3 class="presto-title">Export your PRESTO rides</h3>
                 <div class="presto-file-layout">
-                    <div>
-                        <ol class="presto-howto">
-                            ${HOWTO_STEPS.map(step => `<li>${step}</li>`).join('')}
-                        </ol>
-                        <button type="button" class="presto-copy" data-copy-ai aria-live="polite">Copy instructions for your AI</button>
+                    <div class="presto-way is-manual">
+                        ${WAY_PICTURES.manual}
+                        <div class="presto-way-words">
+                            <h4>Do it yourself</h4>
+                            <ol class="presto-howto">
+                                ${HOWTO_STEPS.map(step => `<li>${step}</li>`).join('')}
+                            </ol>
+                            <details class="presto-details">
+                                <summary>Older rides?</summary>
+                                <p class="presto-note">Transaction History goes back two years. For each earlier year, also add that year's <strong>Transit Usage Report</strong> (Export CSV).</p>
+                            </details>
+                        </div>
                     </div>
-                    <label class="presto-drop" data-drop>
+                    <div class="presto-way is-ai">
+                        ${WAY_PICTURES.ai}
+                        <div class="presto-way-words">
+                            <h4>Or let your AI do it</h4>
+                            <p class="presto-way-text">If it can use your browser, it can get the file for you. You just sign in.</p>
+                            <button type="button" class="presto-copy" data-copy-ai aria-live="polite">Copy instructions for your AI</button>
+                        </div>
+                    </div>
+                    <label class="presto-way presto-drop" data-drop>
+                        ${WAY_PICTURES.file}
                         <input id="presto-file-input" type="file" accept=".csv,text/csv" multiple>
-                        <span class="presto-drop-main">Drop your file here or <u>choose it</u></span>
-                        <span class="presto-drop-sub">Nothing is saved until you confirm.</span>
+                        <span class="presto-way-words">
+                            <span class="presto-drop-main">Drop your file here or <u>choose it</u></span>
+                            <span class="presto-drop-sub">Nothing is saved until you confirm.</span>
+                        </span>
                     </label>
                 </div>
-                <details class="presto-details">
-                    <summary>Older rides?</summary>
-                    <p class="presto-note">Transaction History goes back two years. For each earlier year, also add that year's <strong>Transit Usage Report</strong> (Export CSV).</p>
-                </details>
             </section>
 
             <section class="presto-screen hidden" data-screen="review">
