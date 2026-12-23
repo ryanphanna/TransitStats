@@ -12,6 +12,7 @@ const {
   getUserProfile,
   createTrip,
   getLastTripAgency,
+  getImportedAgencies,
   getTripCount,
 } = require('./db');
 const { getConfiguredPrimaryAgency } = require('./primary-agency');
@@ -63,6 +64,25 @@ async function promptAgencyChoice(
   await sendSmsReply(phoneNumber, text.agencyChoicePrompt(stopDisplay, lastAgency, defaultAgency), { rideNotSaved: true });
 }
 
+/**
+ * No agency in the text, on the profile or from an earlier ride: a new rider's first text. Uses their
+ * imported rides (with several agencies, the first one the stop is found at), otherwise asks and keeps the
+ * ride until they answer. Returns { resolvedAgency, handled } like resolveTripAgency.
+ */
+async function firstRideAgency(phoneNumber, userId, parsedStop, route, direction, options, stopInput) {
+  const imported = await getImportedAgencies(userId).catch(() => []);
+  if (imported.length > 1) {
+    for (const agency of imported.slice(0, 4)) {
+      const check = await lookupStopCheck(parsedStop.stopCode, parsedStop.stopName, agency, route, direction, { atlas: false });
+      if (check.status === 'found') return { resolvedAgency: agency, handled: false };
+    }
+  }
+  if (imported.length) return { resolvedAgency: imported[0], handled: false };
+  await setPendingState(phoneNumber, { type: 'agency_needed', route, direction, stopInput, options });
+  await sendSmsReply(phoneNumber, text.AGENCY_NEEDED, { rideNotSaved: true });
+  return { resolvedAgency: null, handled: true };
+}
+
 async function resolveTripAgency(
   phoneNumber, userId, parsedStop, route, direction, agency, options, stopInput, stopDisplay
 ) {
@@ -73,6 +93,7 @@ async function resolveTripAgency(
   if (options.agencyExplicit || options.unconfirmed) return { resolvedAgency, handled: false };
 
   const lastAgency = await getLastTripAgency(userId);
+  if (!lastAgency && !resolvedAgency) return firstRideAgency(phoneNumber, userId, parsedStop, route, direction, options, stopInput);
   if (!lastAgency || lastAgency === resolvedAgency) return { resolvedAgency, handled: false };
 
   // Guessing which agency a stop belongs to must never write or depend on Atlas (numeric codes

@@ -112,6 +112,7 @@ function loadHandlers(overrides = {}) {
     getConversationHistory: async () => [],
     saveConversationTurn: async () => {},
     getLastTripAgency: async () => null,
+    getImportedAgencies: async () => [],
     getTripCount: async () => 0,
     FieldValue: {
       delete: () => ({ _op: 'delete' }),
@@ -2836,4 +2837,40 @@ test('determineStaleness: looks up the start hour in the trip\'s saved time zone
 
 test('determineStaleness: with no saved time zone, uses the agency\'s start hour (#527)', async (t) => {
   assert.equal(await stalenessHour(t, { agency: 'TransLink' }), 9);
+});
+
+const newRiderText = async (dbModule, user = { userId: 'u1', email: 'o@example.com' }) => {
+  const { handlers, calls, restore } = loadHandlers({ dbModule: { getUserProfile: async () => null, ...dbModule } });
+  try {
+    await handlers.handleTripLog('+14165550001', user, 'Spadina', '510', null, null, { startTime: 1 });
+  } finally { restore(); }
+  return calls;
+};
+
+test('a new rider\'s first text without an agency uses the agency of their imported rides', async () => {
+  const calls = await newRiderText({ getImportedAgencies: async () => ['TTC'] });
+  assert.equal(calls.createTrip[0].agency, 'TTC');
+});
+
+test('imported rides on several agencies: the one that has the stop wins, else the most ridden', async () => {
+  const imported = { getImportedAgencies: async () => ['GO Transit', 'TTC'] };
+  const found = await newRiderText({ ...imported, lookupStop: async (code, name, agency) => (agency === 'TTC' ? { id: 's', name, agency } : null) });
+  assert.equal(found.createTrip[0].agency, 'TTC');
+  const none = await newRiderText({ ...imported, lookupStop: async () => null });
+  assert.equal(none.createTrip[0].agency, 'GO Transit');
+});
+
+test('nothing says the agency: asks, and keeps the ride until they answer', async () => {
+  const calls = await newRiderText({});
+  assert.equal(calls.createTrip.length, 0);
+  assert.match(calls.sendSmsReply[0].message, /Which agency/);
+  const state = calls.setPendingState[0].state || calls.setPendingState[0].payload || calls.setPendingState[0];
+  assert.match(JSON.stringify(state), /agency_needed.*510.*Spadina/);
+});
+
+test('an unconfirmed number is never answered from the owner\'s imported rides', async () => {
+  let read = false;
+  const calls = await newRiderText({ getImportedAgencies: async () => { read = true; return ['TTC']; } }, LOCKED_USER);
+  assert.equal(read, false);
+  assert.equal(calls.createTrip.length, 0);
 });

@@ -447,7 +447,17 @@ function hasPremiumAccess(profile, isAdmin) {
   return !!profile?.isPremium || !!isAdmin;
 }
 
+/** A copy without undefined fields, which Firestore refuses to save. Dates and Timestamps are kept as they are. */
+function withoutUndefined(value) {
+  if (Array.isArray(value)) return value.map(withoutUndefined);
+  if (!value || Object.getPrototypeOf(value) !== Object.prototype) return value;
+  return Object.fromEntries(Object.entries(value)
+    .filter(([, field]) => field !== undefined)
+    .map(([key, field]) => [key, withoutUndefined(field)]));
+}
+
 module.exports = {
+  withoutUndefined,
   toTitleCase,
   escapeXml,
   normalizeDirection,

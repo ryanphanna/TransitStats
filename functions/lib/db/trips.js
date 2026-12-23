@@ -6,7 +6,7 @@ const { getUserProfile } = require('./users');
 const { timezoneForAgency } = require('../constants');
 const { amtrakTimezone, isAmtrak, stationZones } = require('../amtrak-timezone');
 const { ACTIVE_TRIP_WINDOW_MS } = require('../trip-stats');
-const { normalizeDirection } = require('../utils');
+const { normalizeDirection, withoutUndefined } = require('../utils');
 const { canonicalHistory } = require('../trip-stop-identity');
 
 const HIGH_IMPACT_CORRECTION_FIELDS = new Set([
@@ -163,7 +163,7 @@ async function getPendingState(phoneNumber) {
 
 async function setPendingState(phoneNumber, state, ttlMs = 5 * 60 * 1000) {
   const expiresAt = Timestamp.fromDate(new Date(Date.now() + ttlMs));
-  await db.collection('smsState').doc(phoneNumber).set({ ...state, expiresAt });
+  await db.collection('smsState').doc(phoneNumber).set({ ...withoutUndefined(state), expiresAt });
 }
 
 async function clearPendingState(phoneNumber) {
@@ -178,6 +178,24 @@ async function getLastTripAgency(userId) {
     .get();
   if (snap.empty) return null;
   return snap.docs[0].data().agency || null;
+}
+
+/**
+ * The agencies on a rider's imported PRESTO rides, most rides first: what a new rider with no logged
+ * trip rides. Reads up to 100 rides; the ids are hashes, so those are a fair sample of all of them.
+ */
+async function getImportedAgencies(userId) {
+  const snap = await db.collection('prestoTransactions')
+    .where('userId', '==', userId)
+    .select('agency')
+    .limit(100)
+    .get();
+  const counts = new Map();
+  snap.docs.forEach((doc) => {
+    const { agency } = doc.data();
+    if (agency) counts.set(agency, (counts.get(agency) || 0) + 1);
+  });
+  return [...counts].sort((a, b) => b[1] - a[1]).map(([agency]) => agency);
 }
 
 async function getTripCount(userId) {
@@ -198,4 +216,5 @@ module.exports = {
   setPendingState,
   clearPendingState,
   getLastTripAgency,
+  getImportedAgencies,
 };

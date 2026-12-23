@@ -10,11 +10,15 @@
  */
 const text = require('./sms-text');
 const { normalizeRoute } = require('./utils');
+const { resolveKnownAgency, parseAgencyOverride } = require('./parsing');
 const { isPhoneConfirmed } = require('./phone-confirmation');
 const { incompleteTripUpdate, mmsTripOptions, teachStopRoute } = require('./trip-updates');
 
 /** Commands that are allowed to fall through pending-state handlers to normal dispatch. */
 const PENDING_PASSTHROUGH = new Set(['STATUS', 'STATS', 'FORGOT', 'INFO', 'COMMANDS', 'HELP', '?']);
+
+/** Texts that are never the name of an agency. */
+const OTHER_COMMAND = /^(END|STOP|START|NOTES|REGISTER|SETTINGS|UNLINK|SKIP|CANCEL|UNSTOP)\b/;
 
 /**
  * Whether a reply is a command that skips the open question. Every question lets the
@@ -110,6 +114,29 @@ function createPendingHandlers({
     if (passesThrough(upperBody)) return false;
 
     await sendSmsReply(phoneNumber, text.AGENCY_CHOICE_REMINDER);
+    return true;
+  }
+
+  /** "Which agency are you riding?": a new rider's first ride, started once they name one. */
+  async function handleAgencyNeededState(phoneNumber, body, upperBody, state, traceId = null, user = null) {
+    const trace = traceId || generateTraceId();
+    if (upperBody === 'DISCARD') return cancelPending(phoneNumber);
+    if (passesThrough(upperBody)) return false;
+
+    await clearPendingState(phoneNumber);
+    // A command, or a ride texted again (it has a number or its own lines), is handled normally.
+    if (/[\d\n]/.test(body.trim()) || OTHER_COMMAND.test(upperBody.trim())) return false;
+    const agency = resolveKnownAgency(body) || parseAgencyOverride(body).agency; // "TTC", "the TTC"
+    if (agency) {
+      if (user) {
+        await handlers.handleTripLog(
+          phoneNumber, user, state.stopInput, state.route, state.direction,
+          agency, { ...state.options, agencyExplicit: true }, trace
+        );
+      }
+      return true;
+    }
+    await sendSmsReply(phoneNumber, text.AGENCY_NOT_KNOWN, { rideNotSaved: true });
     return true;
   }
 
@@ -357,6 +384,7 @@ function createPendingHandlers({
     }
 
     const stateHandlers = {
+      agency_needed: () => handleAgencyNeededState(phoneNumber, body, upperBody, state, trace, user),
       confirm_agency: () => handleConfirmAgencyState(phoneNumber, body, upperBody, state, trace, user),
       confirm_stop: () => handleConfirmStopState(phoneNumber, body, upperBody, state, trace, user),
       confirm_route: () => handleConfirmRouteState(phoneNumber, body, upperBody, state, trace, user),

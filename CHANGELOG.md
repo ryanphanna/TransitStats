@@ -17,6 +17,10 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **You pick your own emoji link**: new accounts were given a random one that couldn't be changed and didn't work. The Save button was also cut off on a computer.
 - **"See your map" shows your rides right after an import**: it could still say 0 rides for a moment.
 - **Settings fill in properly on a brand-new account**: loading the profile stopped partway when you hadn't picked an emoji link yet.
+- **The Annual Pass works for a year that came from a PRESTO file**: those files have no routes or ride times, so it now ranks your top stops and leaves out what it can't know, instead of saying "0 routes" and "less than an hour on board".
+- **Your first text no longer fails for not naming an agency**: it uses the agency on your imported rides, or asks which one and then starts the ride. Texts from an account with no settings saved yet also get a reply now, instead of none.
+- **Settings tidied up on phones**: the gaps and the Share button that ran off the edge are gone, "identity" is now just "emoji link", and there's no password row if you never set one.
+- **Clearer messages when something's off**: a file that isn't from PRESTO says what to choose instead, in red, and logging in says you need an invite code if you're new.
 - **Let your AI get your PRESTO file**: copy ready-made instructions for an AI that can use your browser. You still sign in yourself.
 - **Log in with your phone or your email in the same field**: an email gets a sign-in link, so people who joined with an invite code can get back in. The invite code link is bigger, so it's no longer easy to miss.
 - **The dashboard's Annual Pass button now says your year, with a party popper** that throws a little confetti when you point at it.

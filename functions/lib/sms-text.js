@@ -164,6 +164,9 @@ function settingsSummary(currentAgency) {
 // --- Starting a trip ---
 
 const BOARDING_STOP_UNKNOWN = 'Could not identify the boarding stop. Send the route and stop again.';
+// A new rider's first ride, when nothing says which agency it's on. The ride starts from their answer.
+const AGENCY_NEEDED = 'Which agency are you riding? Reply with its name, like TTC or GO Transit.';
+const AGENCY_NOT_KNOWN = 'That agency isn\'t on the list, so no ride was started. To use it anyway, text the ride again with the agency on its own line at the end.';
 const AGENCY_UNKNOWN = 'Could not identify the transit agency. Include it on a new line, such as TTC or GO Transit.';
 const TRIP_START_FAILED = 'Could not start your trip. Please try again.';
 
@@ -498,6 +501,8 @@ module.exports = {
   // Starting a trip
   BOARDING_STOP_UNKNOWN,
   AGENCY_UNKNOWN,
+  AGENCY_NEEDED,
+  AGENCY_NOT_KNOWN,
   TRIP_START_FAILED,
   viaAgency,
   tripStarted,

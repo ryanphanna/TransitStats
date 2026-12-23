@@ -110,6 +110,7 @@ stubModule('./lib/db/index', {
     return id;
   },
   getLastTripAgency: async () => lastAgency,
+  getImportedAgencies: async () => [],
   getRecentCompletedTrips: async () => [],
   getTripCount: async () => 2,
   getStopsLibrary: async () => [],

@@ -443,6 +443,7 @@ module.exports = {
   parseCasualTripFormat,
   parseEndTripFormat,
   parseAgencyOverride,
+  resolveKnownAgency,
   isHeuristicLogValid,
   looseDirection,
 };
