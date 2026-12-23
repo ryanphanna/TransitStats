@@ -397,7 +397,7 @@ test('answerQueryWithClaude returns a failing tool as an error result and carrie
     // Internal error text is not passed to the model.
     assert.doesNotMatch(results[1].content, /toLowerCase|TypeError/);
     assert.deepEqual(JSON.parse(results[2].content),
-      { total_trips: 1, route_count: 1, trips_without_route: 0, top_routes: [['510', 1]] });
+      { total_trips: 1, route_count: 1, trips_without_route: 0, top_routes: [['510 (no agency)', 1]] });
     assert.equal(logs.error.filter((entry) => entry.message === 'Claude ASK tool failed').length, 2);
 
     // The corrected call on the next turn succeeds.
@@ -473,7 +473,7 @@ test('answerQueryWithClaude declares every ASK tool in Claude format', async () 
     assert.ok(tools.flatMap((t) => Object.values(t.input_schema.properties)).filter((p) => Array.isArray(p.type)).length <= 16);
     // Strict mode: closed schemas with every property listed as required.
     for (const tool of tools) {
-      assert.equal(tool.strict, true, tool.name);
+      assert.equal(tool.strict, tool.name !== 'find_rides', tool.name);
       assert.equal(tool.input_schema.additionalProperties, false, tool.name);
       assert.deepEqual(tool.input_schema.required, Object.keys(tool.input_schema.properties), tool.name);
     }
@@ -678,7 +678,9 @@ test('every ASK tool counts the same trips for the same rider', async () => {
     assert.equal(all.timedTrips, 3);
     assert.deepEqual(durations, { average_minutes: 14, longest_minutes: 20, timed_trips: 3, total_trips: 8,
       longest_trip_count: 1,
-      longest_trips: [{ date: '2026-09-12', agency: 'TTC', route: '510', from: 'Spadina', to: 'Union (TTC)' }] });
+      longest_trips: [{ date: '2026-09-12', agency: 'TTC', route: '510', from: 'Spadina', to: 'Union (TTC)' }],
+      shortest_minutes: 10, shortest_trip_count: 1,
+      shortest_trips: [{ date: '2026-10-03', agency: 'GO Transit', route: 'LW', from: 'Union (GO Transit)', to: 'Exhibition' }] });
     const toUnion = await tools.get_stop_pair_stats({ start_stop: 'Spadina', end_stop: 'Union' });
     assert.deepEqual([toUnion.total, toUnion.trips_without_exit_stop], [1, 1]);
     const hours = await tools.get_time_of_day_stats({ start_date: null, end_date: null });
@@ -745,6 +747,8 @@ test('find_rides combines filters and agrees with the other tools', async () => 
     assert.equal((await find({ stop: 'union' })).total, 2);
     const toUnion = await find({ start_stop: 'spadina', end_stop: 'union' });
     assert.deepEqual([toUnion.total, toUnion.trips_without_exit_stop], [1, 1]);
+    // Not strict, so filters can be left out.
+    assert.equal((await tools.find_rides({ route: '506' })).total, 2);
     assert.equal((await find({ weekday: 'weekend' })).total, (await tools.get_weekday_vs_weekend_stats()).weekends);
     assert.equal((await find({ weekday: 'Wednesday' })).total, 2);
     assert.equal((await find({ agency: 'ttc' })).note, undefined);
@@ -775,10 +779,10 @@ test('ASK keeps a route number two agencies share apart, and can look at one age
     const { db } = fakeTripsDb([ride('TTC', '1', 10), ride('TTC', '1', 11), ride('STM', '1', 12), ride('STM', '24', 13), ride('TTC', '510a', 14), ride('TTC', '510A', 15)]);
     const tools = claude.buildQueryToolExecutors(db, 'user-1', 'America/Toronto');
     const all = await tools.get_all_time_route_stats();
-    assert.deepEqual(Object.fromEntries(all.top_routes), { '1 (TTC)': 2, '510A': 2, '1 (STM)': 1, 24: 1 });
-    // Named the same way when only one of the agencies is in the period.
+    assert.deepEqual(Object.fromEntries(all.top_routes), { '1 (TTC)': 2, '510A (TTC)': 2, '1 (STM)': 1, '24 (STM)': 1 });
+    // Always named with its agency, even when only one agency has the number.
     assert.deepEqual(await tools.get_route_stats_for_period({ start_date: '2026-09-10', end_date: '2026-09-11', agency: null }), { '1 (TTC)': 2 });
-    assert.deepEqual(await tools.get_route_stats_for_period({ start_date: null, end_date: null, agency: 'stm' }), { '1 (STM)': 1, 24: 1 });
+    assert.deepEqual(await tools.get_route_stats_for_period({ start_date: null, end_date: null, agency: 'stm' }), { '1 (STM)': 1, '24 (STM)': 1 });
     assert.equal((await tools.get_average_trip_duration({ route: '1', agency: 'TTC' })).total_trips, 2);
     await assert.rejects(tools.get_time_of_day_stats({ start_date: '2026-09-10', end_date: null }), /YYYY-MM-DD/);
   } finally {
@@ -879,7 +883,7 @@ test('answerQueryWithClaude returns all tool results for a turn in one user mess
     assert.deepEqual(JSON.parse(resultTurn.content[0].content),
       { totalTrips: 2, uniqueRoutes: 2, uniqueStops: 3, uniqueAgencies: 0, timedTrips: 1, firstTripDate: '2026-03-01', lastTripDate: '2026-03-01' });
     assert.deepEqual(JSON.parse(resultTurn.content[1].content),
-      { total_trips: 2, route_count: 2, trips_without_route: 0, top_routes: [['504', 1], ['510', 1]] });
+      { total_trips: 2, route_count: 2, trips_without_route: 0, top_routes: [['504 (no agency)', 1], ['510 (no agency)', 1]] });
 
     // Account separation: every Firestore read is filtered to the asking user.
     assert.deepEqual(queries.map((query) => query.collection).sort(), ['prestoTransactions', 'trips']);

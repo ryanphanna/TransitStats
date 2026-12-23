@@ -120,8 +120,8 @@ const QUERY_TOOLS = [
   {
     name: 'get_all_time_route_stats',
     description: 'Get the number of different routes and the most-ridden routes (up to 50) with their ' +
-      'trip counts across all time. A route number used by more than one agency is listed once per agency, ' +
-      'e.g. "1 (TTC)" and "1 (STM)"; route_count counts it once. Call this for all-time route frequency questions.',
+      'trip counts across all time. Each route is listed with its agency, ' +
+      'e.g. "1 (TTC)" and "1 (STM)"; route_count counts a number two agencies share once. Call this for all-time route frequency questions.',
   },
   {
     name: 'get_monthly_trip_counts',
@@ -177,7 +177,7 @@ const QUERY_TOOLS = [
   {
     name: 'get_route_stats_for_period',
     description: 'Get trip counts per route between two dates, or across all time with both dates null, ' +
-      'optionally for one agency. A route number used by more than one agency is listed once per agency, ' +
+      'optionally for one agency. Each route is listed with its agency, ' +
       'e.g. "1 (TTC)" and "1 (STM)". Trips with no route recorded are left out. ' +
       'Call this for questions like "how often did I take the 505 this month?" or ' +
       '"what routes did I use in February?".',
@@ -217,8 +217,8 @@ const QUERY_TOOLS = [
   },
   {
     name: 'get_average_trip_duration',
-    description: 'Get the average and longest trip duration in minutes, optionally filtered by route and agency, ' +
-      'and which trips were that long (longest_trips, newest first, up to 5; longest_trip_count is how many tie). ' +
+    description: 'Get the average, longest and shortest trip duration in minutes, optionally filtered by route and agency, ' +
+      'and which trips were that long (longest_trips, newest first, up to 5; longest_trip_count is how many tie; the same for shortest). ' +
       'Durations exist only for trips with a recorded end time: timed_trips is how many the figures ' +
       'cover and total_trips is every trip counted. ' +
       'Call this for questions like "what is my average commute time?", "what was my longest trip?" or ' +
@@ -265,7 +265,9 @@ const QUERY_TOOLS = [
       end_stop: { type: ['string', 'null'], description: 'Partial or full name of the exit stop, or null for any' },
     }),
   },
-].map((tool) => ({ input_schema: toolInput(), ...tool, strict: true }));
+// find_rides is not strict: the API can refuse a request whose strict schemas are too complex together, which
+// would fail every question. Its executor takes missing filters as "any" and checks the dates itself.
+].map((tool) => ({ input_schema: toolInput(), ...tool, strict: tool.name !== 'find_rides' }));
 
 // Fields the ASK tools read. One projection for every read keeps reads small.
 const ASK_TRIP_FIELDS = [
@@ -355,26 +357,21 @@ const onRoute = (asked) => {
 };
 
 /**
- * Trip counts per route, most first. A route number more than one agency uses
- * ("1") is counted per agency and named for it, as "1 (TTC)".
- * @param {Array} trips - The trips to count
- * @param {Array} rides - All of the rider's rides, so a route has the same name in every answer
+ * Trip counts per route, most first, each named with its agency: "1 (TTC)", "301 (GRT)".
+ * A bare number gets read as the rider's home agency, even when only another city has it.
+ * @param {Array} trips
  * @returns {Array<[string, number]>}
  */
-function routesByAgency(trips, rides) {
-  const perAgency = (list) => {
-    const groups = new Map();
-    list.forEach((trip) => {
-      const agency = tripAgency(trip) || 'no agency';
-      groups.set(agency, [...(groups.get(agency) || []), trip]);
-    });
-    return [...groups].flatMap(([agency, group]) =>
-      tripsByRoute(group).counts.map(([route, count]) => ({ agency, route, count, key: route.toUpperCase() })));
-  };
-  const agencies = {};
-  perAgency(rides).forEach(({ key, agency }) => { agencies[key] = (agencies[key] || new Set()).add(agency); });
-  return sortedCounts(Object.fromEntries(perAgency(trips)
-    .map(({ agency, route, count, key }) => [agencies[key]?.size > 1 ? `${route} (${agency})` : route, count])));
+function routesByAgency(trips) {
+  const groups = new Map();
+  trips.forEach((trip) => {
+    const agency = tripAgency(trip) || 'no agency';
+    if (!groups.has(agency)) groups.set(agency, []);
+    groups.get(agency).push(trip);
+  });
+  return [...groups].flatMap(([agency, group]) =>
+    tripsByRoute(group).counts.map(([route, count]) => [`${route} (${agency})`, count]))
+    .sort((a, b) => b[1] - a[1]);
 }
 
 function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, stopsLibrary } = {}) {
@@ -529,7 +526,7 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
         by_weekday: dates.byWeekday,
         longest_break: longestBreak,
         by_direction: sortedCounts(byDirection).slice(0, MAX_RANKED),
-        top_routes: routesByAgency(matches, rides).slice(0, MAX_RANKED),
+        top_routes: routesByAgency(matches).slice(0, MAX_RANKED),
         trips_without_route: tripsByRoute(matches).withoutRoute,
         top_boarding_stops: topStops(stops.boarding),
         top_exit_stops: topStops(stops.exit),
@@ -563,7 +560,7 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
         total_trips: trips.length,
         route_count: routes.counts.length,
         trips_without_route: routes.withoutRoute,
-        top_routes: routesByAgency(trips, trips).slice(0, MAX_LISTED_ROUTES),
+        top_routes: routesByAgency(trips).slice(0, MAX_LISTED_ROUTES),
       };
     },
     get_monthly_trip_counts: async () => {
@@ -597,27 +594,33 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
         .filter(onRoute(route))
         .filter(onAgency(agency));
       const timed = durationSummary(trips);
-      const longest = finishedTrips(trips).filter((trip) => trip.duration === timed.longest)
+      const lasting = (minutes) => finishedTrips(trips).filter((trip) => trip.duration === minutes)
         .sort((a, b) => tripStartDate(b) - tripStartDate(a));
+      const longest = lasting(timed.longest);
+      const shortest = lasting(timed.shortest);
       const { label, short } = longest.length ? await stopNames() : {};
       const stopName = (trip, side) => {
         const stop = label(trip, side);
         return stop ? short(stop.label) : null;
       };
+      const named = (trip) => ({
+        date: tripLocalDay(trip, zone)?.dayKey || null,
+        agency: tripAgency(trip) || null,
+        route: trip.route || null,
+        from: stopName(trip, 'boarding'),
+        to: stopName(trip, 'exit'),
+      });
       return {
         average_minutes: timed.average,
         longest_minutes: timed.longest,
         longest_trip_count: longest.length,
-        longest_trips: longest.slice(0, 5).map((trip) => ({
-          date: tripLocalDay(trip, zone)?.dayKey || null,
-          agency: tripAgency(trip) || null,
-          route: trip.route || null,
-          from: stopName(trip, 'boarding'),
-          to: stopName(trip, 'exit'),
-        })),
+        longest_trips: longest.slice(0, 5).map(named),
+        shortest_minutes: timed.shortest,
+        shortest_trip_count: shortest.length,
+        shortest_trips: shortest.slice(0, 5).map(named),
         timed_trips: timed.count,
         total_trips: trips.length,
-        ...(route ? { routes_counted: routesByAgency(trips, await allRides()).slice(0, MAX_LISTED_ROUTES) } : {}),
+        ...(route ? { routes_counted: routesByAgency(trips).slice(0, MAX_LISTED_ROUTES) } : {}),
       };
     },
     get_stop_pair_stats: async ({ start_stop, end_stop }) => {
@@ -652,7 +655,7 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
     },
     get_route_stats_for_period: async ({ start_date, end_date, agency }) => {
       const trips = (await ridesInPeriod(start_date, end_date)).filter(onAgency(agency));
-      return Object.fromEntries(routesByAgency(trips, await allRides()));
+      return Object.fromEntries(routesByAgency(trips));
     },
     get_time_of_day_stats: async ({ start_date, end_date }) => {
       const trips = await ridesInPeriod(start_date, end_date);
