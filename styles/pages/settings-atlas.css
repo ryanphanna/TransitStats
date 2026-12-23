@@ -163,7 +163,11 @@
   counter-increment: step; flex: 1; padding-top: 8px; border-top: 3px solid var(--border);
   color: var(--text-secondary); font-size: 0.7rem; font-weight: 700;
 }
-.presto-steps li::before { content: counter(step) ". "; }
+.presto-steps li:not(:has(button))::before, .presto-steps button::before { content: counter(step) ". "; }
+.presto-steps li:has(button) { padding-top: 0; }
+.presto-steps button { width: 100%; padding: 8px 0 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+.presto-steps button:enabled { color: var(--accent); cursor: pointer; }
+.presto-steps button:enabled:hover { text-decoration: underline; }
 .presto-steps li.is-done { border-color: var(--accent-soft, var(--accent)); }
 .presto-steps li.is-current { border-color: var(--accent); color: var(--text-primary); }
 .presto-screen { display: flex; flex-direction: column; gap: 10px; }
@@ -190,11 +194,6 @@
   border: 1px solid var(--border); border-radius: 999px; color: var(--text-secondary);
   font-size: var(--pill-font-size); font-weight: var(--pill-font-weight);
 }
-.presto-back {
-  align-self: flex-start; padding: 0; border: 0; background: none; color: var(--text-secondary);
-  font-family: inherit; font-size: 0.74rem; font-weight: 700; cursor: pointer;
-}
-.presto-back:hover { color: var(--text-primary); }
 .presto-howto { margin: 0; padding-left: 20px; color: var(--text-secondary); font-size: 0.78rem; line-height: 1.55; }
 .presto-howto li + li { margin-top: 2px; }
 .presto-howto a { color: var(--accent); }

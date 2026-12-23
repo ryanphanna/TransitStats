@@ -235,6 +235,21 @@ describe('PRESTO import screens', () => {
         expect(dom.screen('file').textContent).toMatch(/Transit Usage Report/);
     });
 
+    it('goes back through the finished steps, but not once rides are saved', async () => {
+        const dom = setupDom();
+        const step = name => dom.group.querySelector(`.presto-steps [data-go="${name}"]`);
+        dom.group.querySelector('[data-source="presto"]').click();
+        expect([step('source').disabled, step('file').disabled]).toEqual([false, true]);
+        step('source').click();
+        expect(visible(dom.screen('source'))).toBe(true);
+        await chooseFile(dom, csv(fare('1/1/2026 8:00:00 AM')));
+        step('file').click();
+        expect(visible(dom.screen('file'))).toBe(true);
+        await chooseFile(dom, csv(fare('1/1/2026 8:00:00 AM')));
+        await runImport(dom);
+        expect([step('source').disabled, step('file').disabled]).toEqual([true, true]);
+    });
+
     it('copies instructions for an AI, and says so when it can\'t', async () => {
         const writeText = vi.fn().mockResolvedValueOnce().mockRejectedValueOnce(new Error('blocked'));
         vi.stubGlobal('navigator', { clipboard: { writeText } });

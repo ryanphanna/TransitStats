@@ -51,6 +51,8 @@ export const IMPORT_SOURCES = [
 ];
 
 const STEP_LABELS = ['Card', 'Get file', 'Review', 'Done'];
+// Finished steps are buttons that go back to these screens.
+const STEP_SCREENS = ['source', 'file'];
 const STEP_FOR_SCREEN = { source: 0, file: 1, review: 2, saving: 2, done: 3 };
 
 function monthLabel(sortKey) {
@@ -87,7 +89,7 @@ function importerMarkup() {
     return `
         <div class="presto-flow">
             <ol class="presto-steps" aria-label="Import progress">
-                ${STEP_LABELS.map((label, index) => `<li data-step="${index}">${label}</li>`).join('')}
+                ${STEP_LABELS.map((label, index) => `<li data-step="${index}">${STEP_SCREENS[index] ? `<button type="button" data-go="${STEP_SCREENS[index]}" disabled>${label}</button>` : label}</li>`).join('')}
             </ol>
 
             <section class="presto-screen" data-screen="source">
@@ -98,7 +100,6 @@ function importerMarkup() {
             </section>
 
             <section class="presto-screen hidden" data-screen="file">
-                <button type="button" class="presto-back" data-go="source">← Choose a different card</button>
                 <h3 class="presto-title">Export your PRESTO rides</h3>
                 <div class="presto-file-layout">
                     <div>
@@ -120,7 +121,6 @@ function importerMarkup() {
             </section>
 
             <section class="presto-screen hidden" data-screen="review">
-                <button type="button" class="presto-back" data-go="file">← Choose a different file</button>
                 <p class="presto-big"><strong data-review-count></strong> <span data-review-noun></span></p>
                 <ul class="presto-facts" data-review-facts></ul>
                 <div class="presto-map hidden" data-review-map></div>
@@ -169,6 +169,9 @@ export function initPrestoImporter({ user }) {
             const index = Number(item.dataset.step);
             item.classList.toggle('is-current', index === stepIndex);
             item.classList.toggle('is-done', index < stepIndex);
+            // No going back while rides are saving, or once they're saved.
+            const button = item.querySelector('button');
+            if (button) button.disabled = index >= stepIndex || name === 'saving' || name === 'done';
         });
         show(statusElement, false);
         if (name !== 'review') clearPreviewMap();

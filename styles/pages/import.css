@@ -54,7 +54,6 @@
 .import-page .presto-steps li { font-size: .85rem; }
 .import-page .presto-steps li.is-done { border-color: color-mix(in srgb, var(--green) 50%, transparent); }
 .import-page .presto-title { font: 800 1.8rem/1.1 'Schibsted Grotesk', Inter, sans-serif; letter-spacing: -.02em; }
-.import-page .presto-back { font-size: .95rem; }
 .import-page .presto-howto { font-size: 1.02rem; line-height: 1.6; }
 .import-page .presto-howto li + li { margin-top: 8px; }
 .import-page .presto-copy { margin-top: 18px; padding: 11px 18px; border-radius: 14px; font-size: .95rem; }
