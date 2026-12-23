@@ -87,17 +87,23 @@ export function go(n) {
   }
   show(n);
 }
+// Opening from the loading screen, the first screen waits for the ride to fade out (1.25s) and then a beat of
+// empty sky before its words. pass.css holds the words back by the same time (.opening).
+const OPENING = 2000;
 function show(n, { arrived = false } = {}) {
   const prev = cur;
+  const opening = prev === -1 && n === 0 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  phone.classList.toggle('opening', opening);
+  const early = arrived ? ARRIVED_EARLY : opening ? -OPENING : 0;
   if (n === MONTHS) screens[MONTHS].classList.remove('running', 'tunnel', 'dive');
   cur = ctx.cur = n;
   phone.classList.toggle('dawn', cur === MONTHS && prev === 1);
   phone.style.setProperty('--bg', screens[cur].dataset.bg);
   screens.forEach((s, i) => s.classList.toggle('on', i === cur));
-  [...bars.children].forEach((b, i) => { b.className = i < cur ? 'done' : ''; b.style.setProperty('--dur', (screens[i].dataset.dur || 8) - (arrived && i === cur ? ARRIVED_EARLY / 1000 : 0) + 's'); });
+  [...bars.children].forEach((b, i) => { b.className = i < cur ? 'done' : ''; b.style.setProperty('--dur', (screens[i].dataset.dur || 8) - (i === cur ? early / 1000 : 0) + 's'); });
   void bars.offsetWidth;
   bars.children[cur].className = 'on';
-  startAuto(arrived ? ARRIVED_EARLY : 0);
+  startAuto(early);
   // The dots live on screens 1 and 2 only.
   const dots = document.getElementById('dots');
   clock.cancel(DOTS.dawnTimer);
@@ -105,7 +111,7 @@ function show(n, { arrived = false } = {}) {
   // Straight from the number: its dots fall as the first snow of winter.
   else if (cur === MONTHS && prev === 0 && skipNight()) startDawn(dots, { fromNumber: true });
   else { DOTS.dawn = DOTS.dawnTarget = 0; DOTS.dawnStart = 0; dots.classList.toggle('off', cur > 1); }
-  if (cur === 0 && prev !== 1) { DOTS.fill = 0; DOTS.holdUntil = clock.now() + 2900; }
+  if (cur === 0 && prev !== 1) { DOTS.fill = 0; DOTS.holdUntil = clock.now() + 2900 + (opening ? OPENING : 0); }
   DOTS.target = cur === 1 ? 1 : 0;
   if (cur > 1) DOTS.t = DOTS.target = 0;
   if (cur === MONTHS && prev !== MONTHS) runMonths(M);

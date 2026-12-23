@@ -41,6 +41,10 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 .pass-page .say.frame { position:absolute; z-index:3; left:calc(var(--u) * 6); opacity:0; transition:opacity .9s ease; }
 .pass-page .s1.on .say.frame { opacity:1; transition-delay:2.1s; }
 .pass-page .s1.on #numBelow { transition-delay:6s; }
+/* Straight from the loading screen, everything here waits 2s more: the ride fades out, then a beat of empty sky (OPENING in story.js). */
+.pass-page .opening .s1.on .copy { transition-delay:2.25s; }
+.pass-page .opening .s1.on .say.frame { transition-delay:4.1s; }
+.pass-page .opening .s1.on #numBelow { transition-delay:8s; }
 .pass-page #numBelow { left:auto; right:calc(var(--u) * 6); text-align:right; }
 .pass-page .dim { color:color-mix(in srgb, #fff 48%, var(--bg)); }
 .pass-page .pic { position:absolute; left:0; right:0; bottom:0; height:52%; overflow:hidden; }
