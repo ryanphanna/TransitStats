@@ -6,6 +6,12 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 **See also:** [Intelligence notes](docs/INTELLIGENCE.md) · [Transfer Engine notes](docs/TRANSFER_ENGINE.md) · [Network Engine notes](docs/NETWORK_ENGINE.md)
 
+## [Unreleased]
+
+### Annual Pass
+
+- **The raccoon's snowball now lands where you can see it**: if your busiest month was February, March or April, the train left before it hit the snowman.
+
 ## [2.0.0] — 2026-12-24
 
 ### Annual Pass

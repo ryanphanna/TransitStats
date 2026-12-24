@@ -338,7 +338,8 @@ export function runMonths(model) {
     near.setAttribute('transform', `translate(${(-cam).toFixed(1)} 0)`);
     // The month the train is passing sets the season's look; the script sets the copy.
     const m = Math.max(0, Math.min(11, Math.floor((cam + trainX - x0 + sp * .5) / sp)));
-    if (A.throwParts) throwSnowball(A.throwParts, t - start - .9);
+    // Wound up just before the scenery moves: with an early busiest month the drive is quick, and a later throw landed off screen.
+    if (A.throwParts) throwSnowball(A.throwParts, t - start + .3);
     if (A.month !== m) { A.month = m; setSeasonLook(seasonOfMonth(m)); signs.forEach((g, i) => g.classList.toggle('passed', i <= m)); }
     const line = (script.filter(([at]) => at <= t).pop() || script[0])[1];  // a frame can land a hair before the start
     if (A.line !== line) { A.line = line; setSeasonCopy(line); }
