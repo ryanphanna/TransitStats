@@ -1,6 +1,6 @@
 {
   "name": "transit-stats",
-  "version": "1.52.0",
+  "version": "2.0.0",
   "description": "Personal transit trip tracker for enthusiasts to analyze ridership patterns.",
   "engines": {
     "node": "24"
