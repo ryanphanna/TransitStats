@@ -215,13 +215,12 @@ html { scroll-behavior: smooth; }
   .pass-dots { margin: 8px 0; }
 
   .home-band { padding-top: 36px; padding-bottom: 28px; gap: 18px; }
-  .text-shot { height: auto; display: flex; flex-direction: column; }
-  .text-photo { position: relative; width: 44%; height: 142px; margin: 0 auto; border-radius: 22px; }
-  .text-photo svg { height: auto; }
-  .text-photo .home-sms { display: none; }
-  .text-thread { position: relative; bottom: auto; width: 100%; margin-top: -24px; padding: 11px 11px; gap: 6px; border-radius: 26px; }
-  .text-thread .home-sms { max-width: 100%; padding: 7px 13px; border-radius: 17px; font-size: .88rem; }
-  .text-thread .home-sms.me { font-size: 1rem; }
+  .text-shot { height: 306px; }
+  .text-photo { width: 46%; height: 250px; border-radius: 20px; }
+  .text-photo .home-sms { left: 9px; bottom: 10px; max-width: 74%; padding: 7px 10px; border-radius: 14px; border-bottom-left-radius: 5px; font-size: .74rem; line-height: 1.3; }
+  .text-thread { bottom: 0; width: 62%; padding: 12px 11px; gap: 7px; border-radius: 24px; }
+  .text-thread .home-sms { max-width: 94%; padding: 8px 12px; border-radius: 17px; font-size: .86rem; line-height: 1.3; }
+  .text-thread .home-sms.me { font-size: .92rem; }
 
   .home-see { padding-top: 40px; padding-bottom: 28px; }
   .home-see-copy { gap: 0; }
@@ -248,6 +247,14 @@ html { scroll-behavior: smooth; }
   .fan-summary { left: calc(50% - 88px); }
   .fan-card p { font-size: 1rem; }
   .fan-ticket strong { font-size: 1.15rem; }
+}
+
+/* The narrowest phones: the log-a-ride picture is drawn a little smaller, so neither half is cut off. */
+@media (max-width: 370px) {
+  .text-photo .home-sms { left: 5px; padding: 6px 7px; font-size: .62rem; }
+  .text-thread { width: 61%; padding: 10px 9px; }
+  .text-thread .home-sms { padding: 7px 10px; font-size: .76rem; }
+  .text-thread .home-sms.me { font-size: .8rem; }
 }
 
 /* On a touchscreen, each card comes forward for its turn. */

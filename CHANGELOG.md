@@ -19,6 +19,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **Your first name shows up everywhere, even if it matches the start of your email**: Settings said "Not set" and the Annual Pass left it out.
 - **An emoji link can't be replaced by saving another one in a second tab**, and if someone takes yours at the same moment, it now says so.
 - **The homepage fits a phone better**: each section is about one screen tall, so you see the words and the picture together.
+- **On phones, the homepage shows both ways to start a ride**: a photo of the stop sign, and a typed text.
 - **The homepage's pictures come to life**: the numbers at the top count up as the routes draw, and the Annual Pass cards play their scenes when you point at one or scroll to them on a phone.
 - **"Ask it anything" on the homepage shows more of what you can ask**, and has its own background so it stands apart from the map above it.
 - **On iPhones the map fills the whole screen**, behind the clock and Safari's toolbar, instead of stopping at a white bar on each end.
