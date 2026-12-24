@@ -18,6 +18,8 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **Your public page has your name on it**: choosing your emoji link now asks for your first name if you haven't given one. New people's pages were titled "Traveler's TransitStats".
 - **Your first name shows up everywhere, even if it matches the start of your email**: Settings said "Not set" and the Annual Pass left it out.
 - **An emoji link can't be replaced by saving another one in a second tab**, and if someone takes yours at the same moment, it now says so.
+- **On iPhones the map fills the whole screen**, behind the clock and Safari's toolbar, instead of stopping at a white bar on each end.
+- **The stats card fits on smaller iPhones**: its bottom edge was cut off while Safari's bars were showing. Its corners all match now too.
 - **The Profile button appears as soon as your page is on**, and goes away when you turn it off, without reloading.
 - **"Share your map" and "Show my page" take you to picking a link** when you don't have one yet, instead of leaving you in Settings.
 - **Long emoji links fit on Annual Pass pictures**: they ran into the words "Annual Pass".

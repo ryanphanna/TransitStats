@@ -7,6 +7,7 @@ import { ModalManager } from '../shared/modal-engine.js';
 import { Profile } from '../profile/profile.js';
 import { Utils } from '../utils.js';
 import { UI } from '../ui-utils.js';
+import { holdPhoneEdges } from '../map/phone-edges.js';
 import { MapEngine } from '../map/map-engine.js';
 import { DashboardData } from '../map/dashboard-data.js';
 import { renderAtlasCard } from '../shared/atlas-card.js';
@@ -42,6 +43,7 @@ function setupShareMap() {
 }
 
 async function init() {
+    holdPhoneEdges();
     // Keep the page visibly active while Firebase restores a persisted session.
     // The card is replaced with the signed-in content after auth resolves.
     renderAtlasCard({ loading: true });

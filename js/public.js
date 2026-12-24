@@ -5,6 +5,7 @@ import {
     getAtlasMapFitOptions,
 } from './map/map-presentation.js';
 import { createMapSurface, DEFAULT_MAP_CENTER, DEFAULT_MAP_OVERVIEW_ZOOM } from './map/map-surface.js';
+import { holdPhoneEdges } from './map/phone-edges.js';
 import { refreshIcons } from './shared/icons.js';
 import { getPublicProfileUrl } from './shared/function-urls.js';
 import { openSharePanel } from './shared/share-panel.js';
@@ -20,6 +21,8 @@ const PUBLIC_PROFILE_CACHE_TTL_MS = 5 * 60 * 1000;
 let publicMapState = null;
 let publicMapRefitFrame = null;
 let publicHeaderRendered = false;
+
+holdPhoneEdges();
 
 function shareCurrentPage() {
     const pathMatch = window.location.pathname.match(/^\/user\/([^/]+)\/?$/i);

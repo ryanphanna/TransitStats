@@ -379,11 +379,14 @@ export function getAtlasMapFitOptions(maxZoom = 13) {
     const map = document.querySelector('.leaflet-container')?.getBoundingClientRect();
     if (!map) return { maxZoom };
     const controls = 64; // the header at the top, the map buttons at the bottom
-    const above = card.top - map.top - controls;
+    // On an iPhone the map starts above the visible page, behind the clock.
+    const page = document.querySelector('.dashboard-atlas-hero-inner')?.getBoundingClientRect();
+    const top = controls + Math.max(0, Math.round((page?.top ?? map.top) - map.top));
+    const above = card.top - map.top - top;
     const below = map.bottom - card.bottom - controls;
     if (Math.max(above, below) < 80) return { maxZoom };
     const side = 24;
     return above > below
-        ? { maxZoom, paddingTopLeft: [side, controls], paddingBottomRight: [side, Math.round(map.bottom - card.top + 16)] }
+        ? { maxZoom, paddingTopLeft: [side, top], paddingBottomRight: [side, Math.round(map.bottom - card.top + 16)] }
         : { maxZoom, paddingTopLeft: [side, Math.round(card.bottom - map.top + 16)], paddingBottomRight: [side, controls] };
 }

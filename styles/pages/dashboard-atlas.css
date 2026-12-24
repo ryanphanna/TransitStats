@@ -462,8 +462,8 @@ body.dark .dashboard-map-wash {
     min-height: max(680px, 100dvh);
   }
 
-  /* Dashboard and profile alike: a panel at the bottom like Apple Maps', a small gap all round and its
-     bottom corners following the phone's rounded screen, so the map has the top. */
+  /* Dashboard and profile alike: a panel at the bottom like Apple Maps', with a small gap all round,
+     so the map has the top. */
   .atlas-identity-card {
     top: auto;
     right: 0;
@@ -483,6 +483,12 @@ body.dark .dashboard-map-wash {
 @media (max-width: 780px) {
   /* The wash sits behind the side card on wide screens; here it would only fade the stops. */
   .dashboard-map-wash { display: none; }
+
+  /* The compact card needs less room, so the page fits a small phone with the browser's bars showing. */
+  .dashboard-atlas-hero, .dashboard-atlas-hero-inner {
+    min-height: max(440px, 100vh);
+    min-height: max(440px, 100dvh);
+  }
 
   .atlas-identity-card {
     display: grid;
@@ -528,7 +534,7 @@ body.dark .dashboard-map-wash {
 
   .atlas-identity-card {
     padding-bottom: calc(14px + env(safe-area-inset-bottom));
-    border-radius: 28px 28px 44px 44px;
+    border-radius: 28px;
   }
 }
 
@@ -555,4 +561,23 @@ body.dark .dashboard-map-wash {
 /* Touchscreens pinch to zoom, so the map stays clear of buttons there. */
 @media (hover: none) and (pointer: coarse) {
   .atlas-zoom-control { display: none; }
+}
+
+/* iPhones: the map runs behind the clock and Safari's toolbar. The page is --edge-top taller and is held
+   scrolled by that much (js/map/phone-edges.js), because Safari only paints behind the clock once scrolled. */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 780px) and (orientation: portrait) {
+    html:has(> .dashboard-surface) { overflow: hidden; }
+    .dashboard-surface { --edge-top: 70px; --edge-bottom: 160px; overflow: visible; }
+
+    .dashboard-surface .dashboard-atlas-hero {
+      height: calc(max(440px, 100dvh) + var(--edge-top) + var(--edge-bottom));
+      min-height: 0;
+    }
+    .dashboard-surface .dashboard-atlas-hero-inner { top: var(--edge-top); height: max(440px, 100dvh); min-height: 0; }
+    .dashboard-surface .header { top: var(--edge-top); }
+    .dashboard-surface .public-branding { top: calc(var(--edge-top) + 22px); }
+    .dashboard-surface .public-error, .dashboard-surface .dashboard-map-loading { inset: var(--edge-top) 0 var(--edge-bottom); }
+    .dashboard-map .leaflet-bottom.leaflet-right { bottom: calc(var(--map-card-height, 0px) + 8px + var(--edge-bottom)); }
+  }
 }
