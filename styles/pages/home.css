@@ -30,6 +30,7 @@
 .shot-pass small { font-weight: 700; font-size: .75rem; }
 .shot-pass p { margin: 0; font: 700 1.3rem/1.1 'Schibsted Grotesk', Inter, sans-serif; color: rgb(255 255 255 / 55%); }
 .shot-pass b { color: #fff; }
+.pass-dots { display: block; width: 100%; margin: 12px 0; }
 
 /* Text bubbles, used in the hero and in Text it. */
 .home-sms { max-width: 80%; padding: 11px 15px; border-radius: 20px; font-size: .94rem; line-height: 1.35; }
@@ -42,7 +43,7 @@
 .home-text h2, .home-see h2, .home-ask h2 { margin: 0; font-size: clamp(2.6rem, 5.4vw, 5rem); font-weight: 900; line-height: 1; letter-spacing: -.035em; text-wrap: balance; }
 .home-text h2 span, .home-see h2 span, .home-ask h2 span { display: block; }
 .home-see h2 span, .home-ask h2 span { color: var(--text-muted); }
-.home-text p, .home-see p, .home-ask > p { margin: 26px 0 0; font-size: 1.15rem; line-height: 1.6; color: var(--muted); }
+.home-text p, .home-see p, .home-ask p { margin: 26px 0 0; font-size: 1.15rem; line-height: 1.6; color: var(--muted); }
 .home .home-aside { margin-top: 18px; font-size: .95rem; }
 
 /* Text it: a deep band, the messages on the left and the words on the right. */
@@ -61,7 +62,7 @@
 .text-thread .home-sms.me { font-size: 1.35rem; font-weight: 700; }
 
 /* See it: the words across the top, then the map as wide as the page allows. */
-.home-see { max-width: 1440px; margin: 0 auto; padding: 88px var(--gutter) 24px; }
+.home-see { max-width: 1440px; margin: 0 auto; padding: 88px var(--gutter) 96px; }
 .home-see-copy { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: clamp(24px, 5vw, 80px); align-items: end; }
 .home-see-copy p:first-child { margin-top: 0; }
 .see-shot { position: relative; margin-top: 40px; }
@@ -75,18 +76,16 @@
 .see-routes div { display: grid; grid-template-columns: auto 1fr auto; gap: 8px 12px; align-items: center; }
 .see-routes i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--green); }
 
-/* Ask it: the type is the picture. */
-.home-ask { display: flex; flex-direction: column; align-items: center; max-width: 1180px; margin: 0 auto; padding: 100px var(--gutter) 88px; text-align: center; }
-.home-ask h2 { max-width: 900px; }
-.ask-shot { display: flex; flex-direction: column; width: 100%; margin-top: 44px; text-align: left; font-family: 'Schibsted Grotesk', Inter, sans-serif; letter-spacing: -.025em; }
-.ask-q { align-self: flex-end; max-width: 76%; padding: 28px 38px; border-radius: 44px 44px 10px 44px; background: var(--green); color: #fff; font-size: clamp(1.5rem, 3.4vw, 2.9rem); font-weight: 800; line-height: 1.12; }
-.ask-a { align-self: flex-start; max-width: 84%; margin-top: -6px; padding: 34px 46px 40px; border: 1px solid var(--border); border-radius: 48px 48px 48px 10px; background: var(--bg-card); box-shadow: 0 40px 90px rgb(20 40 40 / 16%); color: var(--muted); font-size: clamp(1.5rem, 3.4vw, 2.9rem); font-weight: 700; line-height: 1.15; }
-.ask-a b { display: block; color: var(--ink); font-size: clamp(3.2rem, 8vw, 6.8rem); font-weight: 900; line-height: 1; letter-spacing: -.045em; }
-/* Asking needs Premium: the same pill shape as "Coming soon", but outlined, so the two don't read as one thing. */
-.home-keep { white-space: nowrap; }
-.home-premium { display: inline-block; margin-left: 6px; padding: 1px 10px; border: 1px solid var(--text-muted); border-radius: 999px; background: var(--bg-card); color: var(--ink); font-size: .8rem; font-weight: 700; vertical-align: 2px; }
-.home .home-soon { max-width: 620px; margin-top: 36px; font-size: .95rem; }
-.home-soon span { display: inline-block; margin-right: 6px; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: #086b4a; font-size: .8rem; font-weight: 700; }
+/* Ask it: the words on the left, and questions stacked like texts with one big answer beside them. */
+.home-ask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 80px); align-items: center; padding: 96px max(var(--gutter), calc((100% - 1440px) / 2 + var(--gutter))); background: #d9eee4; }
+.home .home-ask h2 span { color: #58786d; }
+.ask-shot { display: flex; flex-direction: column; gap: 12px; font-family: 'Schibsted Grotesk', Inter, sans-serif; letter-spacing: -.025em; }
+.ask-q { align-self: flex-end; max-width: 82%; padding: 22px 30px; border-radius: 34px 34px 9px 34px; background: var(--green); color: #fff; font-size: clamp(1.4rem, 2.3vw, 2.1rem); font-weight: 800; line-height: 1.12; }
+.ask-q.is-quiet { padding: 15px 24px; border-radius: 26px 26px 8px 26px; background: var(--bg-card); color: #086b4a; font-size: clamp(1.1rem, 1.6vw, 1.4rem); font-weight: 700; }
+.ask-a { align-self: flex-start; max-width: 92%; margin-top: 4px; padding: 28px 38px 34px; border: 1px solid var(--border); border-radius: 40px 40px 40px 10px; background: var(--bg-card); box-shadow: 0 40px 90px rgb(20 40 40 / 16%); color: var(--muted); font-size: clamp(1.3rem, 2.2vw, 2rem); font-weight: 700; line-height: 1.2; }
+.ask-a b { display: block; color: var(--ink); font-size: clamp(3.2rem, 6.6vw, 6rem); font-weight: 900; line-height: 1; letter-spacing: -.045em; white-space: nowrap; }
+.home .home-soon { max-width: 460px; margin-top: 18px; font-size: .95rem; }
+.home-soon span { display: inline-block; margin-right: 6px; padding: 2px 9px; border-radius: 999px; background: var(--bg-card); color: #086b4a; font-size: .8rem; font-weight: 700; }
 
 /* The pictures play once (index.html adds wait, then play). Same easing as the story cards. */
 @media screen and (prefers-reduced-motion: no-preference) {
@@ -96,7 +95,9 @@
   .text-thread .home-sms.them { transform-origin: 0 100%; }
   .see-map.play .ride { animation: fill-in .25s ease-out var(--at) both; }
   .ask-shot.play .ask-q { animation: arrive .35s cubic-bezier(.2,.8,.2,1) both; }
-  .ask-shot.play .ask-a { animation: pop .45s cubic-bezier(.3,1.4,.5,1) .55s both; transform-origin: 0 100%; }
+  .ask-shot.play .ask-q:nth-child(2) { animation-delay: .3s; }
+  .ask-shot.play .ask-q:nth-child(3) { animation-delay: .6s; }
+  .ask-shot.play .ask-a { animation: pop .45s cubic-bezier(.3,1.4,.5,1) 1.15s both; transform-origin: 0 100%; }
   @keyframes arrive { from { opacity: 0; transform: translateY(14px) scale(.96); } }
   @keyframes fill-in { from { opacity: 0; } }
   @keyframes pop { from { opacity: 0; transform: scale(.86); } }
@@ -123,6 +124,51 @@
 .fan-ticket strong { margin-top: 8px; font: 800 1.5rem/1.05 'Schibsted Grotesk', Inter, sans-serif; }
 .fan-ticket em { margin-top: 10px; font-size: .78rem; font-style: normal; opacity: .7; }
 
+.fan-ticket { position: relative; }
+.fan-ticket .fan-stamp { position: absolute; right: 2px; bottom: -64px; display: grid; place-content: center; width: 74px; height: 74px; border: 3px solid #e2554a; border-radius: 50%; color: #e2554a; font: 800 .56rem/1.2 Inter, sans-serif; text-align: center; transform: rotate(-12deg); }
+.fan-stamp b { display: block; font-size: 1rem; }
+.fan-time { white-space: nowrap; }
+
+/* Each card's scene, played by index.html. Every one starts away from the drawing and ends on it. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .fan-card.held * { animation-play-state: paused !important; }
+  .home-shot.play .shot-map circle { transform-box: fill-box; transform-origin: 50% 50%; animation: fan-pop .4s cubic-bezier(.3,1.5,.5,1) var(--at) both; }
+  .play .pass-dots path { animation: fan-light .12s linear both; }
+  .play .pass-dots path:nth-child(1) { animation-delay: 0.40s; }
+  .play .pass-dots path:nth-child(2) { animation-delay: 0.54s; }
+  .play .pass-dots path:nth-child(3) { animation-delay: 0.68s; }
+  .play .pass-dots path:nth-child(4) { animation-delay: 0.82s; }
+  .play .pass-dots path:nth-child(5) { animation-delay: 0.96s; }
+  .play .pass-dots path:nth-child(6) { animation-delay: 1.10s; }
+  .play .pass-dots path:nth-child(7) { animation-delay: 1.24s; }
+  .play .pass-dots path:nth-child(8) { animation-delay: 1.38s; }
+  .play .pass-dots path:nth-child(9) { animation-delay: 1.52s; }
+  .play .pass-dots path:nth-child(10) { animation-delay: 1.66s; }
+  .play .pass-dots path:nth-child(11) { animation-delay: 1.80s; }
+  .play .pass-dots path:nth-child(12) { animation-delay: 1.94s; }
+  .play .pass-dots + p { animation: fan-light .4s ease-out 2.1s both; }
+  .play .fan-moon { animation: fan-rise 1.7s cubic-bezier(.2,.7,.2,1) both; }
+  .play .fan-windows circle { animation: fan-light .25s ease-out both; }
+  .play .fan-windows circle:nth-child(1) { animation-delay: .7s; }
+  .play .fan-windows circle:nth-child(2) { animation-delay: 1.5s; }
+  .play .fan-windows circle:nth-child(3) { animation-delay: 1.1s; }
+  .play .fan-windows circle:nth-child(4) { animation-delay: 1.9s; }
+  .play .fan-line { stroke-dasharray: 1 1; animation: fan-draw 1.1s cubic-bezier(.5,0,.2,1) .25s both; }
+  .play .fan-line:nth-of-type(2) { animation-delay: .6s; }
+  .play .fan-line:nth-of-type(3) { animation-delay: .95s; }
+  .play .fan-line:nth-of-type(4) { animation-delay: 1.2s; }
+  .play .fan-sign { transform-box: fill-box; transform-origin: 50% 50%; animation: fan-pop .4s cubic-bezier(.3,1.5,.5,1) .1s both; }
+  .play .fan-sign ~ .fan-sign { animation-delay: .45s; }
+  .play .fan-ticket { animation: fan-slide .8s cubic-bezier(.2,.8,.2,1) both; }
+  .play .fan-stamp { animation: fan-stamp .3s cubic-bezier(.5,0,.8,.4) 1.2s both; }
+  @keyframes fan-rise { from { transform: translateY(170px); } }
+  @keyframes fan-light { from { opacity: 0; } }
+  @keyframes fan-draw { 0% { visibility: hidden; stroke-dashoffset: 1; } 2% { visibility: visible; } 100% { stroke-dashoffset: 0; } }
+  @keyframes fan-pop { from { opacity: 0; transform: scale(.3); } }
+  @keyframes fan-slide { from { transform: translateY(330px) rotate(5deg); } }
+  @keyframes fan-stamp { from { opacity: 0; transform: rotate(-26deg) scale(2.4); } 60% { opacity: 1; } }
+}
+
 /* The end of the page: one line, very large, and the way in. */
 .home-start { display: flex; flex-direction: column; align-items: center; padding: clamp(72px, 9vw, 130px) var(--gutter) clamp(56px, 6.5vw, 94px); background: #066b4b; color: #fff; text-align: center; }
 .home-start h2 { margin: 0; font-size: clamp(3.6rem, 13vw, 11.5rem); font-weight: 900; line-height: .94; letter-spacing: -.045em; text-wrap: balance; }
@@ -140,46 +186,74 @@ html { scroll-behavior: smooth; }
   .home-hero, .home-pass { grid-template-columns: 1fr; }
   .home-hero { min-height: 0; padding-top: 32px; }
   .home-shot { height: 560px; max-width: 560px; width: 100%; margin: 0 auto; }
-  .home-band, .home-see-copy { grid-template-columns: 1fr; }
+  .home-band, .home-see-copy, .home-ask { grid-template-columns: 1fr; }
   .home-text-copy { order: 0; }
   .text-shot { margin: 0 auto; }
   .see-routes { width: 280px; }
   .pass-fan { max-width: 560px; width: 100%; margin: 0 auto; }
 }
+/* Phones: each section about fits one screen, so its words and its picture show together. */
 @media (max-width: 560px) {
-  .home-nav { height: 68px; }
-  .home-shot { height: 470px; }
-  .shot-dash { right: 0; width: 100%; padding: 18px; }
+  .home-nav { height: 64px; }
+  .home-hero-copy p, .home-text p, .home-see p, .home-ask p, .home-pass-copy p { margin-top: 16px; font-size: 1.06rem; line-height: 1.5; }
+  .home .home-aside, .home .home-soon { margin-top: 12px; font-size: .9rem; line-height: 1.45; }
+  .home-hero, .home-band, .home-ask, .home-pass { gap: 24px; }
+
+  .home-hero { padding-top: 14px; padding-bottom: 32px; }
+  .home-hero h1 { font-size: 2.8rem; }
+  .home-actions { margin-top: 20px; }
+  .home-cta { padding: 14px 26px; }
+  .home-shot { height: 292px; }
+  .shot-dash { right: 0; width: 100%; padding: 16px; }
   .shot-stats { gap: 20px; }
-  .shot-stats b { font-size: 1.5rem; }
-  .shot-map { height: 150px; }
+  .shot-stats b { font-size: 1.4rem; line-height: 1.2; }
+  .shot-map { height: 88px; margin-top: 12px; }
+  .shot-rows { gap: 6px; margin-top: 12px; font-size: .94rem; }
   .shot-text { display: none; }
-  .shot-pass { width: 120px; top: 230px; }
-  .shot-pass p { font-size: 1rem; }
-  .pass-fan { height: 400px; }
+  .shot-pass { width: 96px; top: 126px; padding: 11px; border-radius: 15px; }
+  .shot-pass p { font-size: .8rem; }
+  .pass-dots { margin: 8px 0; }
+
+  .home-band { padding-top: 36px; padding-bottom: 28px; gap: 18px; }
+  .text-shot { height: auto; display: flex; flex-direction: column; }
+  .text-photo { position: relative; width: 44%; height: 142px; margin: 0 auto; border-radius: 22px; }
+  .text-photo svg { height: auto; }
+  .text-photo .home-sms { display: none; }
+  .text-thread { position: relative; bottom: auto; width: 100%; margin-top: -24px; padding: 11px 11px; gap: 6px; border-radius: 26px; }
+  .text-thread .home-sms { max-width: 100%; padding: 7px 13px; border-radius: 17px; font-size: .88rem; }
+  .text-thread .home-sms.me { font-size: 1rem; }
+
+  .home-see { padding-top: 40px; padding-bottom: 28px; }
+  .home-see-copy { gap: 0; }
+  .home-see-copy p:first-child { margin-top: 16px; }
+  .see-shot { margin-top: 20px; display: flex; flex-direction: column; }
+  .see-map { height: 150px; border-radius: 24px; }
+  .see-numbers, .see-routes { position: relative; left: auto; right: auto; top: auto; bottom: auto; width: auto; margin: 0 10px; }
+  .see-numbers { justify-content: space-between; gap: 10px; margin-top: -40px; padding: 10px 18px; border-radius: 22px; }
+  .see-numbers b { font-size: 1.7rem; }
+  .see-numbers span { font-size: .82rem; }
+  .see-routes { margin-top: 8px; padding: 11px 18px; gap: 7px; border-radius: 22px; font-size: .94rem; }
+  .see-routes div { gap: 3px 12px; }
+  .see-routes i { height: 5px; }
+
+  .home-ask { padding-top: 40px; padding-bottom: 36px; }
+  .ask-shot { gap: 9px; }
+  .ask-q { max-width: 92%; padding: 16px 20px; border-radius: 26px 26px 8px 26px; }
+  .ask-q.is-quiet { padding: 10px 17px; border-radius: 21px 21px 7px 21px; }
+  .ask-a { max-width: 100%; padding: 18px 22px 22px; border-radius: 28px 28px 28px 8px; }
+
+  .home-pass { padding-top: 40px; padding-bottom: 14px; }
+  .pass-fan { height: 366px; zoom: .84; }
   .fan-card { width: 175px; padding: 16px; }
   .fan-summary { left: calc(50% - 88px); }
   .fan-card p { font-size: 1rem; }
   .fan-ticket strong { font-size: 1.15rem; }
-  .home-band { padding-top: 56px; padding-bottom: 56px; }
-  .text-shot { height: auto; display: flex; flex-direction: column; }
-  .text-photo { position: relative; width: 92%; height: 390px; }
-  .text-photo .home-sms { bottom: 52px; max-width: 92%; font-size: .94rem; }
-  .text-thread { position: relative; bottom: auto; width: 100%; margin-top: -40px; padding: 18px 16px; gap: 12px; }
-  .text-thread .home-sms { font-size: 1.05rem; }
-  .text-thread .home-sms.me { font-size: 1.2rem; }
-  .home-see { padding-top: 64px; padding-bottom: 0; }
-  .see-shot { margin-top: 36px; display: flex; flex-direction: column; }
-  .see-map { height: 340px; border-radius: 26px; }
-  .see-numbers, .see-routes { position: relative; left: auto; right: auto; top: auto; bottom: auto; width: auto; margin: 0 10px; }
-  .see-numbers { justify-content: space-between; gap: 10px; margin-top: -48px; padding: 20px 18px; }
-  .see-numbers b { font-size: 2.3rem; }
-  .see-numbers span { font-size: .85rem; }
-  .see-routes { margin-top: 14px; padding: 20px; }
-  .home-ask { padding-top: 76px; padding-bottom: 64px; }
-  .ask-shot { margin-top: 40px; }
-  .ask-q { max-width: 92%; padding: 18px 22px; border-radius: 28px 28px 8px 28px; }
-  .ask-a { max-width: 100%; margin-top: 12px; padding: 22px 24px 26px; border-radius: 30px 30px 30px 8px; }
+}
+
+/* On a touchscreen, each card comes forward for its turn. */
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+  .fan-card { transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+  .fan-card.front { transform: translateY(-10px) rotate(0deg) scale(1.04); z-index: 3; }
 }
 
 /* On a mouse, the story card you point at straightens, lifts and comes to the front. */
