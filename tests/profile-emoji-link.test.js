@@ -44,3 +44,11 @@ it('keeps a link that is really theirs', async () => {
     await Profile.load({ uid: 'u1', email: 'a@example.com' });
     expect(Profile.data.username).toBe('bus-taco-panda');
 });
+
+it('uses a first name even when it matches the start of the email, but not the placeholder', () => {
+    const user = { email: 'sam@example.com' };
+    Profile.data = { displayName: 'sam' };
+    expect(Profile.getDisplayName(user)).toBe('sam');
+    Profile.data = { displayName: 'Traveler' };
+    expect(Profile.getDisplayName(user)).toBe('');
+});

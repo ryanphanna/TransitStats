@@ -7,7 +7,7 @@ import { refreshIcons } from '../shared/icons.js';
 import { accountPaneMarkup, setupAccountSettings } from './account.js';
 import { planPaneMarkup, syncPlan } from './plan.js';
 import { preferencesPaneMarkup, setupPreferences } from './preferences.js';
-import { openEmojiLinkFlow, profilePaneMarkup, setupProfileTab } from './profile-tab.js';
+import { closeFinishedEmojiLinkFlow, openEmojiLinkFlow, profilePaneMarkup, setupProfileTab } from './profile-tab.js';
 
 const TABS = [
     { id: 'account', label: 'Account' },
@@ -107,6 +107,7 @@ export async function openSettingsPanel({ tab, chooseLink = false } = {}) {
     injectPanel();
     ModalManager.init();
     await initPanelData();
+    closeFinishedEmojiLinkFlow();
     if (tab) showTab(tab);
     if (chooseLink && initialized && !Profile.data?.username) openEmojiLinkFlow(Profile);
     ModalManager.open('modal-settings');

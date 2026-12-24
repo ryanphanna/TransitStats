@@ -6,7 +6,7 @@ vi.mock('../js/firebase.js', () => ({
     db: { collection: () => ({ where: () => ({ get: async () => ({ docs: [] }) }) }) },
 }));
 
-import { profilePaneMarkup, setupProfileTab, syncProfileBasics, syncProfileLinks } from '../js/settings/profile-tab.js';
+import { closeFinishedEmojiLinkFlow, openEmojiLinkFlow, profilePaneMarkup, setupProfileTab, syncProfileBasics, syncProfileLinks } from '../js/settings/profile-tab.js';
 
 const $ = selector => document.querySelector(selector);
 const settle = () => new Promise(resolve => { setTimeout(resolve, 0); });
@@ -46,6 +46,16 @@ describe('the link and "Show my page"', () => {
         expect(profile.updateSetting).not.toHaveBeenCalled();
         expect($('#emoji-link-flow').classList.contains('hidden')).toBe(false);
         expect($('.emoji-link-grid')).not.toBeNull();
+    });
+
+    it('drops a finished emoji link step when Settings opens again, but keeps an unfinished one', () => {
+        openEmojiLinkFlow(open(false, null));
+        closeFinishedEmojiLinkFlow();
+        expect($('#emoji-link-flow').classList.contains('hidden')).toBe(false);
+        document.querySelectorAll('.presto-steps li').forEach(item => item.classList.toggle('is-current', item.dataset.step === '2'));
+        closeFinishedEmojiLinkFlow();
+        expect($('#emoji-link-flow').classList.contains('hidden')).toBe(true);
+        expect($('#sharing-settings').classList.contains('hidden')).toBe(false);
     });
 
     it('leaves the link alone if the switch fails to save', async () => {

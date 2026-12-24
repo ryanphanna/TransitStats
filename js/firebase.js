@@ -29,6 +29,7 @@ import {
     onSnapshot,
     orderBy as firestoreOrderBy,
     query as firestoreQuery,
+    runTransaction,
     serverTimestamp,
     setDoc,
     Timestamp,
@@ -133,6 +134,13 @@ export const db = {
         return wrapCollection(firestoreCollection(firestoreClient, path));
     },
     batch: createBatch,
+    /** Reads then writes as one step: if anything it read changes first, it runs again. */
+    transaction(run) {
+        return runTransaction(firestoreClient, tx => run({
+            get: document => tx.get(resolveDocRef(document)),
+            set: (document, data, options) => { tx.set(resolveDocRef(document), data, options); },
+        }));
+    },
 };
 
 // Keep the existing app-facing auth calls stable while using modular Auth.

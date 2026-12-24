@@ -16,6 +16,8 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **Connect your phone on its own page**: "Text your rides" on the welcome screen now walks you through it, instead of opening Settings on the dashboard.
 - **You pick your own emoji link, in three short steps**: choose three emojis, see your link and whether it's free, then confirm. Your page opens for anyone with the link as soon as you save it, and Settings shows the link only while your page is on. New accounts were given a random one that couldn't be changed and didn't work.
 - **Your public page has your name on it**: choosing your emoji link now asks for your first name if you haven't given one. New people's pages were titled "Traveler's TransitStats".
+- **Your first name shows up everywhere, even if it matches the start of your email**: Settings said "Not set" and the Annual Pass left it out.
+- **An emoji link can't be replaced by saving another one in a second tab**, and if someone takes yours at the same moment, it now says so.
 - **"Share your map" and "Show my page" take you to picking a link** when you don't have one yet, instead of leaving you in Settings.
 - **Long emoji links fit on Annual Pass pictures**: they ran into the words "Annual Pass".
 - **The Annual Pass handles a year with gaps**: a season before your first ride, or one you took off, now says so instead of "No rides in shorts weather".

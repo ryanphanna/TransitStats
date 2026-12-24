@@ -60,7 +60,7 @@ function flowMarkup() {
     `;
 }
 
-/** Renders the flow into `container`. `onClose` runs on Cancel and Done. */
+/** Renders the flow into `container`. `onClose` runs on Cancel, Done, and when they turn out to have a link already. */
 export function initEmojiLinkFlow({ container, profile, origin, onClose = () => {} }) {
     container.innerHTML = flowMarkup();
     const $ = selector => container.querySelector(selector);
@@ -165,6 +165,7 @@ export function initEmojiLinkFlow({ container, profile, origin, onClose = () => 
         saveButton.textContent = 'Save link';
         $('[data-link-back]').disabled = false;
         if (result === 'saved') showStep(2);
+        if (result === 'exists') onClose();
         if (result === 'taken') {
             showStep(0);
             setStatus(TAKEN_MESSAGE, 'taken');

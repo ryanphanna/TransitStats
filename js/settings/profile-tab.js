@@ -152,6 +152,12 @@ export function openEmojiLinkFlow(profile) {
     flow.classList.remove('hidden');
 }
 
+/** Leaves the emoji link steps if they were finished but Settings was closed without pressing Done. */
+export function closeFinishedEmojiLinkFlow() {
+    const flow = document.getElementById('emoji-link-flow');
+    if (flow?.querySelector('[data-step="2"].is-current')) flow.querySelector('[data-link-done]').click();
+}
+
 // First name and the public page switch.
 export function syncProfileBasics(profile) {
     const publicProfileEl = document.getElementById('settings-public-profile');

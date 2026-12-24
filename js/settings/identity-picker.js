@@ -23,50 +23,66 @@ export function syncIdentityRow({ username, emojiUsername }) {
     if (display) display.textContent = emojiUsername ? `@${emojiUsername.replace(/_/g, '-')}` : '';
 }
 
-/** Saves the link for good, with the rider's first name if they just gave one, and shows the page it opens. Returns 'saved', 'taken' or 'failed' (a failure has already been explained). */
+/**
+ * Saves the link for good, with the rider's first name if they just gave one, and shows the page it opens.
+ * Returns 'saved', 'taken', 'exists' (they already have a link) or 'failed'; the last two have already been explained.
+ */
 export async function reserveUsername(profile, username, displayName = '') {
     const user = auth.currentUser;
     if (!user) return 'failed';
 
-    if (profile.data?.username) {
-        UI.showNotification('Your emoji link can’t be changed.');
-        return 'failed';
-    }
+    const usernames = db.collection('usernames');
+    const profileRef = db.collection('profiles').doc(user.uid);
+    const spellings = [...new Set([username, username.replace(/-/g, '_')])];
+    const saved = {
+        username,
+        emojiUsername: username,
+        usernameAliases: [username],
+        usernameType: 'emoji',
+        isPublic: true,
+        ...(displayName && { displayName }),
+    };
 
+    let result;
+    let current;
     try {
-        // Checked again: someone could have taken it since the picker looked.
-        if (await isLinkTaken(username)) return 'taken';
+        // One transaction: another tab, or another rider, can't save between the checks and the
+        // write, and a failed write can't leave the name reserved.
+        result = await db.transaction(async tx => {
+            current = (await tx.get(profileRef)).data() || {};
+            if (current.username) {
+                // Links given out before 2026-12-23 were never reserved, so they don't count.
+                const reserved = current.usernameType ? null : await tx.get(usernames.doc(current.username));
+                if (!reserved || reserved.data()?.uid === user.uid) return 'exists';
+            }
+            const docs = await Promise.all(spellings.map(name => tx.get(usernames.doc(name))));
+            if (docs.some(existing => existing.exists())) return 'taken';
 
-        // One batch: either both writes land or neither does, so a failed
-        // profile write can't leave the name reserved.
-        const saved = {
-            username,
-            emojiUsername: username,
-            usernameAliases: [username],
-            usernameType: 'emoji',
-            isPublic: true,
-            ...(displayName && { displayName }),
-        };
-        const batch = db.batch();
-        batch.set(db.collection('usernames').doc(username), {
-            uid: user.uid,
-            type: 'emoji',
-            createdAt: serverTimestamp(),
+            tx.set(usernames.doc(username), { uid: user.uid, type: 'emoji', createdAt: serverTimestamp() });
+            tx.set(profileRef, { ...saved, updatedAt: serverTimestamp() }, { merge: true });
+            return 'saved';
         });
-        batch.set(db.collection('profiles').doc(user.uid), { ...saved, updatedAt: serverTimestamp() }, { merge: true });
-        await batch.commit();
-
-        profile.data = { ...profile.data, ...saved };
     } catch (error) {
+        // Two riders saving at the same moment: the rules refuse the second one.
+        if (error?.code === 'permission-denied' && await isLinkTaken(username).catch(() => false)) return 'taken';
         console.error('Username save failed:', error);
         UI.showNotification(error?.code === 'permission-denied'
             ? "Couldn't save your emoji link. Please try again, and contact support if it keeps happening."
             : "Couldn't save your emoji link. Check your connection and try again.");
         return 'failed';
     }
+
+    if (result === 'taken') return result;
+    if (result === 'exists') {
+        profile.data = { ...profile.data, ...current };
+        await profile.syncUI(user.email);
+        UI.showNotification('Your emoji link can’t be changed.');
+        return result;
+    }
+    profile.data = { ...profile.data, ...saved };
     await markTripsPublic(true);
     await profile.syncUI(user.email);
-    return 'saved';
+    return result;
 }
 
 export async function reserveCustomUsername(profile, value) {

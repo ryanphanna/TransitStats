@@ -2,15 +2,24 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const existing = new Set();
 const batchSet = vi.fn();
+let stored = {}; // the profile as saved, which another tab may have changed
+let failWith = null;
+const read = id => (id === 'u1'
+    ? { exists: () => true, data: () => stored }
+    : { exists: () => existing.has(id), data: () => (existing.has(id) ? { uid: 'someone' } : undefined) });
 vi.mock('../js/firebase.js', () => ({
     auth: { currentUser: { uid: 'u1', email: 'a@example.com' } },
     serverTimestamp: () => 'TS',
     db: {
         collection: () => ({
             where: () => ({ get: async () => ({ docs: [] }) }),
-            doc: (id) => ({ id, get: async () => ({ exists: () => existing.has(id) }) }),
+            doc: (id) => ({ id, get: async () => read(id) }),
         }),
-        batch: () => ({ set: batchSet, commit: vi.fn(async () => {}) }),
+        transaction: async run => {
+            const result = await run({ get: async document => read(document.id), set: batchSet });
+            if (failWith) throw failWith();
+            return result;
+        },
     },
 }));
 
@@ -24,6 +33,7 @@ const step = () => $('.presto-steps .is-current').textContent;
 
 function open(data = {}, name = 'Sam') {
     document.body.innerHTML = '<div id="flow"></div>';
+    stored = { ...data };
     const profile = { data, syncUI: vi.fn(async () => {}), getDisplayName: () => name };
     const onClose = vi.fn();
     initEmojiLinkFlow({ container: $('#flow'), profile, origin: 'https://transitstats.fyi', onClose });
@@ -39,6 +49,7 @@ describe('choosing an emoji link', () => {
     beforeEach(() => {
         existing.clear();
         batchSet.mockClear();
+        failWith = null;
     });
 
     it('goes pick, confirm, done, and saves only on the confirm step', async () => {
@@ -92,12 +103,51 @@ describe('choosing an emoji link', () => {
     });
 
     it('never replaces a link that is already saved', async () => {
-        open({ username: 'cat-dog-bee' });
+        const { onClose } = open({ username: 'cat-dog-bee', usernameType: 'emoji' });
         await pick('bus', 'taco', 'panda');
         $('[data-link-continue]').click();
         $('[data-link-save]').click();
         await settle();
         expect(batchSet).not.toHaveBeenCalled();
+        expect(onClose).toHaveBeenCalled();
+    });
+
+    it('keeps the link another tab saved, and shows it', async () => {
+        const { profile, onClose } = open();
+        await pick('bus', 'taco', 'panda');
+        $('[data-link-continue]').click();
+        stored = { username: 'cat-dog-bee', emojiUsername: 'cat-dog-bee', usernameType: 'emoji' };
+        $('[data-link-save]').click();
+        await settle();
+        expect(batchSet).not.toHaveBeenCalled();
+        expect(profile.data.username).toBe('cat-dog-bee');
+        expect(onClose).toHaveBeenCalled();
+    });
+
+    it('still lets someone pick when their old link was never reserved', async () => {
+        const { profile } = open();
+        await pick('bus', 'taco', 'panda');
+        $('[data-link-continue]').click();
+        stored = { username: 'cat-dog-bee' };
+        $('[data-link-save]').click();
+        await settle();
+        expect(step()).toBe('Done');
+        expect(profile.data.username).toBe('bus-taco-panda');
+    });
+
+    it('says it’s taken when someone else saves it at the same moment', async () => {
+        const { profile } = open();
+        await pick('bus', 'taco', 'panda');
+        $('[data-link-continue]').click();
+        failWith = () => {
+            existing.add('bus-taco-panda');
+            return Object.assign(new Error('refused'), { code: 'permission-denied' });
+        };
+        $('[data-link-save]').click();
+        await settle();
+        expect(step()).toBe('Pick');
+        expect($('[data-link-status]').textContent).toBe(TAKEN_MESSAGE);
+        expect(profile.data.username).toBeUndefined();
     });
 
     it('asks for a first name when there isn’t one, and saves it with the link', async () => {
