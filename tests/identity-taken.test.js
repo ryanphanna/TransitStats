@@ -22,9 +22,9 @@ const $ = selector => document.querySelector(selector);
 const settle = () => new Promise(resolve => { setTimeout(resolve, 0); });
 const step = () => $('.presto-steps .is-current').textContent;
 
-function open(data = {}) {
+function open(data = {}, name = 'Sam') {
     document.body.innerHTML = '<div id="flow"></div>';
-    const profile = { data, syncUI: vi.fn(async () => {}), getDisplayName: () => 'Sam' };
+    const profile = { data, syncUI: vi.fn(async () => {}), getDisplayName: () => name };
     const onClose = vi.fn();
     initEmojiLinkFlow({ container: $('#flow'), profile, origin: 'https://transitstats.fyi', onClose });
     return { profile, onClose };
@@ -98,6 +98,33 @@ describe('choosing an emoji link', () => {
         $('[data-link-save]').click();
         await settle();
         expect(batchSet).not.toHaveBeenCalled();
+    });
+
+    it('asks for a first name when there isn’t one, and saves it with the link', async () => {
+        const { profile } = open({ displayName: 'Traveler' }, '');
+        await pick('bus', 'taco', 'panda');
+        $('[data-link-continue]').click();
+        expect($('[data-link-name]').classList.contains('hidden')).toBe(false);
+        $('[data-link-save]').click();
+        await settle();
+        expect($('[data-link-name-status]').textContent).toBe('Add your first name.');
+        expect(batchSet).not.toHaveBeenCalled();
+        $('#emoji-link-name').value = '  Alex ';
+        $('[data-link-save]').click();
+        await settle();
+        expect(step()).toBe('Done');
+        expect(profile.data.displayName).toBe('Alex');
+        expect(batchSet.mock.calls[1][1].displayName).toBe('Alex');
+    });
+
+    it('doesn’t ask for a name it already has', async () => {
+        open();
+        await pick('bus', 'taco', 'panda');
+        $('[data-link-continue]').click();
+        expect($('[data-link-name]').classList.contains('hidden')).toBe(true);
+        $('[data-link-save]').click();
+        await settle();
+        expect(batchSet.mock.calls[1][1]).not.toHaveProperty('displayName');
     });
 
     it('only offers emojis whose link is recognized later', () => {

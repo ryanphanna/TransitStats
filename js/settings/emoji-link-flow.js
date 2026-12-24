@@ -1,7 +1,9 @@
-// Settings → Profile → "Choose your link": pick three emojis, confirm, then get the link.
+// Settings → Profile → "Choose your link": pick three emojis, confirm (with a first name, if there
+// isn't one yet, since the page is titled with it), then get the link.
 // Uses the PRESTO importer's stepper look, like the delete account flow.
 import { UI } from '../ui-utils.js';
 import { Identity } from '../profile/identity.js';
+import { checkFirstName, NAME_MAX_LENGTH, nameProblem } from '../shared/name-filter.js';
 import { copyLink } from '../shared/share-panel.js';
 import { isLinkTaken, reserveUsername } from './identity-picker.js';
 
@@ -37,7 +39,12 @@ function flowMarkup() {
             </section>
             <section class="presto-screen hidden" data-link-screen="1">${previewMarkup(`
                     <p class="emoji-link-note">Anyone with this link can see your page.</p>
-                    <p class="emoji-link-note">The link can’t be changed later.</p>`)}
+                    <p class="emoji-link-note">The link can’t be changed later.</p>
+                    <div class="emoji-link-name hidden" data-link-name>
+                        <label for="emoji-link-name">First name, shown on your page</label>
+                        <input type="text" id="emoji-link-name" maxlength="${NAME_MAX_LENGTH}" autocomplete="given-name">
+                        <p class="emoji-link-status is-taken" data-link-name-status role="status"></p>
+                    </div>`)}
                 <div class="presto-actions">
                     <button type="button" class="btn btn-ghost" data-link-back>Back</button>
                     <button type="button" class="btn btn-primary" data-link-save>Save link</button>
@@ -62,6 +69,11 @@ export function initEmojiLinkFlow({ container, profile, origin, onClose = () => 
     const status = $('[data-link-status]');
     const continueButton = $('[data-link-continue]');
     const saveButton = $('[data-link-save]');
+
+    const nameInput = $('#emoji-link-name');
+    const nameStatus = $('[data-link-name-status]');
+    const needsName = !profile.getDisplayName();
+    $('[data-link-name]').classList.toggle('hidden', !needsName);
 
     const picked = [null, null, null];
     let active = 0; // the slot the next emoji goes in
@@ -136,11 +148,19 @@ export function initEmojiLinkFlow({ container, profile, origin, onClose = () => 
     $('[data-link-done]').addEventListener('click', () => onClose());
     $('[data-link-back]').addEventListener('click', () => showStep(0));
     continueButton.addEventListener('click', () => showStep(1));
+    nameInput.addEventListener('input', () => { nameStatus.textContent = ''; });
+    nameInput.addEventListener('keydown', event => { if (event.key === 'Enter') saveButton.click(); });
     saveButton.addEventListener('click', async () => {
+        const checked = needsName ? checkFirstName(nameInput.value) : { ok: true, name: '' };
+        if (!checked.ok) {
+            nameStatus.textContent = nameProblem(checked.reason);
+            nameInput.focus();
+            return;
+        }
         saveButton.disabled = true;
         saveButton.textContent = 'Saving…';
         $('[data-link-back]').disabled = true;
-        const result = await reserveUsername(profile, slug());
+        const result = await reserveUsername(profile, slug(), checked.name);
         saveButton.disabled = false;
         saveButton.textContent = 'Save link';
         $('[data-link-back]').disabled = false;

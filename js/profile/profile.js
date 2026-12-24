@@ -16,7 +16,8 @@ export const Profile = {
     getDisplayName(user = auth.currentUser) {
         const displayName = this.data?.displayName || user?.displayName || '';
         const emailPrefix = user?.email?.split('@')[0] || '';
-        return displayName && displayName !== emailPrefix ? displayName : '';
+        // "Traveler" is what an account is called until its rider picks a name.
+        return displayName && displayName !== emailPrefix && displayName !== 'Traveler' ? displayName : '';
     },
 
     /** True when a phone is linked, by phone sign-in or by text. */

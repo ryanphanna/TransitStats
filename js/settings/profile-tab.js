@@ -1,6 +1,6 @@
 // Settings → Profile: first name, public page switch, emoji identity link and
 // the admin-only custom link.
-import { checkFirstName, NAME_MAX_LENGTH } from '../shared/name-filter.js';
+import { checkFirstName, nameProblem } from '../shared/name-filter.js';
 import { UI } from '../ui-utils.js';
 import { isAdmin } from '../shared/session.js';
 import { openSharePanel } from '../shared/share-panel.js';
@@ -104,7 +104,7 @@ export function setupProfileTab(profile) {
         const checked = checkFirstName(nameInput?.value);
         if (checked.reason === 'empty') return;
         if (!checked.ok) {
-            UI.showNotification(checked.reason === 'too-long' ? `Keep it under ${NAME_MAX_LENGTH} characters` : 'Pick a different name');
+            UI.showNotification(nameProblem(checked.reason));
             return;
         }
         const name = checked.name;
@@ -118,6 +118,12 @@ export function setupProfileTab(profile) {
 
     publicProfile?.addEventListener('change', async event => {
         const isPublic = event.target.checked;
+        // Without a link there's no page to show; saving one turns the page on.
+        if (isPublic && !profile.data?.username) {
+            event.target.checked = false;
+            openEmojiLinkFlow(profile);
+            return;
+        }
         if (!await setPagePublic(profile, isPublic)) {
             event.target.checked = !isPublic;
             return;
@@ -125,23 +131,25 @@ export function setupProfileTab(profile) {
         syncProfileLinks(profile);
     });
 
-    const chooseLinkButton = document.getElementById('btn-choose-identity');
-    chooseLinkButton?.addEventListener('click', () => {
-        const flow = document.getElementById('emoji-link-flow');
-        const settings = document.getElementById('sharing-settings');
-        initEmojiLinkFlow({
-            container: flow,
-            profile,
-            origin: profileOrigin(),
-            onClose: () => {
-                flow.classList.add('hidden');
-                flow.innerHTML = '';
-                settings.classList.remove('hidden');
-            },
-        });
-        settings.classList.add('hidden');
-        flow.classList.remove('hidden');
+    document.getElementById('btn-choose-identity')?.addEventListener('click', () => openEmojiLinkFlow(profile));
+}
+
+/** Swaps the Profile tab for the emoji link steps until they're finished or cancelled. */
+export function openEmojiLinkFlow(profile) {
+    const flow = document.getElementById('emoji-link-flow');
+    const settings = document.getElementById('sharing-settings');
+    initEmojiLinkFlow({
+        container: flow,
+        profile,
+        origin: profileOrigin(),
+        onClose: () => {
+            flow.classList.add('hidden');
+            flow.innerHTML = '';
+            settings.classList.remove('hidden');
+        },
     });
+    settings.classList.add('hidden');
+    flow.classList.remove('hidden');
 }
 
 // First name and the public page switch.

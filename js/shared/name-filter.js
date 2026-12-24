@@ -70,6 +70,12 @@ export function containsProfanity(text) {
     return tokensOf(String(text || '')).some(wordIsRude);
 }
 
+/** What to tell someone whose name was turned away. */
+export const nameProblem = reason => ({
+    empty: 'Add your first name.',
+    'too-long': `Keep it under ${NAME_MAX_LENGTH} characters`,
+}[reason] || 'Pick a different name');
+
 // Returns { ok: true, name } with the tidied name, or { ok: false, reason }.
 export function checkFirstName(input) {
     const name = String(input ?? '').replace(/\s+/g, ' ').trim();

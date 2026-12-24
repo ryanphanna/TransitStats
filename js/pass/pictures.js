@@ -96,13 +96,18 @@ function drawRich(c, lines, x, top, lh, { weight, boldWeight, size, em, color, b
 const runsOfHtml = html => String(html).split(/<\/?b>/).map((text, i) => ({ text, bold: i % 2 === 1 })).filter(r => r.text);
 
 function foot(c, kind, model) {
-    const summary = kind === 'summary', x = summary ? 6 : 8, size = 3.4, lh = size * 1.2;
-    font(c, summary ? 600 : 700, size); spacing(c, 0, size);
+    const summary = kind === 'summary', x = summary ? 6 : 8, weight = summary ? 600 : 700, lh = 3.4 * 1.2;
+    // A public profile's address, so someone who sees the picture can find the rider.
+    const address = model.profileUser ? profileAddress(model.profileUser) : 'transitstats.fyi';
+    const right = (summary && model.through) || FOOT_RIGHT;
+    // A long address makes both smaller, so they never run into each other.
+    let size = 3.4;
+    const width = () => { font(c, weight, size); spacing(c, 0, size); return c.measureText(address).width + c.measureText(right).width; };
+    while (width() > 100 - 2 * x - 4 && size > 2) size -= .1;
     c.fillStyle = '#fff'; c.globalAlpha = summary ? 1 : .75;
     const top = H_U - (summary ? 6 : 8) - lh;
-    // A public profile's address, so someone who sees the picture can find the rider.
-    c.textAlign = 'left'; textAt(c, model.profileUser ? profileAddress(model.profileUser) : 'transitstats.fyi', x, top, lh);
-    c.textAlign = 'right'; textAt(c, (summary && model.through) || FOOT_RIGHT, 100 - x, top, lh);
+    c.textAlign = 'left'; textAt(c, address, x, top, lh);
+    c.textAlign = 'right'; textAt(c, right, 100 - x, top, lh);
     c.textAlign = 'left'; c.globalAlpha = 1;
 }
 function label(c, text, model) {

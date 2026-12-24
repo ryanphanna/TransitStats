@@ -470,3 +470,11 @@
 .emoji-link-emojis { margin: 0 0 12px; font-size: 3.2rem; line-height: 1.1; letter-spacing: 0.12em; text-indent: 0.12em; }
 .emoji-link-url { margin: 0 0 10px; color: var(--text-primary); font-size: 0.95rem; font-weight: 700; overflow-wrap: anywhere; }
 .emoji-link-note { margin: 0; color: var(--text-secondary); font-size: 0.8rem; }
+.emoji-link-name { width: min(260px, 100%); margin: 22px auto 0; }
+.emoji-link-name label { display: block; margin-bottom: 6px; color: var(--text-secondary); font-size: 0.8rem; }
+.emoji-link-name input {
+  width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+  background: var(--bg-card); color: var(--text-primary); font-family: inherit; font-size: 1rem; text-align: center;
+}
+.emoji-link-name input:focus { outline: none; border-color: var(--accent); }
+.emoji-link-name .emoji-link-status { margin-top: 6px; }

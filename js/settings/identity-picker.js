@@ -23,8 +23,8 @@ export function syncIdentityRow({ username, emojiUsername }) {
     if (display) display.textContent = emojiUsername ? `@${emojiUsername.replace(/_/g, '-')}` : '';
 }
 
-/** Saves the link for good and shows the page it opens. Returns 'saved', 'taken' or 'failed' (a failure has already been explained). */
-export async function reserveUsername(profile, username) {
+/** Saves the link for good, with the rider's first name if they just gave one, and shows the page it opens. Returns 'saved', 'taken' or 'failed' (a failure has already been explained). */
+export async function reserveUsername(profile, username, displayName = '') {
     const user = auth.currentUser;
     if (!user) return 'failed';
 
@@ -45,6 +45,7 @@ export async function reserveUsername(profile, username) {
             usernameAliases: [username],
             usernameType: 'emoji',
             isPublic: true,
+            ...(displayName && { displayName }),
         };
         const batch = db.batch();
         batch.set(db.collection('usernames').doc(username), {

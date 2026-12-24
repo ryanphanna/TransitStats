@@ -11,10 +11,10 @@ import { profilePaneMarkup, setupProfileTab, syncProfileBasics, syncProfileLinks
 const $ = selector => document.querySelector(selector);
 const settle = () => new Promise(resolve => { setTimeout(resolve, 0); });
 
-function open(isPublic) {
+function open(isPublic, link = 'bus-taco-panda') {
     document.body.innerHTML = profilePaneMarkup();
     const profile = {
-        data: { username: 'bus-taco-panda', emojiUsername: 'bus-taco-panda', isPublic },
+        data: { username: link, emojiUsername: link, isPublic },
         getDisplayName: () => 'Sam',
         updateSetting: vi.fn(async (key, value) => { profile.data[key] = value; return true; }),
     };
@@ -37,6 +37,15 @@ describe('the link and "Show my page"', () => {
         $('#settings-public-profile').click();
         await settle();
         expect($('#settings-public-link a')).not.toBeNull();
+    });
+
+    it('goes to the emoji link steps when there’s no link to show yet', () => {
+        const profile = open(false, null);
+        $('#settings-public-profile').click();
+        expect($('#settings-public-profile').checked).toBe(false);
+        expect(profile.updateSetting).not.toHaveBeenCalled();
+        expect($('#emoji-link-flow').classList.contains('hidden')).toBe(false);
+        expect($('.emoji-link-grid')).not.toBeNull();
     });
 
     it('leaves the link alone if the switch fails to save', async () => {

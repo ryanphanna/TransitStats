@@ -303,7 +303,8 @@ body.pass-page { padding:env(safe-area-inset-top) env(safe-area-inset-right) env
 
 /* 4: the summary, with your top routes drawing themselves in */
 .pass-page .s4 .pic { height:44%; bottom:calc(var(--u) * 13); }
-.pass-page .s4 .foot { position:absolute; z-index:3; left:calc(var(--u) * 6); right:calc(var(--u) * 6); bottom:calc(var(--u) * 6); display:flex; justify-content:space-between; font-weight:600; font-size:calc(var(--u) * 3.4); }
+.pass-page .s4 .foot { position:absolute; z-index:3; left:calc(var(--u) * 6); right:calc(var(--u) * 6); bottom:calc(var(--u) * 6); display:flex; justify-content:space-between; gap:calc(var(--u) * 4); font-weight:600; font-size:calc(var(--u) * 3.4); }
+.pass-page .s4 #through { flex:none; }
 @media (prefers-reduced-motion: reduce) { .pass-page *, .pass-page .on .draw { transition:none !important; } }
 /* Shown only while the rides load, or if they can't. */
 .pass-page .status { position:absolute; z-index:11; left:calc(var(--u) * 6); right:calc(var(--u) * 6); top:calc(var(--u) * 17); margin:0; font-weight:700; font-size:calc(var(--u) * 7.6); line-height:1.14; letter-spacing:-.025em; color:#fff; }

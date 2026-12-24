@@ -15,6 +15,9 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **See your import on a map before you add it**: the review shows how many rides are new and which stops they cover, then turns into your result without changing screens.
 - **Connect your phone on its own page**: "Text your rides" on the welcome screen now walks you through it, instead of opening Settings on the dashboard.
 - **You pick your own emoji link, in three short steps**: choose three emojis, see your link and whether it's free, then confirm. Your page opens for anyone with the link as soon as you save it, and Settings shows the link only while your page is on. New accounts were given a random one that couldn't be changed and didn't work.
+- **Your public page has your name on it**: choosing your emoji link now asks for your first name if you haven't given one. New people's pages were titled "Traveler's TransitStats".
+- **"Share your map" and "Show my page" take you to picking a link** when you don't have one yet, instead of leaving you in Settings.
+- **Long emoji links fit on Annual Pass pictures**: they ran into the words "Annual Pass".
 - **Import in Settings opens the import page** instead of an older, cramped copy of the same steps.
 - **"See your map" shows your rides right after an import**: it could still say 0 rides for a moment.
 - **Settings fill in properly on a brand-new account**: loading the profile stopped partway when you hadn't picked an emoji link yet.
