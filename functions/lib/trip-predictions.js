@@ -9,6 +9,8 @@ const { getConfiguredPrimaryAgency } = require('./primary-agency');
 const { PredictionEngine } = require('./predict.js');
 const { TransferEngine } = require('./transfer.js');
 const { NetworkEngine } = require('./network.js');
+const { getLine } = require('./topology-constraints');
+const topology = require('./topology.json');
 const logger = require('./logger');
 const { getEligibility, artifactSupportsAgency } = require('./intelligence-eligibility');
 const { ELIGIBILITY_HISTORY_LIMIT, ML_ENDSTOP_LIVE } = require('./constants');
@@ -140,6 +142,9 @@ function guessV3EndStops(engine, history, endStopContext, isAdmin) {
  * checking that a voted stop is on the ride's route at all. The route's stops come from
  * getRouteStops (stops library, stopRoutes, topology). Where topology already limited the guesses
  * to the line, they pass as they are. If the route's stops can't be read, no choice is offered.
+ * On a line whose stop order is known, 'none' means the boarding stop or direction couldn't be
+ * placed on it, so nothing says which stops are still ahead: the guesses are dropped (#535). The
+ * usual end stop stays: it comes from the rider's own rides from this stop in this direction.
  * Order is kept; `habitEndStop` (the usual end stop) is checked the same way.
  * @returns {Promise<{ predictions: Array|null, habitEndStop: string|null }>}
  */
@@ -148,6 +153,10 @@ async function verifyEndStopChoices({ predictions, habitEndStop = null, agency, 
     return { predictions, habitEndStop };
   }
   if (!(predictions || []).length && !habitEndStop) return { predictions, habitEndStop };
+  if (constraintSource === 'none' && getLine(topology, route, { agency })) {
+    predictions = null;
+    if (!habitEndStop) return { predictions, habitEndStop };
+  }
   let served = null;
   try {
     const stops = await getRouteStops(agency, route);

@@ -634,7 +634,7 @@ test('handleTripLog: a firing habit changes only the reply; V3/V4/V5 end-stop gu
         guess: () => { throw new Error('route guesses are no longer made'); },
         guessEndStop: () => v3End,
         guessTopEndStops: () => [v3End, { stop: 'Dufferin', confidence: 20 }],
-        getEndStopConstraint: () => ({ source: 'none', legalStops: null }),
+        getEndStopConstraint: () => ({ source: 'network', legalStops: null }),
         _stopMatch: () => false,
       },
     },
@@ -745,6 +745,40 @@ test('handleTripLog: a habit end stop the route does not serve is not offered (#
   assert.match(reply, /Heading to Spadina Station\? END 1 to end\./);
 });
 
+// Line 1 northbound, boarding saved as the street stop at College instead of College Station (#535):
+// the real engine can't place it on the line, so Spadina (the other leg) was offered.
+test('verifyEndStopChoices: a stop that can\'t be placed on its line gets no choices (#535)', async () => {
+  // Loaded fresh, on Line 1's real stop list: the tests above leave copies that hold their stand-ins.
+  const paths = ['./lib/db', './lib/predict', './lib/trip-predictions'].map(m => require.resolve(m));
+  const { stops } = require('./lib/topology.json').lines['1'];
+  paths.forEach(p => delete require.cache[p]);
+  require('./lib/db');
+  require.cache[paths[0]].exports = {
+    ...require.cache[paths[0]].exports,
+    getRouteStops: async () => stops.map(stop => ({ stopName: `${stop} Station`, aliases: [stop] })),
+  };
+  const { PredictionEngine } = require('./lib/predict');
+  const { verifyEndStopChoices, requestEngine } = require('./lib/trip-predictions');
+  paths.forEach(p => delete require.cache[p]);
+  const engine = requestEngine([], null);
+  const trip = (startStopName, endStopName) => ({
+    route: 'Line 1', direction: 'Northbound', startStopName, endStopName, agency: 'TTC',
+    startTime: new Date('2026-12-01T17:00:00Z'), endTime: new Date('2026-12-01T17:20:00Z'),
+  });
+  const history = [...Array(4).fill(trip('Union', 'Spadina Station')), ...Array(4).fill(trip('College Station', 'Wellesley Station'))];
+  const choices = async (startStopName) => {
+    const context = { route: 'Line 1', startStopName, direction: 'Northbound', agency: 'TTC', time: new Date('2026-12-23T17:00:00Z') };
+    return verifyEndStopChoices({
+      predictions: engine.guessTopEndStops(history, context, 3),
+      agency: 'TTC', route: 'Line 1',
+      constraintSource: engine.getEndStopConstraint(context).source,
+    });
+  };
+  assert.equal(PredictionEngine.getEndStopConstraint({ route: 'Line 1', startStopName: 'College St at Bay St', direction: 'Northbound' }).source, 'none');
+  assert.deepEqual(await choices('College St at Bay St'), { predictions: null, habitEndStop: null });
+  assert.deepEqual((await choices('College Station')).predictions.map(p => p.stop), ['Wellesley Station']);
+});
+
 async function habitStartReply(top) {
   const { handlers, calls, restore } = loadHandlers({
     dbModule: { isEmailAdmin: async () => true, getRouteStops: async () => ROUTE_510_STOPS },
@@ -765,7 +799,7 @@ async function habitStartReply(top) {
         stopsLibrary: [], networkGraph: null,
         guessEndStop: () => top[0] || null,
         guessTopEndStops: () => top,
-        getEndStopConstraint: () => ({ source: 'none', legalStops: null }),
+        getEndStopConstraint: () => ({ source: 'network', legalStops: null }),
         _stopMatch: () => false,
       },
     },
