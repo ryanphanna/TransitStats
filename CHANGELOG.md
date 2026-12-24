@@ -8,126 +8,56 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ## [Unreleased]
 
+### Annual Pass
+
+- **Your year on transit is now a story you tap through**, at transitstats.fyi/pass: your rides, seasons, night rides, longest ride, top routes and stops, ending with your transit nickname. It replaces Transit Wrapped, and old Wrapped links go there. The dashboard has a button for it.
+- **It's set in your city**: Toronto, Montreal, Ottawa, Calgary, Vancouver, Seattle, San Francisco, Denver, Chicago and New York each get their own skyline landmark, and an animal that hides in a different season each time you play it.
+- **Share it as a picture or a link**: four pictures to save or post, or a link that plays your story for anyone, no sign-in needed. Nothing is public until you share, and you can turn the link off.
+- **Shared links show a preview** with the rider's name, ride count and summary picture.
+- **It adapts to the year you had**: few rides, no night rides, a season off, or a PRESTO file with no routes in it.
+
+### Joining and adding rides
+
+- **Join with an invite code** and your email, right from the homepage.
+- **Log in with your phone or your email**, in the same field.
+- **A welcome screen for new people**: import your rides, connect your phone to text them, or look around first.
+- **A new import page for PRESTO rides**: follow the steps yourself or copy instructions for your own AI, then check your rides on a map before adding them. If you have another card, you can request it.
+- **You can get 10 sign-in texts a day instead of 5**, and the limit message says how long to wait.
+
 ### Website
 
-- **A welcome screen for new people**: after joining with an invite code, you choose how to add your rides: import them, connect your phone to text them, or look around first. An empty dashboard and an Annual Pass with no rides link to it too.
-- **The import page matches the homepage**: pick your card from two picture cards, or tell us which one you have if it isn't there yet. Your browser's Back button now goes back a step instead of leaving.
-- **See your import on a map before you add it**: the review shows how many rides are new and which stops they cover, then turns into your result without changing screens.
-- **Connect your phone on its own page**: "Text your rides" on the welcome screen now walks you through it, instead of opening Settings on the dashboard.
-- **You pick your own emoji link, in three short steps**: choose three emojis, see your link and whether it's free, then confirm. Your page opens for anyone with the link as soon as you save it, and Settings shows the link only while your page is on. New accounts were given a random one that couldn't be changed and didn't work.
-- **Your public page has your name on it**: choosing your emoji link now asks for your first name if you haven't given one. New people's pages were titled "Traveler's TransitStats".
-- **Your first name shows up everywhere, even if it matches the start of your email**: Settings said "Not set" and the Annual Pass left it out.
-- **An emoji link can't be replaced by saving another one in a second tab**, and if someone takes yours at the same moment, it now says so.
-- **The homepage fits a phone better**: each section is about one screen tall, so you see the words and the picture together.
-- **On phones, the homepage shows both ways to start a ride**: a photo of the stop sign, and a typed text.
-- **The homepage's pictures come to life**: the numbers at the top count up as the routes draw, and the Annual Pass cards play their scenes when you point at one or scroll to them on a phone.
-- **"Ask it anything" on the homepage shows more of what you can ask**, and has its own background so it stands apart from the map above it.
-- **On iPhones the map fills the whole screen**, behind the clock and Safari's toolbar, instead of stopping at a white bar on each end.
-- **The stats card fits on smaller iPhones**: its bottom edge was cut off while Safari's bars were showing. Its corners all match now too.
-- **The Profile button appears as soon as your page is on**, and goes away when you turn it off, without reloading.
-- **"Share your map" and "Show my page" take you to picking a link** when you don't have one yet, instead of leaving you in Settings.
-- **Long emoji links fit on Annual Pass pictures**: they ran into the words "Annual Pass".
-- **The Annual Pass handles a year with gaps**: a season before your first ride, or one you took off, now says so instead of "No rides in shorts weather".
-- **Import in Settings opens the import page** instead of an older, cramped copy of the same steps.
-- **"See your map" shows your rides right after an import**: it could still say 0 rides for a moment.
-- **Settings fill in properly on a brand-new account**: loading the profile stopped partway when you hadn't picked an emoji link yet.
-- **The Annual Pass works for a year that came from a PRESTO file**: those files have no routes or ride times, so it now ranks your top stops and leaves out what it can't know, instead of saying "0 routes" and "less than an hour on board".
-- **VIA and Amtrak rides can stay open for up to 7 days**, so you can text the end of a long or late train. After 6 hours the end used to be refused and the ride saved without an exit. VIA Rail is now a known agency too. Everything else still closes after 6 hours.
-- **Your first text no longer fails for not naming an agency**: it uses the agency on your imported rides, or asks which one and then starts the ride. Texts from an account with no settings saved yet also get a reply now, instead of none.
-- **Settings tidied up on phones**: the gaps and the Share button that ran off the edge are gone, "identity" is now just "emoji link", and there's no password row if you never set one.
-- **Clearer messages when something's off**: a file that isn't from PRESTO says what to choose instead, in red and always on screen, and logging in says you need an invite code if you're new.
-- **Invite codes are easier to type and give less away**: "PASS 26" with a space works, an address that can't get a sign-in link no longer uses up a spot, and the form no longer reveals who already has an account.
-- **Only invited riders can publish a shared Annual Pass**: someone with just an email address could have put up their own page.
-- **"Do it yourself" is back on the import page**: on the live site the steps for getting your PRESTO file were missing, and the file card covered the AI option. The live site now uses the same style order as local development.
-- **Shorter homepage**: the sections take less scrolling, on computers and phones.
-- **Clearer message after typing an email to log in**: it no longer says a link was sent and that you need an invite code at the same time.
-- **A long first name no longer pushes Change off the edge in Settings.**
-- **A ride texted again after DISCARD starts**: it was mistaken for a repeat of the first text and ignored for five minutes.
-- **Chatty texts explain how to log a ride**: a text like "im on the bus lol" was taken as a stats question, so new riders were told it's a premium feature.
-- **Say where you got off when you forgot to end a ride**: texting a new ride before ending the last one now lets you reply END and a stop. The old ride keeps that stop, and the new one starts. Texting "START 504" with the stop on the next line no longer saves the route as "START 504".
-- **Let your AI get your PRESTO file**: copy ready-made instructions for an AI that can use your browser. You still sign in yourself.
-- **Log in with your phone or your email in the same field**: an email gets a sign-in link, so people who joined with an invite code can get back in. The invite code link is bigger, so it's no longer easy to miss.
-- **The dashboard's Annual Pass button now says your year, with a party popper** that throws a little confetti when you point at it.
-- **The Annual Pass fills the whole window on a computer**: the sides take a darker shade of each screen and change with the story, instead of plain grey.
-- **You can get 10 sign-in texts a day instead of 5**, and when you run out the message says how long to wait instead of "tomorrow".
-- **Log out takes one click** and shows that it's logging out. Before, it quietly waited for a second click and looked broken.
-- **A station and its platforms now count as one stop**, so top stops and stop totals are no longer split, and platforms share the station's dot on the map.
-- **The Annual Pass tunnel now has ads on its walls**: the train rides past posters of your longest ride, your busiest day and your first ride of the year, then comes out of the tunnel's arch into the lit station as it slows, with no freeze or dark flash between them. The station's board says "Now arriving" until your top routes come up. The train keeps one steady speed, slow enough to read them. A long time stays on one line, so the route under it isn't cut off. The longest ride only counts rides you ended, and skips ones that look like a late END.
-- **The Annual Pass story ends on a screen with your share pictures**, each with an icon that shares it, plus Share story link and, if your profile is public, See your profile. Tapping a picture no longer opens it bigger. The progress bars are hidden there. A shared story ends on one blank picture that says "Your stats here", with the profile and Get yours under it. A replay icon at the top right plays it again. Tapping the last card goes straight there, so the separate Share button is gone, and a settings button beside the replay icon slides up a panel with a switch that turns your story link off and on.
-- **The Toronto raccoon hides in a different season each time the story plays**: throwing a snowball at the snowman, in a spring bush, raiding a summer picnic, or behind an October pumpkin. Pumpkins now sit only in October, less neatly. New York riders get the bodega cat the same way: warm in the bodega window in winter, stalking a butterfly, napping under a beach umbrella, or diving into a leaf pile. Vancouver riders get a crow: off with the snowman's carrot, up in the cherry blossoms, stealing fries at the beach, or under an umbrella in the fall rain. San Francisco riders get a sea lion: balancing a snowball or a beach ball, napping on the pier, or beside a bowl of chowder in the fog. Montreal riders get a groundhog: eating tulips, at a picnic with bagels, or filling up on apples in September, but never in winter, when it hibernates. Chicago riders get a coyote: howling in the snow, with its pups in May, off with a hot dog, or eyeing a deep-dish pizza.
-- **"Rides on transit" sits right under your number on the Annual Pass**, instead of leaving a gap below it.
-- **The Annual Pass error message no longer runs into its Try again button.**
-- **The Annual Pass shows its Sign in screen right away when you're signed out**, instead of a few seconds of "Checking your sign-in" while the server woke up.
-- **Waiting for the Annual Pass is a train ride now**: while your trips load, a train crosses a bridge past windmills, balloons and a lighthouse. Signed out, you see it too, and you can sign in with your phone right there instead of on the homepage. Your story takes a breath before its first words, instead of putting them over the train. Your city's landmark is lit up at night, from the CN Tower to the Empire State Building, spring has flowers, and the beach umbrellas are scattered instead of in a row. Ottawa, Seattle, Denver and Calgary get their own skyline, animal and nickname. In Vancouver, Seattle and San Francisco, winter is rain instead of snow. Mount Rainier and Vancouver's North Shore mountains stand behind the seasons there, San Francisco's summer has the Golden Gate Bridge in rolling fog, and the tunnel mountain in December looks like a real one. Your city's animal goes through all its scenes before repeating one.
-- **The Annual Pass train drives into the tunnel opening** and out of sight behind its far edge, instead of being cut off at a dark line or smudge in front of it, and the fall raccoon's pumpkin is orange again. The share pictures are sharp instead of blurry, Safari no longer flashes black between the tunnel and the station, and the track no longer fades in partway along at the start of the seasons, and the end screen's pictures scroll sideways with a mouse too.
-- **The Annual Pass seasons say it differently each time it plays**: each season has a few hand-written endings, with the same counts and months.
-- **Older California rides now count on the right day and hour**: a trip saved without a time zone uses its agency's local time instead of Toronto's.
-- **Reno (RTC Washoe) trips no longer pick up Quebec City stop data**, and Culver CityBus is now a known agency on Los Angeles time.
-- **Fixed background updates being lost when many trips changed at once**: the server ran out of memory rebuilding your profile once per trip, and now rebuilds take turns.
-- **Invite codes**: a new person can join with an invite code and their email from the sign-in card; each code works for a set number of people, then stops.
-- **Monthly texting alert**: every text in and out is counted, and admins get one text when a month's total reaches the alert level (2,000 by default), so the texting bill can't grow unnoticed.
-- **A shared Annual Pass link previews as that rider's year**: their name, ride count and summary picture, instead of the generic card.
-- **Links to the homepage and the Annual Pass show a preview card** with a picture when pasted into messages and social apps.
-- **The Annual Pass is open to every rider**: the Pass button on the dashboard now shows for everyone.
-- **Oakville and Oakville Transit are one agency**, so the Annual Pass doesn't count it twice when texted rides and PRESTO rides spell it differently.
-- **A shared Annual Pass ends with Get yours and See Ryan's profile buttons** along the bottom, with the date at the top.
-- **transitstats.fyi/r goes to Ryan's profile**, and his Annual Pass prints that shorter address.
-- **With a public profile, the Annual Pass shows your profile address** (transitstats.fyi/user/…) on its last screen and share pictures, and a shared story links to it.
-- **Stop sharing your Annual Pass link**: one button in the share sheet turns the link off.
-- **A new homepage that shows what TransitStats does**: log a ride by text or stop-sign photo, see your map and numbers, ask questions about your riding, and the Annual Pass. Log in opens over the page.
-- **The Annual Pass summary's "Ryan's 2026" sits where the year does on every other screen.**
-- **Share a link to your Annual Pass story**: anyone with the link can watch it, no sign-in needed. Nothing is public until you tap Share a link, and viewers get a button to make their own.
-- **Signed-out visitors to the Annual Pass see a landing page** with a sign-in button that brings them back to their Pass, instead of being sent straight to the login page.
-- **The Annual Pass has a Try again button when trips can't load**, and a late connection error no longer replaces a story that's already playing.
-- **Annual Pass hides your nickname's mascot in the story**: a raccoon peeking out from behind the fall pumpkins, a bagel stand, bodega cat, sourdough loaf or umbrella in the station, or a small Bean by the summer lake. Only your own, and riders with no city mascot see nothing extra.
-- **Annual Pass station is no longer barren**: tiled walls, pillars, benches, posters and a few people waiting, plus a wall sign with your most-used stop (left out when it can't be named).
-- **Annual Pass copy**: a light year reads "Less than an hour on board" with a capital at the start of a sentence, and the busiest-month line no longer says "more than 1 a day" when the average is exactly that.
-- **Annual Pass: holding your finger down now freezes the whole story**, not just the progress bar (the train, seasons, copy and station used to keep going). Letting go, or an interrupted touch, carries on from the same moment, and a long press never counts as a tap.
-- **Annual Pass on iPhone: the area behind the status bar and bottom toolbar now matches the scene colour** instead of staying light grey around a dark scene; the story stays inside the safe area.
-- **Annual Pass: the train now drives into a snowy mountain's tunnel** at the end of the year, instead of a dark slab sliding over the screen; the dark inside then becomes the station.
-- **Annual Pass wording**: the winter line now says "in January and February" (it read as if December were included), the night screen says "than on any other route", and the latest-ride time drops needless minutes ("11 pm", "2:08 am").
-- **Fixed being signed out at random when coming back to an open tab.** A sign-in that had gone stale for a moment was read as "not invited"; the app now renews it and checks again first.
-- **The Annual Pass can be shared**: a Share button on the last screen makes a story picture of your nickname, your year or your top routes. Admins only for now.
-- **On phones, the stats card now sits at the bottom on both the dashboard and profiles** as a panel like Apple Maps', with a small gap around it, so the map gets the top of the screen.
-- **Fixed two overlapping logos** on your profile when you're signed in.
-- **The Annual Pass ride number sits higher**, so "rides on transit." stays clear of Instagram's reply bar in a screen recording.
-- **The Annual Pass summary screen labels its route lines** with their route numbers, like its share picture.
-- **The Annual Pass counts an agency once even when trips spell it two ways** (NFTA and NFTA Metro).
-- **The full-size share picture now shows on the live site** (it was a broken image there).
-- **Annual Pass share pictures open full size** when you tap one, with Share and Back under it, so you can read it before sharing.
-- **On iPhone the area under the seasons scene matches its ground** instead of the sky colour.
-- **On iPhone the December train now drives into the tunnel mouth**, instead of passing behind the mountain.
-- **The Annual Pass night-to-winter change is slower**: the city fades and the snow falls at an easier pace before the train sets off.
-- **The Annual Pass names numbered routes in full** ("the 510 Spadina"), and the Share panel slides up instead of popping in.
-- **The Annual Pass nickname line trails off ("it'd be…")** before the name appears.
-- **Pages opened by their short address (like /pass) pick up a new release straight away**, instead of the phone showing the old version for up to an hour.
-- **Holding to pause the Annual Pass on a phone no longer brings up copy and paste.**
-- **The Annual Pass summary lists your top routes when their map lines aren't available**, on the screen and the share picture, instead of a half-empty page.
-- **The Annual Pass night skyline shows your city's landmark**: the CN Tower, Empire State Building, Willis Tower, Transamerica Pyramid, Montreal's Olympic tower or Vancouver's Harbour Centre.
-- **A fourth Annual Pass share picture**: the top routes as a ranked list, with different numbers from the summary picture.
-- **The Annual Pass summary picture labels its route lines** with their route numbers.
-- **The dashboard's Recap button is now Pass**, opening the Annual Pass. Admins only for now.
-- **Annual Pass notes a light year**: under 10 rides it says "Just getting started", and a few rides after dark get "Mostly a daytime rider" (never both).
-- **Annual Pass skips the night screen for riders with no rides after dark**; their number falls as the first snow of winter instead.
-- **Transit Wrapped is now the Annual Pass, at /pass.** Your year plays as a short story that ends with your transit nickname; /wrapped forwards there. Admins only for now.
-- **The sign-in page no longer flashes when you're already signed in.** Opening the site now goes straight to your dashboard.
-- **Your own profile has a Dashboard button** in the menu, so you're not stuck relying on the logo to get back.
-- **A page left open through an update reloads itself** when it needs code the update replaced, instead of buttons like Settings silently doing nothing.
+- **A new homepage** that shows how TransitStats works, with pictures that play as you scroll.
+- **You pick your own emoji link** for your public page, and the page has your first name on it. New accounts were given a random link that couldn't be changed and didn't work.
+- **On phones, the map fills the screen** and your stats sit in a panel at the bottom. On iPhones it runs behind the clock and Safari's toolbar too.
+- **A station and its platforms now count as one stop**, so your top stops and stop totals are no longer split.
+- **Older rides in other time zones count on the right day and hour**: rides saved without a time zone used Toronto's.
+- **Your own profile has a Dashboard button**, and Settings is tidier on phones.
+- **Links to TransitStats show a preview card** in messages and social apps.
+- **Fixed being signed out at random** when coming back to an open tab.
+- **Fixed Log out looking broken**: it was quietly waiting for a second click, and now takes one.
+- **Fixed buttons like Settings doing nothing after an update**: a page left open now reloads itself.
+- **Fixed the sign-in page flashing when you're already signed in.**
+- **Fixed profiles missing updates when many rides changed at once.**
 
 ### Texting
 
-- **Amtrak rides use the local time of the station you boarded at**, instead of New York time everywhere.
-- **Stop names read the same in every text, ASK answers included**: extra tags like "- Subway" and "South Side" are dropped everywhere, and choices that would look identical show their full names.
-- **The "forgot to end your trip?" check now compares against the right time of day**: it looks at how long that ride usually takes around the hour you boarded, not an unrelated hour.
-- **Text replies now have a daily limit of 50 per rider.** Past it, one notice goes out and replies stop until the next day; trips are still saved, and a question needed to save one still gets through.
-- **A stop-sign photo with more than one route names the stop** in the "Multiple routes" question, instead of just its number.
-- **"512 St Clair West" starts at St Clair West Station** instead of St Clair Station: a trailing West/East/North/South that is part of a real stop's name stays in the name.
-- **"St.Clair West Station" now reads "St. Clair West Station"** in replies, with the space after the period.
-- **Numbered "Where to?" choices only list stops on your route.** A 127 start no longer offers a 510 stop; if the route's stops can't be checked, no numbered choice is offered.
-- **Where-to suggestions no longer name a stop behind you**: a northbound Line 1 ride from College could be offered Spadina. When your starting stop can't be placed on the line, no guess is made.
-- **"Where to?" choices drop the street-side wording**, so you see "Spadina Ave at Nassau St" instead of "... South Side" (kept only when two choices would otherwise look the same).
-- **The "which stop?" question leaves out stops going the other way**, so a northbound ride at Fleet / Bathurst starts at the northbound stop without asking.
-- **A stop-sign photo no longer asks about routes that aren't running**, so a daytime photo showing an overnight route just starts your ride.
+- **Say where you got off when you forgot to end a ride**: after texting a new ride, reply END and a stop. The old ride keeps that stop and the new one starts.
+- **VIA and Amtrak rides can stay open for up to 7 days**, so you can text the end of a long or late train. After 6 hours the end used to be refused. Amtrak rides also use the local time where you boarded, not New York's.
+- **Your first text works without naming an agency**: it uses the one on your imported rides, or asks. New accounts could also get no reply at all.
+- **ASK handles more kinds of questions**, like your longest ride, when a streak happened, or rides that match several things at once. It also tells apart two agencies' routes with the same number.
+- **Chatty texts like "im on the bus lol" explain how to log a ride**, instead of saying stats questions are a premium feature.
+- **Fewer needless questions**: you're no longer asked about stops going the other way, or routes in a stop-sign photo that aren't running.
+- **Stop names read the same in every text**, without extra tags like "- Subway" or "South Side".
+- **"512 St Clair West" starts at St Clair West Station**, not St Clair Station.
+- **A ride texted again after DISCARD now starts.** It was ignored as a repeat for five minutes.
+- **The "forgot to end your trip?" check compares against the right time of day.**
+- **Replies are limited to 50 a day per rider.** Your rides are still saved after that.
+- **Added VIA Rail and Culver CityBus, and fixed two agency mix-ups**: Reno rides picked up Quebec City stops, and Oakville Transit counted as two agencies.
+
+### Admin
+
+- **A monthly texting alert**: admins get one text when the month's total reaches a set level, 2,000 by default, so the bill can't grow unnoticed.
+- **Fewer wrong exit suggestions**: a 127 ride could be offered a 510 stop, and a northbound Line 1 ride from College could be offered Spadina.
 
 ## [1.52.0] — 2026-12-18
 
