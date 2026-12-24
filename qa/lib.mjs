@@ -2,7 +2,6 @@
 import { chromium } from 'playwright';
 
 export const BASE = process.env.QA_BASE_URL || 'http://localhost:5188';
-export const PASSWORD = 'qa-password';
 export const EMAILS = {
     pilot: 'pilot@qa.test',
     plain: 'plain@qa.test',
@@ -34,11 +33,8 @@ export async function launch({ phone = false, reducedMotion = false } = {}) {
     return { browser, context };
 }
 
-/** Signs in through the app's own Firebase client (talking to the auth emulator). */
+/** Signs in through the app's own Firebase client (/qa-sign-in, see qa/vite.qa.config.js). */
 export async function signIn(page, who) {
-    await page.goto(`${BASE}/privacy`);
-    await page.evaluate(async ({ email, password }) => {
-        const { auth } = await import('/js/firebase.js');
-        await auth.signInWithEmailAndPassword(email, password);
-    }, { email: EMAILS[who], password: PASSWORD });
+    await page.goto(`${BASE}/qa-sign-in?as=${who}`);
+    await page.waitForURL(url => url.pathname === '/dashboard');
 }

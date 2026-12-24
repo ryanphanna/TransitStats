@@ -147,7 +147,7 @@ async function handleSignedInUser(user) {
     DOM.heading.textContent = 'Import your rides';
     document.getElementById('view-auth')?.classList.add('is-importing');
     showStep('active');
-    initPrestoImporter({ user, useAddress: true });
+    initPrestoImporter({ user });
     initImportRequest({ user });
 }
 

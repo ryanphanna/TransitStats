@@ -5,7 +5,6 @@ vi.mock('../js/firebase.js', () => ({
     serverTimestamp: () => 'TS',
     db: { collection: () => ({}) },
 }));
-vi.mock('../js/presto/importer.js', () => ({ initPrestoImporter: vi.fn() }));
 vi.mock('../js/shared/icons.js', () => ({ refreshIcons: vi.fn() }));
 
 import { panelMarkup, resolveSettingsTab, setViewerIsAdmin } from '../js/settings/panel.js';
@@ -21,21 +20,21 @@ describe('settings panel tabs', () => {
         const tabs = [...document.querySelectorAll('.settings-panel-tab')].map(tab => tab.textContent.trim());
         expect(tabs).toEqual(['Account', 'Profile', 'Preferences', 'Plan', 'Import']);
         const panes = [...document.querySelectorAll('[data-settings-pane]')].map(pane => pane.dataset.settingsPane);
-        expect(panes).toEqual(['account', 'profile', 'preferences', 'plan', 'import']);
+        expect(panes).toEqual(['account', 'profile', 'preferences', 'plan']);
     });
 
     it('puts each setting in its new tab, keeping its element id', () => {
         for (const id of ['settings-email', 'settings-phone', 'btn-reset-password']) {
             expect(paneOf(id)).toBe('account');
         }
-        for (const id of ['settings-name', 'settings-admin-username', 'settings-public-profile', 'emoji-identity-picker', 'emoji-popover', 'settings-public-link', 'settings-custom-link']) {
+        for (const id of ['settings-name', 'settings-admin-username', 'settings-public-profile', 'btn-choose-identity', 'emoji-identity-picker', 'emoji-link-flow', 'settings-public-link', 'settings-custom-link']) {
             expect(paneOf(id)).toBe('profile');
         }
         for (const id of ['settings-map-stop-mode']) {
             expect(paneOf(id)).toBe('preferences');
         }
         expect(paneOf('settings-plan')).toBe('plan');
-        expect(paneOf('presto-import-group')).toBe('import');
+        expect([...document.querySelectorAll('.settings-panel-tab')].at(-1).getAttribute('href')).toBe('/import');
     });
 
     it('shows the Plan tab and opens it for admins only', () => {
@@ -56,7 +55,6 @@ describe('settings panel tabs', () => {
     it('opens old tab names on the tab their settings moved to', () => {
         expect(resolveSettingsTab('sharing')).toBe('profile');
         expect(resolveSettingsTab('map')).toBe('preferences');
-        expect(resolveSettingsTab('import')).toBe('import');
         expect(resolveSettingsTab('nope')).toBe('account');
     });
 });

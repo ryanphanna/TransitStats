@@ -12,8 +12,6 @@ export { displayAgencyName, formatPhoneNumber } from './fields.js';
 export const Profile = {
     data: null,
     phone: null,
-    currentTriplet: [null, null, null], // the emoji link being picked
-    activeSlot: null,
 
     getDisplayName(user = auth.currentUser) {
         const displayName = this.data?.displayName || user?.displayName || '';

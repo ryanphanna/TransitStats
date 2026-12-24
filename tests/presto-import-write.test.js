@@ -40,9 +40,9 @@ const csv = (...rows) => [HEADER, ...rows].join('\n');
 const fare = (date, amount = '$-3.30', agency = 'Toronto Transit Commission', location = 'BAY STATION') =>
     `${date},${agency},${location},Fare Payment,${amount}`;
 
-function setupDom(uid = 'user_1', options = {}) {
+function setupDom(uid = 'user_1') {
     document.body.innerHTML = '<div id="presto-import-group" class="hidden"></div>';
-    initPrestoImporter({ user: { uid }, ...options });
+    initPrestoImporter({ user: { uid } });
     const group = document.getElementById('presto-import-group');
     return {
         group,
@@ -166,7 +166,7 @@ describe('PRESTO import write', () => {
 });
 
 describe('PRESTO import screens', () => {
-    beforeEach(() => { store.clear(); batches.length = 0; });
+    beforeEach(() => { store.clear(); batches.length = 0; history.replaceState(null, '', '/import'); });
 
     it('walks source → file → review → done and reports what was added', async () => {
         const dom = setupDom();
@@ -259,9 +259,9 @@ describe('PRESTO import screens', () => {
         expect([step('source').disabled, step('file').disabled]).toEqual([true, true]);
     });
 
-    it('on the import page, Back goes back a step and /import/presto opens the PRESTO steps', async () => {
+    it('Back goes back a step and /import/presto opens the PRESTO steps', async () => {
         history.replaceState(null, '', '/import');
-        let dom = setupDom('user_1', { useAddress: true });
+        let dom = setupDom('user_1');
         const back = () => { history.back(); return new Promise(done => window.addEventListener('popstate', () => setTimeout(done), { once: true })); };
         dom.group.querySelector('[data-source="presto"]').click();
         expect(location.pathname).toBe('/import/presto');
@@ -279,13 +279,8 @@ describe('PRESTO import screens', () => {
         expect(visible(dom.screen('file'))).toBe(true);
 
         history.replaceState(null, '', '/import/presto');
-        dom = setupDom('user_1', { useAddress: true });
+        dom = setupDom('user_1');
         expect(visible(dom.screen('file'))).toBe(true);
-        // Settings has the same steps but leaves the address alone.
-        history.replaceState(null, '', '/dashboard');
-        dom = setupDom();
-        dom.group.querySelector('[data-source="presto"]').click();
-        expect(location.pathname).toBe('/dashboard');
     });
 
     it('shows the PRESTO steps in place of the AI option, and puts it back', () => {

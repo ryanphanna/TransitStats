@@ -11,6 +11,8 @@ Fake users (password `qa-password`): `pilot@qa.test` (PRESTO pilot, 70+ trips, 3
 `plain@qa.test` (no pilot), `admin@qa.test`, `public@qa.test` (public profile `/user/qapublic`), `empty@qa.test` (no trips).
 Dates are relative to the day you seed, so "last month" always has rides, including one that crosses midnight at month end.
 
+To look around as one of them in a normal browser, open `http://localhost:5188/qa-sign-in?as=empty`.
+
 Playwright: `import { launch, signIn, BASE } from './qa/lib.mjs'`, then `signIn(page, 'pilot')`. `launch()` blocks any request
 to the real Firebase project or Google APIs, so a bug can't leak into production.
 

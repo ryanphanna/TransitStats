@@ -1,161 +1,71 @@
+// The rider's public links: reading, checking and saving the emoji link, and the admin-only custom link.
 import { isAdmin } from '../shared/session.js';
 import { db, auth, serverTimestamp } from '../firebase.js';
 import { UI } from '../ui-utils.js';
 import { Identity } from '../profile/identity.js';
 import { UsernameGenerator } from '../profile/username-generator.js';
 import { getEmojiUsername } from '../profile/fields.js';
+import { markTripsPublic } from './public-page.js';
 
-export const IDENTITY_TAKEN_MESSAGE = "That one's taken. Try another combination.";
-const IDENTITY_HELP_DEFAULT = 'Choose carefully: your emoji link can’t be changed later.';
-
-// Shown next to the picker as well as in the toast, so the reason stays
-// visible while the person picks again.
-function setIdentityNote(message) {
-    const help = document.getElementById('settings-identity-help');
-    if (!help) return;
-    help.textContent = message || IDENTITY_HELP_DEFAULT;
-    help.classList.toggle('settings-identity-taken', Boolean(message));
-    if (message) help.setAttribute('role', 'alert');
-    else help.removeAttribute('role');
+/** Reserved under this spelling, or the underscore one older links used. */
+export async function isLinkTaken(username) {
+    const spellings = [...new Set([username, username.replace(/-/g, '_')])];
+    const docs = await Promise.all(spellings.map(name => db.collection('usernames').doc(name).get()));
+    return docs.some(existing => existing.exists());
 }
 
-function updateUsernameDisplay(profile) {
+// Fills the Emoji link row: the button to choose one, or the link that was saved.
+export function syncIdentityRow({ username, emojiUsername }) {
+    document.querySelector('.settings-identity-row')?.classList.toggle('is-reserved', Boolean(username));
+    const emojis = document.getElementById('emoji-identity-picker');
+    if (emojis) emojis.textContent = Identity.toEmojis(emojiUsername);
     const display = document.getElementById('settings-username-display');
-    const complete = profile.currentTriplet.every(Boolean);
-    if (display) display.textContent = complete ? `@${Identity.toSlug(profile.currentTriplet)}` : '';
-    const saveBtn = document.getElementById('btn-save-identity');
-    if (saveBtn) saveBtn.disabled = !complete;
+    if (display) display.textContent = emojiUsername ? `@${emojiUsername.replace(/_/g, '-')}` : '';
 }
 
-// Locks the picker once a name is reserved and shows the current triplet.
-export function syncIdentityPicker(profile, { username, emojiUsername }) {
-    const identityRow = document.querySelector('.settings-identity-row');
-    if (username) {
-        identityRow?.classList.add('is-reserved');
-        if (emojiUsername) profile.currentTriplet = emojiUsername.split(/[-_]/);
-        const saveBtn = document.getElementById('btn-save-identity');
-        if (saveBtn) saveBtn.style.display = 'none';
-        const help = document.getElementById('settings-identity-help');
-        if (help) {
-            help.textContent = '';
-            help.classList.add('hidden');
-        }
-    } else {
-        identityRow?.classList.remove('is-reserved');
-        document.getElementById('settings-identity-help')?.classList.remove('hidden');
-    }
-
-    document.querySelectorAll('.emoji-slot').forEach((slot, i) => {
-        const key = profile.currentTriplet[i];
-        slot.textContent = Identity.LIBRARY[key] || '+';
-        if (username) slot.style.cursor = 'default';
-    });
-
-    updateUsernameDisplay(profile);
-}
-
-export function initializeIdentityPicker(profile) {
-    const slots = document.querySelectorAll('.emoji-slot');
-    const popover = document.getElementById('emoji-popover');
-    const grid = popover?.querySelector('.emoji-grid');
-    if (!grid) return;
-
-    grid.innerHTML = Identity.getLibrary().map(item => `
-        <div class="emoji-item" data-key="${item.key}">${item.emoji}</div>
-    `).join('');
-
-    slots.forEach(slot => {
-        slot.addEventListener('click', event => {
-            if (profile.data?.username) return;
-
-            profile.activeSlot = parseInt(event.currentTarget.dataset.index, 10);
-            const used = new Set(profile.currentTriplet);
-            used.delete(profile.currentTriplet[profile.activeSlot]);
-
-            grid.querySelectorAll('.emoji-item').forEach(item => {
-                const isUsed = used.has(item.dataset.key);
-                item.classList.toggle('used', isUsed);
-                item.style.opacity = isUsed ? '0.3' : '1';
-                item.style.pointerEvents = isUsed ? 'none' : 'auto';
-            });
-
-            const rect = event.currentTarget.getBoundingClientRect();
-            popover.style.top = `${rect.bottom + window.scrollY + 5}px`;
-            popover.style.left = `${rect.left + window.scrollX}px`;
-            popover.classList.remove('hidden');
-        });
-    });
-
-    grid.addEventListener('click', event => {
-        const item = event.target.closest('.emoji-item');
-        if (!item || item.classList.contains('used')) return;
-
-        profile.currentTriplet[profile.activeSlot] = item.dataset.key;
-        const slot = document.querySelector(`.emoji-slot[data-index="${profile.activeSlot}"]`);
-        if (slot) slot.textContent = Identity.LIBRARY[item.dataset.key];
-        popover.classList.add('hidden');
-        updateUsernameDisplay(profile);
-        setIdentityNote(null);
-    });
-}
-
+/** Saves the link for good and shows the page it opens. Returns 'saved', 'taken' or 'failed' (a failure has already been explained). */
 export async function reserveUsername(profile, username) {
     const user = auth.currentUser;
-    if (!user) return;
+    if (!user) return 'failed';
 
     if (profile.data?.username) {
         UI.showNotification('Your emoji link can’t be changed.');
-        return;
-    }
-    if (!profile.currentTriplet.every(Boolean)) {
-        UI.showNotification('Pick three emojis first.');
-        return;
+        return 'failed';
     }
 
     try {
-        const legacyUsername = username.replace(/-/g, '_');
-        const usernameDocs = await Promise.all(
-            [...new Set([username, legacyUsername])].map(candidate => db.collection('usernames').doc(candidate).get()),
-        );
-        if (usernameDocs.some(existing => existing.exists())) {
-            // Keep the picker as it is so they can change a slot and save again.
-            UI.showNotification(IDENTITY_TAKEN_MESSAGE);
-            setIdentityNote(IDENTITY_TAKEN_MESSAGE);
-            return;
-        }
+        // Checked again: someone could have taken it since the picker looked.
+        if (await isLinkTaken(username)) return 'taken';
 
         // One batch: either both writes land or neither does, so a failed
         // profile write can't leave the name reserved.
+        const saved = {
+            username,
+            emojiUsername: username,
+            usernameAliases: [username],
+            usernameType: 'emoji',
+            isPublic: true,
+        };
         const batch = db.batch();
         batch.set(db.collection('usernames').doc(username), {
             uid: user.uid,
             type: 'emoji',
             createdAt: serverTimestamp(),
         });
-        batch.set(db.collection('profiles').doc(user.uid), {
-            username,
-            emojiUsername: username,
-            usernameAliases: [username],
-            usernameType: 'emoji',
-            updatedAt: serverTimestamp(),
-        }, { merge: true });
+        batch.set(db.collection('profiles').doc(user.uid), { ...saved, updatedAt: serverTimestamp() }, { merge: true });
         await batch.commit();
 
-        profile.data = {
-            ...profile.data,
-            username,
-            emojiUsername: username,
-            usernameAliases: [username],
-            usernameType: 'emoji',
-        };
-        await profile.syncUI(user.email);
-        UI.showNotification('Emoji link saved.');
+        profile.data = { ...profile.data, ...saved };
     } catch (error) {
         console.error('Username save failed:', error);
         UI.showNotification(error?.code === 'permission-denied'
             ? "Couldn't save your emoji link. Please try again, and contact support if it keeps happening."
             : "Couldn't save your emoji link. Check your connection and try again.");
+        return 'failed';
     }
+    await markTripsPublic(true);
+    await profile.syncUI(user.email);
+    return 'saved';
 }
 
 export async function reserveCustomUsername(profile, value) {

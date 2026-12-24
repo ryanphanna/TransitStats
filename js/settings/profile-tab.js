@@ -4,14 +4,15 @@ import { checkFirstName, NAME_MAX_LENGTH } from '../shared/name-filter.js';
 import { UI } from '../ui-utils.js';
 import { isAdmin } from '../shared/session.js';
 import { openSharePanel } from '../shared/share-panel.js';
-import { Identity } from '../profile/identity.js';
-import { reserveCustomUsername, reserveUsername, syncIdentityPicker } from './identity-picker.js';
-import { db, auth } from '../firebase.js';
+import { initEmojiLinkFlow } from './emoji-link-flow.js';
+import { reserveCustomUsername, syncIdentityRow } from './identity-picker.js';
+import { setPagePublic } from './public-page.js';
 import { getEmojiUsername, isEmojiUsername } from '../profile/fields.js';
 
 export function profilePaneMarkup() {
     return `
                     <div id="public-profile-settings" class="settings-panel-pane settings-public-profile-group" data-settings-pane="profile">
+                        <div id="emoji-link-flow" class="hidden"></div>
                         <div id="sharing-settings" class="settings-group">
                             <div class="settings-row">
                                 <div class="settings-label-group">
@@ -25,9 +26,6 @@ export function profilePaneMarkup() {
                                 </div>
                             </div>
                             <div id="settings-sharing-content">
-                                <div id="emoji-popover" class="emoji-popover hidden">
-                                    <div class="emoji-grid"></div>
-                                </div>
                                 <div class="settings-section-heading">Public page</div>
                                 <div class="settings-row">
                                     <div class="settings-label-group">
@@ -38,15 +36,8 @@ export function profilePaneMarkup() {
                                 </div>
                                 <div class="settings-row settings-identity-row">
                                     <span class="settings-main-label">Emoji link</span>
-                                    <div id="emoji-identity-picker" class="emoji-picker-container">
-                                        <div class="emoji-slots">
-                                            <div class="emoji-slot" data-index="0">+</div>
-                                            <div class="emoji-slot" data-index="1">+</div>
-                                            <div class="emoji-slot" data-index="2">+</div>
-                                        </div>
-                                        <button id="btn-save-identity" class="btn btn-sm btn-primary">Save link</button>
-                                    </div>
-                                    <span id="settings-identity-help" class="settings-sub-label">Choose carefully: your emoji link can’t be changed later.</span>
+                                    <button id="btn-choose-identity" type="button" class="btn btn-link settings-text-action">Choose your link</button>
+                                    <div id="emoji-identity-picker"></div>
                                     <div id="settings-username-display" class="settings-main-label settings-account-value text-xxs text-muted"></div>
                                     <div id="settings-public-link" class="settings-profile-link-slot hidden"></div>
                                 </div>
@@ -67,6 +58,12 @@ export function profilePaneMarkup() {
                             </div>
                         </div>
                     </div>`;
+}
+
+// Localhost shows live links: profiles aren't served there.
+function profileOrigin() {
+    const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    return isLocal ? 'https://transitstats.fyi' : window.location.origin;
 }
 
 export function setupProfileTab(profile) {
@@ -121,35 +118,29 @@ export function setupProfileTab(profile) {
 
     publicProfile?.addEventListener('change', async event => {
         const isPublic = event.target.checked;
-        if (!await profile.updateSetting('isPublic', isPublic)) {
+        if (!await setPagePublic(profile, isPublic)) {
             event.target.checked = !isPublic;
             return;
         }
-
-        try {
-            const user = auth.currentUser;
-            const tripsSnap = await db.collection('trips').where('userId', '==', user.uid).get();
-            for (let start = 0; start < tripsSnap.docs.length; start += 500) {
-                const batch = db.batch();
-                tripsSnap.docs.slice(start, start + 500).forEach(doc => {
-                    batch.update(doc.ref, { isPublic });
-                });
-                await batch.commit();
-            }
-        } catch (error) {
-            console.error('Trip sync failed:', error);
-            UI.showNotification('Failed to sync trips: ' + error.message);
-        }
+        syncProfileLinks(profile);
     });
 
-    document.getElementById('btn-save-identity')?.addEventListener('click', () => {
-        reserveUsername(profile, Identity.toSlug(profile.currentTriplet));
-    });
-
-    document.addEventListener('click', event => {
-        if (!event.target.closest('.emoji-slot') && !event.target.closest('.emoji-popover')) {
-            document.getElementById('emoji-popover')?.classList.add('hidden');
-        }
+    const chooseLinkButton = document.getElementById('btn-choose-identity');
+    chooseLinkButton?.addEventListener('click', () => {
+        const flow = document.getElementById('emoji-link-flow');
+        const settings = document.getElementById('sharing-settings');
+        initEmojiLinkFlow({
+            container: flow,
+            profile,
+            origin: profileOrigin(),
+            onClose: () => {
+                flow.classList.add('hidden');
+                flow.innerHTML = '';
+                settings.classList.remove('hidden');
+            },
+        });
+        settings.classList.add('hidden');
+        flow.classList.remove('hidden');
     });
 }
 
@@ -169,7 +160,8 @@ export function syncProfileBasics(profile) {
     }
 }
 
-// Custom link (admins), the emoji identity picker and both page links.
+// Custom link (admins), the emoji link and both page links. The links only show while the page does:
+// with the page off, they'd open for nobody.
 export function syncProfileLinks(profile) {
     const publicLinkEl = document.getElementById('settings-public-link');
     const username = profile.data?.username;
@@ -189,11 +181,10 @@ export function syncProfileLinks(profile) {
         changeCustomUsernameButtonEl?.classList.remove('hidden');
     }
 
-    syncIdentityPicker(profile, { username, emojiUsername });
+    syncIdentityRow({ username, emojiUsername });
 
     const customLinkEl = document.getElementById('settings-custom-link');
-    const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
-    const baseUrl = isLocal ? 'https://transitstats.fyi' : window.location.origin;
+    const baseUrl = profileOrigin();
     const renderProfileLink = (container, value) => {
         if (!container) return;
         container.innerHTML = '';
@@ -227,6 +218,7 @@ export function syncProfileLinks(profile) {
             });
         });
     };
-    renderProfileLink(customLinkEl, customUsername);
-    renderProfileLink(publicLinkEl, emojiUsername);
+    const isPublic = Boolean(profile.data?.isPublic);
+    renderProfileLink(customLinkEl, isPublic ? customUsername : '');
+    renderProfileLink(publicLinkEl, isPublic ? emojiUsername : '');
 }

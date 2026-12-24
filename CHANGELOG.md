@@ -14,7 +14,8 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **The import page matches the homepage**: pick your card from two picture cards, or tell us which one you have if it isn't there yet. Your browser's Back button now goes back a step instead of leaving.
 - **See your import on a map before you add it**: the review shows how many rides are new and which stops they cover, then turns into your result without changing screens.
 - **Connect your phone on its own page**: "Text your rides" on the welcome screen now walks you through it, instead of opening Settings on the dashboard.
-- **You pick your own emoji link**: new accounts were given a random one that couldn't be changed and didn't work. The Save button was also cut off on a computer.
+- **You pick your own emoji link, in three short steps**: choose three emojis, see your link and whether it's free, then confirm. Your page opens for anyone with the link as soon as you save it, and Settings shows the link only while your page is on. New accounts were given a random one that couldn't be changed and didn't work.
+- **Import in Settings opens the import page** instead of an older, cramped copy of the same steps.
 - **"See your map" shows your rides right after an import**: it could still say 0 rides for a moment.
 - **Settings fill in properly on a brand-new account**: loading the profile stopped partway when you hadn't picked an emoji link yet.
 - **The Annual Pass works for a year that came from a PRESTO file**: those files have no routes or ride times, so it now ranks your top stops and leaves out what it can't know, instead of saying "0 routes" and "less than an hour on board".

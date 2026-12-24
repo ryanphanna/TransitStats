@@ -82,7 +82,6 @@ export const DashboardData = {
             },
             error => console.warn('Dashboard: not watching for new rides:', error),
         );
-        window.addEventListener('ts:rides-changed', () => this.refreshSoon());
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible' && Date.now() - this._loadedAt > REFRESH_WHEN_BACK_MS) void this.refresh();
         });

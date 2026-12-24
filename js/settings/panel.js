@@ -4,9 +4,7 @@ import { loadAccount } from '../shared/session.js';
 import { Profile } from '../profile/profile.js';
 import { ModalManager } from '../shared/modal-engine.js';
 import { refreshIcons } from '../shared/icons.js';
-import { initPrestoImporter } from '../presto/importer.js';
 import { accountPaneMarkup, setupAccountSettings } from './account.js';
-import { initializeIdentityPicker } from './identity-picker.js';
 import { planPaneMarkup, syncPlan } from './plan.js';
 import { preferencesPaneMarkup, setupPreferences } from './preferences.js';
 import { profilePaneMarkup, setupProfileTab } from './profile-tab.js';
@@ -16,7 +14,6 @@ const TABS = [
     { id: 'profile', label: 'Profile' },
     { id: 'preferences', label: 'Preferences' },
     { id: 'plan', label: 'Plan', adminOnly: true },
-    { id: 'import', label: 'Import' },
 ];
 
 // The Plan tab is admin-only; set once the account is known.
@@ -53,15 +50,12 @@ export function panelMarkup() {
                     ${TABS.map((tab, index) => `
                         <button type="button" class="settings-panel-tab ${index === 0 ? 'active' : ''} ${tab.adminOnly ? 'hidden' : ''}" data-settings-tab="${tab.id}">${tab.label}</button>
                     `).join('')}
+                        <a class="settings-panel-tab" href="/import">Import</a>
                 </nav>
                 <div class="settings-panel-content">${accountPaneMarkup()}
 ${profilePaneMarkup()}
 ${preferencesPaneMarkup()}
 ${planPaneMarkup()}
-
-                    <div class="settings-panel-pane" data-settings-pane="import">
-                        <div id="presto-import-group" class="settings-group"></div>
-                    </div>
                 </div>
             </div>
         </div>
@@ -84,7 +78,7 @@ function injectPanel() {
     document.body.insertAdjacentHTML('beforeend', panelMarkup());
     refreshIcons();
 
-    document.querySelectorAll('.settings-panel-tab').forEach(tab => {
+    document.querySelectorAll('[data-settings-tab]').forEach(tab => {
         tab.addEventListener('click', () => showTab(tab.dataset.settingsTab));
     });
 }
@@ -100,12 +94,8 @@ async function initPanelData() {
     await Profile.load(user);
     setupProfileTab(Profile);
     setupPreferences(Profile);
-    initializeIdentityPicker(Profile);
 
     syncPlan({ isAdmin, profile: Profile });
-
-    // PRESTO import is open to every signed-in (invited) user.
-    initPrestoImporter({ user });
 
     setupAccountSettings({ user, isAdmin, profile: Profile });
 

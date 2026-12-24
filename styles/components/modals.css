@@ -105,7 +105,9 @@
   font-family: inherit;
   font-size: 0.85rem;
   font-weight: 600;
+  line-height: normal;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }

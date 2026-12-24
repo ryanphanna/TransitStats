@@ -17,21 +17,21 @@ if (FROM <= 1) { const { browser, context } = await launch(); const page = await
 async function tryIdentity(who, picks, label) {
   const { browser, context } = await launch(); const page = await context.newPage(); const errs = errsOf(page);
   await signIn(page, who); await page.goto(BASE + '/dashboard'); await page.waitForTimeout(3500); await page.click('text=Settings');
-  await page.click('.settings-panel-tab:has-text("Sharing")'); await page.waitForTimeout(400);
-  if (picks) for (const [i, e] of picks.entries()) { await page.locator(`.emoji-slot[data-index="${i}"]`).click(); await page.waitForTimeout(150); await page.locator('.emoji-grid > *', { hasText: e }).first().click(); await page.waitForTimeout(150); }
-  const slots = (await page.locator('.emoji-slot').allTextContents()).join(' ');
-  await page.click('#btn-save-identity'); await page.waitForTimeout(2800);
+  await page.click('.settings-panel-tab:has-text("Profile")'); await page.waitForTimeout(400);
+  await page.click('#btn-choose-identity');
+  for (const k of picks) await page.click(`.emoji-link-item[data-key="${k}"]`);
+  await page.click('[data-link-continue]'); await page.click('[data-link-save]'); await page.click('[data-link-done]');
+  const slots = picks.join(' ');
   console.log(`identity [${label}] slots=${slots} -> ${(await page.locator('#settings-username-display').innerText()).trim() || '(none)'} | link: ${(await page.locator('#settings-public-link').innerText()).replace(/\s+/g, ' ').slice(0, 70)} | toasts ${JSON.stringify(await toasts(page))} | errors ${JSON.stringify(errs.slice(0, 2))}`);
   await browser.close(); }
 if (FROM <= 2) {
-await tryIdentity('plain', null, 'default picker, untouched');
-await tryIdentity('empty', ['🚈', '🛴', '🚆'], 'long combo lightrail-scooter-train');
-await tryIdentity('admin', ['🚇', '🚇', '🚇'], 'same emoji x3 on purpose');
+await tryIdentity('plain', ['bus', 'taco', 'panda'], 'three picks');
+await tryIdentity('empty', ['lightrail', 'scooter', 'train'], 'long combo');
 }
 
 // 3. public toggle (user public: has identity from step 2)
 if (FROM <= 3) { const { browser, context } = await launch(); const page = await context.newPage(); const errs = errsOf(page);
-  await signIn(page, 'plain'); await page.goto(BASE + '/dashboard'); await page.waitForTimeout(3500); await page.click('text=Settings'); await page.click('.settings-panel-tab:has-text("Sharing")'); await page.waitForTimeout(400);
+  await signIn(page, 'plain'); await page.goto(BASE + '/dashboard'); await page.waitForTimeout(3500); await page.click('text=Settings'); await page.click('.settings-panel-tab:has-text("Profile")'); await page.waitForTimeout(400);
   for (const label of ['on', 'off']) { await page.locator('#settings-public-profile').click(); await page.waitForTimeout(2500); console.log(`public toggle ${label}: checked=${await page.locator('#settings-public-profile').isChecked()} toasts ${JSON.stringify(await toasts(page))} errors ${JSON.stringify(errs.filter(x => /sync|firestore/i.test(x)).slice(0, 2))}`); }
   await browser.close(); }
 

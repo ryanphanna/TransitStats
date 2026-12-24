@@ -80,8 +80,8 @@ describe('shared Atlas card', () => {
         expect(profileTabJs).toContain('id="settings-custom-link"');
         expect(profileTabJs).toContain('id="settings-public-link"');
         expect(profileTabJs).not.toContain('Admins only');
-        expect(profileTabJs).toContain('renderProfileLink(customLinkEl, customUsername);');
-        expect(profileTabJs).toContain('renderProfileLink(publicLinkEl, emojiUsername);');
+        expect(profileTabJs).toContain('renderProfileLink(customLinkEl, ');
+        expect(profileTabJs).toContain('renderProfileLink(publicLinkEl, ');
     });
 
     it('keeps the public card visible with neutral placeholders while profile data loads', () => {

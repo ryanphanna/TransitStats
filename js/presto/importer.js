@@ -20,8 +20,8 @@ function status(element, message, type = '') {
 }
 
 // The import flow is a few screens, one per phase: pick a source, get the
-// file, review it, save, done. Both hosts (Settings → Import and the
-// /import page) supply an empty #presto-import-group and this fills it.
+// file, review it, save, done. The /import
+// page supplies an empty #presto-import-group and this fills it.
 const PRESTO_URL = 'https://www.prestocard.ca/en/sign-in';
 const HOWTO_STEPS = [
     'Sign in to PRESTO and open <strong>Transaction History</strong>',
@@ -100,7 +100,7 @@ function sourceCardMarkup(source) {
         </button>`;
 }
 
-// Drawn for the /import page's cards; Settings hides them (settings-atlas.css).
+// Drawn for the cards the rider picks from.
 const WAY_PICTURES = {
     manual: '<svg class="presto-way-picture" viewBox="0 0 400 150" aria-hidden="true"><rect x="90" y="24" width="220" height="150" rx="14" fill="#f6f1e4"/><path d="M90 48V38a14 14 0 0 1 14-14h192a14 14 0 0 1 14 14v10Z" fill="#102a2a"/><g fill="#7cc04b"><circle cx="106" cy="36" r="4"/><circle cx="120" cy="36" r="4"/><circle cx="134" cy="36" r="4"/></g><g fill="#b9c4b4"><rect x="110" y="64" width="120" height="10" rx="5"/><rect x="110" y="86" width="150" height="10" rx="5"/></g><rect x="110" y="108" width="84" height="24" rx="8" fill="#0f9f6e"/><path d="M182 116l34 14-14 5-6 14Z" fill="#102a2a" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>',
     steps: '<svg class="presto-way-picture" viewBox="0 0 400 150" aria-hidden="true"><g fill="#f6f1e4"><circle cx="120" cy="38" r="15"/><circle cx="120" cy="77" r="15"/><circle cx="120" cy="116" r="15"/><rect x="150" y="31" width="140" height="14" rx="7"/><rect x="150" y="70" width="110" height="14" rx="7"/><rect x="150" y="109" width="126" height="14" rx="7"/></g><g fill="#102a2a" font-size="17" font-weight="900" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif"><text x="120" y="44">1</text><text x="120" y="83">2</text><text x="120" y="122">3</text></g></svg>',
@@ -196,10 +196,9 @@ function importerMarkup() {
 const PRESTO_PATH = '/import/presto';
 let onPopState = null;
 
-// useAddress: on the /import page each step is a browser history entry, so Back
-// goes back a step, and /import/presto opens on the PRESTO steps. Settings
-// leaves the address alone.
-export function initPrestoImporter({ user, useAddress = false }) {
+// Each step is a browser history entry, so Back goes back a step, and
+// /import/presto opens on the PRESTO steps.
+export function initPrestoImporter({ user }) {
     const group = document.getElementById('presto-import-group');
     if (!group) return;
     group.innerHTML = importerMarkup();
@@ -216,7 +215,7 @@ export function initPrestoImporter({ user, useAddress = false }) {
     let screenName = null;
     const updateAddress = name => {
         // Saving isn't a step to come back to; "done" takes the review step's place.
-        if (!useAddress || name === 'saving') return;
+        if (name === 'saving') return;
         const current = window.history.state?.importStep;
         const method = !current || current === name || name === 'done' ? 'replaceState' : 'pushState';
         window.history[method]({ importStep: name }, '', name === 'source' ? '/import' : PRESTO_PATH);
@@ -486,7 +485,6 @@ export function initPrestoImporter({ user, useAddress = false }) {
             }
             progress.value = 1;
             const after = await db.collection('prestoTransactions').where('userId', '==', user.uid).get();
-            window.dispatchEvent(new Event('ts:rides-changed')); // the dashboard behind this panel recounts
             const added = after.size - before.size;
             const matchedNow = records.filter(record => record.stopMatchStatus === 'matched').length;
             const repeats = records.length - added;
@@ -512,11 +510,6 @@ export function initPrestoImporter({ user, useAddress = false }) {
     });
 
     if (onPopState) window.removeEventListener('popstate', onPopState);
-    onPopState = null;
-    if (!useAddress) {
-        showScreen('source');
-        return;
-    }
     const stepFromAddress = () => (window.location.pathname === PRESTO_PATH ? 'file' : 'source');
     onPopState = event => {
         if (screenName === 'saving') return;

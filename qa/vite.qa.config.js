@@ -40,11 +40,49 @@ connectFirestoreEmulator(firestoreClient, '${FIRESTORE_HOST}', ${FIRESTORE_PORT}
     };
 }
 
+// /qa-sign-in?as=empty signs this browser in as a seeded user and opens the dashboard. The token is
+// unsigned, so only the auth emulator accepts it.
+function signInPlugin() {
+    return {
+        name: 'qa-sign-in',
+        configureServer(server) {
+            server.middlewares.use('/qa-sign-in', async (req, res) => {
+                const who = new URL(req.url, 'http://localhost').searchParams.get('as') || 'empty';
+                const response = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=qa`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: `${who}@qa.test`, password: 'qa-password', returnSecureToken: true }),
+                });
+                const { localId } = await response.json();
+                if (!localId) {
+                    res.statusCode = 404;
+                    res.end('No such QA user');
+                    return;
+                }
+                const part = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+                const now = Math.floor(Date.now() / 1000);
+                const token = `${part({ alg: 'none', typ: 'JWT' })}.${part({
+                    uid: localId,
+                    iat: now,
+                    exp: now + 3600,
+                    aud: 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit',
+                })}.`;
+                res.setHeader('Content-Type', 'text/html');
+                res.end(`<script type="module">
+                    import { auth } from '/js/firebase.js';
+                    await auth.signInWithCustomToken('${token}');
+                    location.replace('/dashboard');
+                </script>`);
+            });
+        },
+    };
+}
+
 export default defineConfig(env => {
     const base = typeof baseConfig === 'function' ? baseConfig(env) : baseConfig;
     return {
         ...base,
-        plugins: [emulatorPlugin(), ...(base.plugins || [])],
+        plugins: [emulatorPlugin(), signInPlugin(), ...(base.plugins || [])],
         server: {
             ...(base.server || {}),
             port: 5188,

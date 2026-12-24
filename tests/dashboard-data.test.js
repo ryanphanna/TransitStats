@@ -99,8 +99,5 @@ describe('dashboard data', () => {
         snapshot([['b', { route: '1' }], ['a', { route: '510' }]]);
         await vi.advanceTimersByTimeAsync(5000);
         expect(fetch).toHaveBeenCalledTimes(1);
-        window.dispatchEvent(new Event('ts:rides-changed')); // a PRESTO import
-        await vi.advanceTimersByTimeAsync(5000);
-        expect(fetch.mock.calls.length).toBeGreaterThan(1);
     });
 });

@@ -7,83 +7,100 @@ vi.mock('../js/firebase.js', () => ({
     serverTimestamp: () => 'TS',
     db: {
         collection: () => ({
+            where: () => ({ get: async () => ({ docs: [] }) }),
             doc: (id) => ({ id, get: async () => ({ exists: () => existing.has(id) }) }),
         }),
         batch: () => ({ set: batchSet, commit: vi.fn(async () => {}) }),
     },
 }));
 
-import { IDENTITY_TAKEN_MESSAGE, initializeIdentityPicker, reserveUsername, syncIdentityPicker } from '../js/settings/identity-picker.js';
+import { initEmojiLinkFlow, TAKEN_MESSAGE } from '../js/settings/emoji-link-flow.js';
+import { isEmojiUsername } from '../js/profile/fields.js';
+import { Identity } from '../js/profile/identity.js';
 
-function page() {
-    document.body.innerHTML = `
-        <div class="emoji-slot" data-index="0">❓</div>
-        <div id="emoji-popover" class="hidden"><div class="emoji-grid"></div></div>
-        <button id="btn-save-identity">Save identity</button>
-        <span id="settings-identity-help">Choose carefully — this identity can’t be changed later.</span>
-        <div id="settings-username-display"></div>`;
+const $ = selector => document.querySelector(selector);
+const settle = () => new Promise(resolve => { setTimeout(resolve, 0); });
+const step = () => $('.presto-steps .is-current').textContent;
+
+function open(data = {}) {
+    document.body.innerHTML = '<div id="flow"></div>';
+    const profile = { data, syncUI: vi.fn(async () => {}), getDisplayName: () => 'Sam' };
+    const onClose = vi.fn();
+    initEmojiLinkFlow({ container: $('#flow'), profile, origin: 'https://transitstats.fyi', onClose });
+    return { profile, onClose };
 }
 
-describe('saving a public identity that is already reserved', () => {
+async function pick(...keys) {
+    keys.forEach(key => $(`[data-key="${key}"]`).click());
+    await settle();
+}
+
+describe('choosing an emoji link', () => {
     beforeEach(() => {
-        page();
         existing.clear();
         batchSet.mockClear();
     });
 
-    it('tells the person it is taken (toast and note), writes nothing, and leaves the picker usable', async () => {
-        existing.add('bus-taco-panda');
-        const profile = { data: {}, currentTriplet: ['bus', 'taco', 'panda'], syncUI: vi.fn() };
+    it('goes pick, confirm, done, and saves only on the confirm step', async () => {
+        const { profile, onClose } = open();
+        expect($('[data-link-continue]').disabled).toBe(true);
+        await pick('bus', 'taco');
+        expect($('[data-link-continue]').disabled).toBe(true);
+        await pick('panda');
+        expect($('[data-link-status]').textContent).toBe('transitstats.fyi/user/bus-taco-panda is free');
 
-        await reserveUsername(profile, 'bus-taco-panda');
-
-        expect(document.body.textContent).toContain(IDENTITY_TAKEN_MESSAGE);
-        expect(document.querySelector('[role="alert"]')).not.toBeNull();
-        expect(document.getElementById('settings-identity-help').textContent).toBe("That one's taken. Try another combination.");
+        $('[data-link-continue]').click();
+        expect(step()).toBe('Confirm');
+        expect($('[data-link-screen="1"]').textContent).toContain('Anyone with this link can see your page.');
         expect(batchSet).not.toHaveBeenCalled();
-        expect(profile.syncUI).not.toHaveBeenCalled();
-        // Picker stays as it was: slots and save button still there and enabled.
-        expect(document.getElementById('btn-save-identity').disabled).toBe(false);
-        expect(document.querySelector('.emoji-slot')).not.toBeNull();
-    });
 
-    it('also treats the legacy underscore spelling as taken', async () => {
-        existing.add('bus_taco_panda');
-        const profile = { data: {}, currentTriplet: ['bus', 'taco', 'panda'], syncUI: vi.fn() };
-        await reserveUsername(profile, 'bus-taco-panda');
-        expect(document.getElementById('settings-identity-help').textContent).toBe(IDENTITY_TAKEN_MESSAGE);
-        expect(batchSet).not.toHaveBeenCalled();
-    });
-
-    it('a free combination saves normally and does not show the taken note', async () => {
-        const profile = { data: {}, currentTriplet: ['bus', 'taco', 'panda'], syncUI: vi.fn(async () => {}) };
-        await reserveUsername(profile, 'bus-taco-panda');
+        $('[data-link-save]').click();
+        await settle();
+        expect(step()).toBe('Done');
         expect(batchSet).toHaveBeenCalledTimes(2);
-        expect(document.getElementById('settings-identity-help').textContent).not.toContain('taken');
+        expect(profile.data.username).toBe('bus-taco-panda');
+        expect(profile.data.isPublic).toBe(true); // a link always opens for other people
+        expect(profile.syncUI).toHaveBeenCalled();
+        $('[data-link-done]').click();
+        expect(onClose).toHaveBeenCalled();
     });
 
-    it('starts blank and can only be saved once all three are picked', async () => {
-        const profile = { data: {}, currentTriplet: [null, 'taco', 'panda'], activeSlot: null, syncUI: vi.fn() };
-        initializeIdentityPicker(profile);
-        syncIdentityPicker(profile, {});
-        const save = document.getElementById('btn-save-identity');
-        expect(document.querySelector('.emoji-slot').textContent).toBe('+');
-        expect(save.disabled).toBe(true);
-        await reserveUsername(profile, '-taco-panda');
+    it.each(['bus-taco-panda', 'bus_taco_panda'])('says %s is taken before saving, and swapping one emoji fixes it', async name => {
+        existing.add(name);
+        open();
+        await pick('bus', 'taco', 'panda');
+        expect($('[data-link-status]').textContent).toBe(TAKEN_MESSAGE);
+        expect($('[data-link-continue]').disabled).toBe(true);
+        await pick('fox');
+        expect($('[data-link-status]').textContent).toContain('bus-taco-fox is free');
+        $('[data-slot="0"]').click();
+        await pick('train');
+        expect($('[data-link-status]').textContent).toContain('train-taco-fox is free');
+    });
+
+    it('goes back to picking if someone takes it in the meantime', async () => {
+        const { profile } = open();
+        await pick('bus', 'taco', 'panda');
+        $('[data-link-continue]').click();
+        existing.add('bus-taco-panda');
+        $('[data-link-save]').click();
+        await settle();
+        expect(step()).toBe('Pick');
+        expect($('[data-link-status]').textContent).toBe(TAKEN_MESSAGE);
         expect(batchSet).not.toHaveBeenCalled();
-        document.querySelector('.emoji-slot').click();
-        document.querySelector('.emoji-item[data-key="bus"]').click();
-        expect(save.disabled).toBe(false);
-        expect(document.getElementById('settings-username-display').textContent).toBe('@bus-taco-panda');
+        expect(profile.data.username).toBeUndefined();
     });
 
-    it('picking a different emoji clears the taken note', () => {
-        const profile = { data: {}, currentTriplet: ['bus', 'taco', 'panda'], activeSlot: 0 };
-        initializeIdentityPicker(profile);
-        const help = document.getElementById('settings-identity-help');
-        help.textContent = IDENTITY_TAKEN_MESSAGE;
-        document.querySelector('.emoji-slot').click();
-        document.querySelector('.emoji-item:not(.used)').click();
-        expect(help.textContent).toMatch(/Choose carefully/);
+    it('never replaces a link that is already saved', async () => {
+        open({ username: 'cat-dog-bee' });
+        await pick('bus', 'taco', 'panda');
+        $('[data-link-continue]').click();
+        $('[data-link-save]').click();
+        await settle();
+        expect(batchSet).not.toHaveBeenCalled();
+    });
+
+    it('only offers emojis whose link is recognized later', () => {
+        for (const { key } of Identity.getLibrary()) expect(isEmojiUsername(`${key}-${key}-${key}`), key).toBe(true);
     });
 });

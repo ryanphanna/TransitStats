@@ -228,7 +228,7 @@
 .presto-big { margin: 0; color: var(--text-secondary); font-size: 0.9rem; }
 .presto-big strong { margin-right: 4px; color: var(--text-primary); font-size: 2rem; font-weight: 800; letter-spacing: -0.02em; }
 .presto-facts { margin: 0; padding-left: 18px; color: var(--text-primary); font-size: 0.8rem; line-height: 1.6; }
-/* Compact in Settings: number, facts, map, then the button. /import makes these cards. */
+/* Number, facts, map, then the button. import.css makes these cards. */
 .presto-outcome { display: flex; flex-direction: column; gap: 10px; }
 .presto-outcome.hidden { display: none; }
 .presto-result, .presto-result .presto-screen:not(.hidden) { display: contents; }
@@ -295,29 +295,26 @@
   align-items: center;
 }
 
-.settings-public-profile-group .settings-identity-row > .settings-sub-label:first-child,
-.settings-public-profile-group .settings-identity-row > #settings-identity-help,
-.settings-public-profile-group .settings-identity-row > #settings-username-display {
-  grid-column: 1;
-}
-
 .settings-public-profile-group .settings-identity-row > #settings-public-link {
   grid-column: 1 / -1;
   margin-top: 0;
 }
 
-.settings-public-profile-group .settings-identity-row > #emoji-identity-picker {
+#emoji-identity-picker {
   grid-column: 2;
-  grid-row: 1 / span 3;
-  align-self: center;
+  grid-row: 2;
+  font-size: 1.3rem;
+  letter-spacing: 0.15em;
 }
 
-.settings-public-profile-group .settings-identity-row.is-reserved > #emoji-identity-picker {
+#settings-username-display {
+  grid-column: 1;
   grid-row: 2;
 }
 
-.settings-public-profile-group .settings-identity-row > #settings-public-link:not(.hidden) {
-  grid-row: 4;
+.settings-identity-row.is-reserved > #btn-choose-identity,
+.settings-identity-row:not(.is-reserved) > :is(#emoji-identity-picker, #settings-username-display) {
+  display: none;
 }
 
 #settings-public-profile {
@@ -360,60 +357,6 @@
 #settings-public-profile:focus-visible {
   outline: 3px solid color-mix(in srgb, var(--accent) 25%, transparent);
   outline-offset: 3px;
-}
-
-.emoji-picker-container {
-  gap: 12px;
-}
-
-#emoji-identity-picker {
-  display: inline-flex;
-  align-items: center;
-  justify-content: flex-start;
-  justify-self: start;
-  width: 84px !important;
-  flex: 0 0 84px;
-  max-width: 100%;
-}
-
-/* Before a link is saved, there's a Save button beside the emojis. */
-.settings-public-profile-group .settings-identity-row:not(.is-reserved) > #emoji-identity-picker {
-  width: auto !important;
-  flex: none;
-  white-space: nowrap;
-}
-
-#emoji-identity-picker .emoji-slots {
-  display: grid !important;
-  grid-template-columns: repeat(3, 28px);
-  width: 84px !important;
-  flex: 0 0 84px;
-  gap: 0 !important;
-}
-
-#emoji-identity-picker .emoji-slot {
-  width: 28px;
-  height: 36px;
-  flex: 0 0 28px;
-  font-size: 1.3rem;
-}
-
-#emoji-identity-picker .emoji-slot {
-  background: transparent;
-  border: 0;
-  box-shadow: none;
-}
-
-#emoji-identity-picker .emoji-slot:hover,
-#emoji-identity-picker .emoji-slot.active {
-  background: transparent;
-}
-
-.emoji-picker-container .btn-primary {
-  min-height: 36px;
-  padding: 8px 13px;
-  border-radius: 12px;
-  font-size: 0.72rem;
 }
 
 .settings-public-profile-group .public-link-box .btn {
@@ -475,11 +418,6 @@
     align-items: flex-start;
   }
 
-  .settings-public-profile-group .settings-identity-row > #emoji-identity-picker {
-    flex: none;
-    align-self: flex-start;
-  }
-
   .settings-public-profile-group .settings-identity-row > #settings-public-link {
     width: 100%;
   }
@@ -489,12 +427,46 @@
   }
 }
 
-.settings-identity-taken {
-  color: var(--danger);
-}
 .presto-import-status.info { color: var(--text-secondary); }
 .presto-map { height: 220px; border-radius: 14px; overflow: hidden; background: var(--bg-muted); }
 .presto-map.hidden { display: none; }
 
 /* Delete account flow: the final button is red, like the other danger actions. */
 .delete-account-confirm { background: var(--destructive); border-color: var(--destructive); color: #fff; }
+
+/* Emoji link flow: three slots, one grid, then the link itself. */
+/* Settings keeps one size through every step: each step fills it, with the buttons at the bottom.
+   Only the emoji grid scrolls, when it doesn't fit. */
+.modal-settings:has(.emoji-link-flow) { height: min(620px, calc(100dvh - 48px)); }
+@media (max-width: 640px) { .modal-settings:has(.emoji-link-flow) { height: 100%; } }
+.settings-panel-pane.active:has(.emoji-link-flow) { height: 100%; }
+#emoji-link-flow:not(.hidden) { height: 100%; min-height: 340px; display: flex; flex-direction: column; }
+.emoji-link-flow, .emoji-link-flow .presto-screen:not(.hidden) { flex: 1; min-height: 0; }
+.emoji-link-slots { display: flex; justify-content: center; gap: 10px; }
+.emoji-link-slot {
+  width: 60px; height: 60px; padding: 0; border: 2px solid var(--border); border-radius: 16px; background: var(--bg-card);
+  color: var(--text-muted); font-family: inherit; font-size: 1.8rem; line-height: 1; cursor: pointer;
+}
+.emoji-link-slot.is-active { border-color: var(--accent); }
+.emoji-link-status { min-height: 1.5em; margin: 0; color: var(--text-secondary); font-size: 0.8rem; line-height: 1.5; text-align: center; overflow-wrap: anywhere; }
+.emoji-link-status.is-free { color: var(--success); }
+.emoji-link-status.is-taken { color: var(--destructive); }
+.emoji-link-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 2px; align-content: start;
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+}
+.emoji-link-item {
+  height: 40px; padding: 0; border: 0; border-radius: 10px; background: none; font-family: inherit; font-size: 1.4rem; line-height: 1; cursor: pointer;
+}
+/* Closer together on a computer, so every emoji shows without scrolling. */
+@media (min-width: 641px) {
+  .emoji-link-grid { grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); }
+  .emoji-link-item { height: 36px; }
+}
+.emoji-link-item:hover:not(:disabled) { background: var(--bg-muted); }
+.emoji-link-item:disabled { opacity: 0.25; cursor: default; }
+:is(.emoji-link-slot, .emoji-link-item):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.emoji-link-preview { flex: 1; display: flex; flex-direction: column; justify-content: center; text-align: center; }
+.emoji-link-emojis { margin: 0 0 12px; font-size: 3.2rem; line-height: 1.1; letter-spacing: 0.12em; text-indent: 0.12em; }
+.emoji-link-url { margin: 0 0 10px; color: var(--text-primary); font-size: 0.95rem; font-weight: 700; overflow-wrap: anywhere; }
+.emoji-link-note { margin: 0; color: var(--text-secondary); font-size: 0.8rem; }

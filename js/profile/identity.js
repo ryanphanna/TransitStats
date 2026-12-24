@@ -55,9 +55,12 @@ export const Identity = {
     },
 
     /**
-     * Get all available emojis for a picker
+     * Get all available emojis for a picker. Not 'v_traffic': links are read back by splitting on
+     * '-' and '_', so a link with it would never be recognized as an emoji link.
      */
     getLibrary() {
-        return Object.entries(this.LIBRARY).map(([key, emoji]) => ({ key, emoji }));
+        return Object.entries(this.LIBRARY)
+            .filter(([key]) => !key.includes('_'))
+            .map(([key, emoji]) => ({ key, emoji }));
     }
 };
