@@ -17,6 +17,8 @@ function status(element, message, type = '') {
     element.textContent = message;
     element.className = `presto-import-status ${type}`;
     show(element, true);
+    // On a phone a problem can land below the screen.
+    if (!type) element.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
 }
 
 // The import flow is a few screens, one per phase: pick a source, get the

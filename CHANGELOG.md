@@ -18,6 +18,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **Your public page has your name on it**: choosing your emoji link now asks for your first name if you haven't given one. New people's pages were titled "Traveler's TransitStats".
 - **Your first name shows up everywhere, even if it matches the start of your email**: Settings said "Not set" and the Annual Pass left it out.
 - **An emoji link can't be replaced by saving another one in a second tab**, and if someone takes yours at the same moment, it now says so.
+- **The Profile button appears as soon as your page is on**, and goes away when you turn it off, without reloading.
 - **"Share your map" and "Show my page" take you to picking a link** when you don't have one yet, instead of leaving you in Settings.
 - **Long emoji links fit on Annual Pass pictures**: they ran into the words "Annual Pass".
 - **The Annual Pass handles a year with gaps**: a season before your first ride, or one you took off, now says so instead of "No rides in shorts weather".
@@ -28,7 +29,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **VIA and Amtrak rides can stay open for up to 7 days**, so you can text the end of a long or late train. After 6 hours the end used to be refused and the ride saved without an exit. VIA Rail is now a known agency too. Everything else still closes after 6 hours.
 - **Your first text no longer fails for not naming an agency**: it uses the agency on your imported rides, or asks which one and then starts the ride. Texts from an account with no settings saved yet also get a reply now, instead of none.
 - **Settings tidied up on phones**: the gaps and the Share button that ran off the edge are gone, "identity" is now just "emoji link", and there's no password row if you never set one.
-- **Clearer messages when something's off**: a file that isn't from PRESTO says what to choose instead, in red, and logging in says you need an invite code if you're new.
+- **Clearer messages when something's off**: a file that isn't from PRESTO says what to choose instead, in red and always on screen, and logging in says you need an invite code if you're new.
 - **Invite codes are easier to type and give less away**: "PASS 26" with a space works, an address that can't get a sign-in link no longer uses up a spot, and the form no longer reveals who already has an account.
 - **Only invited riders can publish a shared Annual Pass**: someone with just an email address could have put up their own page.
 - **"Do it yourself" is back on the import page**: on the live site the steps for getting your PRESTO file were missing, and the file card covered the AI option. The live site now uses the same style order as local development.

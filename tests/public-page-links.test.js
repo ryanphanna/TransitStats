@@ -39,6 +39,19 @@ describe('the link and "Show my page"', () => {
         expect($('#settings-public-link a')).not.toBeNull();
     });
 
+    it('keeps the header’s Profile link matching the switch, without a reload', async () => {
+        const profile = open(false);
+        document.body.insertAdjacentHTML('beforeend', '<a id="header-profile-link" class="hidden"></a>');
+        $('#settings-public-profile').click();
+        await settle();
+        expect($('#header-profile-link').classList.contains('hidden')).toBe(false);
+        expect($('#header-profile-link').getAttribute('href')).toBe('/user/bus-taco-panda');
+        $('#settings-public-profile').click();
+        await settle();
+        expect($('#header-profile-link').classList.contains('hidden')).toBe(true);
+        expect(profile.data.isPublic).toBe(false);
+    });
+
     it('goes to the emoji link steps when there’s no link to show yet', () => {
         const profile = open(false, null);
         $('#settings-public-profile').click();

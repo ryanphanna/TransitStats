@@ -83,7 +83,7 @@
 .import-page .presto-big strong { margin: 0; color: inherit; font-size: clamp(4rem, 8vw, 6.5rem); font-weight: 900; line-height: .9; letter-spacing: -.05em; }
 .import-page .presto-result .presto-screen:not(.hidden) { display: flex; flex: 1; gap: 10px; min-height: 170px; padding: 20px 24px 24px; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .import-page .presto-lede, .import-page .presto-facts { margin: 0; padding: 0; color: var(--text-secondary); font-size: 1rem; line-height: 1.6; list-style: none; }
-.import-page .presto-import-status { font-size: 1.02rem; }
+.import-page .presto-import-status { font-size: 1.02rem; scroll-margin-bottom: 24px; }
 .import-page .presto-actions { margin-top: auto; }
 .import-page .presto-actions .btn { flex: 1; justify-content: center; padding: 13px 18px; border: 0; border-radius: 14px; background: var(--green); color: #fff; font: 700 1rem/1.3 Inter, sans-serif; text-align: center; text-decoration: none; }
 .import-page .presto-actions .btn-ghost { background: var(--bg-muted); color: var(--ink); }

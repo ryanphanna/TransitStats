@@ -1,6 +1,7 @@
 import '../shared/error-report.js';
 import { requireAuth } from '../shared/auth-guard.js';
 import { initHeader } from '../shared/header.js';
+import { syncHeaderProfileLink } from '../shared/header-profile-link.js';
 import { refreshIcons } from '../shared/icons.js';
 import { ModalManager } from '../shared/modal-engine.js';
 import { Profile } from '../profile/profile.js';
@@ -55,10 +56,8 @@ async function init() {
 
     await Profile.load(user);
     renderAtlasCard({ signedIn: true, loading: true });
-    const profileHref = Profile.data?.isPublic && Profile.data?.username
-        ? `/user/${encodeURIComponent(Profile.data.username)}`
-        : '';
-    initHeader({ currentPage: 'dashboard', profileHref, showPass: true });
+    initHeader({ currentPage: 'dashboard', showProfile: true, showPass: true });
+    syncHeaderProfileLink(Profile);
     setupShareMap();
 
     void DashboardData.start(user.uid).then(() => rematchUnmatchedPresto(user.uid)).then((matched) => {

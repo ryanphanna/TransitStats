@@ -3,6 +3,7 @@
 import { checkFirstName, nameProblem } from '../shared/name-filter.js';
 import { UI } from '../ui-utils.js';
 import { isAdmin } from '../shared/session.js';
+import { syncHeaderProfileLink } from '../shared/header-profile-link.js';
 import { openSharePanel } from '../shared/share-panel.js';
 import { initEmojiLinkFlow } from './emoji-link-flow.js';
 import { reserveCustomUsername, syncIdentityRow } from './identity-picker.js';
@@ -177,6 +178,7 @@ export function syncProfileBasics(profile) {
 // Custom link (admins), the emoji link and both page links. The links only show while the page does:
 // with the page off, they'd open for nobody.
 export function syncProfileLinks(profile) {
+    syncHeaderProfileLink(profile);
     const publicLinkEl = document.getElementById('settings-public-link');
     const username = profile.data?.username;
     const emojiUsername = getEmojiUsername(profile.data || {});

@@ -7,11 +7,11 @@ import { setupLogoutButton } from './logout-button.js';
  * Shared Header Component
  * Injects navigation into the page.
  */
-export function initHeader({ currentPage = '', profileHref = '', shareAction = false, showPass = false, showDashboard = false } = {}) {
-    _render(currentPage, profileHref, shareAction, showPass, showDashboard);
+export function initHeader({ currentPage = '', showProfile = false, shareAction = false, showPass = false, showDashboard = false } = {}) {
+    _render(currentPage, showProfile, shareAction, showPass, showDashboard);
 }
 
-function _render(currentPage, profileHref, shareAction, showPass, showDashboard) {
+function _render(currentPage, showProfile, shareAction, showPass, showDashboard) {
     const root = document.getElementById('app-root');
     if (!root) return;
 
@@ -42,8 +42,8 @@ function _render(currentPage, profileHref, shareAction, showPass, showDashboard)
                             <span>Your ${passYear}</span>
                             <span class="header-pass-confetti" aria-hidden="true">${'<i></i>'.repeat(8)}</span>
                         </a>` : ''}
-                    ${profileHref ? `
-                        <a href="${profileHref}" class="header-action-link ${currentPage === 'profile' ? 'active' : ''}" title="Profile">
+                    ${showProfile ? `
+                        <a id="header-profile-link" class="header-action-link hidden" title="Profile">
                             <span>Profile</span>
                         </a>` : ''}
                     <button id="btn-header-settings" class="header-action-link" title="Settings" type="button">
