@@ -103,6 +103,9 @@ async function load() {
         if (demoParam('empty') !== null) latestRides = [];
         // Dev only: &imported=1 is a year that came only from a PRESTO file (no routes, no ride times).
         if (demoParam('imported') !== null) latestRides = demo.demoImportedYear();
+        // &skip=1,2,3 leaves out those months' rides, to see the seasons lines for a year with gaps.
+        const skip = (demoParam('skip') || '').split(',').filter(Boolean).map(Number);
+        if (skip.length) latestRides = latestRides.filter(trip => !skip.includes(Number(tripLocalDay(trip)?.month.slice(5))));
         stopsReady = true;
         await start();
         if (fail === 'after') setTimeout(() => onTripsFailed(new Error('demo failure after start')), 1500);

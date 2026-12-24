@@ -107,18 +107,32 @@ describe('Annual Pass copy', () => {
     it('varies each season\'s ending but never its count, its months or the busiest-season claim', () => {
         const model = build(trips, months);
         model.seasonSays.forEach((variants, i) => {
-            expect(variants.length).toBeGreaterThanOrEqual(5);
+            expect(variants).toHaveLength(i === 1 ? 1 : 5);   // the busiest season keeps one line
             const count = model.seasonSay[i].match(/<b>[^<]*rides?<\/b>/)[0];
             variants.forEach(v => expect(v).toContain(count));
         });
         model.seasonSays[0].forEach(v => expect(v).toContain('January and February'));
-        model.seasonSays[1].forEach(v => expect(v).toBe(model.seasonSay[1]));   // the busiest season keeps one line
         expect(new Set(model.seasonSays[2]).size).toBe(5);
         const decCount = model.decSay.match(/<b>\d+ rides?<\/b> in December/)[0];
         model.decSays.forEach(v => expect(v).toContain(decCount));
         build(trips, [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 40]).decSays.forEach(v => expect(v).not.toContain('December'));
-        const none = build(trips, [10, 0, 5, 5, 5, 0, 0, 0, 5, 5, 5, 5]);
-        none.seasonSays[2].forEach(v => expect(v).toContain('<b>No rides</b>'));
+    });
+    it('says where the rider was in their year when a season has no rides', () => {
+        const says = (counts, over) => { const x = build(trips, counts, over); return [...x.seasonSay, x.decSay].map(s => s.replace(/<\/?b>/g, '')); };
+        expect(says([0, 0, 0, 0, 0, 0, 0, 0, 5, 30, 7, 9])).toEqual(['Winter. Your first ride was still to come.', 'Spring. Still waiting at the stop.',
+            'Summer. Still no bus in sight.', 'Fall. 42 rides, your first and busiest season.', 'Then back to winter. 9 rides in December.']);
+        expect(says([0, 0, 0, 0, 0, 0, 0, 0, 0, 30, 0, 0])[3]).toBe('Fall. 30 rides, and your year on transit begins.');
+        expect(says([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8]).slice(3)).toEqual(['Fall. Any minute now.', 'Then back to winter. And there it was, your first ride.']);
+        expect(says([10, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]).slice(1)).toEqual(['Spring. You took a break from transit.', 'Summer. Still on a break.',
+            'Fall. Still on a break.', 'Then back to winter. A quiet December, but winter was still your busiest season, with 19 rides.']);
+        expect(says([5, 5, 5, 20, 5, 5, 5, 5, 5, 5, 5, 0], { throughDay: 24 })[4]).toBe('Then back to winter. A quiet December so far.');
+        expect(says([0, 0, 9, 9, 9, 0, 0, 0, 5, 5, 5, 5]).join(' ')).not.toContain('No rides');
+    });
+    it('names the rider in those lines on a shared story', () => {
+        const shared = (name, counts) => buildModel({ W: wrapped(counts), facts: passFacts(trips), name, route, forFriend: true }).seasonSay;
+        expect(shared('Sam', [0, 0, 5, 5, 5, 0, 0, 0, 5, 5, 5, 5])[0]).toContain('Sam’s first ride was still to come.');
+        expect(shared('Sam', [0, 0, 5, 5, 5, 0, 0, 0, 5, 5, 5, 5])[2]).toContain('Sam took a break from transit.');
+        expect(shared('', [0, 0, 5, 5, 5, 0, 0, 0, 5, 5, 5, 5])[2]).toContain('They took a break from transit.');
     });
     it('picks one wording per playback, and plays an older shared story as it was saved', () => {
         const model = build(trips, months);

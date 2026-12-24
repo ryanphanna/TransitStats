@@ -18,6 +18,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **Your public page has your name on it**: choosing your emoji link now asks for your first name if you haven't given one. New people's pages were titled "Traveler's TransitStats".
 - **"Share your map" and "Show my page" take you to picking a link** when you don't have one yet, instead of leaving you in Settings.
 - **Long emoji links fit on Annual Pass pictures**: they ran into the words "Annual Pass".
+- **The Annual Pass handles a year with gaps**: a season before your first ride, or one you took off, now says so instead of "No rides in shorts weather".
 - **Import in Settings opens the import page** instead of an older, cramped copy of the same steps.
 - **"See your map" shows your rides right after an import**: it could still say 0 rides for a moment.
 - **Settings fill in properly on a brand-new account**: loading the profile stopped partway when you hadn't picked an emoji link yet.

@@ -132,9 +132,9 @@ export function buildModel({ W, facts, name, route, forFriend = false }) {
         top && facts.routes.length > 1 ? `And ${topShown !== top.key ? `<b>${esc(topShown)}</b>` : `the <b>${esc(routeLabel(top).replace(/^the /, ''))}</b>`} came out on top.` : '',
         byStop && facts.stopCount > 1 ? `And <b>${esc(facts.topStops[0].name)}</b> came out on top.` : '',
     ].filter(Boolean).join(' ');
-    const through = W.throughMonthIndex === 11 && W.throughDay === 31 ? '' : `${MONTH_NAMES[W.throughMonthIndex].slice(0, 3)} ${W.throughDay}`;
 
     // Seasons: winter is Dec-Feb, so December's rides count toward it too.
+    const through = W.throughMonthIndex === 11 && W.throughDay === 31 ? '' : `${MONTH_NAMES[W.throughMonthIndex].slice(0, 3)} ${W.throughDay}`;
     const m = W.monthCounts;
     const S = seasonTotals(m);
     const names4 = ['Winter', 'Spring', 'Summer', 'Fall'];
@@ -147,11 +147,25 @@ export function buildModel({ W, facts, name, route, forFriend = false }) {
         [' in the heat.', ' under the summer sun.', ' through the long days.', ' in shorts weather.', ' on the hottest days of the year.'],
         [' as the leaves turned.', ' as the leaves fell.', ' as sweater weather set in.', ' as the days got shorter.', ' through the crisp months.'],
     ];
-    const seasonSays = names4.map((n, i) => tails[i].map(tail => `<b>${n}.</b> <b>${rides(i === 0 ? S.winterSoFar : S.totals[i])}</b>${i === S.top && i > 0 ? `, ${yr} busiest season.` : tail}`));
+    // A season with no rides says where the rider was in their year instead of counting zero: still to
+    // start, or on a break. `first` is the chapter their rides begin in (4 is December).
+    const chapters = [S.winterSoFar, ...S.totals.slice(1), m[11]], first = chapters.findIndex(Boolean);
+    const rider = forFriend ? (NAME ? esc(NAME) : 'They') : 'You';
+    const waiting = [`${Yr} first ride was still to come.`, 'Still waiting at the stop.', 'Still no bus in sight.', 'Any minute now.'];
+    const endings = i => {
+        if (!chapters[i]) return [i < first ? waiting[i] : chapters[i - 1] ? `${rider} took a break from transit.` : 'Still on a break.'];
+        const n = `<b>${rides(chapters[i])}</b>`, top = i === S.top && i > 0, only = chapters.filter(Boolean).length === 1;
+        if (i === first && i > 0) return [top && !only ? `${n}, ${yr} first and busiest season.` : `${n}, and ${yr} year on transit begins.`];
+        return top ? [`${n}, ${yr} busiest season.`] : tails[i].map(tail => n + tail);
+    };
+    const seasonSays = names4.map((n, i) => endings(i).map(ending => `<b>${n}.</b> ${ending}`));
     const seasonSay = seasonSays.map(v => v[0]);
     // When December was the busiest month its number was just shown, so don't repeat it.
     const decOpen = ['Then <b>back to winter</b>.', 'Then <b>winter came back</b>.', 'Then <b>the cold came back</b>.', 'Then <b>winter returned</b>.', 'Then <b>back to the cold</b>.'];
-    const decSays = decOpen.map(open => BUSY === 11 ? open
+    const winterTop = `winter was still ${yr} busiest season, with <b>${rides(S.totals[0])}</b>`;
+    const decSays = decOpen.map(open => first === 4 ? `${open} And there it was, ${yr} <b>first ride</b>.`
+        : BUSY === 11 ? open
+        : !m[11] ? `${open} A quiet December${through ? ' so far' : ''}${S.top === 0 ? `, but ${winterTop}` : ''}.`
         : `${open} <b>${rides(m[11])}</b> in December${S.top === 0 ? `, making winter ${yr} busiest season with <b>${rides(S.totals[0])}</b>` : ''}.`);
     const decSay = decSays[0];
     const perDay = W.busiestMonth.count / new Date(YEAR, BUSY + 1, 0).getDate();
