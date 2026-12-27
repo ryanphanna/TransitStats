@@ -13,6 +13,7 @@ const DOM = {
     codeStep: document.getElementById('auth-code-step'),
     stepFrame: document.querySelector('.auth-step-frame'),
     heading: document.getElementById('auth-heading'),
+    phoneLabel: document.getElementById('auth-phone-label'),
     phoneInput: document.getElementById('auth-phone'),
     phoneWrap: document.getElementById('auth-phone-wrap'),
     codeInput: document.getElementById('auth-code'),
@@ -24,11 +25,8 @@ const DOM = {
     verifyCode: document.getElementById('btn-auth-verify-code'),
     resendCode: document.getElementById('btn-auth-resend-code'),
     changeNumber: document.getElementById('btn-auth-change-number'),
-    inviteStep: document.getElementById('auth-invite-step'),
     inviteMode: document.getElementById('btn-auth-invite-mode'),
     inviteCode: document.getElementById('auth-invite-code'),
-    inviteEmail: document.getElementById('auth-invite-email'),
-    inviteRedeem: document.getElementById('btn-auth-invite-redeem'),
     inviteBack: document.getElementById('btn-auth-invite-back'),
     status: document.getElementById('auth-status'),
     turnstile: document.getElementById('auth-turnstile')
@@ -44,7 +42,9 @@ let resendTimer = null;
 let phoneCooldownTimer = null;
 let emailLink = null; // the sign-in link this page was opened from, until it is used
 let finishingLink = false;
+let frameTimer = null;
 const RESEND_COOLDOWN_SECONDS = 60;
+const MAX_INVITE_CODE_LENGTH = 32; // the longest functions/lib/invite-codes.js accepts
 
 // The real shape of the TTC subway/LRT network (Lines 1, 2, 4, 5), simplified
 // from Atlas route geometry and fitted to the same viewBox/paths the abstract
@@ -156,15 +156,24 @@ function setBusy(button, busy, busyText, idleText) {
     refreshIcons();
 }
 
+// The invite code box can't open or close while something is being sent: a code that arrives late
+// would open over it.
+function setRequestBusy(busy) {
+    requestBusy = busy;
+    DOM.inviteMode.disabled = busy;
+    DOM.inviteBack.disabled = busy;
+}
+
 function syncButtons() {
-    if (!requestBusy) updateRequestButton();
+    updateRequestButton();
     DOM.verifyCode.disabled = DOM.codeInput.value.trim().length !== 6;
     DOM.codeWrap?.classList.toggle('ready', !DOM.verifyCode.disabled);
 }
 
 function updateRequestButton() {
+    if (requestBusy) return;
     const phone = normalizePhone(DOM.phoneInput.value);
-    const cooldownSeconds = hasValidPhone() ? (adminSession ? 0 : getPhoneCooldownSeconds(phone)) : 0;
+    const cooldownSeconds = !joining() && hasValidPhone() ? (adminSession ? 0 : getPhoneCooldownSeconds(phone)) : 0;
     if (cooldownSeconds > 0) {
         DOM.requestCode.disabled = true;
         DOM.requestCode.textContent = `Try again in ${cooldownSeconds}s`;
@@ -206,26 +215,56 @@ function wait(milliseconds) {
     return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
 }
 
-function showInviteStep() {
+const joining = () => DOM.phoneStep.classList.contains('is-joining');
+
+// Opens or closes the invite code box on the same card. While it is open the top box takes an email only.
+function setJoining(open) {
     clearStatus();
-    DOM.phoneStep.classList.add('hidden');
-    DOM.emailStep.classList.add('hidden');
-    DOM.codeStep.classList.add('hidden');
-    DOM.inviteStep.classList.remove('hidden');
-    DOM.heading.textContent = 'Join with an invite code';
-    DOM.inviteCode.focus();
+    easeFrame(() => {
+        DOM.phoneStep.classList.toggle('is-joining', open);
+        DOM.phoneLabel.textContent = DOM.phoneInput.placeholder = open ? 'Email' : 'Phone or email';
+    });
+    DOM.phoneInput.autocomplete = open ? 'email' : 'username';
+    DOM.inviteMode.setAttribute('aria-expanded', String(open));
+    syncButtons();
+    (open && DOM.phoneInput.value && !DOM.inviteCode.value ? DOM.inviteCode : DOM.phoneInput).focus();
+}
+
+// Lets the card grow or shrink to its new height instead of jumping.
+function easeFrame(change) {
+    const frame = DOM.stepFrame;
+    const from = frame.offsetHeight;
+    change();
+    window.clearTimeout(frameTimer);
+    frame.style.height = '';
+    const to = frame.offsetHeight;
+    if (from === to || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    frame.style.height = `${from}px`;
+    void frame.offsetHeight;
+    frame.style.height = `${to}px`;
+    frameTimer = window.setTimeout(() => { frame.style.height = ''; }, 230);
+}
+
+// /?code=… is an invite someone was sent. Anyone can write that link, so it only ever fills the box.
+function openInviteLink() {
+    const code = (new URLSearchParams(window.location.search).get('code') || '').trim().slice(0, MAX_INVITE_CODE_LENGTH);
+    if (!code) return;
+    DOM.inviteCode.value = code;
+    setJoining(true);
 }
 
 // An invite code puts the email on the invite list; the sign-in link then proves the email is theirs.
 async function redeemInvite() {
+    if (requestBusy) return;
     const code = DOM.inviteCode.value.trim();
-    const email = DOM.inviteEmail.value.trim();
-    if (!code || !email) {
+    const email = DOM.phoneInput.value.trim();
+    if (!code || !email.includes('@')) {
         setStatus('Enter your invite code and email.');
         return;
     }
     clearStatus();
-    setBusy(DOM.inviteRedeem, true, 'Checking…', 'Email me a sign-in link');
+    setRequestBusy(true);
+    setBusy(DOM.requestCode, true, 'Checking…', 'Continue');
     try {
         await Auth.redeemInvite(code, email, await turnstile.getToken());
         await Auth.sendMagicLink(email, loginUrlFor('/welcome'));
@@ -233,14 +272,14 @@ async function redeemInvite() {
     } catch (error) {
         setStatus(error.message || 'Could not use that invite code.');
     } finally {
-        setBusy(DOM.inviteRedeem, false, '', 'Email me a sign-in link');
+        setRequestBusy(false);
+        syncButtons();
     }
 }
 
 function showPhoneStep() {
     clearStatus();
     emailLink = null;
-    DOM.inviteStep.classList.add('hidden');
     DOM.emailStep.classList.add('hidden');
     DOM.codeStep.classList.add('hidden');
     DOM.phoneStep.classList.remove('hidden');
@@ -260,16 +299,16 @@ function submitEmail() {
 
 async function sendEmailLink(email) {
     clearStatus();
-    requestBusy = true;
+    setRequestBusy(true);
     setBusy(DOM.requestCode, true, 'Sending…', 'Continue');
     try {
         await Auth.sendMagicLink(email, loginUrlFor(safeReturnPath(window.location.search)));
         // The same words for every email, so this never says who has an account.
-        setStatus(`If ${email} has an account, its sign-in link is on the way.`, 'success');
+        setStatus(`If ${email} has an account, its sign-in link is on the way. New here? Use your invite code.`, 'success');
     } catch (error) {
         setStatus(error.code === 'auth/invalid-email' ? 'Enter a valid email address.' : 'Could not send the link. Please try again.');
     } finally {
-        requestBusy = false;
+        setRequestBusy(false);
         syncButtons();
     }
 }
@@ -384,7 +423,7 @@ async function requestCode() {
         return;
     }
     clearStatus();
-    requestBusy = true;
+    setRequestBusy(true);
     setBusy(DOM.requestCode, true, 'Sending…', 'Continue');
 
     try {
@@ -404,7 +443,7 @@ async function requestCode() {
     } catch (error) {
         setStatus(error.message);
     } finally {
-        requestBusy = false;
+        setRequestBusy(false);
         setBusy(DOM.requestCode, false, 'Sending…', 'Continue');
         syncButtons();
     }
@@ -426,13 +465,19 @@ async function verifyCode() {
     }
 }
 
+// Continue, or Enter in either box.
+function submitCard() {
+    if (joining()) redeemInvite();
+    else requestCode();
+}
+
 function setupListeners() {
     DOM.phoneInput.addEventListener('input', () => {
         DOM.phoneWrap.classList.remove('auth-input-shake');
         syncButtons();
     });
     DOM.phoneInput.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' && !DOM.requestCode.disabled) requestCode();
+        if (event.key === 'Enter' && !DOM.requestCode.disabled) submitCard();
     });
     DOM.codeInput.addEventListener('input', () => {
         DOM.codeInput.value = DOM.codeInput.value.replace(/\D/g, '').slice(0, 6);
@@ -441,7 +486,7 @@ function setupListeners() {
     DOM.codeInput.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && !DOM.verifyCode.disabled) verifyCode();
     });
-    DOM.requestCode.addEventListener('click', requestCode);
+    DOM.requestCode.addEventListener('click', submitCard);
     DOM.phoneMode.addEventListener('click', showPhoneStep);
     DOM.emailLogin.addEventListener('click', submitEmail);
     DOM.emailInput.addEventListener('keydown', (event) => {
@@ -450,11 +495,10 @@ function setupListeners() {
     DOM.verifyCode.addEventListener('click', verifyCode);
     DOM.resendCode.addEventListener('click', requestCode);
     DOM.changeNumber.addEventListener('click', changeNumber);
-    DOM.inviteMode.addEventListener('click', showInviteStep);
-    DOM.inviteBack.addEventListener('click', showPhoneStep);
-    DOM.inviteRedeem.addEventListener('click', redeemInvite);
-    DOM.inviteEmail.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter') redeemInvite();
+    DOM.inviteMode.addEventListener('click', () => setJoining(true));
+    DOM.inviteBack.addEventListener('click', () => setJoining(false));
+    DOM.inviteCode.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !DOM.requestCode.disabled) submitCard();
     });
 }
 
@@ -463,6 +507,7 @@ async function init() {
 
     setupListeners();
     if (auth.isSignInWithEmailLink(window.location.href)) await openEmailLink();
+    else openInviteLink();
 
     let restoring = false;
     auth.onAuthStateChanged(async (user) => {

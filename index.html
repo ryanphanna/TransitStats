@@ -349,26 +349,21 @@
 
     <div class="auth-step-frame">
             <div id="auth-phone-step">
-            <label class="sr-only" for="auth-phone">Phone or email</label>
+            <label class="sr-only" for="auth-phone" id="auth-phone-label">Phone or email</label>
         <div class="auth-input-wrap" id="auth-phone-wrap">
                 <input type="text" id="auth-phone" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="Phone or email">
             </div>
+            <!-- Open while the step has .is-joining (login.js, and the script below for /?code=…). -->
+            <div id="auth-invite-field">
+                <label class="sr-only" for="auth-invite-code">Invite code</label>
+                <div class="auth-input-wrap">
+                    <i data-lucide="ticket" aria-hidden="true"></i>
+                    <input type="text" id="auth-invite-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Invite code">
+                </div>
+            </div>
             <button id="btn-auth-request-code" class="btn btn-primary full-width">Continue <i data-lucide="arrow-right" aria-hidden="true"></i></button>
-            <button id="btn-auth-invite-mode" class="btn btn-link auth-invite-link full-width" type="button">Have an invite code?</button>
-        </div>
-
-        <div id="auth-invite-step" class="hidden">
-            <label class="sr-only" for="auth-invite-code">Invite code</label>
-            <div class="auth-input-wrap">
-                <i data-lucide="ticket" aria-hidden="true"></i>
-                <input type="text" id="auth-invite-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Invite code">
-            </div>
-            <label class="sr-only" for="auth-invite-email">Email address</label>
-            <div class="auth-input-wrap">
-                <i data-lucide="mail" aria-hidden="true"></i>
-                <input type="email" id="auth-invite-email" autocomplete="email" placeholder="Email address">
-            </div>
-            <button id="btn-auth-invite-redeem" class="btn btn-primary full-width" type="button">Email me a sign-in link <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+            <div class="auth-divider">New here?</div>
+            <button id="btn-auth-invite-mode" class="btn btn-ghost full-width" type="button" aria-expanded="false" aria-controls="auth-invite-field">I have an invite code</button>
             <button id="btn-auth-invite-back" class="btn btn-link full-width" type="button">Back to log in</button>
         </div>
 
@@ -400,7 +395,7 @@
         <noscript><style>.signin-panel:target { display: block; position: fixed; inset: 12px 0 auto; z-index: 10; } .signin-close { display: none; }</style></noscript>
         <!-- Not part of the module below, so the buttons open the panel even if that is slow or fails.
              The address keeps #sign-in while it is open, so a reload part-way through lands back in it.
-             /?next=… (a page that needs sign-in) opens it too. -->
+             /?next=… (a page that needs sign-in) and /?code=… (an invite) open it too. -->
         <script>
             (function () {
                 var panel = document.getElementById('sign-in');
@@ -408,8 +403,11 @@
                 var opener = null, pressedOutside = false;
                 function address(hash) { history.replaceState(history.state, '', location.pathname + location.search + hash); }
                 function focusStep() {
-                    var field = panel.querySelector('.auth-step-frame > div:not(.hidden) input');
-                    if (field) field.focus();
+                    var step = panel.querySelector('.auth-step-frame > div:not(.hidden)');
+                    if (!step) return;
+                    var fields = Array.from(step.querySelectorAll('input')).filter(function (field) { return field.offsetParent; });
+                    var target = fields.find(function (field) { return !field.value; }) || fields[0];
+                    if (target) target.focus();
                 }
                 // For the automatic retries: never pull focus away from something already being used.
                 function claimFocus() {
@@ -448,7 +446,13 @@
                     });
                     checked.observe(root, { attributeFilter: ['class'] });
                 }
-                if (location.hash === '#sign-in' || new URLSearchParams(location.search).has('next')) open();
+                var params = new URLSearchParams(location.search);
+                var invited = (params.get('code') || '').trim();
+                if (invited && !params.has('oobCode')) { // open its box from the start; login.js fills it in
+                    document.getElementById('auth-phone-step').classList.add('is-joining');
+                    document.getElementById('auth-phone-label').textContent = document.getElementById('auth-phone').placeholder = 'Email';
+                }
+                if (location.hash === '#sign-in' || params.has('next') || invited) open();
                 // Loading an address ending in #sign-in moves focus to the panel itself, after this runs.
                 window.addEventListener('load', function () { setTimeout(claimFocus); });
             })();

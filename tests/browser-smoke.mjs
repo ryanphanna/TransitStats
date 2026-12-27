@@ -89,6 +89,24 @@ try {
     assert.match(await page.locator('#btn-auth-request-code').textContent(), /Continue/);
     assert.equal(await page.locator('#btn-auth-invite-mode').isVisible(), true);
 
+    // An invite link opens the card with its code in and the cursor in the email box, also
+    // when the page starts hidden for a returning rider. The code survives the ts_internal cleanup.
+    for (const returning of [false, true]) {
+        await page.goto(`${baseUrl}/privacy`, { waitUntil: 'domcontentloaded' });
+        if (returning) await page.evaluate(() => localStorage.setItem('transitstats_shared_session_sync', '1'));
+        await page.goto(`${baseUrl}/?code=TEST-1234&ts_internal=1`, { waitUntil: 'domcontentloaded' });
+        await page.waitForFunction(() => document.activeElement?.id === 'auth-phone' && document.querySelector('#auth-invite-code').value);
+        assert.equal(await phone.getAttribute('placeholder'), 'Email');
+        assert.equal(await page.locator('#auth-invite-code').isVisible(), true);
+        assert.equal(await page.locator('#auth-invite-code').inputValue(), 'TEST-1234');
+        assert.equal(await page.locator('#btn-auth-invite-mode').isVisible(), false);
+        await page.locator('#btn-auth-invite-back').click();
+        assert.equal(await page.locator('#auth-invite-code').isVisible(), false);
+        assert.equal(await page.locator('#btn-auth-invite-mode').isVisible(), true);
+        assert.equal(new URL(page.url()).search + new URL(page.url()).hash, '?code=TEST-1234#sign-in');
+    }
+    await page.evaluate(() => localStorage.removeItem('transitstats_shared_session_sync'));
+
     // A sign-in link opened in another browser asks which email it was sent to.
     await page.goto(`${baseUrl}/privacy`, { waitUntil: 'domcontentloaded' });
     await page.goto(`${baseUrl}/?next=%2Fpass&mode=signIn&oobCode=test&apiKey=test`, { waitUntil: 'domcontentloaded' });

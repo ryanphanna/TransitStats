@@ -22,6 +22,7 @@ async function open(address, { link = false, savedEmail = null } = {}) {
     vi.clearAllMocks();
     window.history.replaceState({}, '', address);
     document.body.innerHTML = /<dialog[\s\S]*<\/dialog>/.exec(fs.readFileSync('index.html', 'utf8'))[0];
+    $('sign-in').open = true; // a closed dialog can't take focus
     fb.currentUser = { uid: 'u1', email: 'a@example.com' };
     fb.isSignInWithEmailLink.mockReturnValue(link);
     Auth.savedLinkEmail.mockReturnValue(savedEmail);
@@ -38,7 +39,7 @@ describe('logging in by email', () => {
         await open('/?next=%2Fpass');
         $('auth-phone').value = 'a@example.com';
         $('btn-auth-request-code').click();
-        await vi.waitFor(() => expect(status()).toBe("If a@example.com has an account, its sign-in link is on the way."));
+        await vi.waitFor(() => expect(status()).toBe("If a@example.com has an account, its sign-in link is on the way. New here? Use your invite code."));
         expect(Auth.sendMagicLink).toHaveBeenCalledWith('a@example.com', '/?next=%2Fpass');
     });
 
@@ -55,8 +56,8 @@ describe('logging in by email', () => {
         await open('/');
         $('btn-auth-invite-mode').click();
         $('auth-invite-code').value = 'CODE';
-        $('auth-invite-email').value = 'a@example.com';
-        $('btn-auth-invite-redeem').click();
+        $('auth-phone').value = 'a@example.com';
+        $('btn-auth-request-code').click();
         await vi.waitFor(() => expect(Auth.sendMagicLink).toHaveBeenCalledWith('a@example.com', '/?next=%2Fwelcome'));
     });
 
@@ -94,5 +95,176 @@ describe('logging in by email', () => {
         expect($('auth-phone').value).toBe('a@example.com');
         $('btn-auth-request-code').click();
         await vi.waitFor(() => expect(Auth.sendMagicLink).toHaveBeenCalledWith('a@example.com', '/?next=%2Fdashboard'));
+    });
+});
+
+const joining = () => $('auth-phone-step').classList.contains('is-joining');
+
+describe('the invite code box', () => {
+    const enter = id => $(id).dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+
+    it('opens and closes on the same card, keeping what was typed', async () => {
+        await open('/');
+        expect(joining()).toBe(false);
+        $('btn-auth-invite-mode').click();
+        expect(joining()).toBe(true);
+        expect($('auth-phone').placeholder).toBe('Email');
+        expect($('auth-phone-label').textContent).toBe('Email');
+        expect($('btn-auth-invite-mode').getAttribute('aria-expanded')).toBe('true');
+        expect($('auth-heading').textContent).toBe('Get started or log in');
+        expect(document.activeElement.id).toBe('auth-phone');
+        $('auth-phone').value = 'a@example.com';
+        $('btn-auth-invite-back').click();
+        expect(joining()).toBe(false);
+        expect($('auth-phone').value).toBe('a@example.com');
+        expect($('auth-phone').placeholder).toBe('Phone or email');
+        expect($('auth-phone-label').textContent).toBe('Phone or email');
+        expect($('btn-auth-invite-mode').getAttribute('aria-expanded')).toBe('false');
+        $('btn-auth-invite-mode').click();
+        expect($('auth-phone').value).toBe('a@example.com');
+        expect(document.activeElement.id).toBe('auth-invite-code');
+    });
+
+    it.each(['btn-auth-request-code', 'auth-phone', 'auth-invite-code'])('joins once with the code and email from %s, and only then sends the link', async (from) => {
+        await open('/');
+        let finish;
+        Auth.redeemInvite.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+        $('btn-auth-invite-mode').click();
+        $('auth-phone').value = 'a@example.com';
+        $('auth-invite-code').value = 'CODE';
+        const send = () => (from.startsWith('btn') ? $(from).click() : enter(from));
+        send();
+        send();
+        expect($('btn-auth-invite-back').disabled).toBe(true);
+        await vi.waitFor(() => expect(Auth.redeemInvite).toHaveBeenCalledWith('CODE', 'a@example.com', 'token'));
+        expect(Auth.sendMagicLink).not.toHaveBeenCalled();
+        finish({ success: true });
+        await vi.waitFor(() => expect(status()).toBe('Check a@example.com for your sign-in link.'));
+        expect(Auth.redeemInvite).toHaveBeenCalledTimes(1);
+        expect(Auth.sendMagicLink).toHaveBeenCalledTimes(1);
+        expect(Auth.requestPhoneCode).not.toHaveBeenCalled();
+        expect($('btn-auth-invite-back').disabled).toBe(false);
+        expect($('btn-auth-request-code').textContent).toContain('Continue');
+    });
+
+    it('sends no link when the code is turned down', async () => {
+        await open('/');
+        Auth.redeemInvite.mockRejectedValue(new Error('That invite code has been used up.'));
+        $('btn-auth-invite-mode').click();
+        $('auth-phone').value = 'a@example.com';
+        $('auth-invite-code').value = 'CODE';
+        $('btn-auth-request-code').click();
+        await vi.waitFor(() => expect(status()).toBe('That invite code has been used up.'));
+        expect(Auth.sendMagicLink).not.toHaveBeenCalled();
+        expect($('btn-auth-request-code').disabled).toBe(false);
+    });
+
+    it.each([['519 555 0143', 'CODE'], ['', 'CODE'], ['a@example.com', '']])('sends nothing for "%s" and code "%s"', async (email, code) => {
+        await open('/');
+        $('btn-auth-invite-mode').click();
+        $('auth-phone').value = email;
+        $('auth-invite-code').value = code;
+        $('btn-auth-request-code').click();
+        await vi.waitFor(() => expect(status()).toBe('Enter your invite code and email.'));
+        for (const send of [Auth.redeemInvite, Auth.sendMagicLink, Auth.requestPhoneCode]) expect(send).not.toHaveBeenCalled();
+    });
+
+    it('goes back to plain log-in once closed, by email or phone', async () => {
+        for (const typed of ['a@example.com', '519 555 0143']) {
+            await open('/');
+            Auth.requestPhoneCode.mockResolvedValue({ isAdmin: true });
+            $('btn-auth-invite-mode').click();
+            $('auth-phone').value = typed;
+            $('auth-invite-code').value = 'CODE';
+            $('btn-auth-invite-back').click();
+            $('btn-auth-request-code').click();
+            const sent = typed.includes('@') ? Auth.sendMagicLink : Auth.requestPhoneCode;
+            await vi.waitFor(() => expect(sent).toHaveBeenCalledTimes(1));
+            expect(Auth.redeemInvite).not.toHaveBeenCalled();
+        }
+    });
+
+    it("lifts a phone number's wait while open, and brings it back when closed", async () => {
+        await open('/');
+        const { persistPhoneCooldown, clearPhoneCooldown } = await import('../js/shared/phone-cooldown.js');
+        persistPhoneCooldown('+15195550143');
+        $('auth-phone').value = '519 555 0143';
+        $('auth-phone').dispatchEvent(new Event('input'));
+        expect($('btn-auth-request-code').disabled).toBe(true);
+        $('btn-auth-invite-mode').click();
+        expect($('btn-auth-request-code').disabled).toBe(false);
+        expect($('btn-auth-request-code').textContent).toContain('Continue');
+        $('btn-auth-invite-back').click();
+        expect($('btn-auth-request-code').textContent).toContain('Try again in');
+        clearPhoneCooldown('+15195550143');
+    });
+});
+
+describe('sending from the log-in box', () => {
+    it('says the same thing after sending a link, whoever the email belongs to', async () => {
+        const said = [];
+        for (const email of ['member@example.com', 'stranger@example.com']) {
+            await open('/');
+            $('auth-phone').value = email;
+            $('btn-auth-request-code').click();
+            await vi.waitFor(() => expect(status()).toContain('on the way'));
+            said.push(status().replace(email, 'EMAIL'));
+        }
+        expect(said[0]).toContain('invite code');
+        expect(said[1]).toBe(said[0]);
+        expect(Auth.checkWhitelist).not.toHaveBeenCalled();
+    });
+
+    it('holds the invite button while a code is being sent', async () => {
+        await open('/');
+        let fail;
+        Auth.requestPhoneCode.mockReturnValue(new Promise((resolve, reject) => { fail = reject; }));
+        $('auth-phone').value = '519 555 0143';
+        $('btn-auth-request-code').click();
+        expect($('btn-auth-invite-mode').disabled).toBe(true);
+        await vi.waitFor(() => expect(fail).toBeTypeOf('function'));
+        fail(new Error('No luck'));
+        await vi.waitFor(() => expect($('btn-auth-invite-mode').disabled).toBe(false));
+    });
+});
+
+describe('an invite link', () => {
+    it('opens the card with the code in, ready for the email, and sends nothing', async () => {
+        await open('/?code=%20TEST-1234%20');
+        expect(joining()).toBe(true);
+        expect($('auth-phone').placeholder).toBe('Email');
+        expect($('auth-invite-code').value).toBe('TEST-1234');
+        expect(document.activeElement.id).toBe('auth-phone');
+        expect(Auth.redeemInvite).not.toHaveBeenCalled();
+        expect(Auth.sendMagicLink).not.toHaveBeenCalled();
+    });
+
+    it('treats the code as plain text and caps its length', async () => {
+        const nasty = `"><img src=x onerror=alert(1)>${'A'.repeat(500)}`;
+        await open(`/?code=${encodeURIComponent(nasty)}`);
+        expect($('auth-invite-code').value).toBe(nasty.slice(0, 32));
+        expect(document.querySelector('img')).toBe(null);
+    });
+
+    it('stays closed when the code is blank', async () => {
+        await open('/?code=%20');
+        expect(joining()).toBe(false);
+    });
+
+    it('never gets in the way of a sign-in link', async () => {
+        await open('/?next=%2Fpass&code=TEST-1234&mode=signIn&oobCode=x', { link: true });
+        expect($('auth-heading').textContent).toBe('Confirm your email');
+        expect(joining()).toBe(false);
+        expect(hidden('auth-phone-step')).toBe(true);
+        expect(window.location.search).toBe('?next=%2Fpass');
+    });
+
+    it('still sends someone already signed in to the dashboard', async () => {
+        await open('/?code=TEST-1234');
+        const location = { search: window.location.search, href: window.location.href };
+        vi.stubGlobal('location', location);
+        fb.onAuthStateChanged.mock.calls[0][0]({ uid: 'u1' });
+        expect(location.href).toBe('/dashboard');
+        vi.unstubAllGlobals();
     });
 });
