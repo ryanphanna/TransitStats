@@ -5,6 +5,7 @@
  */
 const { applicationDefault } = require('firebase-admin/app');
 const { sendEmail: sendCloudflareEmail } = require('./email');
+const { saveLinkEmail } = require('./link-emails');
 
 const PROJECT_ID = process.env.GCLOUD_PROJECT || 'transitstats-21ba4';
 const OOB_URL = `https://identitytoolkit.googleapis.com/v1/projects/${PROJECT_ID}/accounts:sendOobCode`;
@@ -51,7 +52,7 @@ async function sendFirebaseEmail(email, url, { fetchImpl = fetch, getAccessToken
 }
 
 function createSignInLinkSender({
-  adminAuth, logger, sendEmail = sendCloudflareEmail, sendFallback = sendFirebaseEmail, timeoutMs = STEP_TIMEOUT_MS,
+  db, adminAuth, logger, sendEmail = sendCloudflareEmail, sendFallback = sendFirebaseEmail, timeoutMs = STEP_TIMEOUT_MS,
 }) {
   async function sendOurs(email, url, message) {
     let link;
@@ -62,6 +63,10 @@ function createSignInLinkSender({
       logger?.error('Sign-in link could not be made', { reason: String(error?.code || 'timeout') });
       return false;
     }
+    // Saved before sending, so it's there however fast the link is opened. Without it the website asks for the email.
+    await withTimeout(saveLinkEmail(db, link, email), timeoutMs).catch(error => {
+      logger?.warn('Sign-in link email not saved', { reason: String(error?.code || 'unknown') });
+    });
     return sendEmail({ to: email, ...message(link) });
   }
 

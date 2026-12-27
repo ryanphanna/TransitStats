@@ -165,6 +165,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // Which email a sign-in link was sent to - only cloud functions (functions/lib/link-emails.js)
+    match /signInLinks/{linkId} {
+      allow read, write: if false;
+    }
+
     // Stops collection - public read (transit stop info is public data), admins can write
     match /stops/{stopId} {
       allow read: if true;

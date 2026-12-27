@@ -3,6 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Opened from an emailed sign-in link: show only the loading screen, and take the link out of the address
+         before analytics reads it (js/shared/email-link.js). Keep identical in index.html and import.html. -->
+    <script>
+        (function () {
+            var q = new URLSearchParams(location.search), root = document.documentElement;
+            if (q.get('mode') !== 'signIn' || !q.get('oobCode')) return;
+            window.signInLink = location.href;
+            ['mode', 'oobCode', 'apiKey', 'lang', 'continueUrl'].forEach(function (name) { q.delete(name); });
+            var rest = q.toString();
+            history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+            root.classList.add('link-pending');
+            // If the page's own script never started, don't leave the loading screen up.
+            window.addEventListener('load', function () { if (window.signInLink) root.classList.remove('link-pending'); });
+        })();
+    </script>
     <!-- Google Analytics 4: anonymous product-usage measurement only. Skipped for internal sessions
          (localhost, ?ts_internal=1, or the ts.internal-test flag). Keep identical across pages (tests/ga-internal.test.js). -->
     <script>
@@ -43,6 +58,12 @@
     <link rel="stylesheet" href="/styles/pages/import.css">
 </head>
 <body>
+    <!-- Only while a sign-in link is opening: the dashboard's own ground, so the two read as one screen. -->
+    <div class="link-loading dashboard-atlas-hero">
+        <div class="dashboard-map"></div>
+        <div class="dashboard-map-wash" aria-hidden="true"></div>
+        <p class="loading-state" role="status">Logging you in…</p>
+    </div>
     <main id="view-auth" class="home import-page">
         <header class="home-nav">
             <a href="/dashboard" class="logo" aria-label="TransitStats dashboard">

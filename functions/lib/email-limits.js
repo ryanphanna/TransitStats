@@ -42,6 +42,9 @@ const countLinkRequest = (db, email, ip, now) => countRequest(db, [
   [linkLimitId(email), LINK_HOURLY_LIMIT], [`ip-${limitKey(ip)}`, IP_HOURLY_LIMIT],
 ], now);
 
+/** Has its own counter, so opening links never uses up asking for them. */
+const countLinkLookup = (db, ip, now) => countRequest(db, [[`lookup-${limitKey(ip)}`, IP_HOURLY_LIMIT]], now);
+
 /** For every emailed code: REGISTER, invite confirmation and unlock. */
 const countCodeRequest = (db, email, now) => countRequest(db, [[codeLimitId(email), CODE_HOURLY_LIMIT]], now);
 
@@ -50,6 +53,6 @@ const emailLimitRefs = (db, email) => [linkLimitId(email), codeLimitId(email)]
   .map(id => db.collection(LIMITS_COLLECTION).doc(id));
 
 module.exports = {
-  countLinkRequest, countCodeRequest, emailLimitRefs, linkLimitId, codeLimitId,
+  countLinkRequest, countLinkLookup, countCodeRequest, emailLimitRefs, linkLimitId, codeLimitId,
   LINK_HOURLY_LIMIT, CODE_HOURLY_LIMIT, IP_HOURLY_LIMIT,
 };

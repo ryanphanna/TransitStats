@@ -581,3 +581,10 @@ body.dark .dashboard-map-wash {
     .dashboard-map .leaflet-bottom.leaflet-right { bottom: calc(var(--map-card-height, 0px) + 8px + var(--edge-bottom)); }
   }
 }
+
+/* Opening a sign-in link (index.html, import.html): the ground above and nothing else, until the app opens. */
+.link-loading.dashboard-atlas-hero { display: none; position: fixed; inset: 0; height: auto; min-height: 0; }
+.link-loading .loading-state { position: relative; z-index: 501; margin: 0; color: var(--text-secondary); }
+.link-pending { background: #dce6e2; }
+.link-pending body > :not(.link-loading) { display: none; }
+.link-pending .link-loading.dashboard-atlas-hero { display: grid; place-items: center; }

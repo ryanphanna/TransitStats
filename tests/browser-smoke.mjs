@@ -109,10 +109,24 @@ try {
     }
     await page.evaluate(() => localStorage.removeItem('transitstats_shared_session_sync'));
 
-    // A sign-in link opened in another browser asks which email it was sent to.
+    // A sign-in link shows only the loading screen, then asks which email it was sent to if the server doesn't know.
+    let answerLookup;
+    await page.route('**/api', (route) => {
+        const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type' };
+        if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+        answerLookup = () => route.fulfill({ status: 200, headers, contentType: 'application/json', body: '{"email":null}' });
+        return undefined;
+    });
     await page.goto(`${baseUrl}/privacy`, { waitUntil: 'domcontentloaded' });
     await page.goto(`${baseUrl}/?next=%2Fpass&mode=signIn&oobCode=test&apiKey=test`, { waitUntil: 'domcontentloaded' });
+    await page.getByText('Logging you in…').waitFor();
+    for (let i = 0; !answerLookup && i < 40; i += 1) await wait(250);
+    assert.equal(await page.locator('#sign-in').isVisible(), false);
+    assert.equal(await page.locator('#sign-in').evaluate(panel => panel.open), false);
+    answerLookup();
     await page.getByText('Confirm your email').waitFor();
+    assert.equal(await page.getByText('Logging you in…').isVisible(), false);
+    assert.equal(await page.locator('#auth-email').evaluate(input => input === document.activeElement), true);
     assert.equal(new URL(page.url()).search, '?next=%2Fpass');
     console.log('Browser smoke checks passed.');
 } finally {

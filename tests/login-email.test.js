@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fb = vi.hoisted(() => ({ currentUser: null, isSignInWithEmailLink: vi.fn(), onAuthStateChanged: vi.fn() }));
 const Auth = vi.hoisted(() => ({
-    sendMagicLink: vi.fn(), redeemInvite: vi.fn(), savedLinkEmail: vi.fn(), completeMagicLinkSignIn: vi.fn(),
+    sendMagicLink: vi.fn(), redeemInvite: vi.fn(), signInFromLink: vi.fn(),
     requestPhoneCode: vi.fn(), checkWhitelist: vi.fn(), signOut: vi.fn(), syncSharedSession: vi.fn(), restoreSharedSession: vi.fn(),
 }));
 const turnstile = vi.hoisted(() => ({ getToken: vi.fn() }));
@@ -18,7 +18,10 @@ const $ = id => document.getElementById(id);
 const status = () => $('auth-status').textContent;
 const hidden = id => $(id).classList.contains('hidden');
 
-async function open(address, { link = false, savedEmail = null } = {}) {
+const loading = () => document.documentElement.classList.contains('link-pending');
+const failure = code => ({ email: 'a@example.com', error: { code } });
+
+async function open(address, { link = false, signIn = async () => ({ email: null, error: null }) } = {}) {
     vi.resetModules();
     vi.clearAllMocks();
     window.history.replaceState({}, '', address);
@@ -26,12 +29,12 @@ async function open(address, { link = false, savedEmail = null } = {}) {
     $('sign-in').open = true; // a closed dialog can't take focus
     fb.currentUser = { uid: 'u1', email: 'a@example.com' };
     fb.isSignInWithEmailLink.mockReturnValue(link);
-    Auth.savedLinkEmail.mockReturnValue(savedEmail);
+    document.documentElement.className = '';
     Auth.sendMagicLink.mockResolvedValue();
     let tokens = 0;
     turnstile.getToken.mockImplementation(async () => `token-${tokens += 1}`); // each works once
     Auth.redeemInvite.mockResolvedValue({ success: true });
-    Auth.completeMagicLinkSignIn.mockResolvedValue();
+    Auth.signInFromLink.mockImplementation(signIn);
     await import('../js/pages/login.js');
 }
 
@@ -64,37 +67,64 @@ describe('logging in by email', () => {
         await vi.waitFor(() => expect(Auth.sendMagicLink).toHaveBeenCalledWith('a@example.com', '/?next=%2Fwelcome', 'token-2'));
     });
 
-    it('asks for the email when the link opens in another browser, then uses the original link', async () => {
+    it('shows only the loading screen until the app opens', async () => {
+        const location = { href: '', search: '', replace: vi.fn() };
+        let finish;
+        Auth.checkWhitelist.mockResolvedValue({ allowed: true });
+        await open('/?next=%2Fpass&oobCode=x', { link: true, signIn: () => new Promise((resolve) => { finish = resolve; }) });
+        await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+        expect(loading()).toBe(true);
+        expect(window.location.search).toBe('?next=%2Fpass');
+        vi.stubGlobal('location', location);
+        finish({ email: 'a@example.com', error: null });
+        await vi.waitFor(() => expect(location.replace).toHaveBeenCalledWith('/pass'));
+        vi.unstubAllGlobals();
+        expect(Auth.syncSharedSession).toHaveBeenCalled();
+        expect(loading()).toBe(true);
+        // Firebase announcing the new user must not send them anywhere else.
+        await vi.waitFor(() => expect(fb.onAuthStateChanged).toHaveBeenCalled());
+        fb.onAuthStateChanged.mock.calls[0][0]({ uid: 'u1' });
+        expect(status()).toBe('');
+    });
+
+    it('asks for the email when nobody knows whose link it is, then uses the original link', async () => {
         await open('/?next=%2Fpass&oobCode=x', { link: true });
         const url = `${window.location.origin}/?next=%2Fpass&oobCode=x`;
+        await vi.waitFor(() => expect(loading()).toBe(false));
         expect($('auth-heading').textContent).toBe('Confirm your email');
+        expect(hidden('auth-email-step')).toBe(false);
         expect(window.location.search).toBe('?next=%2Fpass');
-        Auth.completeMagicLinkSignIn.mockRejectedValue({ code: 'auth/invalid-email' });
+        Auth.signInFromLink.mockResolvedValue({ email: 'wrong@example.com', error: { code: 'auth/invalid-email' } });
         $('auth-email').value = 'wrong@example.com';
         $('btn-auth-email-login').click();
         await vi.waitFor(() => expect(status()).toBe("That isn't the email this link was sent to."));
-        expect(Auth.completeMagicLinkSignIn).toHaveBeenCalledWith('wrong@example.com', url);
+        expect(Auth.signInFromLink).toHaveBeenLastCalledWith(url, 'wrong@example.com');
         expect($('btn-auth-email-login').textContent).toContain('Log in');
+    });
+
+    it('keeps the link and the email ready after a failed connection', async () => {
+        await open('/?oobCode=x', { link: true, signIn: async () => failure('auth/network-request-failed') });
+        await vi.waitFor(() => expect(loading()).toBe(false));
+        expect(status()).toContain('Could not reach TransitStats');
+        expect($('auth-email').value).toBe('a@example.com');
+        $('btn-auth-email-login').click();
+        expect(Auth.signInFromLink).toHaveBeenLastCalledWith(`${window.location.origin}/?oobCode=x`, 'a@example.com');
     });
 
     it('turns away an email nobody invited, and says why', async () => {
         Auth.checkWhitelist.mockResolvedValue({ allowed: false });
-        await open('/?oobCode=x', { link: true, savedEmail: 'a@example.com' });
+        await open('/?oobCode=x', { link: true, signIn: async () => ({ email: 'a@example.com', error: null }) });
         await vi.waitFor(() => expect(status()).toContain("isn't on TransitStats yet"));
         expect(Auth.signOut).toHaveBeenCalled();
         expect(Auth.syncSharedSession).not.toHaveBeenCalled();
         expect(hidden('auth-phone-step')).toBe(false);
+        await vi.waitFor(() => expect(loading()).toBe(false));
     });
 
     it('offers a new link when the old one is used up', async () => {
-        await open('/', {});
-        vi.resetModules();
-        document.body.innerHTML = /<dialog[\s\S]*<\/dialog>/.exec(fs.readFileSync('index.html', 'utf8'))[0];
-        fb.isSignInWithEmailLink.mockReturnValue(true);
-        Auth.savedLinkEmail.mockReturnValue('a@example.com');
-        Auth.completeMagicLinkSignIn.mockRejectedValue({ code: 'auth/invalid-action-code' });
-        await import('../js/pages/login.js');
+        await open('/?oobCode=x', { link: true, signIn: async () => failure('auth/invalid-action-code') });
         await vi.waitFor(() => expect(status()).toContain('expired or was already used'));
+        await vi.waitFor(() => expect(loading()).toBe(false));
         expect($('auth-phone').value).toBe('a@example.com');
         $('btn-auth-request-code').click();
         await vi.waitFor(() => expect(Auth.sendMagicLink).toHaveBeenCalledWith('a@example.com', '/?next=%2Fdashboard', 'token-1'));

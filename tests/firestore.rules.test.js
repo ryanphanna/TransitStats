@@ -383,6 +383,36 @@ describe('firestore.rules: rocket_trips are denied to everyone', () => {
     });
 });
 
+describe('firestore.rules: sign-in link records are server only', () => {
+    beforeAll(async () => {
+        testEnv = await initializeTestEnvironment({
+            projectId: PROJECT_ID,
+            firestore: { rules: readFileSync(RULES_PATH, 'utf8') },
+        });
+    });
+
+    afterAll(async () => {
+        if (testEnv) await testEnv.cleanup();
+    });
+
+    test('nobody can read, list or write them, not even their own', async () => {
+        await testEnv.withSecurityRulesDisabled(async (context) => {
+            await setDoc(doc(context.firestore(), 'allowedUsers/admin@example.com'), { isAdmin: true });
+            await setDoc(doc(context.firestore(), 'signInLinks/link_1'), { email: 'user@example.com' });
+        });
+        const dbs = [
+            testEnv.unauthenticatedContext().firestore(),
+            authedDb('user_1', 'user@example.com'),
+            authedDb('admin_1', 'admin@example.com'),
+        ];
+        for (const db of dbs) {
+            await assertFails(getDoc(doc(db, 'signInLinks/link_1')));
+            await assertFails(getDocs(query(collection(db, 'signInLinks'), where('email', '==', 'user@example.com'))));
+            await assertFails(setDoc(doc(db, 'signInLinks/link_2'), { email: 'user@example.com' }));
+        }
+    });
+});
+
 describe('firestore.rules: account isolation and invite-only writes', () => {
     beforeAll(async () => {
         testEnv = await initializeTestEnvironment({

@@ -118,6 +118,7 @@ function seedTwoRiders({ myTrips = 950 } = {}) {
   seed['allowedUsers/me-old@example.com'] = { email: 'me-old@example.com', phone: '+15195550101' };
   for (let i = 0; i < myTrips; i++) seed[`trips/me-extra-${i}`] = { userId: 'me' };
   for (const uid of ['me', 'other']) limitKeys(`${uid}@example.com`).forEach(key => { seed[key] = { sentAt: [1] }; });
+  for (const uid of ['me', 'other']) seed[`signInLinks/${uid}`] = { email: `${uid}@example.com` };
   seed['networkGraph/global_ttc_504'] = { agency: 'TTC', global: true };
   return seed;
 }
@@ -179,6 +180,7 @@ test('a retry after a partial failure finishes the job', async () => {
   assert.equal(result.status, 'deleted');
   assert.deepEqual(keysFor(healthy, 'me', '+15195550101').sort(), ['smsOptOuts/+15195550101', 'usernames/me-name']);
   assert.equal(healthy.data.get('usernames/me-name').released, true);
+  assert.equal(healthy.data.has('signInLinks/me'), false, 'found by the linked phone\'s email alone');
 
   // And once more, with nothing left (Auth user already gone).
   const again = await createAccountDeleter({ db: healthy, adminAuth }).deleteAccount({ uid: 'me' });

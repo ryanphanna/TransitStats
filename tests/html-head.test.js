@@ -26,6 +26,27 @@ describe('top-level pages share the core head', () => {
         if (!NO_GA.includes(page)) expect(h, 'GA snippet').toContain("var ID = 'G-Z8L60LPC8G'");
     });
 
+    it('both pages a sign-in link can open take it out of the address before analytics runs', () => {
+        const LINK = /<script>\s*\(function \(\) \{\s*var q = new URLSearchParams[\s\S]*?<\/script\s*>/i;
+        const [index, imports] = ['index.html', 'import.html'].map(head);
+        const [snippet] = LINK.exec(index);
+        expect(LINK.exec(imports)[0]).toBe(snippet);
+        for (const h of [index, imports]) expect(h.indexOf(snippet)).toBeLessThan(h.indexOf("var ID = 'G-Z8L60LPC8G'"));
+
+        const run = (address) => {
+            window.history.replaceState({}, '', address);
+            document.documentElement.className = '';
+            delete window.signInLink;
+            new Function(snippet.replace(/<\/?script\s*>/gi, ''))();
+            return { address: location.pathname + location.search, link: window.signInLink, screen: document.documentElement.className };
+        };
+        const link = '/?next=%2Fpass&mode=signIn&oobCode=CODE-1&apiKey=KEY&lang=en';
+        expect(run(link)).toEqual({ address: '/?next=%2Fpass', link: location.origin + link, screen: 'link-pending' });
+        window.dispatchEvent(new Event('load')); // the page's own script never took the link
+        expect(document.documentElement.className).toBe('');
+        expect(run('/?next=%2Fpass')).toEqual({ address: '/?next=%2Fpass', link: undefined, screen: '' });
+    });
+
     it('allow-listed pages exist and really lack the tag', () => {
         for (const p of NO_GA) expect(head(p), p).not.toContain('G-Z8L60LPC8G');
     });

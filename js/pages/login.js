@@ -6,6 +6,7 @@ import { normalizePhone } from '../profile/phone-fields.js';
 import { getPhoneCooldownSeconds, persistPhoneCooldown, clearPhoneCooldown } from '../shared/phone-cooldown.js';
 import { refreshIcons } from '../shared/icons.js';
 import { createTurnstileClient } from '../shared/turnstile.js';
+import { hideLinkScreen, linkProblem, showLinkScreen, takeSignInLink } from '../shared/email-link.js';
 
 const DOM = {
     phoneStep: document.getElementById('auth-phone-step'),
@@ -314,52 +315,56 @@ async function sendEmailLink(email) {
     }
 }
 
-// The page was opened from a sign-in link. A different browser from the one that asked for
-// the link (a mail app's own, say) doesn't know the email, so it has to be typed again.
-async function openEmailLink() {
-    emailLink = { url: window.location.href, next: safeReturnPath(window.location.search) };
+// The page was opened from a sign-in link. The loading screen stays up until the app opens; the card
+// only comes back for a problem, or to ask for the email when neither this browser nor the server knows it.
+async function openEmailLink(url) {
+    showLinkScreen();
+    emailLink = { url, next: safeReturnPath(new URL(url).search) };
     window.history.replaceState({}, '', `${loginUrlFor(emailLink.next)}#sign-in`);
-    document.documentElement.classList.remove('auth-pending');
     DOM.phoneStep.classList.add('hidden');
     DOM.emailStep.classList.remove('hidden');
     DOM.heading.textContent = 'Confirm your email';
-    DOM.emailInput.focus();
-    const email = Auth.savedLinkEmail();
-    if (email) {
-        DOM.emailInput.value = email;
-        await finishEmailLink(email);
+    let opening = false;
+    try {
+        opening = await finishEmailLink();
+    } finally {
+        if (!opening) {
+            document.documentElement.classList.remove('auth-pending');
+            hideLinkScreen();
+        }
     }
 }
 
-async function finishEmailLink(email) {
+/** @returns {Promise<boolean>} whether the app is opening */
+async function finishEmailLink(typedEmail) {
     const { url, next } = emailLink;
     clearStatus();
     setBusy(DOM.emailLogin, true, 'Logging in…', 'Log in');
     finishingLink = true;
-    try {
-        await Auth.completeMagicLinkSignIn(email, url);
+    const { email, error } = await Auth.signInFromLink(url, typedEmail);
+    if (error) {
+        const { message, canRetry } = linkProblem(error);
+        if (canRetry) {
+            DOM.emailInput.value = email;
+        } else {
+            showPhoneStep();
+            DOM.phoneInput.value = email;
+        }
+        setStatus(message);
+    } else if (email) {
         const access = await Auth.checkWhitelist(auth.currentUser.email, auth.currentUser.uid);
         if (access.allowed || access.retryable) {
             await Auth.syncSharedSession(auth.currentUser);
-            window.location.href = next;
-            return;
+            window.location.replace(next); // so Back doesn't return to the loading screen
+            return true;
         }
         await Auth.signOut();
         showPhoneStep();
         setStatus("That email isn't on TransitStats yet. Log in with your phone, or join with an invite code.");
-    } catch (error) {
-        if (error.code === 'auth/invalid-email') {
-            setStatus("That isn't the email this link was sent to.");
-        } else if (error.code === 'auth/network-request-failed') {
-            setStatus('Could not reach TransitStats. Please check your connection and try again.');
-        } else {
-            showPhoneStep();
-            DOM.phoneInput.value = email;
-            setStatus('That link has expired or was already used. Send yourself a new one.');
-        }
     }
     finishingLink = false;
     setBusy(DOM.emailLogin, false, '', 'Log in');
+    return false;
 }
 
 async function transitionAuthStep(fromStep, toStep) {
@@ -506,8 +511,13 @@ async function init() {
     window.TransitTheme?.apply(window.TransitTheme.getPreference());
 
     setupListeners();
-    if (auth.isSignInWithEmailLink(window.location.href)) await openEmailLink();
-    else openInviteLink();
+    const link = takeSignInLink();
+    if (auth.isSignInWithEmailLink(link)) {
+        await openEmailLink(link);
+    } else {
+        hideLinkScreen();
+        openInviteLink();
+    }
 
     let restoring = false;
     auth.onAuthStateChanged(async (user) => {

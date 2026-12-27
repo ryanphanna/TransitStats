@@ -37,6 +37,21 @@
         })();
     </script>
     <style>.auth-pending #view-auth { visibility: hidden; }</style>
+    <!-- Opened from an emailed sign-in link: show only the loading screen, and take the link out of the address
+         before analytics reads it (js/shared/email-link.js). Keep identical in index.html and import.html. -->
+    <script>
+        (function () {
+            var q = new URLSearchParams(location.search), root = document.documentElement;
+            if (q.get('mode') !== 'signIn' || !q.get('oobCode')) return;
+            window.signInLink = location.href;
+            ['mode', 'oobCode', 'apiKey', 'lang', 'continueUrl'].forEach(function (name) { q.delete(name); });
+            var rest = q.toString();
+            history.replaceState(history.state, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
+            root.classList.add('link-pending');
+            // If the page's own script never started, don't leave the loading screen up.
+            window.addEventListener('load', function () { if (window.signInLink) root.classList.remove('link-pending'); });
+        })();
+    </script>
     <!-- Google Analytics 4: anonymous product-usage measurement only. Skipped for internal sessions
          (localhost, ?ts_internal=1, or the ts.internal-test flag). Keep identical across pages (tests/ga-internal.test.js). -->
     <script>
@@ -66,6 +81,12 @@
     </script>
 </head>
 <body>
+    <!-- Only while a sign-in link is opening: the dashboard's own ground, so the two read as one screen. -->
+    <div class="link-loading dashboard-atlas-hero">
+        <div class="dashboard-map"></div>
+        <div class="dashboard-map-wash" aria-hidden="true"></div>
+        <p class="loading-state" role="status">Logging you in…</p>
+    </div>
     <main id="app-root">
     <div id="view-auth" class="home">
         <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -448,12 +469,21 @@
                 }
                 var params = new URLSearchParams(location.search);
                 var invited = (params.get('code') || '').trim();
-                if (invited && !params.has('oobCode')) { // open its box from the start; login.js fills it in
+                var linked = root.classList.contains('link-pending');
+                if (invited && !linked) { // open its box from the start; login.js fills it in
                     document.getElementById('auth-phone-step').classList.add('is-joining');
                     document.getElementById('auth-phone-label').textContent = document.getElementById('auth-phone').placeholder = 'Email';
                     document.getElementById('btn-auth-request-code').firstChild.textContent = 'Join ';
                 }
-                if (location.hash === '#sign-in' || params.has('next') || invited) open();
+                // A sign-in link only needs the card if it doesn't work, once the loading screen goes.
+                if (linked) {
+                    var finished = new MutationObserver(function () {
+                        if (root.classList.contains('link-pending')) return;
+                        finished.disconnect();
+                        open();
+                    });
+                    finished.observe(root, { attributeFilter: ['class'] });
+                } else if (location.hash === '#sign-in' || params.has('next') || invited) open();
                 // Loading an address ending in #sign-in moves focus to the panel itself, after this runs.
                 window.addEventListener('load', function () { setTimeout(claimFocus); });
             })();

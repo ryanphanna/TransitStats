@@ -9,6 +9,7 @@ const { sendEmail } = require('./lib/email');
 const { emailCard } = require('./lib/email-card');
 const { createSignInLinkSender, sendFirebaseEmail, directLink } = require('./lib/sign-in-link');
 const { createSignInEmailHandler } = require('./lib/sign-in-email');
+const { createLinkEmailHandler, LINK_LIFETIME_MS } = require('./lib/link-emails');
 const {
   countCodeRequest, linkLimitId, LINK_HOURLY_LIMIT, CODE_HOURLY_LIMIT, IP_HOURLY_LIMIT,
 } = require('./lib/email-limits');
@@ -120,17 +121,44 @@ test('the button goes straight to our page with the three parts Firebase needs',
   assert.equal(directLink(unknown, URL_FOR_PASS), unknown);
 });
 
-function linkHarness({ ours = async () => true, theirs = async () => {}, makeLink = async () => FIREBASE_LINK } = {}) {
+/** Holds the signInLinks records, plus the counters the lookup keeps. */
+function createLinkDb({ failSave = null } = {}) {
+  const data = new Map();
+  const ref = key => ({
+    key,
+    get: async () => ({ exists: data.has(key), data: () => data.get(key) }),
+    set: async value => { if (failSave) return failSave(); data.set(key, value); },
+    delete: async () => { data.delete(key); },
+  });
+  return {
+    data,
+    links: () => [...data].filter(([key]) => key.startsWith('signInLinks/')),
+    collection: name => ({
+      doc: id => ref(`${name}/${id}`),
+      where: (field, op, value) => ({ limit: () => ({
+        get: async () => {
+          assert.deepEqual([name, field, op], ['signInLinks', 'expiresAt', '<=']);
+          return { docs: [...data].filter(([key, item]) => key.startsWith(`${name}/`) && item[field].toMillis() <= value.toMillis())
+            .map(([key]) => ({ ref: ref(key) })) };
+        },
+      }) }),
+    }),
+    runTransaction: async run => run({ get: r => r.get(), set: (r, value) => data.set(r.key, value) }),
+  };
+}
+
+function linkHarness({ db = createLinkDb(), ours = async () => true, theirs = async () => {}, makeLink = async () => FIREBASE_LINK } = {}) {
   const calls = { ours: [], theirs: [], links: [] };
   const log = createLog();
   const send = createSignInLinkSender({
+    db,
     adminAuth: { generateSignInWithEmailLink: async (...args) => { calls.links.push(args); return makeLink(); } },
     logger: log,
     sendEmail: async email => { calls.ours.push(email); return ours(); },
     sendFallback: async (...args) => { calls.theirs.push(args); return theirs(); },
     timeoutMs: 20,
   });
-  return { calls, log, send: () => send('rider@example.com', { url: URL_FOR_PASS, message: signInLinkEmail }) };
+  return { db, calls, log, send: () => send('rider@example.com', { url: URL_FOR_PASS, message: signInLinkEmail }) };
 }
 
 test('our email goes out, and Firebase sends nothing', async () => {
@@ -176,6 +204,72 @@ test('the Firebase fallback asks it to send the email, not to hand back the link
     canHandleCodeInApp: true, clientType: 'CLIENT_TYPE_WEB',
   });
   await assert.rejects(sendFirebaseEmail('rider@example.com', URL_FOR_PASS, options(403)), { code: 'http_403' });
+});
+
+// --- Whose link it is, for a browser that doesn't know ---
+
+function lookupHarness(db) {
+  let clock = Date.now();
+  const log = createLog();
+  const handler = createLinkEmailHandler({ db, logger: log, now: () => clock });
+  const ask = async (oobCode, ip = '203.0.113.1') => {
+    const res = { statusCode: 200, status(code) { this.statusCode = code; return this; }, json(body) { this.body = body; } };
+    await handler({ body: { oobCode }, headers: { 'x-forwarded-for': `1.1.1.1, ${ip}` } }, res, 'trace');
+    return { status: res.statusCode, body: res.body };
+  };
+  return { ask, log, wait: ms => { clock += ms; } };
+}
+
+const NOBODY = { status: 200, body: { email: null } };
+
+test('the code in a link we sent gives its email back, as often as needed, until it expires', async () => {
+  const { db, send, log } = linkHarness();
+  await send();
+  const lookup = lookupHarness(db);
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual(await lookup.ask('CODE-1'), { status: 200, body: { email: 'rider@example.com' } });
+  }
+  lookup.wait(LINK_LIFETIME_MS + 1000);
+  assert.deepEqual(await lookup.ask('CODE-1'), NOBODY);
+  assert.doesNotMatch([...log.lines, ...lookup.log.lines].join(), /rider@|CODE-1/);
+});
+
+test('the code itself is never stored, and expired records go when the next link is made', async () => {
+  const { db, send } = linkHarness();
+  const old = { email: 'old@example.com', expiresAt: { toMillis: () => Date.now() - 1 } };
+  db.data.set('signInLinks/old', old);
+  await send();
+  assert.equal(db.links().length, 1);
+  assert.doesNotMatch(JSON.stringify(db.links()), /CODE-1|old@/);
+});
+
+test('unknown and malformed codes get the same answer', async () => {
+  const { ask } = lookupHarness(createLinkDb());
+  for (const code of ['CODE-2', '', undefined, null, 7, { a: 1 }, ['CODE-1'], 'a/b', 'x'.repeat(5000)]) {
+    assert.deepEqual(await ask(code), NOBODY);
+  }
+});
+
+test('lookups are limited per IP, without using up requests for links', async () => {
+  const { db, send } = linkHarness();
+  await send();
+  const { ask, log } = lookupHarness(db);
+  for (let i = 0; i < IP_HOURLY_LIMIT; i++) await ask('CODE-2');
+  const blocked = await ask('CODE-1');
+  assert.equal(blocked.status, 429);
+  assert.equal(blocked.body.email, undefined);
+  assert.equal((await ask('CODE-1', '203.0.113.2')).body.email, 'rider@example.com');
+  assert.deepEqual([...db.data.keys()].filter(key => /^emailLimits\/(ip|link)-/.test(key)), []);
+  assert.doesNotMatch(log.lines.join(), /203\.0|CODE-/);
+});
+
+test('the email still goes out when its record cannot be saved, or saving stalls', async () => {
+  for (const failSave of [async () => { throw new Error('rider@example.com CODE-1'); }, () => new Promise(() => {})]) {
+    const { calls, log, send } = linkHarness({ db: createLinkDb({ failSave }) });
+    assert.equal(await send(), true);
+    assert.equal(calls.ours.length, 1);
+    assert.doesNotMatch(log.lines.join(), /rider@|CODE-1/);
+  }
 });
 
 // --- The endpoint ---

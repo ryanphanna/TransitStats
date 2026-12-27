@@ -5,6 +5,7 @@ import { initPrestoImporter } from '../presto/importer.js';
 import { initImportRequest } from '../presto/import-request.js';
 import { normalizePhone } from '../profile/phone-fields.js';
 import { getPhoneCooldownSeconds, persistPhoneCooldown, clearPhoneCooldown } from '../shared/phone-cooldown.js';
+import { hideLinkScreen, linkProblem, showLinkScreen, takeSignInLink } from '../shared/email-link.js';
 import { refreshIcons } from '../shared/icons.js';
 import { createTurnstileClient } from '../shared/turnstile.js';
 
@@ -38,6 +39,7 @@ const STEPS = ['emailStep', 'phoneStep', 'codeStep', 'checkEmailStep', 'deniedSt
 
 let normalizedPhone = '';
 let requestBusy = false;
+let linkUrl = null; // an opened sign-in link that still needs its email
 
 function showStep(name) {
     STEPS.forEach(step => DOM[step].classList.toggle('hidden', step !== name));
@@ -53,6 +55,29 @@ function setStatus(message, type = 'error') {
     DOM.status.classList.remove('hidden');
 }
 
+function labelEmailStep() {
+    DOM.heading.textContent = linkUrl ? 'Confirm your email' : 'Sign in to import';
+    DOM.sendLink.innerHTML = `${linkUrl ? 'Log in' : 'Email me a sign-in link'} <i data-lucide="arrow-right" aria-hidden="true"></i>`;
+    refreshIcons();
+}
+
+// Signs in with the opened link; onAuthStateChanged takes it from there. If that fails, or nobody
+// knows whose link it is, the email step comes back.
+async function finishLink(typedEmail) {
+    const { email, error } = await Auth.signInFromLink(linkUrl, typedEmail);
+    if (email && !error) {
+        linkUrl = null;
+        return;
+    }
+    const problem = error && linkProblem(error);
+    if (problem && !problem.canRetry) linkUrl = null;
+    if (email) DOM.emailInput.value = email;
+    labelEmailStep();
+    showStep('emailStep');
+    setStatus(problem?.message);
+    hideLinkScreen();
+}
+
 async function sendLink() {
     const email = DOM.emailInput.value.trim();
     if (!email || !email.includes('@')) {
@@ -61,6 +86,12 @@ async function sendLink() {
     }
     setStatus('');
     DOM.sendLink.disabled = true;
+    if (linkUrl) {
+        DOM.sendLink.textContent = 'Logging in…';
+        await finishLink(email);
+        DOM.sendLink.disabled = false;
+        return;
+    }
     DOM.sendLink.textContent = 'Sending…';
     try {
         await Auth.sendMagicLink(email, window.location.pathname, await turnstile.getToken());
@@ -142,27 +173,18 @@ async function handleSignedInUser(user) {
         DOM.deniedMessage.textContent = verification.error || 'This account is not invited yet.';
         DOM.heading.textContent = 'Not available';
         showStep('deniedStep');
+        hideLinkScreen();
         return;
     }
     DOM.heading.textContent = 'Import your rides';
     document.getElementById('view-auth')?.classList.add('is-importing');
     showStep('active');
+    hideLinkScreen();
     initPrestoImporter({ user });
     initImportRequest({ user });
 }
 
 async function init() {
-    if (auth.isSignInWithEmailLink(window.location.href)) {
-        showStep('loadingStep');
-        try {
-            await Auth.completeMagicLinkSignIn();
-        } catch (error) {
-            setStatus(Auth.getErrorMessage(error.code));
-            showStep('emailStep');
-            return;
-        }
-    }
-
     DOM.sendLink.addEventListener('click', sendLink);
     // Load early so the check is ready by the time someone asks for a link.
     DOM.emailInput.addEventListener('focus', () => turnstile.load().catch(() => {}), { once: true });
@@ -188,11 +210,22 @@ async function init() {
     });
     DOM.usePhone.addEventListener('click', () => {
         setStatus('');
-        DOM.heading.textContent = 'Sign in to import';
+        linkUrl = null;
+        labelEmailStep();
         showStep('phoneStep');
         // Load early so the check is ready by the time someone asks for a code.
         turnstile.load().catch(() => {});
     });
+
+    const link = takeSignInLink();
+    if (auth.isSignInWithEmailLink(link)) {
+        showLinkScreen();
+        window.history.replaceState({}, '', window.location.pathname);
+        linkUrl = link;
+        await finishLink();
+    } else {
+        hideLinkScreen();
+    }
 
     auth.onAuthStateChanged((user) => {
         if (user) handleSignedInUser(user);

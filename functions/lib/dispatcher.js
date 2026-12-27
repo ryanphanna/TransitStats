@@ -57,7 +57,7 @@ function getInviteHandlers() {
     inviteHandlers = createInviteHandlers({
       db, adminAuth: getAuth(), sendSmsReply, shouldRespondToUnknown, FieldValue, logger,
       storeVerificationCode, setPendingState, generateVerificationCode, sendEmail,
-      sendSignInLink: createSignInLinkSender({ adminAuth: getAuth(), logger }),
+      sendSignInLink: createSignInLinkSender({ db, adminAuth: getAuth(), logger }),
     });
   }
   return inviteHandlers;

@@ -13,6 +13,7 @@ const { createOtpHandlers } = require('./lib/otp');
 const { createInviteCodeHandler } = require('./lib/invite-codes');
 const { createSignInEmailHandler } = require('./lib/sign-in-email');
 const { createSignInLinkSender } = require('./lib/sign-in-link');
+const { createLinkEmailHandler } = require('./lib/link-emails');
 const { cloudflareEmailToken } = require('./lib/email');
 const { verifyTurnstile, turnstileSecretKey, createTurnstileModeReader } = require('./lib/turnstile');
 const { createCommandHandler } = require('./lib/api-command');
@@ -62,8 +63,10 @@ const phoneLink = createPhoneLinkHandlers({ db, passesTurnstile, sendLimitedCode
 const handleRedeemInvite = createInviteCodeHandler({ db, FieldValue, passesTurnstile, logger });
 
 const handleRequestSignInLink = createSignInEmailHandler({
-  db, passesTurnstile, sendSignInLink: createSignInLinkSender({ adminAuth, logger }), logger,
+  db, passesTurnstile, sendSignInLink: createSignInLinkSender({ db, adminAuth, logger }), logger,
 });
+
+const handleLinkEmail = createLinkEmailHandler({ db, logger });
 
 // Settings → Account phone actions. Each acts only on the caller's own uid, taken
 // from the verified ID token.
@@ -106,6 +109,11 @@ async function handleApiRequest(req, res) {
     // Sign-in card and import page: email a sign-in link.
     if (action === 'request_sign_in_link') {
       await handleRequestSignInLink(req, res, traceId);
+      return;
+    }
+    // A sign-in link opened in a browser that doesn't know whose it is.
+    if (action === 'sign_in_link_email') {
+      await handleLinkEmail(req, res, traceId);
       return;
     }
     // Browser error reports: no sign-in, so the public profile page can report too.

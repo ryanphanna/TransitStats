@@ -16,6 +16,7 @@ const SHARED_SESSION_TIMEOUT_MS = 8000;
 const SIGN_OUT_SYNC_WAIT_MS = 4000;
 // Longer than the server's own worst case, which tries two ways to send.
 const SIGN_IN_LINK_TIMEOUT_MS = 40000;
+const LINK_EMAIL_TIMEOUT_MS = 10000;
 
 function withTimeout(promise, ms) {
     let timer;
@@ -118,17 +119,38 @@ export const Auth = {
         return localStorage.getItem('emailForSignIn');
     },
 
-    async completeMagicLinkSignIn(typedEmail = null, url = window.location.href) {
-        if (auth.isSignInWithEmailLink(url)) {
-            let email = typedEmail || this.savedLinkEmail();
-            if (!email) email = window.prompt('Please confirm your email:');
-            
-            if (email) {
+    // Whose link this is, from the server; null if it can't say (functions/lib/link-emails.js).
+    async lookUpLinkEmail(url) {
+        try {
+            const response = await fetchWithTimeout(this.phoneApiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'sign_in_link_email', oobCode: new URL(url).searchParams.get('oobCode') }),
+            }, LINK_EMAIL_TIMEOUT_MS);
+            return response.ok ? (await response.json()).email || null : null;
+        } catch {
+            return null;
+        }
+    },
+
+    // Signs in with an emailed link: as the email typed, or else the one this browser asked with, or
+    // else the one the server remembers. Never throws. No email means it has to be typed.
+    async signInFromLink(url, typedEmail = null) {
+        const sources = typedEmail ? [() => typedEmail] : [() => this.savedLinkEmail(), () => this.lookUpLinkEmail(url)];
+        let result = { email: null, error: null };
+        for (const source of sources) {
+            const email = await source();
+            if (!email || email === result.email) continue;
+            try {
                 await auth.signInWithEmailLink(email, url);
                 localStorage.removeItem('emailForSignIn');
-                if (url === window.location.href) window.history.replaceState({}, document.title, window.location.pathname);
+                return { email, error: null };
+            } catch (error) {
+                result = { email, error };
+                if (error.code !== 'auth/invalid-email') break; // only a different email could help
             }
         }
+        return result;
     },
 
     async sendPasswordReset(email) {

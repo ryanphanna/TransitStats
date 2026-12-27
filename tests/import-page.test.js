@@ -5,15 +5,17 @@ const checkWhitelist = vi.fn();
 const requestPhoneCode = vi.fn(async () => ({ success: true }));
 const sendMagicLink = vi.fn(async () => {});
 const getToken = vi.fn(async () => 'turnstile-token');
+const signInFromLink = vi.fn();
+const isLink = vi.fn(() => false);
 let authListener = null;
 
 vi.mock('../js/firebase.js', () => ({
     auth: {
-        isSignInWithEmailLink: () => false,
+        isSignInWithEmailLink: isLink,
         onAuthStateChanged: (cb) => { authListener = cb; },
     },
 }));
-vi.mock('../js/auth.js', () => ({ Auth: { checkWhitelist, signOut, requestPhoneCode, sendMagicLink } }));
+vi.mock('../js/auth.js', () => ({ Auth: { checkWhitelist, signOut, requestPhoneCode, sendMagicLink, signInFromLink } }));
 vi.mock('../js/shared/turnstile.js', () => ({
     createTurnstileClient: () => ({ getToken, load: async () => {} }),
 }));
@@ -75,5 +77,66 @@ describe('/import page access', () => {
         await vi.waitFor(() => expect(requestPhoneCode).toHaveBeenCalled());
         expect(getToken).toHaveBeenCalledTimes(1);
         expect(requestPhoneCode).toHaveBeenCalledWith('+15195550143', 'turnstile-token');
+    });
+});
+
+describe('/import opened from a sign-in link', () => {
+    const $ = id => document.getElementById(id);
+    const loading = () => document.documentElement.classList.contains('link-pending');
+    const click = () => $('btn-import-send-link').click();
+    const link = () => `${window.location.origin}/import?mode=signIn&oobCode=x&apiKey=k`;
+
+    async function open(result) {
+        vi.resetModules();
+        vi.clearAllMocks();
+        localStorage.clear();
+        authListener = null;
+        isLink.mockReturnValue(true);
+        signInFromLink.mockResolvedValue(result);
+        document.documentElement.className = '';
+        document.body.innerHTML = IDS.map(id => `<${/email$/.test(id) ? 'input' : 'div'} id="${id}" class="hidden"></${/email$/.test(id) ? 'input' : 'div'}>`).join('');
+        window.history.replaceState({}, '', link());
+        await import('../js/pages/import.js');
+        await vi.waitFor(() => expect(authListener).toBeTypeOf('function'));
+    }
+
+    it('keeps the loading screen up until the importer opens', async () => {
+        await open({ email: 'a@example.com', error: null });
+        expect(signInFromLink).toHaveBeenCalledWith(link(), undefined);
+        expect(window.location.search).toBe('');
+        expect(loading()).toBe(true);
+        checkWhitelist.mockResolvedValue({ allowed: true });
+        await authListener({ uid: 'u1', email: 'a@example.com' });
+        expect(loading()).toBe(false);
+        expect($('import-active').classList.contains('hidden')).toBe(false);
+    });
+
+    it('asks for the email here when nobody knows whose link it is', async () => {
+        await open({ email: null, error: null });
+        authListener(null);
+        expect(loading()).toBe(false);
+        expect($('import-heading').textContent).toBe('Confirm your email');
+        expect($('btn-import-send-link').textContent).toContain('Log in');
+        $('import-email').value = 'a@example.com';
+        click();
+        await vi.waitFor(() => expect(signInFromLink).toHaveBeenLastCalledWith(link(), 'a@example.com'));
+        expect(sendMagicLink).not.toHaveBeenCalled();
+    });
+
+    it('can send a new link after an expired one', async () => {
+        await open({ email: 'a@example.com', error: { code: 'auth/invalid-action-code' } });
+        expect(loading()).toBe(false);
+        expect($('import-status').textContent).toContain('expired or was already used');
+        expect($('import-heading').textContent).toBe('Sign in to import');
+        expect($('import-email').value).toBe('a@example.com');
+        click();
+        await vi.waitFor(() => expect(sendMagicLink).toHaveBeenCalledWith('a@example.com', '/import', 'turnstile-token'));
+    });
+
+    it('tries the same link again after a failed connection', async () => {
+        await open({ email: 'a@example.com', error: { code: 'auth/network-request-failed' } });
+        expect($('import-status').textContent).toContain('Could not reach TransitStats');
+        click();
+        await vi.waitFor(() => expect(signInFromLink).toHaveBeenLastCalledWith(link(), 'a@example.com'));
     });
 });

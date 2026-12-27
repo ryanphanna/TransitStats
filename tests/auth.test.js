@@ -9,6 +9,7 @@ vi.mock('../js/firebase.js', () => ({
             return globalThis.__authCurrentUser || null;
         },
         signOut: async () => {},
+        signInWithEmailLink: (...args) => globalThis.__signInWithEmailLink(...args),
     },
     authPersistenceReady: Promise.resolve(),
     db: {
@@ -289,5 +290,64 @@ describe('Auth.sendMagicLink', () => {
         global.fetch = vi.fn(async () => { throw new TypeError('offline'); });
         await expect(Auth.sendMagicLink('a@example.com', '/', 'token')).rejects.toThrow('Could not send the link');
         expect(Auth.savedLinkEmail()).toBe(null);
+    });
+});
+
+describe('Auth.signInFromLink', () => {
+    const LINK = 'https://transitstats.fyi/?next=%2Fpass&mode=signIn&oobCode=CODE-1&apiKey=KEY';
+    const wrongEmail = Object.assign(new Error('wrong'), { code: 'auth/invalid-email' });
+    let signIn;
+    const serverKnows = (email, status = 200) => {
+        global.fetch = vi.fn(async () => ({ ok: status === 200, status, json: async () => ({ email }) }));
+    };
+
+    beforeEach(() => {
+        localStorage.clear();
+        signIn = globalThis.__signInWithEmailLink = vi.fn(async () => {});
+        serverKnows(null);
+    });
+
+    it('uses the email this browser asked with, and asks the server nothing', async () => {
+        localStorage.setItem('emailForSignIn', 'a@example.com');
+        await expect(Auth.signInFromLink(LINK)).resolves.toEqual({ email: 'a@example.com', error: null });
+        expect(signIn).toHaveBeenCalledWith('a@example.com', LINK);
+        expect(global.fetch).not.toHaveBeenCalled();
+        expect(Auth.savedLinkEmail()).toBe(null);
+    });
+
+    it('asks the server in a new browser', async () => {
+        serverKnows('a@example.com');
+        await expect(Auth.signInFromLink(LINK)).resolves.toEqual({ email: 'a@example.com', error: null });
+        expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual({ action: 'sign_in_link_email', oobCode: 'CODE-1' });
+        expect(signIn).toHaveBeenCalledWith('a@example.com', LINK);
+    });
+
+    it("tries the link's own email when this browser saved a different one", async () => {
+        localStorage.setItem('emailForSignIn', 'old@example.com');
+        serverKnows('a@example.com');
+        signIn.mockRejectedValueOnce(wrongEmail);
+        await expect(Auth.signInFromLink(LINK)).resolves.toEqual({ email: 'a@example.com', error: null });
+        expect(signIn).toHaveBeenCalledTimes(2);
+    });
+
+    it('has no email when the server does not know, refuses or cannot be reached', async () => {
+        const nobody = { email: null, error: null };
+        await expect(Auth.signInFromLink(LINK)).resolves.toEqual(nobody);
+        serverKnows('a@example.com', 429);
+        await expect(Auth.signInFromLink(LINK)).resolves.toEqual(nobody);
+        global.fetch = vi.fn(async () => { throw new TypeError('offline'); });
+        await expect(Auth.signInFromLink(LINK)).resolves.toEqual(nobody);
+        expect(signIn).not.toHaveBeenCalled();
+    });
+
+    it('hands back an expired link or a typed mistake without trying anyone else', async () => {
+        serverKnows('b@example.com');
+        localStorage.setItem('emailForSignIn', 'a@example.com');
+        const expired = Object.assign(new Error('expired'), { code: 'auth/invalid-action-code' });
+        signIn.mockRejectedValue(expired);
+        await expect(Auth.signInFromLink(LINK)).resolves.toEqual({ email: 'a@example.com', error: expired });
+        signIn.mockRejectedValue(wrongEmail);
+        await expect(Auth.signInFromLink(LINK, 'typo@example.com')).resolves.toEqual({ email: 'typo@example.com', error: wrongEmail });
+        expect(global.fetch).not.toHaveBeenCalled();
     });
 });
