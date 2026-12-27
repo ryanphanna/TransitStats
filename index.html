@@ -361,7 +361,7 @@
                     <input type="text" id="auth-invite-code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Invite code">
                 </div>
             </div>
-            <button id="btn-auth-request-code" class="btn btn-primary full-width">Continue <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+            <button id="btn-auth-request-code" class="btn btn-primary full-width">Log in <i data-lucide="arrow-right" aria-hidden="true"></i></button>
             <div class="auth-divider">New here?</div>
             <button id="btn-auth-invite-mode" class="btn btn-ghost full-width" type="button" aria-expanded="false" aria-controls="auth-invite-field">I have an invite code</button>
             <button id="btn-auth-invite-back" class="btn btn-link full-width" type="button">Back to log in</button>
@@ -451,6 +451,7 @@
                 if (invited && !params.has('oobCode')) { // open its box from the start; login.js fills it in
                     document.getElementById('auth-phone-step').classList.add('is-joining');
                     document.getElementById('auth-phone-label').textContent = document.getElementById('auth-phone').placeholder = 'Email';
+                    document.getElementById('btn-auth-request-code').firstChild.textContent = 'Join ';
                 }
                 if (location.hash === '#sign-in' || params.has('next') || invited) open();
                 // Loading an address ending in #sign-in moves focus to the panel itself, after this runs.

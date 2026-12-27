@@ -86,7 +86,7 @@ try {
         await page.waitForFunction(() => document.activeElement?.id === 'auth-phone');
     }
     assert.equal(await phone.getAttribute('placeholder'), 'Phone or email');
-    assert.match(await page.locator('#btn-auth-request-code').textContent(), /Continue/);
+    assert.match(await page.locator('#btn-auth-request-code').textContent(), /^Log in/);
     assert.equal(await page.locator('#btn-auth-invite-mode').isVisible(), true);
 
     // An invite link opens the card with its code in and the cursor in the email box, also
@@ -100,7 +100,9 @@ try {
         assert.equal(await page.locator('#auth-invite-code').isVisible(), true);
         assert.equal(await page.locator('#auth-invite-code').inputValue(), 'TEST-1234');
         assert.equal(await page.locator('#btn-auth-invite-mode').isVisible(), false);
+        assert.match(await page.locator('#btn-auth-request-code').textContent(), /^Join/);
         await page.locator('#btn-auth-invite-back').click();
+        assert.match(await page.locator('#btn-auth-request-code').textContent(), /^Log in/);
         assert.equal(await page.locator('#auth-invite-code').isVisible(), false);
         assert.equal(await page.locator('#btn-auth-invite-mode').isVisible(), true);
         assert.equal(new URL(page.url()).search + new URL(page.url()).hash, '?code=TEST-1234#sign-in');

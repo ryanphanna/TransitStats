@@ -98,6 +98,7 @@ describe('logging in by email', () => {
     });
 });
 
+const button = () => $('btn-auth-request-code').textContent.trim();
 const joining = () => $('auth-phone-step').classList.contains('is-joining');
 
 describe('the invite code box', () => {
@@ -106,8 +107,10 @@ describe('the invite code box', () => {
     it('opens and closes on the same card, keeping what was typed', async () => {
         await open('/');
         expect(joining()).toBe(false);
+        expect(button()).toBe('Log in');
         $('btn-auth-invite-mode').click();
         expect(joining()).toBe(true);
+        expect(button()).toBe('Join');
         expect($('auth-phone').placeholder).toBe('Email');
         expect($('auth-phone-label').textContent).toBe('Email');
         expect($('btn-auth-invite-mode').getAttribute('aria-expanded')).toBe('true');
@@ -116,6 +119,7 @@ describe('the invite code box', () => {
         $('auth-phone').value = 'a@example.com';
         $('btn-auth-invite-back').click();
         expect(joining()).toBe(false);
+        expect(button()).toBe('Log in');
         expect($('auth-phone').value).toBe('a@example.com');
         expect($('auth-phone').placeholder).toBe('Phone or email');
         expect($('auth-phone-label').textContent).toBe('Phone or email');
@@ -136,6 +140,7 @@ describe('the invite code box', () => {
         send();
         send();
         expect($('btn-auth-invite-back').disabled).toBe(true);
+        expect(button()).toBe('Checking…');
         await vi.waitFor(() => expect(Auth.redeemInvite).toHaveBeenCalledWith('CODE', 'a@example.com', 'token'));
         expect(Auth.sendMagicLink).not.toHaveBeenCalled();
         finish({ success: true });
@@ -144,7 +149,7 @@ describe('the invite code box', () => {
         expect(Auth.sendMagicLink).toHaveBeenCalledTimes(1);
         expect(Auth.requestPhoneCode).not.toHaveBeenCalled();
         expect($('btn-auth-invite-back').disabled).toBe(false);
-        expect($('btn-auth-request-code').textContent).toContain('Continue');
+        expect(button()).toBe('Join');
     });
 
     it('sends no link when the code is turned down', async () => {
@@ -157,6 +162,7 @@ describe('the invite code box', () => {
         await vi.waitFor(() => expect(status()).toBe('That invite code has been used up.'));
         expect(Auth.sendMagicLink).not.toHaveBeenCalled();
         expect($('btn-auth-request-code').disabled).toBe(false);
+        expect(button()).toBe('Join');
     });
 
     it.each([['519 555 0143', 'CODE'], ['', 'CODE'], ['a@example.com', '']])('sends nothing for "%s" and code "%s"', async (email, code) => {
@@ -193,10 +199,12 @@ describe('the invite code box', () => {
         expect($('btn-auth-request-code').disabled).toBe(true);
         $('btn-auth-invite-mode').click();
         expect($('btn-auth-request-code').disabled).toBe(false);
-        expect($('btn-auth-request-code').textContent).toContain('Continue');
+        expect(button()).toBe('Join');
         $('btn-auth-invite-back').click();
-        expect($('btn-auth-request-code').textContent).toContain('Try again in');
+        expect(button()).toMatch(/^Try again in \d+s$/);
         clearPhoneCooldown('+15195550143');
+        await vi.waitFor(() => expect(button()).toBe('Log in'), { timeout: 2500 }); // the next tick of the wait
+        expect($('btn-auth-request-code').disabled).toBe(false);
     });
 });
 
@@ -225,6 +233,17 @@ describe('sending from the log-in box', () => {
         await vi.waitFor(() => expect(fail).toBeTypeOf('function'));
         fail(new Error('No luck'));
         await vi.waitFor(() => expect($('btn-auth-invite-mode').disabled).toBe(false));
+        expect(button()).toBe('Log in');
+    });
+
+    it('goes back to Log in when an email link fails to send', async () => {
+        await open('/');
+        Auth.sendMagicLink.mockRejectedValue(new Error('offline'));
+        $('auth-phone').value = 'a@example.com';
+        $('btn-auth-request-code').click();
+        expect(button()).toBe('Sending…');
+        await vi.waitFor(() => expect(status()).toContain('Could not send the link'));
+        await vi.waitFor(() => expect(button()).toBe('Log in'));
     });
 });
 
@@ -232,6 +251,7 @@ describe('an invite link', () => {
     it('opens the card with the code in, ready for the email, and sends nothing', async () => {
         await open('/?code=%20TEST-1234%20');
         expect(joining()).toBe(true);
+        expect(button()).toBe('Join');
         expect($('auth-phone').placeholder).toBe('Email');
         expect($('auth-invite-code').value).toBe('TEST-1234');
         expect(document.activeElement.id).toBe('auth-phone');

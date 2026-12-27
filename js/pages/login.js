@@ -189,7 +189,7 @@ function updateRequestButton() {
         return;
     }
     DOM.requestCode.disabled = false;
-    DOM.requestCode.innerHTML = 'Continue <i data-lucide="arrow-right" aria-hidden="true"></i>';
+    DOM.requestCode.innerHTML = `${joining() ? 'Join' : 'Log in'} <i data-lucide="arrow-right" aria-hidden="true"></i>`;
     refreshIcons();
 }
 
@@ -264,7 +264,7 @@ async function redeemInvite() {
     }
     clearStatus();
     setRequestBusy(true);
-    setBusy(DOM.requestCode, true, 'Checking…', 'Continue');
+    setBusy(DOM.requestCode, true, 'Checking…');
     try {
         await Auth.redeemInvite(code, email, await turnstile.getToken());
         await Auth.sendMagicLink(email, loginUrlFor('/welcome'));
@@ -300,7 +300,7 @@ function submitEmail() {
 async function sendEmailLink(email) {
     clearStatus();
     setRequestBusy(true);
-    setBusy(DOM.requestCode, true, 'Sending…', 'Continue');
+    setBusy(DOM.requestCode, true, 'Sending…');
     try {
         await Auth.sendMagicLink(email, loginUrlFor(safeReturnPath(window.location.search)));
         // The same words for every email, so this never says who has an account.
@@ -424,7 +424,7 @@ async function requestCode() {
     }
     clearStatus();
     setRequestBusy(true);
-    setBusy(DOM.requestCode, true, 'Sending…', 'Continue');
+    setBusy(DOM.requestCode, true, 'Sending…');
 
     try {
         const turnstileToken = await turnstile.getToken();
@@ -444,7 +444,6 @@ async function requestCode() {
         setStatus(error.message);
     } finally {
         setRequestBusy(false);
-        setBusy(DOM.requestCode, false, 'Sending…', 'Continue');
         syncButtons();
     }
 }
@@ -465,7 +464,7 @@ async function verifyCode() {
     }
 }
 
-// Continue, or Enter in either box.
+// The green button, or Enter in either box.
 function submitCard() {
     if (joining()) redeemInvite();
     else requestCode();
