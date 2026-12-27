@@ -19,6 +19,7 @@ const { writeLinkedPhoneMasked } = require('./linked-phone');
 const {
   WELCOME_TEXT,
   SETUP_TEXT,
+  SETUP_NO_EMAIL_TEXT,
   CONFIRM_TEXT,
   SETUP_PROBLEM_TEXT,
   NOT_INVITED_TEXT,
@@ -30,7 +31,7 @@ const PROVISIONED_CLAIM = 'smsInviteProvisioned';
 
 function createInviteHandlers({
   db, adminAuth, sendSmsReply, shouldRespondToUnknown, FieldValue, logger,
-  storeVerificationCode, setPendingState, generateVerificationCode,
+  storeVerificationCode, setPendingState, generateVerificationCode, sendEmail, sendSignInLink,
 }) {
   const log = logger || { info() {}, warn() {}, error() {} };
 
@@ -91,25 +92,23 @@ function createInviteHandlers({
     });
   }
 
-  async function sendSignInEmail(email) {
-    const link = await adminAuth.generateSignInWithEmailLink(email, { url: SIGN_IN_URL, handleCodeInApp: true });
-    await db.collection('mail').add({
-      to: email,
-      message: signInEmail(link),
-    });
+  function sendSignInEmail(email) {
+    return sendSignInLink(email, { url: SIGN_IN_URL, message: signInEmail });
   }
 
   // Same proof REGISTER asks for: a code sent to the account's own email,
   // replied to from this phone. Replying runs through handleVerificationCode,
   // which links by Firebase Auth lookup and is attempt-limited.
+  // False when the email could not be sent: then no code is waiting for a reply.
   async function startPhoneConfirmation(phoneNumber, email) {
     const code = generateVerificationCode();
     await storeVerificationCode(phoneNumber, email, code, 20 * 60 * 1000);
-    await db.collection('mail').add({
-      to: email,
-      message: phoneCodeEmail(code),
-    });
+    if (!(await sendEmail({ to: email, ...phoneCodeEmail(code) }))) {
+      await db.collection('smsVerification').doc(phoneNumber).delete();
+      return false;
+    }
     await setPendingState(phoneNumber, { type: 'awaiting_verification', email }, 20 * 60 * 1000);
+    return true;
   }
 
   /**
@@ -139,8 +138,8 @@ function createInviteHandlers({
     }
 
     if (account.needsConfirmation) {
-      await startPhoneConfirmation(phoneNumber, invite.email);
-      await sendSmsReply(phoneNumber, CONFIRM_TEXT);
+      const sent = await startPhoneConfirmation(phoneNumber, invite.email);
+      await sendSmsReply(phoneNumber, sent ? CONFIRM_TEXT : SETUP_PROBLEM_TEXT);
       return true;
     }
 
@@ -166,12 +165,8 @@ function createInviteHandlers({
     }
     await writeLinkedPhoneMasked(db, account.uid, phoneNumber, log);
 
-    try {
-      await sendSignInEmail(invite.email);
-    } catch (error) {
-      log.error('Invite sign-in email failed', { error: error.message, traceId });
-    }
-    await sendSmsReply(phoneNumber, SETUP_TEXT);
+    const sent = await sendSignInEmail(invite.email);
+    await sendSmsReply(phoneNumber, sent ? SETUP_TEXT : SETUP_NO_EMAIL_TEXT);
     return true;
   }
 
@@ -214,6 +209,7 @@ module.exports = {
   createInviteHandlers,
   WELCOME_TEXT,
   SETUP_TEXT,
+  SETUP_NO_EMAIL_TEXT,
   CONFIRM_TEXT,
   NOT_INVITED_TEXT,
   SETUP_PROBLEM_TEXT,

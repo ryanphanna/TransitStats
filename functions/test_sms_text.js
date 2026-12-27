@@ -24,6 +24,7 @@ const SAMPLES = {
   registerCodeSent: [['rider@example.com']],
   otpLoginCode: [['123456']],
   registerCodeEmail: [['123456']],
+  signInLinkEmail: [['https://transitstats.fyi/?mode=signIn&oobCode=abc']],
   signInEmail: [['https://transitstats.fyi/sign-in?code=abc']],
   phoneCodeEmail: [['123456']],
   settingsSummary: [['TTC'], ['Automatic']],

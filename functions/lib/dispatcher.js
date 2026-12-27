@@ -43,6 +43,8 @@ const { getConfiguredPrimaryAgency } = require('./primary-agency');
 const handlers = require('./handlers');
 const { limitReplies, withoutReplyLimit } = require('./reply-limit');
 const { createInviteHandlers } = require('./sms-invite');
+const { sendEmail } = require('./email');
+const { createSignInLinkSender } = require('./sign-in-link');
 const { getAuth } = require('firebase-admin/auth');
 const { isPhoneConfirmed } = require('./phone-confirmation');
 const text = require('./sms-text');
@@ -54,7 +56,8 @@ function getInviteHandlers() {
   if (!inviteHandlers) {
     inviteHandlers = createInviteHandlers({
       db, adminAuth: getAuth(), sendSmsReply, shouldRespondToUnknown, FieldValue, logger,
-      storeVerificationCode, setPendingState, generateVerificationCode,
+      storeVerificationCode, setPendingState, generateVerificationCode, sendEmail,
+      sendSignInLink: createSignInLinkSender({ adminAuth: getAuth(), logger }),
     });
   }
   return inviteHandlers;
@@ -115,8 +118,8 @@ async function promptUnlock(phoneNumber, link) {
     await sendSmsReply(phoneNumber, text.UNLOCK_UNAVAILABLE_TEXT);
     return;
   }
-  await getInviteHandlers().startPhoneConfirmation(phoneNumber, link.email);
-  await sendSmsReply(phoneNumber, text.UNLOCK_PROMPT_TEXT);
+  const sent = await getInviteHandlers().startPhoneConfirmation(phoneNumber, link.email);
+  await sendSmsReply(phoneNumber, sent ? text.UNLOCK_PROMPT_TEXT : text.UNLOCK_UNAVAILABLE_TEXT);
 }
 
 /**

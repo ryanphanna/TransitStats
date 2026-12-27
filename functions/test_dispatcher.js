@@ -21,6 +21,7 @@ function buildHarness({
   tripDocs = {},
   stopCheck = async (code) => (code ? { status: 'found', stop: { stopCode: code, hubId: null } } : { status: 'notFound', stop: null }),
   aiResult = null,
+  codeEmailFails = false,
 } = {}) {
   const calls = {
     checkIdempotency: 0,
@@ -184,7 +185,7 @@ function buildHarness({
         return {
           createInviteHandlers: () => ({
             handleUnknownSender: async (phone) => { calls.unknownSender.push(phone); },
-            startPhoneConfirmation: async (phone, email) => { calls.confirmations.push([phone, email]); },
+            startPhoneConfirmation: async (phone, email) => { calls.confirmations.push([phone, email]); return !codeEmailFails; },
             markOptedOut: async (phone, reason) => { calls.optOuts.push([phone, reason]); },
           }),
         };
@@ -962,6 +963,12 @@ test('dispatcher: an unconfirmed number is refused every command that reads or c
     assert.deepEqual(calls.confirmations, [['+14165551234', 'owner@example.com']], text);
     assert.deepEqual(calls.sendSmsReply.map(r => r.message), ['A code was emailed to you. Reply with it to unlock that.'], text);
   }
+});
+
+test('dispatcher: when the unlock code cannot be emailed, the reply does not say it was', async () => {
+  const { dispatch, calls } = buildHarness({ user: UNCONFIRMED, shouldRespondToUnknown: true, codeEmailFails: true });
+  await dispatch('+14165551234', 'STATS', 'SM_NO_EMAIL');
+  assert.deepEqual(calls.sendSmsReply.map(r => r.message), ['That isn\'t available on this number yet.']);
 });
 
 test('dispatcher: an unconfirmed number gets no AI answer and no photo trip', async () => {

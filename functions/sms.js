@@ -24,6 +24,7 @@ const {
 } = require('./lib/twilio');
 const { dispatch } = require('./lib/dispatcher');
 const { normalizeInbound } = require('./lib/rcs-buttons');
+const { cloudflareEmailToken } = require('./lib/email');
 
 // Secrets (Modern defineSecret pattern)
 const geminiApiKey = defineSecret('GEMINI_API_KEY');
@@ -77,7 +78,7 @@ app.post('/', (req, res, next) => {
 
 // Export 2nd Gen Function
 exports.sms = onRequest({
-  secrets: [geminiApiKey, anthropicApiKey, twilioAuthToken, twilioAccountSid, twilioPhoneNumber],
+  secrets: [geminiApiKey, anthropicApiKey, twilioAuthToken, twilioAccountSid, twilioPhoneNumber, cloudflareEmailToken],
   memory: '512MiB', // 256MiB default ran out under load (dropped trip texts)
   concurrency: 50, // Optimize costs by handling more requests on one instance
   maxInstances: 10,

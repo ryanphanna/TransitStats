@@ -8,19 +8,19 @@ const assert = require('node:assert/strict');
 const Module = require('node:module');
 const { FieldValue: realFieldValue } = require('firebase-admin/firestore');
 
-function load({ authUid = 'auth-uid', verification = null, link = null, allowed = true } = {}) {
+function load({ authUid = 'auth-uid', verification = null, link = null, allowed = true, emailSent = true } = {}) {
   const path = require.resolve('./lib/handlers-commands');
   delete require.cache[path];
-  const calls = { sms: [], phoneUpdates: [], phoneSets: [], profileSets: [], profileQueries: [], authLookups: [] };
+  const calls = { emails: [], pending: [], sms: [], phoneUpdates: [], phoneSets: [], profileSets: [], profileQueries: [], authLookups: [] };
   const store = { verification: verification && { expiresAt: { toDate: () => new Date(Date.now() + 60000) }, ...verification } };
 
   const dbModule = {
     sendSmsReply: async () => {},
     getActiveTrip: async () => null,
     getRecentCompletedTrips: async () => [],
-    setPendingState: async () => {},
+    setPendingState: async (phone, state) => { calls.pending.push(state); },
     clearPendingState: async () => {},
-    storeVerificationCode: async () => {},
+    storeVerificationCode: async (phone, email, code) => { store.verification = { email, code }; },
     getVerificationData: async () => verification,
     isEmailAllowed: async () => allowed,
     isEmailAdmin: async () => false,
@@ -47,7 +47,6 @@ function load({ authUid = 'auth-uid', verification = null, link = null, allowed 
         return run;
       },
       collection: (name) => ({
-        add: async () => {},
         doc: (id) => ({
           set: async (value, options) => {
             if (name === 'phoneNumbers') calls.phoneSets.push({ id, value });
@@ -79,6 +78,7 @@ function load({ authUid = 'auth-uid', verification = null, link = null, allowed 
   Module._load = function patched(request, parent, isMain) {
     if (parent && parent.id === path) {
       if (request === './db') return dbModule;
+      if (request === './email') return { sendEmail: async (email) => { calls.emails.push(email); return emailSent; } };
       if (request === './twilio') return { sendSmsReply: async (_to, message) => { calls.sms.push(message); } };
     }
     return originalLoad(request, parent, isMain);
@@ -96,6 +96,25 @@ test('REGISTER finds the account via Firebase Auth, not a profiles query', async
   assert.equal(calls.authLookups.length, 1);
   assert.equal(calls.profileQueries.length, 0);
   assert.match(calls.sms.at(-1), /Code sent/);
+});
+
+test('REGISTER emails the code to the account and waits for it to be texted back', async () => {
+  const { mod, calls, store } = load();
+  await mod.handleRegister('+15195550143', 'Rider@Example.com');
+  assert.equal(calls.emails.length, 1);
+  assert.equal(calls.emails[0].to, 'rider@example.com');
+  assert.equal(calls.emails[0].subject, 'TransitStats SMS Verification Code');
+  assert.ok(calls.emails[0].text.includes(store.verification.code));
+  assert.ok(calls.emails[0].html.includes(store.verification.code));
+  assert.deepEqual(calls.pending, [{ type: 'awaiting_verification', email: 'rider@example.com' }]);
+});
+
+test('REGISTER never says a code was sent when the email failed, and keeps no code', async () => {
+  const { mod, calls, store } = load({ emailSent: false });
+  await mod.handleRegister('+15195550143', 'rider@example.com');
+  assert.deepEqual(calls.sms, ['Could not finish setting up this number. Please get in touch for help.']);
+  assert.deepEqual(calls.pending, []);
+  assert.equal(store.verification, null);
 });
 
 test('REGISTER refuses when no verified Firebase Auth account has that email', async () => {

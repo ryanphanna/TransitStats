@@ -160,7 +160,7 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    // Mail queue - only cloud functions can write (for sending emails)
+    // Retired mail queue: emails are sent straight from cloud functions now (functions/lib/email.js)
     match /mail/{mailId} {
       allow read, write: if false;
     }

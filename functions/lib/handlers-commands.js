@@ -1,7 +1,6 @@
 /**
  * Simple SMS command handlers.
  */
-const logger = require('./logger');
 const {
   sendSmsReply,
 } = require('./twilio');
@@ -28,6 +27,7 @@ const {
   hasPremiumAccess,
 } = require('./utils');
 const { getConfiguredPrimaryAgency } = require('./primary-agency');
+const { sendEmail } = require('./email');
 const { isPhoneConfirmed } = require('./phone-confirmation');
 const text = require('./sms-text');
 const { writeLinkedPhoneMasked } = require('./linked-phone');
@@ -250,13 +250,11 @@ async function handleRegister(phoneNumber, email, traceId = null) {
   const code = generateVerificationCode();
   await storeVerificationCode(phoneNumber, email.toLowerCase(), code, 20 * 60 * 1000);
 
-  try {
-    await db.collection('mail').add({
-      to: email.toLowerCase(),
-      message: text.registerCodeEmail(code),
-    });
-  } catch (error) {
-    logger.error('Error queuing verification email', { error: error?.message });
+  if (!(await sendEmail({ to: email.toLowerCase(), ...text.registerCodeEmail(code) }))) {
+    // Nobody was emailed this code, so don't keep it or ask for it.
+    await db.collection('smsVerification').doc(phoneNumber).delete();
+    await sendSmsReply(phoneNumber, text.SETUP_PROBLEM_TEXT);
+    return;
   }
 
   await sendSmsReply(phoneNumber, text.registerCodeSent(email));

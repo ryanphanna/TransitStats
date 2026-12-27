@@ -9,6 +9,7 @@
  */
 
 const { shown, shownChoices } = require('./stop-display');
+const { emailCard } = require('./email-card');
 
 // --- Help and status ---
 
@@ -125,8 +126,9 @@ const WELCOME_TEXT = [
   'Reply STOP to opt out.',
 ].join('\n');
 
-const SETUP_TEXT = 'You\'re all set! Text your trips here as you ride, like \'504 King to Spadina\'. '
-  + 'A sign-in link for the website was also emailed to you.';
+// SETUP_NO_EMAIL_TEXT is for when the sign-in email could not be sent.
+const SETUP_NO_EMAIL_TEXT = 'You\'re all set! Text your trips here as you ride, like \'504 King to Spadina\'.';
+const SETUP_TEXT = `${SETUP_NO_EMAIL_TEXT} A sign-in link for the website was also emailed to you.`;
 const CONFIRM_TEXT = 'Almost there! A 6-digit code was emailed to the address on your account. Reply with it to finish setting up.';
 const SETUP_PROBLEM_TEXT = 'Could not finish setting up this number. Please get in touch for help.';
 const NOT_INVITED_TEXT = 'This number isn\'t linked to a TransitStats account yet. Text REGISTER and your account email to link it.';
@@ -137,29 +139,57 @@ function otpLoginCode(code) {
   return `Your TransitStats login verification code is: ${code}.\n\nThis code expires in 10 minutes.\n\n@transitstats.fyi #${code}`;
 }
 
-// --- Emails (the `message` field of a mail document) ---
+// --- Emails (sent by email.js; the HTML is the shared card in email-card.js) ---
 
 function registerCodeEmail(code) {
   return {
     subject: 'TransitStats SMS Verification Code',
     text: `Your code is: ${code}\n\nReply to SMS with this code.`,
-    html: `<p>Your code is: <strong>${code}</strong></p>`,
+    html: emailCard({
+      title: 'TransitStats SMS Verification Code',
+      heading: 'Your code is:',
+      code,
+      note: 'Reply to SMS with this code.',
+    }),
   };
 }
 
+/** The website's own sign-in email: someone asked for a link on the sign-in card. */
+function signInLinkEmail(link) {
+  return {
+    subject: 'Your TransitStats sign-in link',
+    text: `Your sign-in link\n\nOpen this link to sign in to TransitStats:\n\n${link}\n\nDidn't ask for this? You can ignore this email.`,
+    html: emailCard({
+      title: 'Sign in to TransitStats',
+      heading: 'Your sign-in',
+      greyEnd: 'link.',
+      button: { label: 'Sign in', link },
+      note: 'Didn\'t ask for this? You can ignore this email.',
+    }),
+  };
+}
+
+/** Sent when an invited person's first text sets up their account (sms-invite.js). */
 function signInEmail(link) {
   return {
     subject: 'Your TransitStats sign-in link',
     text: `Your TransitStats account is ready. Open this link to sign in on the website:\n\n${link}\n\nYou can also just text your trips to the TransitStats number.`,
-    html: `<p>Your TransitStats account is ready. <a href="${link}">Sign in on the website</a>.</p><p>You can also just text your trips to the TransitStats number.</p>`,
+    html: emailCard({
+      title: 'Your TransitStats sign-in link',
+      heading: 'Your TransitStats account is',
+      greyEnd: 'ready.',
+      button: { label: 'Sign in on the website', link },
+      note: 'You can also just text your trips to the TransitStats number.',
+    }),
   };
 }
 
 function phoneCodeEmail(code) {
+  const note = 'Reply to the text message with this code to finish connecting your phone. If this wasn\'t you, ignore this email.';
   return {
     subject: 'Your TransitStats text code',
-    text: `Your code is: ${code}\n\nReply to the text message with this code to finish connecting your phone. If this wasn't you, ignore this email.`,
-    html: `<p>Your code is: <strong>${code}</strong></p><p>Reply to the text message with this code to finish connecting your phone. If this wasn't you, ignore this email.</p>`,
+    text: `Your code is: ${code}\n\n${note}`,
+    html: emailCard({ title: 'Your TransitStats text code', heading: 'Your code is:', code, note }),
   };
 }
 
@@ -494,6 +524,7 @@ module.exports = {
   // Invite setup
   WELCOME_TEXT,
   SETUP_TEXT,
+  SETUP_NO_EMAIL_TEXT,
   CONFIRM_TEXT,
   SETUP_PROBLEM_TEXT,
   NOT_INVITED_TEXT,
@@ -501,6 +532,7 @@ module.exports = {
   otpLoginCode,
   // Emails
   registerCodeEmail,
+  signInLinkEmail,
   signInEmail,
   phoneCodeEmail,
   // SETTINGS
