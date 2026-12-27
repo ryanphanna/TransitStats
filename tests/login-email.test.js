@@ -155,6 +155,27 @@ describe('the invite code box', () => {
         expect(button()).toBe('Join');
     });
 
+    it('works on a second try when the link failed after the code was taken', async () => {
+        await open('/');
+        // The second bot check came back empty, so the server refused to send the link.
+        turnstile.getToken.mockResolvedValueOnce('token-a').mockResolvedValueOnce('');
+        Auth.sendMagicLink.mockRejectedValueOnce(new Error('Security check failed. Please refresh the page and try again.'));
+        $('btn-auth-invite-mode').click();
+        $('auth-phone').value = 'a@example.com';
+        $('auth-invite-code').value = 'CODE';
+        $('btn-auth-request-code').click();
+        await vi.waitFor(() => expect(status()).toContain('Security check failed'));
+        expect(Auth.sendMagicLink).toHaveBeenLastCalledWith('a@example.com', '/?next=%2Fwelcome', '');
+        expect(button()).toBe('Join');
+        expect($('btn-auth-request-code').disabled).toBe(false);
+        expect($('auth-invite-code').value).toBe('CODE');
+
+        $('btn-auth-request-code').click();
+        await vi.waitFor(() => expect(status()).toBe('Check a@example.com for your sign-in link.'));
+        expect(Auth.redeemInvite).toHaveBeenCalledTimes(2);
+        expect(Auth.sendMagicLink).toHaveBeenLastCalledWith('a@example.com', '/?next=%2Fwelcome', 'token-2');
+    });
+
     it('sends no link when the code is turned down', async () => {
         await open('/');
         Auth.redeemInvite.mockRejectedValue(new Error('That invite code has been used up.'));

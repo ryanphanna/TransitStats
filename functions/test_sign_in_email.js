@@ -8,7 +8,10 @@ const assert = require('node:assert/strict');
 const { sendEmail } = require('./lib/email');
 const { emailCard } = require('./lib/email-card');
 const { createSignInLinkSender, sendFirebaseEmail, directLink } = require('./lib/sign-in-link');
-const { createSignInEmailHandler, emailLimitId, EMAIL_HOURLY_LIMIT, IP_HOURLY_LIMIT } = require('./lib/sign-in-email');
+const { createSignInEmailHandler } = require('./lib/sign-in-email');
+const {
+  countCodeRequest, linkLimitId, LINK_HOURLY_LIMIT, CODE_HOURLY_LIMIT, IP_HOURLY_LIMIT,
+} = require('./lib/email-limits');
 const { signInLinkEmail, signInEmail, registerCodeEmail } = require('./lib/sms-text');
 
 const EMAIL = { to: 'rider@example.com', subject: 'Hi', html: '<p>secret-link</p>', text: 'secret-link' };
@@ -201,7 +204,7 @@ function endpointHarness({ seed = {}, send = async () => true, botCheck = true, 
     await handler({ body: { email, returnPath }, headers: { 'x-forwarded-for': `1.1.1.1, ${ip}` } }, res, 'trace');
     return { status: res.statusCode, body: res.body };
   };
-  return { data, log, sent, ask, wait: ms => { clock += ms; } };
+  return { db, data, log, sent, ask, wait: ms => { clock += ms; } };
 }
 
 const LISTED = { 'allowedUsers/rider@example.com': { email: 'rider@example.com' } };
@@ -249,10 +252,10 @@ test('the per-email limit is the same for everyone, and runs out after an hour',
   for (const email of ['rider@example.com', 'stranger@example.com']) {
     const { ask, wait, data } = endpointHarness({ seed: LISTED });
     // From different places, so only the per-email limit can stop it.
-    for (let i = 0; i < EMAIL_HOURLY_LIMIT; i++) assert.equal((await ask(email, { ip: `203.0.113.${i}` })).status, 200);
+    for (let i = 0; i < LINK_HOURLY_LIMIT; i++) assert.equal((await ask(email, { ip: `203.0.113.${i}` })).status, 200);
     answers.push(await ask(email, { ip: '203.0.113.99' }));
-    assert.ok(data.has(`signInEmailLimits/${emailLimitId(email)}`));
-    assert.doesNotMatch([...data.keys()].filter(key => key.startsWith('signIn')).join(), /@/);
+    assert.ok(data.has(`emailLimits/${linkLimitId(email)}`));
+    assert.doesNotMatch([...data.keys()].filter(key => key.startsWith('emailLimits/')).join(), /@/);
     wait(60 * 60 * 1000 + 1);
     assert.equal((await ask(email)).status, 200);
   }
@@ -260,8 +263,21 @@ test('the per-email limit is the same for everyone, and runs out after an hour',
   assert.deepEqual(answers[0], answers[1]);
 });
 
+test('code emails and sign-in links never use up each other', async () => {
+  const codes = endpointHarness({ seed: LISTED });
+  for (let i = 0; i < CODE_HOURLY_LIMIT; i++) assert.equal(await countCodeRequest(codes.db, 'Rider@example.com'), true);
+  assert.equal(await countCodeRequest(codes.db, 'rider@example.com'), false);
+  assert.equal((await codes.ask('rider@example.com')).status, 200);
+
+  const links = endpointHarness({ seed: LISTED });
+  for (let i = 0; i < LINK_HOURLY_LIMIT; i++) await links.ask('rider@example.com');
+  assert.equal((await links.ask('rider@example.com')).status, 429);
+  assert.equal(await countCodeRequest(links.db, 'rider@example.com'), true);
+});
+
 test('the per-IP limit uses the address Google adds, not one the visitor sent', async () => {
   const { ask } = endpointHarness();
+  assert.equal(IP_HOURLY_LIMIT, 60);
   for (let i = 0; i < IP_HOURLY_LIMIT; i++) assert.equal((await ask(`rider${i}@example.com`)).status, 200);
   assert.equal((await ask('one-more@example.com')).status, 429);
   assert.equal((await ask('one-more@example.com', { ip: '203.0.113.2' })).status, 200);

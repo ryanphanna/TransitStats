@@ -28,6 +28,7 @@ const {
 } = require('./utils');
 const { getConfiguredPrimaryAgency } = require('./primary-agency');
 const { sendEmail } = require('./email');
+const { countCodeRequest } = require('./email-limits');
 const { isPhoneConfirmed } = require('./phone-confirmation');
 const text = require('./sms-text');
 const { writeLinkedPhoneMasked } = require('./linked-phone');
@@ -244,6 +245,12 @@ async function handleRegister(phoneNumber, email, traceId = null) {
   // trustworthy (clients could write it), so it must never pick the account.
   if (!(await getAuthUidByEmail(email))) {
     await sendSmsReply(phoneNumber, text.EMAIL_NOT_FOUND_TEXT);
+    return;
+  }
+
+  // Any phone can text REGISTER with someone else's email, so don't let it fill their inbox.
+  if (!(await countCodeRequest(db, email))) {
+    await sendSmsReply(phoneNumber, text.SETUP_PROBLEM_TEXT);
     return;
   }
 

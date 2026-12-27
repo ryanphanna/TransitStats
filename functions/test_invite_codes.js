@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { redeemInviteCode } = require('./lib/invite-codes');
+const { redeemInviteCode, createInviteCodeHandler } = require('./lib/invite-codes');
 
 const FieldValue = { serverTimestamp: () => 'now' };
 function fakeDb(docs) {
@@ -62,4 +62,15 @@ test('a code typed with spaces or a full stop works, and odd emails spend no use
   }
   assert.strictEqual(await redeemInviteCode({ db, FieldValue, code: 'Pass 26.', email: "o'neil+t@x.co" }), 'ok');
   assert.strictEqual(db.store.get('inviteCodes/PASS26').usesLeft, 4);
+});
+
+test('asking again with the same code and email is accepted and spends nothing, even on the last spot', async () => {
+  const db = fakeDb({ 'inviteCodes/FRIENDS': { usesLeft: 1 } });
+  const handler = createInviteCodeHandler({ db, FieldValue, passesTurnstile: async () => true, logger: { info() {} } });
+  for (let i = 0; i < 2; i++) {
+    const res = { status(code) { this.code = code; return this; }, json(body) { this.body = body; } };
+    await handler({ body: { code: 'FRIENDS', email: 'a@b.co' } }, res, 'trace');
+    assert.deepStrictEqual([res.code, res.body], [200, { success: true }]);
+  }
+  assert.strictEqual(db.store.get('inviteCodes/FRIENDS').usesLeft, 0);
 });

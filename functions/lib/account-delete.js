@@ -9,7 +9,7 @@
  */
 
 const { FieldValue: AdminFieldValue } = require('firebase-admin/firestore');
-const { LIMITS_COLLECTION, emailLimitId } = require('./sign-in-email');
+const { emailLimitRefs } = require('./email-limits');
 
 const BATCH_SIZE = 400;
 
@@ -125,7 +125,10 @@ function createAccountDeleter({ db, adminAuth, logger, FieldValue = AdminFieldVa
       batch.delete(db.collection('smsWelcomes').doc(phone));
       const inviteIds = new Set();
       const linkEmail = String(phoneDoc.data()?.email || '').toLowerCase();
-      if (linkEmail) inviteIds.add(linkEmail);
+      if (linkEmail) {
+        inviteIds.add(linkEmail);
+        emailLimitRefs(db, linkEmail).forEach(ref => batch.delete(ref));
+      }
       const invites = await db.collection('allowedUsers').where('phone', '==', phone).limit(10).get();
       invites.docs.forEach(doc => inviteIds.add(doc.id));
       inviteIds.forEach(id => batch.delete(db.collection('allowedUsers').doc(id)));
@@ -143,7 +146,7 @@ function createAccountDeleter({ db, adminAuth, logger, FieldValue = AdminFieldVa
     UID_DOC_COLLECTIONS.forEach(name => uidBatch.delete(db.collection(name).doc(uid)));
     if (email && emailVerified) {
       uidBatch.delete(db.collection('allowedUsers').doc(String(email).toLowerCase()));
-      uidBatch.delete(db.collection(LIMITS_COLLECTION).doc(emailLimitId(String(email).toLowerCase())));
+      emailLimitRefs(db, email).forEach(ref => uidBatch.delete(ref));
       invitesRemoved += 1;
     }
     await uidBatch.commit();

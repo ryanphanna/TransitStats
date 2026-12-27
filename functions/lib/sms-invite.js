@@ -16,6 +16,7 @@
  */
 const { normalizePhoneNumber } = require('./otp');
 const { writeLinkedPhoneMasked } = require('./linked-phone');
+const { countCodeRequest } = require('./email-limits');
 const {
   WELCOME_TEXT,
   SETUP_TEXT,
@@ -99,8 +100,12 @@ function createInviteHandlers({
   // Same proof REGISTER asks for: a code sent to the account's own email,
   // replied to from this phone. Replying runs through handleVerificationCode,
   // which links by Firebase Auth lookup and is attempt-limited.
-  // False when the email could not be sent: then no code is waiting for a reply.
+  // False when the email could not be sent, or this email has had its codes for the hour: then no code is waiting for a reply.
   async function startPhoneConfirmation(phoneNumber, email) {
+    if (!(await countCodeRequest(db, email))) {
+      log.warn('Code email blocked: hourly limit reached');
+      return false;
+    }
     const code = generateVerificationCode();
     await storeVerificationCode(phoneNumber, email, code, 20 * 60 * 1000);
     if (!(await sendEmail({ to: email, ...phoneCodeEmail(code) }))) {

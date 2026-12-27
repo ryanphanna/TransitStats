@@ -12,7 +12,7 @@ function load({ authUid = 'auth-uid', verification = null, link = null, allowed 
   const path = require.resolve('./lib/handlers-commands');
   delete require.cache[path];
   const calls = { emails: [], pending: [], sms: [], phoneUpdates: [], phoneSets: [], profileSets: [], profileQueries: [], authLookups: [] };
-  const store = { verification: verification && { expiresAt: { toDate: () => new Date(Date.now() + 60000) }, ...verification } };
+  const store = { limits: {}, verification: verification && { expiresAt: { toDate: () => new Date(Date.now() + 60000) }, ...verification } };
 
   const dbModule = {
     sendSmsReply: async () => {},
@@ -39,6 +39,7 @@ function load({ authUid = 'auth-uid', verification = null, link = null, allowed 
             get: ref => ref.get(),
             update: (ref, value) => writes.push(() => ref.update(value)),
             delete: ref => writes.push(() => ref.delete()),
+            set: (ref, value) => writes.push(() => ref.set(value)),
           });
           for (const write of writes) await write();
           return result;
@@ -49,6 +50,7 @@ function load({ authUid = 'auth-uid', verification = null, link = null, allowed 
       collection: (name) => ({
         doc: (id) => ({
           set: async (value, options) => {
+            if (name === 'emailLimits') store.limits[id] = value;
             if (name === 'phoneNumbers') calls.phoneSets.push({ id, value });
             if (name === 'profiles') calls.profileSets.push({ id, value, options });
           },
@@ -64,7 +66,7 @@ function load({ authUid = 'auth-uid', verification = null, link = null, allowed 
           delete: async () => { if (name === 'smsVerification') store.verification = null; },
           get: async () => name === 'smsVerification'
             ? { exists: Boolean(store.verification), data: () => store.verification }
-            : { exists: false },
+            : { exists: name === 'emailLimits' && Boolean(store.limits[id]), data: () => store.limits[id] },
         }),
         where: (...args) => {
           if (name === 'profiles') calls.profileQueries.push(args);
@@ -115,6 +117,20 @@ test('REGISTER never says a code was sent when the email failed, and keeps no co
   assert.deepEqual(calls.sms, ['Could not finish setting up this number. Please get in touch for help.']);
   assert.deepEqual(calls.pending, []);
   assert.equal(store.verification, null);
+});
+
+test('REGISTER stops emailing codes to one address after 5 in an hour, whichever phone asks', async () => {
+  const { mod, calls, store } = load();
+  for (let i = 0; i < 5; i++) await mod.handleRegister(`+1519555014${i}`, 'rider@example.com');
+  const before = { ...store.verification };
+  await mod.handleRegister('+15195550149', 'Rider@Example.com');
+  assert.equal(calls.emails.length, 5);
+  assert.equal(calls.pending.length, 5);
+  assert.deepEqual(store.verification, before); // no new code kept
+  assert.equal(calls.sms.at(-1), 'Could not finish setting up this number. Please get in touch for help.');
+
+  await mod.handleRegister('+15195550149', 'other@example.com');
+  assert.equal(calls.emails.length, 6);
 });
 
 test('REGISTER refuses when no verified Firebase Auth account has that email', async () => {

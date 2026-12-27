@@ -25,6 +25,7 @@ function fakeDb(seed = {}) {
   });
   return {
     data,
+    runTransaction: run => run({ get: r => r.get(), set: (r, value) => r.set(value) }),
     collection(collection) {
       return {
         doc: id => ref(collection, id),
@@ -159,6 +160,18 @@ test('a failed code email: the reply does not ask for a code, and none is kept o
   assert.deepEqual(sms, [{ to: PHONE, message: SETUP_PROBLEM_TEXT }]);
   assert.deepEqual(pending, []);
   assert.equal(db.data.has(`smsVerification/${PHONE}`), false);
+});
+
+test('after 5 codes in an hour: no email, no code kept, and the reply does not ask for one', async () => {
+  const { db, sms, pending, emails, handlers } = build({
+    seed: invited, users: [{ uid: 'existing-uid', email: 'new@example.com', emailVerified: true }],
+  });
+  for (let i = 0; i < 5; i++) assert.equal(await handlers.startPhoneConfirmation(`+1416555010${i}`, 'new@example.com'), true);
+  await handlers.handleUnknownSender(PHONE);
+  assert.equal(emails.length, 5);
+  assert.equal(pending.length, 5);
+  assert.equal(db.data.has(`smsVerification/${PHONE}`), false);
+  assert.deepEqual(sms, [{ to: PHONE, message: SETUP_PROBLEM_TEXT }]);
 });
 
 test('a recycled/mistyped number cannot reach an existing account without the emailed code', async () => {

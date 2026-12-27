@@ -1,5 +1,7 @@
 const assert = require('node:assert/strict');
-const { emailLimitId } = require('./lib/sign-in-email');
+const { linkLimitId, codeLimitId } = require('./lib/email-limits');
+
+const limitKeys = email => [`emailLimits/${linkLimitId(email)}`, `emailLimits/${codeLimitId(email)}`];
 const test = require('node:test');
 const {
   createAccountDeleter,
@@ -115,7 +117,7 @@ function seedTwoRiders({ myTrips = 950 } = {}) {
   // A second invite carrying my phone, under an email that isn't the link's.
   seed['allowedUsers/me-old@example.com'] = { email: 'me-old@example.com', phone: '+15195550101' };
   for (let i = 0; i < myTrips; i++) seed[`trips/me-extra-${i}`] = { userId: 'me' };
-  for (const uid of ['me', 'other']) seed[`signInEmailLimits/${emailLimitId(`${uid}@example.com`)}`] = { sentAt: [1] };
+  for (const uid of ['me', 'other']) limitKeys(`${uid}@example.com`).forEach(key => { seed[key] = { sentAt: [1] }; });
   seed['networkGraph/global_ttc_504'] = { agency: 'TTC', global: true };
   return seed;
 }
@@ -150,8 +152,8 @@ test('deletes every per-user doc for the caller and nothing of anyone else', asy
   assert.equal(db.data.has('allowedUsers/me@example.com'), false);
   assert.equal(db.data.has('allowedUsers/me-old@example.com'), false);
   assert.equal(db.data.has('smsWelcomes/+15195550101'), false);
-  assert.equal(db.data.has(`signInEmailLimits/${emailLimitId('me@example.com')}`), false);
-  assert.ok(db.data.has(`signInEmailLimits/${emailLimitId('other@example.com')}`));
+  limitKeys('me@example.com').forEach(key => assert.equal(db.data.has(key), false));
+  limitKeys('other@example.com').forEach(key => assert.ok(db.data.has(key)));
   assert.deepEqual(keysFor(db, 'other', '+15195550202').sort(), otherBefore);
   assert.deepEqual(db.data.get('usernames/other-name'), { uid: 'other', type: 'emoji' });
   assert.ok(db.data.has('allowedUsers/other@example.com'));
