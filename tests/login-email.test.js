@@ -7,11 +7,12 @@ const Auth = vi.hoisted(() => ({
     sendMagicLink: vi.fn(), redeemInvite: vi.fn(), savedLinkEmail: vi.fn(), completeMagicLinkSignIn: vi.fn(),
     requestPhoneCode: vi.fn(), checkWhitelist: vi.fn(), signOut: vi.fn(), syncSharedSession: vi.fn(), restoreSharedSession: vi.fn(),
 }));
+const turnstile = vi.hoisted(() => ({ getToken: vi.fn() }));
 vi.mock('../js/firebase.js', () => ({ auth: fb }));
 vi.mock('../js/auth.js', () => ({ Auth }));
 vi.mock('../js/shared/error-report.js', () => ({}));
 vi.mock('../js/shared/icons.js', () => ({ refreshIcons: vi.fn() }));
-vi.mock('../js/shared/turnstile.js', () => ({ createTurnstileClient: () => ({ getToken: async () => 'token', load: async () => {} }) }));
+vi.mock('../js/shared/turnstile.js', () => ({ createTurnstileClient: () => ({ getToken: turnstile.getToken, load: async () => {} }) }));
 
 const $ = id => document.getElementById(id);
 const status = () => $('auth-status').textContent;
@@ -27,6 +28,8 @@ async function open(address, { link = false, savedEmail = null } = {}) {
     fb.isSignInWithEmailLink.mockReturnValue(link);
     Auth.savedLinkEmail.mockReturnValue(savedEmail);
     Auth.sendMagicLink.mockResolvedValue();
+    let tokens = 0;
+    turnstile.getToken.mockImplementation(async () => `token-${tokens += 1}`); // each works once
     Auth.redeemInvite.mockResolvedValue({ success: true });
     Auth.completeMagicLinkSignIn.mockResolvedValue();
     await import('../js/pages/login.js');
@@ -36,11 +39,11 @@ beforeEach(() => vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('off
 
 describe('logging in by email', () => {
     it('emails a link that comes back to the page the rider wanted', async () => {
-        await open('/?next=%2Fpass');
+        await open('/?next=%2Fpass', 'token-1');
         $('auth-phone').value = 'a@example.com';
         $('btn-auth-request-code').click();
         await vi.waitFor(() => expect(status()).toBe("If a@example.com has an account, its sign-in link is on the way. New here? Use your invite code."));
-        expect(Auth.sendMagicLink).toHaveBeenCalledWith('a@example.com', '/?next=%2Fpass');
+        expect(Auth.sendMagicLink).toHaveBeenCalledWith('a@example.com', '/?next=%2Fpass', 'token-1');
     });
 
     it('texts a code when the same field holds a phone number', async () => {
@@ -48,7 +51,7 @@ describe('logging in by email', () => {
         Auth.requestPhoneCode.mockResolvedValue({ isAdmin: true });
         $('auth-phone').value = '519 555 0143';
         $('btn-auth-request-code').click();
-        await vi.waitFor(() => expect(Auth.requestPhoneCode).toHaveBeenCalledWith('+15195550143', 'token'));
+        await vi.waitFor(() => expect(Auth.requestPhoneCode).toHaveBeenCalledWith('+15195550143', 'token-1'));
         expect(Auth.sendMagicLink).not.toHaveBeenCalled();
     });
 
@@ -58,7 +61,7 @@ describe('logging in by email', () => {
         $('auth-invite-code').value = 'CODE';
         $('auth-phone').value = 'a@example.com';
         $('btn-auth-request-code').click();
-        await vi.waitFor(() => expect(Auth.sendMagicLink).toHaveBeenCalledWith('a@example.com', '/?next=%2Fwelcome'));
+        await vi.waitFor(() => expect(Auth.sendMagicLink).toHaveBeenCalledWith('a@example.com', '/?next=%2Fwelcome', 'token-2'));
     });
 
     it('asks for the email when the link opens in another browser, then uses the original link', async () => {
@@ -94,7 +97,7 @@ describe('logging in by email', () => {
         await vi.waitFor(() => expect(status()).toContain('expired or was already used'));
         expect($('auth-phone').value).toBe('a@example.com');
         $('btn-auth-request-code').click();
-        await vi.waitFor(() => expect(Auth.sendMagicLink).toHaveBeenCalledWith('a@example.com', '/?next=%2Fdashboard'));
+        await vi.waitFor(() => expect(Auth.sendMagicLink).toHaveBeenCalledWith('a@example.com', '/?next=%2Fdashboard', 'token-1'));
     });
 });
 
@@ -141,7 +144,7 @@ describe('the invite code box', () => {
         send();
         expect($('btn-auth-invite-back').disabled).toBe(true);
         expect(button()).toBe('Checking…');
-        await vi.waitFor(() => expect(Auth.redeemInvite).toHaveBeenCalledWith('CODE', 'a@example.com', 'token'));
+        await vi.waitFor(() => expect(Auth.redeemInvite).toHaveBeenCalledWith('CODE', 'a@example.com', 'token-1'));
         expect(Auth.sendMagicLink).not.toHaveBeenCalled();
         finish({ success: true });
         await vi.waitFor(() => expect(status()).toBe('Check a@example.com for your sign-in link.'));

@@ -63,7 +63,7 @@ async function sendLink() {
     DOM.sendLink.disabled = true;
     DOM.sendLink.textContent = 'Sending…';
     try {
-        await Auth.sendMagicLink(email, window.location.pathname);
+        await Auth.sendMagicLink(email, window.location.pathname, await turnstile.getToken());
         DOM.sentTo.textContent = email;
         DOM.heading.textContent = 'Check your email';
         showStep('checkEmailStep');
@@ -164,6 +164,8 @@ async function init() {
     }
 
     DOM.sendLink.addEventListener('click', sendLink);
+    // Load early so the check is ready by the time someone asks for a link.
+    DOM.emailInput.addEventListener('focus', () => turnstile.load().catch(() => {}), { once: true });
     DOM.emailInput.addEventListener('keydown', (event) => {
         if (event.key === 'Enter') sendLink();
     });

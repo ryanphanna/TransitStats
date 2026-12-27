@@ -12,6 +12,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 - **"I have an invite code" is now a proper button on the sign-in card**, because new people missed the small link and waited for a log-in email that couldn't let them in. It opens a box for the code on the same card, so there's no second form to fill in.
 - **An invite can be a link**: transitstats.fyi/?code=YOURCODE opens the card with the code filled in, so there's less to type.
+- **Sign-in emails now look like TransitStats** and come from transitstats.fyi, so they're easier to recognize and trust. If ours can't be sent, the old one still goes out, so nobody is locked out.
 - **Connecting a phone by text works again**: the emailed codes and sign-in links were never actually sent. If a code can't be emailed, the reply no longer says it was.
 
 ### Annual Pass

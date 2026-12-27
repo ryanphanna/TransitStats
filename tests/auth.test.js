@@ -261,3 +261,33 @@ describe('shared-session sync vs sign-out', () => {
         }
     });
 });
+
+describe('Auth.sendMagicLink', () => {
+    beforeEach(() => localStorage.clear());
+    const answer = (status, body) => vi.fn(async () => ({ ok: status === 200, status, json: async () => body }));
+
+    it('asks the server to email the link, and remembers the email as typed', async () => {
+        global.fetch = answer(200, { success: true });
+        await Auth.sendMagicLink('Rider@Example.com', '/?next=%2Fpass', 'token');
+        const [url, init] = global.fetch.mock.calls[0];
+        expect(url).toBe(Auth.phoneApiUrl);
+        expect(JSON.parse(init.body)).toEqual({
+            action: 'request_sign_in_link', email: 'Rider@Example.com', returnPath: '/?next=%2Fpass', turnstileToken: 'token',
+        });
+        expect(Auth.savedLinkEmail()).toBe('Rider@Example.com');
+    });
+
+    it('keeps the code the pages use for a bad email', async () => {
+        global.fetch = answer(400, { error: 'Enter a valid email address.', code: 'invalid-email' });
+        await expect(Auth.sendMagicLink('x', '/', 'token')).rejects.toMatchObject({ code: 'auth/invalid-email' });
+        expect(Auth.savedLinkEmail()).toBe(null);
+    });
+
+    it('fails, and remembers nothing, when limited or offline', async () => {
+        global.fetch = answer(429, { error: 'Too many sign-in emails. Try again in an hour.' });
+        await expect(Auth.sendMagicLink('a@example.com', '/', 'token')).rejects.toThrow('Too many sign-in emails');
+        global.fetch = vi.fn(async () => { throw new TypeError('offline'); });
+        await expect(Auth.sendMagicLink('a@example.com', '/', 'token')).rejects.toThrow('Could not send the link');
+        expect(Auth.savedLinkEmail()).toBe(null);
+    });
+});

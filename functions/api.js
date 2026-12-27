@@ -11,6 +11,9 @@ const { dispatch } = require('./lib/dispatcher');
 const { apiContextStorage, sendSmsReply } = require('./lib/twilio');
 const { createOtpHandlers } = require('./lib/otp');
 const { createInviteCodeHandler } = require('./lib/invite-codes');
+const { createSignInEmailHandler } = require('./lib/sign-in-email');
+const { createSignInLinkSender } = require('./lib/sign-in-link');
+const { cloudflareEmailToken } = require('./lib/email');
 const { verifyTurnstile, turnstileSecretKey, createTurnstileModeReader } = require('./lib/turnstile');
 const { createCommandHandler } = require('./lib/api-command');
 const { createPhoneLinkHandlers } = require('./lib/phone-link');
@@ -58,6 +61,10 @@ const phoneLink = createPhoneLinkHandlers({ db, passesTurnstile, sendLimitedCode
 
 const handleRedeemInvite = createInviteCodeHandler({ db, FieldValue, passesTurnstile, logger });
 
+const handleRequestSignInLink = createSignInEmailHandler({
+  db, passesTurnstile, sendSignInLink: createSignInLinkSender({ adminAuth, logger }), logger,
+});
+
 // Settings → Account phone actions. Each acts only on the caller's own uid, taken
 // from the verified ID token.
 async function handleAccountAction(action, req, res, caller) {
@@ -94,6 +101,11 @@ async function handleApiRequest(req, res) {
     // Sign-in card: a new person's invite code puts their email on the invite list.
     if (action === 'redeem_invite') {
       await handleRedeemInvite(req, res, traceId);
+      return;
+    }
+    // Sign-in card and import page: email a sign-in link.
+    if (action === 'request_sign_in_link') {
+      await handleRequestSignInLink(req, res, traceId);
       return;
     }
     // Browser error reports: no sign-in, so the public profile page can report too.
@@ -153,7 +165,10 @@ const twilioAccountSid = defineSecret('TWILIO_ACCOUNT_SID');
 const twilioPhoneNumber = defineSecret('TWILIO_PHONE_NUMBER');
 
 exports.api = onRequest({
-  secrets: [geminiApiKey, anthropicApiKey, twilioAuthToken, twilioAccountSid, twilioPhoneNumber, turnstileSecretKey],
+  secrets: [
+    geminiApiKey, anthropicApiKey, twilioAuthToken, twilioAccountSid, twilioPhoneNumber, turnstileSecretKey,
+    cloudflareEmailToken,
+  ],
   concurrency: 80,
   maxInstances: 10,
 }, handleApiRequest);

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const signOut = vi.fn(async () => {});
 const checkWhitelist = vi.fn();
 const requestPhoneCode = vi.fn(async () => ({ success: true }));
+const sendMagicLink = vi.fn(async () => {});
 const getToken = vi.fn(async () => 'turnstile-token');
 let authListener = null;
 
@@ -12,7 +13,7 @@ vi.mock('../js/firebase.js', () => ({
         onAuthStateChanged: (cb) => { authListener = cb; },
     },
 }));
-vi.mock('../js/auth.js', () => ({ Auth: { checkWhitelist, signOut, requestPhoneCode } }));
+vi.mock('../js/auth.js', () => ({ Auth: { checkWhitelist, signOut, requestPhoneCode, sendMagicLink } }));
 vi.mock('../js/shared/turnstile.js', () => ({
     createTurnstileClient: () => ({ getToken, load: async () => {} }),
 }));
@@ -36,6 +37,8 @@ describe('/import page access', () => {
         getToken.mockClear();
         localStorage.clear();
         document.body.innerHTML = IDS.map(id => `<div id="${id}" class="hidden"></div>`).join('');
+        sendMagicLink.mockClear();
+        window.history.replaceState({}, '', '/import');
         const { initPrestoImporter } = await import('../js/presto/importer.js');
         initPrestoImporter.mockClear();
         await import('../js/pages/import.js');
@@ -56,6 +59,14 @@ describe('/import page access', () => {
         checkWhitelist.mockResolvedValue({ allowed: false, error: 'Access denied.' });
         await authListener({ uid: 'u1', email: 'a@example.com' });
         await vi.waitFor(() => expect(signOut).toHaveBeenCalled());
+    });
+
+    it('emails a link that comes back here, with its own Turnstile token', async () => {
+        document.getElementById('import-email').value = 'a@example.com';
+        document.getElementById('btn-import-send-link').click();
+        await vi.waitFor(() => expect(document.getElementById('import-heading').textContent).toBe('Check your email'));
+        expect(getToken).toHaveBeenCalledTimes(1);
+        expect(sendMagicLink).toHaveBeenCalledWith('a@example.com', '/import', 'turnstile-token');
     });
 
     it('sends a fresh Turnstile token with a phone code request', async () => {

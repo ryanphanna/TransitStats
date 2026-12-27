@@ -267,7 +267,8 @@ async function redeemInvite() {
     setBusy(DOM.requestCode, true, 'Checking…');
     try {
         await Auth.redeemInvite(code, email, await turnstile.getToken());
-        await Auth.sendMagicLink(email, loginUrlFor('/welcome'));
+        // The code used up that token, and each one works once.
+        await Auth.sendMagicLink(email, loginUrlFor('/welcome'), await turnstile.getToken());
         setStatus(`Check ${email} for your sign-in link.`, 'success');
     } catch (error) {
         setStatus(error.message || 'Could not use that invite code.');
@@ -302,7 +303,7 @@ async function sendEmailLink(email) {
     setRequestBusy(true);
     setBusy(DOM.requestCode, true, 'Sending…');
     try {
-        await Auth.sendMagicLink(email, loginUrlFor(safeReturnPath(window.location.search)));
+        await Auth.sendMagicLink(email, loginUrlFor(safeReturnPath(window.location.search)), await turnstile.getToken());
         // The same words for every email, so this never says who has an account.
         setStatus(`If ${email} has an account, its sign-in link is on the way. New here? Use your invite code.`, 'success');
     } catch (error) {

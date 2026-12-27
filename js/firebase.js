@@ -8,7 +8,6 @@ import {
     linkWithCredential,
     onAuthStateChanged,
     sendPasswordResetEmail,
-    sendSignInLinkToEmail,
     setPersistence,
     signInWithCustomToken,
     signInWithEmailLink,
@@ -155,9 +154,6 @@ export const auth = {
         return typeof authClient.authStateReady === 'function'
             ? authClient.authStateReady()
             : Promise.resolve();
-    },
-    sendSignInLinkToEmail(email, settings) {
-        return sendSignInLinkToEmail(authClient, email, settings);
     },
     isSignInWithEmailLink(url) {
         return isSignInWithEmailLink(authClient, url);

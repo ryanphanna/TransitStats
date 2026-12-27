@@ -43,8 +43,9 @@ function waitText(ms) {
   return hours === 1 ? '1 hour' : `${hours} hours`;
 }
 
-function ipLimitKey(ip) {
-  return createHash('sha256').update(ip).digest('hex').slice(0, 32);
+// Limits are kept under a hash, so an address isn't stored in the clear.
+function limitKey(value) {
+  return createHash('sha256').update(value).digest('hex').slice(0, 32);
 }
 
 function normalizePhoneNumber(phone) {
@@ -133,7 +134,7 @@ function createOtpHandlers({ db, adminAuth, sendSmsReply, verifyTurnstile, getTu
     let ipLimitReached = false;
     let globalLimitReached = false;
     const clientIp = getTrustedClientIp(req);
-    const ipRef = db.collection('phoneLoginIpLimits').doc(ipLimitKey(clientIp));
+    const ipRef = db.collection('phoneLoginIpLimits').doc(limitKey(clientIp));
     const globalDay = new Date().toISOString().slice(0, 10);
     const globalRef = db.collection('phoneLoginGlobalLimits').doc(globalDay);
     const activityRef = db.collection('phoneLoginActivity').doc(phoneNumber);
@@ -392,6 +393,8 @@ function createOtpHandlers({ db, adminAuth, sendSmsReply, verifyTurnstile, getTu
 module.exports = {
   createOtpHandlers,
   normalizePhoneNumber,
+  getTrustedClientIp,
+  limitKey,
   OTP_GLOBAL_SHARED_LIMIT,
   OTP_GLOBAL_RESERVE_LIMIT,
   OTP_GLOBAL_DAILY_LIMIT,

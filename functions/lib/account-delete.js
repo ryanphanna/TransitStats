@@ -9,6 +9,7 @@
  */
 
 const { FieldValue: AdminFieldValue } = require('firebase-admin/firestore');
+const { LIMITS_COLLECTION, emailLimitId } = require('./sign-in-email');
 
 const BATCH_SIZE = 400;
 
@@ -142,6 +143,7 @@ function createAccountDeleter({ db, adminAuth, logger, FieldValue = AdminFieldVa
     UID_DOC_COLLECTIONS.forEach(name => uidBatch.delete(db.collection(name).doc(uid)));
     if (email && emailVerified) {
       uidBatch.delete(db.collection('allowedUsers').doc(String(email).toLowerCase()));
+      uidBatch.delete(db.collection(LIMITS_COLLECTION).doc(emailLimitId(String(email).toLowerCase())));
       invitesRemoved += 1;
     }
     await uidBatch.commit();

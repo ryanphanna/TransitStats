@@ -14,6 +14,8 @@ const SHARED_SESSION_MIN_INTERVAL_MS = 30 * 1000;
 
 const SHARED_SESSION_TIMEOUT_MS = 8000;
 const SIGN_OUT_SYNC_WAIT_MS = 4000;
+// Longer than the server's own worst case, which tries two ways to send.
+const SIGN_IN_LINK_TIMEOUT_MS = 40000;
 
 function withTimeout(promise, ms) {
     let timer;
@@ -89,12 +91,26 @@ export const Auth = {
     },
 
     // --- Core Methods ---
-    async sendMagicLink(email, redirectPath = '/') {
-        const settings = {
-            url: window.location.origin + redirectPath,
-            handleCodeInApp: true
-        };
-        await auth.sendSignInLinkToEmail(email.toLowerCase(), settings);
+    // The server emails the link and answers the same for every email (functions/lib/sign-in-email.js).
+    // Bot-check tokens work once, so each call needs a fresh one.
+    async sendMagicLink(email, redirectPath, turnstileToken) {
+        const failed = 'Could not send the link. Please try again.';
+        let response;
+        try {
+            response = await fetchWithTimeout(this.phoneApiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'request_sign_in_link', email, returnPath: redirectPath, turnstileToken }),
+            }, SIGN_IN_LINK_TIMEOUT_MS);
+        } catch {
+            throw new Error(failed);
+        }
+        if (!response.ok) {
+            const data = await response.json().catch(() => ({}));
+            const error = new Error(data.error || failed);
+            if (data.code === 'invalid-email') error.code = 'auth/invalid-email';
+            throw error;
+        }
         localStorage.setItem('emailForSignIn', email);
     },
 

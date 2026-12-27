@@ -13,11 +13,12 @@ const EMAIL = /^[\x21-\x2e\x30-\x3f\x41-\x7e]+@[a-z0-9.-]+\.[a-z0-9-]+$/;
 
 const normalizeCode = value => String(value || '').toUpperCase().replace(/[^A-Z0-9-]/g, ''); // "PASS 26", "pass26."
 const normalizeEmail = value => String(value || '').trim().toLowerCase();
+const isEmail = value => EMAIL.test(value) && value.length <= 254;
 
 /** @returns {Promise<'ok'|'already'|'unknown'|'used-up'|'bad-email'>} */
 async function redeemInviteCode({ db, FieldValue, code, email }) {
   const theCode = normalizeCode(code), theEmail = normalizeEmail(email);
-  if (!EMAIL.test(theEmail) || theEmail.length > 254) return 'bad-email';
+  if (!isEmail(theEmail)) return 'bad-email';
   if (!CODE.test(theCode)) return 'unknown';
   const codeRef = db.collection('inviteCodes').doc(theCode);
   const userRef = db.collection('allowedUsers').doc(theEmail);
@@ -36,7 +37,7 @@ async function redeemInviteCode({ db, FieldValue, code, email }) {
 const ANSWERS = {
   'ok': [200, { success: true }],
   'already': [200, { success: true }],
-  'unknown': [400, { error: "That invite code doesn't work. Check it and try again." }],
+  'unknown': [400, { error: 'That invite code doesn\'t work. Check it and try again.' }],
   'used-up': [400, { error: 'That invite code has been used up.' }],
   'bad-email': [400, { error: 'Enter a valid email address.' }],
 };
@@ -51,4 +52,4 @@ function createInviteCodeHandler({ db, FieldValue, passesTurnstile, logger }) {
   };
 }
 
-module.exports = { redeemInviteCode, createInviteCodeHandler, normalizeCode };
+module.exports = { redeemInviteCode, createInviteCodeHandler, normalizeCode, normalizeEmail, isEmail };
