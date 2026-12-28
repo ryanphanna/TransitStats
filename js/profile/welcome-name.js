@@ -35,6 +35,7 @@ export function initWelcomeName({ input, problem, cards, signedIn, profile, navi
         if (!name) return Promise.resolve();
         if (saving && savingName === name) return saving;
         savingName = name;
+        stashFirstName(user.uid, name);
         saving = Promise.resolve(loaded).then(async () => {
             if (await profile.saveFirstName(user, name)) current = name;
             else saving = null; // let the next try run

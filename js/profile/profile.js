@@ -1,7 +1,7 @@
 import { db, auth, serverTimestamp } from '../firebase.js';
 import { UI } from '../ui-utils.js';
 import { hasLinkedPhone } from './fields.js';
-import { clearFirstName, stashFirstName, stashedFirstName } from './first-name.js';
+import { clearFirstName, stashedFirstName } from './first-name.js';
 import { syncSettingsUI } from '../settings/sync.js';
 
 export { displayAgencyName, formatPhoneNumber } from './fields.js';
@@ -98,11 +98,10 @@ export const Profile = {
     },
 
     /**
-     * Saves the welcome page's first name without a notice. A missing profile is created with every
-     * default, never as a name on its own. False leaves the name stashed for a later load().
+     * Saves the welcome page's first name (already stashed by the caller) without a notice. A missing profile is created with every
+     * default, never as a name on its own. False leaves the stash for a later load().
      */
     async saveFirstName(user, name) {
-        stashFirstName(user.uid, name);
         try {
             const ref = db.collection('profiles').doc(user.uid);
             if (!(await ref.get()).exists()) {
@@ -123,11 +122,14 @@ export const Profile = {
         clearFirstName(uid, name);
     },
 
-    /** A welcome-page name that never landed. Only fills a blank; not awaited, so a slow save holds nothing up. */
+    /**
+     * A welcome-page name that never landed: it's newer than the profile's, since saving a name here
+     * or in Settings clears it. Not awaited, so a slow save holds nothing up.
+     */
     applyStashedName(user) {
         const name = stashedFirstName(user.uid);
         if (!name) return;
-        if (this.data.displayName && this.data.displayName !== 'Traveler') {
+        if (this.data.displayName === name) {
             clearFirstName(user.uid);
             return;
         }
@@ -165,6 +167,8 @@ export const Profile = {
                 updatedAt: serverTimestamp()
             }, { merge: true });
             
+            if ('displayName' in changes) clearFirstName(user.uid);
+
             // Update local state
             if (!this.data) this.data = {};
             Object.assign(this.data, changes);

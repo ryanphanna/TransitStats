@@ -15,7 +15,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 ### Joining
 
 - **New people can add their first name on the welcome page**, so their page isn't titled "Traveler".
-- **After a first import you're asked whether to share your map**, so people don't have to find the switch in Settings. Nothing becomes public unless you press the button.
+- **After an import, if your page is private, you're asked whether to share your map**, so people don't have to find the switch in Settings. Nothing becomes public unless you press the button.
 - **"I have an invite code" is now a proper button on the sign-in card**, because new people missed the small link and waited for a log-in email that couldn't let them in. It opens a box for the code on the same card, so there's no second form to fill in.
 - **An invite can be a link**: transitstats.fyi/?code=YOURCODE opens the card with the code filled in, so there's less to type.
 - **Sign-in emails now look like TransitStats** and come from transitstats.fyi, so they're easier to recognize and trust. If ours can't be sent, the old one still goes out, so nobody is locked out.

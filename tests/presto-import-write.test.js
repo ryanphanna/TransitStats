@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // Fake Firestore: records every batch.set so we can check ids and contents.
 const store = new Map();
 const batches = [];
+let failCommit = false;
 
 vi.mock('../js/firebase.js', () => ({
     serverTimestamp: () => 'SERVER_TS',
@@ -23,6 +24,7 @@ vi.mock('../js/firebase.js', () => ({
             const batch = {
                 set: (ref, data, options) => ops.push({ ref, data, options }),
                 commit: async () => {
+                    if (failCommit) throw new Error('unavailable');
                     batches.push(ops.length);
                     ops.forEach(({ ref, data }) => store.set(`${ref.name}/${ref.id}`, data));
                 },
@@ -40,9 +42,9 @@ const csv = (...rows) => [HEADER, ...rows].join('\n');
 const fare = (date, amount = '$-3.30', agency = 'Toronto Transit Commission', location = 'BAY STATION') =>
     `${date},${agency},${location},Fare Payment,${amount}`;
 
-function setupDom(uid = 'user_1') {
+function setupDom(uid = 'user_1', onScreen) {
     document.body.innerHTML = '<div id="presto-import-group" class="hidden"></div>';
-    initPrestoImporter({ user: { uid } });
+    initPrestoImporter({ user: { uid }, onScreen });
     const group = document.getElementById('presto-import-group');
     return {
         group,
@@ -166,7 +168,27 @@ describe('PRESTO import write', () => {
 });
 
 describe('PRESTO import screens', () => {
-    beforeEach(() => { store.clear(); batches.length = 0; history.replaceState(null, '', '/import'); });
+    beforeEach(() => { store.clear(); batches.length = 0; failCommit = false; history.replaceState(null, '', '/import'); });
+
+    it('reports "done" only once the rides are saved', async () => {
+        const onScreen = vi.fn();
+        const dom = setupDom('user_1', onScreen);
+        await chooseFile(dom, csv(fare('1/1/2026 8:00:00 AM')));
+        expect(onScreen).not.toHaveBeenCalledWith('done');
+        await runImport(dom);
+        expect(onScreen).toHaveBeenLastCalledWith('done');
+    });
+
+    it('never reports "done" for a save that failed', async () => {
+        const onScreen = vi.fn();
+        const dom = setupDom('user_1', onScreen);
+        await chooseFile(dom, csv(fare('1/1/2026 8:00:00 AM')));
+        failCommit = true;
+        vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+        await runImport(dom);
+        expect(dom.status.textContent).toMatch(/went wrong/);
+        expect(onScreen).not.toHaveBeenCalledWith('done');
+    });
 
     it('walks source → file → review → done and reports what was added', async () => {
         const dom = setupDom();

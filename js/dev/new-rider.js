@@ -5,17 +5,20 @@ import { sharingAfterImport } from '../presto/share-after-import.js';
 import { refreshIcons } from '../shared/icons.js';
 
 const user = { uid: 'sample-new-rider' };
+const NAME_KEY = 'ts.sample-first-name';
 
 function sampleProfile() {
     return {
         data: null,
-        async load() { this.data ??= { displayName: 'Traveler', isPublic: false, username: null }; },
+        async load() { this.data ??= { displayName: sessionStorage.getItem(NAME_KEY) || 'Traveler', isPublic: false, username: null }; },
         getDisplayName() { return this.data?.displayName === 'Traveler' ? '' : this.data?.displayName || ''; },
-        async saveFirstName(_user, name) { this.data.displayName = name; return true; },
+        // Kept for this tab only, so the sample import knows the name typed on the sample welcome page.
+        async saveFirstName(_user, name) { this.data.displayName = name; sessionStorage.setItem(NAME_KEY, name); return true; },
     };
 }
 
 export function demoWelcome() {
+    sessionStorage.removeItem(NAME_KEY); // a new person each time
     // The next page stays in the sample too.
     document.querySelector('.welcome-card[href="/import"]').href = '/import?demo=1';
     return { signedIn: Promise.resolve(user), profile: sampleProfile() };

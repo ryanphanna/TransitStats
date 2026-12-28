@@ -84,7 +84,9 @@ export function createSharePrompt({
             yes.disabled = true;
             const saved = await publish(profile, true); // explains its own failure
             yes.disabled = false;
-            if (saved && mine === turn) showLink();
+            if (mine !== turn) return;
+            if (saved) showLink();
+            else yes.focus(); // disabling it dropped the focus
         });
         $('[data-share-no]').addEventListener('click', () => {
             dismissed = true;

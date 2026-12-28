@@ -5,6 +5,7 @@ import { UI } from '../ui-utils.js';
 import { Identity } from '../profile/identity.js';
 import { UsernameGenerator } from '../profile/username-generator.js';
 import { getEmojiUsername } from '../profile/fields.js';
+import { clearFirstName } from '../profile/first-name.js';
 import { markTripsPublic } from './public-page.js';
 
 /** Reserved under this spelling, or the underscore one older links used. */
@@ -80,6 +81,7 @@ export async function reserveUsername(profile, username, displayName = '') {
         return result;
     }
     profile.data = { ...profile.data, ...saved };
+    if (displayName) clearFirstName(user.uid);
     await markTripsPublic(true);
     await profile.syncUI(user.email);
     return result;

@@ -140,6 +140,24 @@ describe('the welcome page first name', () => {
         expect(localStorage.getItem('ts.first-name')).toBeNull();
     });
 
+    it('keeps a correction that was still saving when a card was clicked', async () => {
+        await open();
+        type('Sma');
+        await settle();
+        expect(stored().displayName).toBe('Sma');
+        hangWrites = true;
+        vi.useFakeTimers();
+        type('Sam', { commit: false });
+        clickCard();
+        await vi.advanceTimersByTimeAsync(SAVE_WAIT_MS);
+        vi.useRealTimers();
+        hangWrites = false;
+        Profile.data = null;
+        await Profile.load(user);
+        await settle();
+        expect(stored().displayName).toBe('Sam');
+    });
+
     it('lets a card through after a failed save, and saves it on the next page', async () => {
         await open();
         failWrites = true;
