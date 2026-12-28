@@ -27,9 +27,10 @@ describe('top-level pages share the core head', () => {
     });
 
     it('both pages a sign-in link can open take it out of the address before analytics runs', () => {
-        const LINK = /<script>\s*\(function \(\) \{\s*var q = new URLSearchParams[\s\S]*?<\/script\s*>/i;
+        // The group is the script's body, which is what gets run.
+        const LINK = /<script>(\s*\(function \(\) \{\s*var q = new URLSearchParams[\s\S]*?)<\/script\s*>/i;
         const [index, imports] = ['index.html', 'import.html'].map(head);
-        const [snippet] = LINK.exec(index);
+        const [snippet, body] = LINK.exec(index);
         expect(LINK.exec(imports)[0]).toBe(snippet);
         for (const h of [index, imports]) expect(h.indexOf(snippet)).toBeLessThan(h.indexOf("var ID = 'G-Z8L60LPC8G'"));
 
@@ -37,7 +38,7 @@ describe('top-level pages share the core head', () => {
             window.history.replaceState({}, '', address);
             document.documentElement.className = '';
             delete window.signInLink;
-            new Function(snippet.replace(/<\/?script\s*>/gi, ''))();
+            new Function(body)();
             return { address: location.pathname + location.search, link: window.signInLink, screen: document.documentElement.className };
         };
         const link = '/?next=%2Fpass&mode=signIn&oobCode=CODE-1&apiKey=KEY&lang=en';
