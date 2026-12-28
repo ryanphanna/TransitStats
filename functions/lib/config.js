@@ -8,7 +8,7 @@ const anthropicApiKey = defineSecret('ANTHROPIC_API_KEY');
 
 // Cloudflare Email Service (email.js). The account id is not a secret; the token is.
 const CLOUDFLARE_ACCOUNT_ID = '334f99db1478f9e95eaea65b3b9e1fdd';
-const EMAIL_FROM = { address: 'signin@transitstats.fyi', name: 'TransitStats' };
+const EMAIL_FROM = { address: 'conductor@transitstats.fyi', name: 'TransitStats' };
 
 /**
  * Validate required environment configuration on cold start

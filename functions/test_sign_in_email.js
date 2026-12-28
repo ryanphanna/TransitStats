@@ -41,7 +41,7 @@ test('sends through Cloudflare in the shape its API documents', async () => {
   assert.equal(calls[0].init.method, 'POST');
   assert.equal(calls[0].init.headers.Authorization, 'Bearer TOKEN');
   assert.deepEqual(JSON.parse(calls[0].init.body), {
-    ...EMAIL, from: { address: 'signin@transitstats.fyi', name: 'TransitStats' },
+    ...EMAIL, from: { address: 'conductor@transitstats.fyi', name: 'TransitStats' },
   });
 });
 
