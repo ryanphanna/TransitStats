@@ -250,9 +250,11 @@ function easeFrame(change) {
     frameTimer = window.setTimeout(() => { frame.style.height = ''; }, 230);
 }
 
+const inviteCodeInAddress = () => (new URLSearchParams(window.location.search).get('code') || '').trim().slice(0, MAX_INVITE_CODE_LENGTH);
+
 // /?code=… is an invite someone was sent. Anyone can write that link, so it only ever fills the box.
 function openInviteLink() {
-    const code = (new URLSearchParams(window.location.search).get('code') || '').trim().slice(0, MAX_INVITE_CODE_LENGTH);
+    const code = inviteCodeInAddress();
     if (!code) return;
     DOM.inviteCode.value = code;
     setJoining(true);
@@ -535,6 +537,38 @@ function setupListeners() {
     });
 }
 
+// What Firebase says when a saved login is over for good. Anything else (offline, say) may pass.
+const DEAD_LOGIN = ['auth/user-token-expired', 'auth/user-disabled', 'auth/user-not-found', 'auth/invalid-user-token'];
+
+// A browser can keep a login whose account is gone. The app's pages throw it out, and an invite code
+// in the address is lost on the way there, so with a code the login is checked before leaving.
+async function loginStillWorks(user) {
+    try {
+        await user.getIdToken(true); // asks the server
+    } catch (error) {
+        if (!DEAD_LOGIN.includes(error?.code)) return true;
+        await Auth.signOut();
+        return false;
+    }
+    // The same check, with the same outcome, as the app's pages make (js/shared/auth-guard.js).
+    const access = await Auth.checkWhitelist(user.email || null, user.uid);
+    if (access.allowed || access.retryable) return true;
+    await Auth.signOut();
+    return false;
+}
+
+let leaving = null;
+function openApp(user) {
+    leaving ??= (async () => {
+        if (inviteCodeInAddress() && !await loginStillWorks(user)) {
+            document.documentElement.classList.remove('auth-pending');
+            return;
+        }
+        window.location.href = safeReturnPath(window.location.search);
+    })().finally(() => { leaving = null; });
+    return leaving;
+}
+
 async function init() {
     window.TransitTheme?.apply(window.TransitTheme.getPreference());
 
@@ -551,14 +585,14 @@ async function init() {
     auth.onAuthStateChanged(async (user) => {
         if (finishingLink) return;
         if (user) {
-            window.location.href = safeReturnPath(window.location.search);
+            await openApp(user);
             return;
         }
         if (restoring) return;
         restoring = true;
         const restoredUser = await Auth.restoreSharedSession();
         if (restoredUser) {
-            window.location.href = safeReturnPath(window.location.search);
+            await openApp(restoredUser);
             return;
         }
         // Nobody signed in: show the form index.html hid while checking.

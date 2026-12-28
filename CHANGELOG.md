@@ -14,6 +14,8 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Joining
 
+- **An invite link now keeps its code on a browser with an old login that no longer works**, instead of dropping you on a blank homepage.
+
 - **New people can add their first name on the welcome page**, so their page isn't titled "Traveler".
 - **After an import, if your page is private, you're asked whether to share your map**, so people don't have to find the switch in Settings. Nothing becomes public unless you press the button.
 - **The import page warns that getting your file from PRESTO can take a lot of clicking**, so it doesn't look like a quick five-step job.

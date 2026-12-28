@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import fs from 'node:fs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fb = vi.hoisted(() => ({ currentUser: null, isSignInWithEmailLink: vi.fn(), onAuthStateChanged: vi.fn() }));
 const Auth = vi.hoisted(() => ({
@@ -427,8 +427,61 @@ describe('an invite link', () => {
         await open('/?code=TEST-1234');
         const location = { search: window.location.search, href: window.location.href };
         vi.stubGlobal('location', location);
-        fb.onAuthStateChanged.mock.calls[0][0]({ uid: 'u1' });
+        Auth.checkWhitelist.mockResolvedValue({ allowed: true });
+        await fb.onAuthStateChanged.mock.calls[0][0]({ uid: 'u1', getIdToken: async () => 'token' });
         expect(location.href).toBe('/dashboard');
         vi.unstubAllGlobals();
+    });
+});
+
+// jsdom can't navigate, so the address is stood in for, to see where the page goes.
+describe('an invite link opened in a browser with a saved login', () => {
+    const user = getIdToken => ({ uid: 'u1', email: 'a@example.com', getIdToken });
+    const alive = () => vi.fn().mockResolvedValue('token');
+    const dead = code => vi.fn().mockRejectedValue(Object.assign(new Error(code), { code }));
+    let address;
+    afterEach(() => vi.unstubAllGlobals());
+
+    async function arrive(saved, access = { allowed: true }) {
+        await open('/?code=PASS26');
+        address = { pathname: '/', search: '?code=PASS26', href: 'stayed' };
+        vi.stubGlobal('location', address);
+        Auth.checkWhitelist.mockResolvedValue(access);
+        Auth.restoreSharedSession.mockResolvedValue(null);
+        document.documentElement.classList.add('auth-pending');
+        await fb.onAuthStateChanged.mock.calls[0][0](saved);
+    }
+    const wentToApp = () => address.href === '/dashboard';
+    const stayed = () => {
+        expect(address.href).toBe('stayed');
+        expect($('auth-invite-code').value).toBe('PASS26');
+        expect(document.documentElement.classList.contains('auth-pending')).toBe(false);
+    };
+
+    it('stays with the code filled in when the account is gone', async () => {
+        await arrive(user(dead('auth/user-token-expired')));
+        expect(Auth.signOut).toHaveBeenCalled();
+        stayed();
+    });
+
+    it('stays with the code filled in when the account is no longer invited', async () => {
+        await arrive(user(alive()), { allowed: false });
+        expect(Auth.signOut).toHaveBeenCalled();
+        stayed();
+    });
+
+    it('takes a working login to the app', async () => {
+        await arrive(user(alive()));
+        expect(wentToApp()).toBe(true);
+        expect(Auth.signOut).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        ['the login cannot be renewed just now', dead('auth/network-request-failed'), { allowed: true }],
+        ['the invite list cannot be read just now', alive(), { allowed: false, retryable: true }],
+    ])('never signs out when %s', async (name, getIdToken, access) => {
+        await arrive(user(getIdToken), access);
+        expect(wentToApp()).toBe(true);
+        expect(Auth.signOut).not.toHaveBeenCalled();
     });
 });
