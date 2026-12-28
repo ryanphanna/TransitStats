@@ -4,6 +4,12 @@
 .welcome .logo-text { display: inline; }
 .welcome h1 { max-width: 1240px; margin: clamp(12px, 4svh, 48px) auto clamp(28px, 5svh, 52px); padding: 0 var(--gutter); font-size: clamp(2.3rem, 4.6vw, 4.2rem); font-weight: 900; line-height: 1; letter-spacing: -.035em; text-wrap: balance; }
 .welcome h1 span { display: block; color: var(--text-muted); }
+.welcome-name { max-width: 1240px; margin: calc(-1 * clamp(12px, 2svh, 24px)) auto 0; padding: 0 var(--gutter); }
+.welcome-name label { display: block; margin-bottom: 8px; font-weight: 700; }
+.welcome-name input { width: 100%; max-width: 320px; height: 48px; padding: 0 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-muted); color: var(--ink); font: 500 1rem Inter, sans-serif; }
+.welcome-name input:focus { border-color: var(--green); outline: none; }
+/* Keeps its line while empty, so a message doesn't move a card out from under a click. */
+.welcome-name p { min-height: 1.4em; margin: 4px 0 8px; color: var(--destructive); font-size: .9rem; line-height: 1.4; }
 .welcome-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; max-width: 1240px; margin: 0 auto; padding: 0 var(--gutter); }
 .welcome-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 26px; background: var(--bg-card); color: var(--ink); text-decoration: none; overflow: hidden; box-shadow: 0 20px 50px rgb(20 40 40 / 10%); }
 .welcome-card:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }

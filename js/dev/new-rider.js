@@ -1,0 +1,58 @@
+// Dev-only sample of a brand-new person, for /welcome?demo=1 and /import?demo=1. Made-up data, kept
+// in memory: nothing is signed in or saved. Only imported behind import.meta.env.DEV.
+import { initPrestoImporter } from '../presto/importer.js';
+import { sharingAfterImport } from '../presto/share-after-import.js';
+import { refreshIcons } from '../shared/icons.js';
+
+const user = { uid: 'sample-new-rider' };
+
+function sampleProfile() {
+    return {
+        data: null,
+        async load() { this.data ??= { displayName: 'Traveler', isPublic: false, username: null }; },
+        getDisplayName() { return this.data?.displayName === 'Traveler' ? '' : this.data?.displayName || ''; },
+        async saveFirstName(_user, name) { this.data.displayName = name; return true; },
+    };
+}
+
+export function demoWelcome() {
+    // The next page stays in the sample too.
+    document.querySelector('.welcome-card[href="/import"]').href = '/import?demo=1';
+    return { signedIn: Promise.resolve(user), profile: sampleProfile() };
+}
+
+export function demoImport({ showStep }) {
+    const profile = sampleProfile();
+    const publish = async (target, isPublic) => { target.data.isPublic = isPublic; return true; };
+    const offer = sharingAfterImport(user, {
+        profile,
+        publish,
+        linkDeps: {
+            isTaken: async () => false,
+            reserve: async (target, username, displayName) => {
+                Object.assign(target.data, { username, usernameType: 'emoji', isPublic: true }, displayName && { displayName });
+                return 'saved';
+            },
+        },
+    });
+
+    document.getElementById('view-auth').classList.add('is-importing');
+    showStep('active');
+    const address = window.location.pathname + window.location.search;
+    initPrestoImporter({ user, onScreen: offer });
+    window.history.replaceState(window.history.state, '', address);
+
+    // Jump to the finished screen, as after adding a first file.
+    const group = document.getElementById('presto-import-group');
+    group.querySelectorAll('.presto-screen').forEach(screen => screen.classList.toggle('hidden', screen.dataset.screen !== 'done'));
+    group.querySelector('[data-outcome]').classList.remove('hidden');
+    group.querySelectorAll('.presto-steps li').forEach((item, index) => {
+        item.classList.toggle('is-current', index === 3);
+        item.classList.toggle('is-done', index < 3);
+    });
+    group.querySelector('[data-review-count]').textContent = '128';
+    group.querySelector('[data-review-noun]').textContent = 'rides added';
+    group.querySelector('[data-done-text]').textContent = 'All 128 are on your map.';
+    refreshIcons();
+    void offer('done');
+}

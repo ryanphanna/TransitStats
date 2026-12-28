@@ -96,6 +96,16 @@
 .import-page .presto-map { height: auto; background: #e6e9e8; min-height: 260px; border: 1px solid var(--border); border-radius: 26px; box-shadow: 0 20px 50px rgb(20 40 40 / 10%); isolation: isolate; }
 .import-page .minimal-basemap { filter: grayscale(1) saturate(.2) brightness(1.08); }
 
+/* After a first import: the offer to share the map, in a card like the steps above it. */
+.import-share { margin-top: 24px; padding: clamp(20px, 3vw, 40px); border: 1px solid var(--border); border-radius: 26px; background: var(--bg-card); box-shadow: 0 20px 50px rgb(20 40 40 / 10%); }
+.import-share h2 { margin: 0 0 10px; }
+.import-share-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 18px; }
+.import-share-actions .btn-primary { padding: 13px 18px; border-radius: 14px; font: 700 1rem/1.3 Inter, sans-serif; }
+.import-share-actions .btn-link { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--text-secondary); }
+.import-page .import-share .emoji-link-flow .presto-screen { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.import-share .public-link-box { justify-content: flex-start; }
+.import-share .settings-profile-url { flex: 0 1 auto; min-width: 0; font-size: 1rem; overflow-wrap: anywhere; white-space: normal; }
+
 /* Desktop: every step fits on one screen without scrolling. */
 @media (min-width: 961px) {
   .import-page { padding-bottom: 24px; }

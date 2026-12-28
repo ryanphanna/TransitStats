@@ -61,7 +61,10 @@ function flowMarkup() {
 }
 
 /** Renders the flow into `container`. `onClose` runs on Cancel, Done, and when they turn out to have a link already. */
-export function initEmojiLinkFlow({ container, profile, origin, onClose = () => {} }) {
+export function initEmojiLinkFlow({
+    container, profile, origin, onClose = () => {},
+    isTaken = isLinkTaken, reserve = reserveUsername, // swapped only by the dev-only sample
+}) {
     container.innerHTML = flowMarkup();
     const $ = selector => container.querySelector(selector);
     const slots = [...container.querySelectorAll('.emoji-link-slot')];
@@ -120,7 +123,7 @@ export function initEmojiLinkFlow({ container, profile, origin, onClose = () => 
         const link = address();
         setStatus(link);
         try {
-            const taken = await isLinkTaken(slug());
+            const taken = await isTaken(slug());
             if (current !== check) return;
             if (taken) setStatus(TAKEN_MESSAGE, 'taken');
             else setStatus(`${link} is free`, 'free');
@@ -160,7 +163,7 @@ export function initEmojiLinkFlow({ container, profile, origin, onClose = () => 
         saveButton.disabled = true;
         saveButton.textContent = 'Saving…';
         $('[data-link-back]').disabled = true;
-        const result = await reserveUsername(profile, slug(), checked.name);
+        const result = await reserve(profile, slug(), checked.name);
         saveButton.disabled = false;
         saveButton.textContent = 'Save link';
         $('[data-link-back]').disabled = false;

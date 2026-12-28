@@ -3,6 +3,7 @@ import { auth } from '../firebase.js';
 import { Auth } from '../auth.js';
 import { initPrestoImporter } from '../presto/importer.js';
 import { initImportRequest } from '../presto/import-request.js';
+import { sharingAfterImport } from '../presto/share-after-import.js';
 import { normalizePhone } from '../profile/phone-fields.js';
 import { getPhoneCooldownSeconds, persistPhoneCooldown, clearPhoneCooldown } from '../shared/phone-cooldown.js';
 import { hideLinkScreen, linkProblem, showLinkScreen, takeSignInLink } from '../shared/email-link.js';
@@ -180,7 +181,7 @@ async function handleSignedInUser(user) {
     document.getElementById('view-auth')?.classList.add('is-importing');
     showStep('active');
     hideLinkScreen();
-    initPrestoImporter({ user });
+    initPrestoImporter({ user, onScreen: sharingAfterImport(user) });
     initImportRequest({ user });
 }
 
@@ -235,7 +236,11 @@ async function init() {
     refreshIcons();
 }
 
-if (document.readyState === 'loading') {
+// Dev-only sample: /import?demo=1 shows a new person's finished import without signing in or saving.
+// Stripped from production builds.
+if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('demo')) {
+    void import('../dev/new-rider.js').then(({ demoImport }) => demoImport({ showStep }));
+} else if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
 } else {
     init();

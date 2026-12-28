@@ -1,6 +1,24 @@
 import '../shared/error-report.js';
 import { requireAuth } from '../shared/auth-guard.js';
 import { refreshIcons } from '../shared/icons.js';
+import { Profile } from '../profile/profile.js';
+import { initWelcomeName } from '../profile/welcome-name.js';
+
+function start({ signedIn, profile }) {
+    initWelcomeName({
+        input: document.getElementById('welcome-name'),
+        problem: document.getElementById('welcome-name-problem'),
+        cards: [...document.querySelectorAll('.welcome-card')],
+        signedIn,
+        profile,
+        navigate: url => window.location.assign(url),
+    });
+}
 
 refreshIcons();
-void requireAuth({ returnToPage: true });
+// Dev-only sample: /welcome?demo=1 shows a new person without signing in or saving. Stripped from production builds.
+if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('demo')) {
+    void import('../dev/new-rider.js').then(({ demoWelcome }) => start(demoWelcome()));
+} else {
+    start({ signedIn: requireAuth({ returnToPage: true }).then(({ user }) => user), profile: Profile });
+}

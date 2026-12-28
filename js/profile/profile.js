@@ -1,6 +1,7 @@
 import { db, auth, serverTimestamp } from '../firebase.js';
 import { UI } from '../ui-utils.js';
 import { hasLinkedPhone } from './fields.js';
+import { clearFirstName, stashFirstName, stashedFirstName } from './first-name.js';
 import { syncSettingsUI } from '../settings/sync.js';
 
 export { displayAgencyName, formatPhoneNumber } from './fields.js';
@@ -43,6 +44,7 @@ export const Profile = {
 
             if (profileDoc.exists()) {
                 this.data = profileDoc.data();
+                this.applyStashedName(user);
             } else {
                 // Auto-initialize profile if it doesn't exist
                 this.data = await this.ensureProfile(user);
@@ -71,9 +73,10 @@ export const Profile = {
      * Ensure a profile document exists for the user.
      */
     async ensureProfile(user) {
+        const stashed = stashedFirstName(user.uid);
         const defaultData = {
             userId: user.uid,
-            displayName: user.displayName || 'Traveler',
+            displayName: stashed || user.displayName || 'Traveler',
             defaultAgency: null,
             defaultAgencyMode: 'automatic',
             primaryAgency: null,
@@ -86,11 +89,50 @@ export const Profile = {
 
         try {
             await db.collection('profiles').doc(user.uid).set(defaultData, { merge: true });
+            if (stashed) clearFirstName(user.uid, stashed);
             return defaultData;
         } catch (err) {
             console.error('Failed to initialize profile:', err);
             return defaultData;
         }
+    },
+
+    /**
+     * Saves the welcome page's first name without a notice. A missing profile is created with every
+     * default, never as a name on its own. False leaves the name stashed for a later load().
+     */
+    async saveFirstName(user, name) {
+        stashFirstName(user.uid, name);
+        try {
+            const ref = db.collection('profiles').doc(user.uid);
+            if (!(await ref.get()).exists()) {
+                this.data = await this.ensureProfile(user);
+                return !stashedFirstName(user.uid);
+            }
+            await this.writeFirstName(user.uid, name);
+            return true;
+        } catch (err) {
+            console.error('First name save failed:', err);
+            return false;
+        }
+    },
+
+    async writeFirstName(uid, name) {
+        await db.collection('profiles').doc(uid).set({ displayName: name, updatedAt: serverTimestamp() }, { merge: true });
+        this.data = { ...this.data, displayName: name };
+        clearFirstName(uid, name);
+    },
+
+    /** A welcome-page name that never landed. Only fills a blank; not awaited, so a slow save holds nothing up. */
+    applyStashedName(user) {
+        const name = stashedFirstName(user.uid);
+        if (!name) return;
+        if (this.data.displayName && this.data.displayName !== 'Traveler') {
+            clearFirstName(user.uid);
+            return;
+        }
+        this.writeFirstName(user.uid, name).catch(err => console.error('First name save failed:', err));
+        this.data = { ...this.data, displayName: name };
     },
 
     /**

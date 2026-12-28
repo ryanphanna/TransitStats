@@ -62,7 +62,7 @@ export function profilePaneMarkup() {
 }
 
 // Localhost shows live links: profiles aren't served there.
-function profileOrigin() {
+export function profileOrigin() {
     const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
     return isLocal ? 'https://transitstats.fyi' : window.location.origin;
 }
@@ -175,6 +175,42 @@ export function syncProfileBasics(profile) {
     }
 }
 
+/** A page's address with its Share button; empties and hides the slot without one. */
+export function renderProfileLink(container, value, profile) {
+    if (!container) return;
+    container.innerHTML = '';
+    container.classList.toggle('hidden', !value);
+    if (!value) return;
+    const baseUrl = profileOrigin();
+    const url = `${baseUrl}/user/${encodeURIComponent(value)}`;
+
+    const linkBox = document.createElement('div');
+    linkBox.className = 'public-link-box';
+
+    const link = document.createElement('a');
+    link.className = 'public-url settings-profile-url';
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = url;
+
+    const shareButton = document.createElement('button');
+    shareButton.className = 'btn btn-link settings-text-action';
+    shareButton.type = 'button';
+    shareButton.textContent = 'Share';
+    linkBox.append(link, shareButton);
+    container.append(linkBox);
+
+    shareButton.addEventListener('click', () => {
+        openSharePanel({
+            username: value,
+            url,
+            title: `${profile.getDisplayName() || 'My'} TransitStats`,
+            origin: baseUrl,
+        });
+    });
+}
+
 // Custom link (admins), the emoji link and both page links. The links only show while the page does:
 // with the page off, they'd open for nobody.
 export function syncProfileLinks(profile) {
@@ -200,41 +236,7 @@ export function syncProfileLinks(profile) {
     syncIdentityRow({ username, emojiUsername });
 
     const customLinkEl = document.getElementById('settings-custom-link');
-    const baseUrl = profileOrigin();
-    const renderProfileLink = (container, value) => {
-        if (!container) return;
-        container.innerHTML = '';
-        container.classList.toggle('hidden', !value);
-        if (!value) return;
-        const url = `${baseUrl}/user/${encodeURIComponent(value)}`;
-
-        const linkBox = document.createElement('div');
-        linkBox.className = 'public-link-box';
-
-        const link = document.createElement('a');
-        link.className = 'public-url settings-profile-url';
-        link.href = url;
-        link.target = '_blank';
-        link.rel = 'noopener';
-        link.textContent = url;
-
-        const shareButton = document.createElement('button');
-        shareButton.className = 'btn btn-link settings-text-action';
-        shareButton.type = 'button';
-        shareButton.textContent = 'Share';
-        linkBox.append(link, shareButton);
-        container.append(linkBox);
-
-        shareButton.addEventListener('click', () => {
-            openSharePanel({
-                username: value,
-                url,
-                title: `${profile.getDisplayName() || 'My'} TransitStats`,
-                origin: baseUrl,
-            });
-        });
-    };
     const isPublic = Boolean(profile.data?.isPublic);
-    renderProfileLink(customLinkEl, isPublic ? customUsername : '');
-    renderProfileLink(publicLinkEl, isPublic ? emojiUsername : '');
+    renderProfileLink(customLinkEl, isPublic ? customUsername : '', profile);
+    renderProfileLink(publicLinkEl, isPublic ? emojiUsername : '', profile);
 }

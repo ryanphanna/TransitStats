@@ -63,6 +63,16 @@ describe('firestore.rules: profile privilege boundaries', () => {
         }));
     });
 
+    test('a new invited account can create its profile with the welcome page name and every default', async () => {
+        await invite('user@example.com');
+        const db = authedDb('user_1', 'user@example.com');
+        await assertSucceeds(setDoc(doc(db, 'profiles/user_1'), {
+            userId: 'user_1', displayName: 'Sam', defaultAgency: null, defaultAgencyMode: 'automatic', primaryAgency: null,
+            isPremium: false, isAdmin: false, isPublic: false, createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+        }, { merge: true }));
+        await assertSucceeds(setDoc(doc(db, 'profiles/user_1'), { displayName: 'Alex', updatedAt: serverTimestamp() }, { merge: true }));
+    });
+
     test('owner cannot create their own profile with premium enabled', async () => {
         const db = authedDb('user_1', 'user@example.com');
         await assertFails(setDoc(doc(db, 'profiles/user_1'), {

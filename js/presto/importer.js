@@ -200,7 +200,7 @@ let onPopState = null;
 
 // Each step is a browser history entry, so Back goes back a step, and
 // /import/presto opens on the PRESTO steps.
-export function initPrestoImporter({ user }) {
+export function initPrestoImporter({ user, onScreen }) {
     const group = document.getElementById('presto-import-group');
     if (!group) return;
     group.innerHTML = importerMarkup();
@@ -238,6 +238,7 @@ export function initPrestoImporter({ user }) {
         show(statusElement, false);
         if (!OUTCOME_SCREENS.includes(name)) clearPreviewMap();
         if (name === 'source') refreshImported();
+        onScreen?.(name);
     };
 
     // Resolves once the screen is showing. On /import the old cards clear first, then the new
