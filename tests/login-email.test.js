@@ -470,6 +470,11 @@ describe('an invite link opened in a browser with a saved login', () => {
         stayed();
     });
 
+    it('still asks the invite list when the login cannot be renewed', async () => {
+        await arrive(user(dead('auth/invalid-refresh-token')), { allowed: false });
+        stayed();
+    });
+
     it('takes a working login to the app', async () => {
         await arrive(user(alive()));
         expect(wentToApp()).toBe(true);
@@ -477,7 +482,7 @@ describe('an invite link opened in a browser with a saved login', () => {
     });
 
     it.each([
-        ['the login cannot be renewed just now', dead('auth/network-request-failed'), { allowed: true }],
+        ['the network is down', dead('auth/network-request-failed'), { allowed: false, retryable: true }],
         ['the invite list cannot be read just now', alive(), { allowed: false, retryable: true }],
     ])('never signs out when %s', async (name, getIdToken, access) => {
         await arrive(user(getIdToken), access);

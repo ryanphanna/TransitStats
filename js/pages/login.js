@@ -546,9 +546,10 @@ async function loginStillWorks(user) {
     try {
         await user.getIdToken(true); // asks the server
     } catch (error) {
-        if (!DEAD_LOGIN.includes(error?.code)) return true;
-        await Auth.signOut();
-        return false;
+        if (DEAD_LOGIN.includes(error?.code)) {
+            await Auth.signOut();
+            return false;
+        }
     }
     // The same check, with the same outcome, as the app's pages make (js/shared/auth-guard.js).
     const access = await Auth.checkWhitelist(user.email || null, user.uid);
