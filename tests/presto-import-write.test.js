@@ -291,7 +291,7 @@ describe('PRESTO import screens', () => {
         expect(dom.screen('get').textContent).toMatch(/Transaction History[\s\S]*Load More/);
         expect(dom.screen('get').textContent).toMatch(/Transit Usage Report/);
         expect(dom.group.querySelector('.presto-steps li.is-current').textContent).toBe('Get file');
-        expect(document.activeElement.textContent).toBe('Open PRESTO');
+        expect(document.activeElement.textContent).toBe('Get your PRESTO file'); // the heading, so no button looks picked
     });
 
     it('copies and moves on in one press, and can copy again', async () => {
@@ -427,7 +427,9 @@ describe('PRESTO ride counts with GO tap-on and tap-off', () => {
         await chooseFile(dom, csv(tapOn('8:00:00 AM'), tapOff('9:00:00 AM'), fare('2/3/2026 10:00:00 AM')));
         expect(dom.count()).toMatch(/2\s*new rides to add/);
         expect(dom.importButton.textContent).toBe('Add 2 rides');
+        expect(document.activeElement).toBe(dom.group.querySelector('.presto-big')); // the heading, not the button
         await runImport(dom);
+        expect(document.activeElement).toBe(dom.group.querySelector('[data-done-text]'));
         expect(store.size).toBe(3); // every row is still saved
         expect(dom.count()).toMatch(/2\s*rides added/);
         expect(importedNoteText([...store.values()])).toMatch(/^2 rides imported/);

@@ -29,7 +29,10 @@
 #import-active:has([data-screen="source"]:not(.hidden)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 #import-active:has([data-screen="source"]:not(.hidden)) :is(#presto-import-group, .presto-flow) { display: contents; }
 #import-active:has([data-screen="source"]:not(.hidden)) .presto-steps { grid-column: 1 / -1; }
-.import-page :is([data-screen="source"], [data-screen="file"], [data-screen="get"]) .presto-title { display: none; }
+/* The page's own heading shows these; the screen's stays for screen readers and to take focus on arrival. */
+.import-page :is([data-screen="source"], [data-screen="file"], [data-screen="get"]) .presto-title { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.import-page :is(.presto-title, .presto-big, [data-done-text]):focus { outline: none; }
+.import-page :is(.presto-way-button, .presto-have-file):focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
 .import-page [data-screen="source"], .import-page .import-sources { flex: 1; }
 .import-page .import-source, .import-page .import-request { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; height: 100%; padding: 0; border: 1px solid var(--border); border-radius: 26px; background: var(--bg-card); box-shadow: 0 20px 50px rgb(20 40 40 / 10%); overflow: hidden; }
 .import-page .import-source:hover:not(:disabled) { background: var(--bg-card); border-color: var(--border); }
@@ -62,13 +65,13 @@
 .import-page .is-steps .presto-way-picture { background: #b06a5b; }
 .import-page .is-ai .presto-way-picture { background: #102a2a; }
 .import-page .presto-drop .presto-way-picture { background: #7f93a6; }
-.import-page .presto-way-words { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 10px; padding: 20px 22px 24px; }
-.import-page .presto-way-title { display: block; margin: 0; font: 800 1.35rem/1.15 'Schibsted Grotesk', Inter, sans-serif; letter-spacing: -.02em; }
+.import-page .presto-way-words { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 10px; padding: 24px 26px 26px; }
+.import-page .presto-way-title { display: block; margin: 0; font: 800 1.5rem/1.1 'Schibsted Grotesk', Inter, sans-serif; letter-spacing: -.02em; }
 .import-page .presto-way-text, .import-page .presto-drop-text { display: block; margin: 0; color: var(--text-secondary); font-size: .96rem; line-height: 1.5; }
 .import-page .presto-howto { font-size: .96rem; line-height: 1.5; }
 .import-page .presto-howto li + li { margin-top: 6px; }
 .import-page .presto-way-button { align-self: stretch; margin-top: auto; padding: 13px 18px; border: 0; border-radius: 14px; background: var(--green); color: #fff; font: 700 1rem/1.3 Inter, sans-serif; text-align: center; }
-.import-page .presto-howto { margin-bottom: 8px; }
+.import-page :is(.presto-howto, .presto-way-text, .presto-drop-text) { margin-bottom: 14px; }
 .import-page .presto-have-file { align-self: center; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--text-secondary); font: 500 .96rem Inter, sans-serif; text-decoration: underline; }
 /* The step they're on keeps its own colour even while it can be pressed. */
 .import-page .presto-steps li.is-current button:enabled { color: inherit; }
@@ -114,15 +117,23 @@
   .import-page .presto-flow { gap: 18px; }
   #import-active:has([data-screen="source"]:not(.hidden)) { row-gap: 18px; }
   .import-page .presto-screen { gap: 14px; }
-  .import-page .presto-way-picture { height: clamp(72px, 12svh, 150px); }
-  .import-page .presto-way-words { gap: 8px; padding: 18px 22px 20px; }
+  .import-page .presto-way-picture { height: clamp(160px, 23.5svh, 220px); }
+  /* The five-step screen has less room: as tall as still fits at 800px high, on both its cards. */
+  .import-page [data-screen="get"]:has(.is-steps:not(.hidden)) .presto-way-picture { height: clamp(96px, calc(100svh - 616px), 220px); }
+  .import-page .presto-way-words { gap: 8px; padding: 22px 26px 24px; }
   .import-page .presto-howto { line-height: 1.45; }
   .import-page .presto-howto li + li { margin-top: 5px; }
 }
+/* A short laptop window crops the five-step screen's pictures: draw the file smaller so it stays whole. */
+@media (min-width: 961px) and (max-height: 760px) {
+  .import-page [data-screen="get"]:has(.is-steps:not(.hidden)) .presto-file-art { transform: scale(.68); transform-origin: 280px 110px; }
+}
 @media (max-width: 960px) {
   .import-page .presto-file-layout { grid-template-columns: 1fr; gap: 14px; }
-  .import-page .presto-way-picture { height: 96px; }
+  /* Grows with the width, so one wide card doesn't crop its drawing. */
+  .import-page .presto-way-picture { height: clamp(112px, 28vw, 260px); }
   .import-page .presto-way-words { padding: 16px 18px 18px; }
+  .import-page :is(.presto-howto, .presto-way-text, .presto-drop-text) { margin-bottom: 8px; }
 }
 @media (max-width: 760px) {
   .import-page .presto-outcome:not(.hidden) { grid-template-columns: 1fr; gap: 14px; }

@@ -122,11 +122,15 @@ function sourceCardMarkup(source) {
 }
 
 // Drawn for the cards the rider picks from.
+// The homepage's look (home.css): its colours, route lines and stops, message bubbles and floating cards,
+// filling the frame. The middle stays clear of the crop a wide or short frame makes.
+const scene = drawing => `<svg class="presto-way-picture" viewBox="0 0 560 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${drawing}</svg>`;
+const BACKDROP = '<g fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="10" stroke-linecap="round"><path d="M-10 176C90 170 130 122 220 118S420 76 580 40"/><path d="M96 -10C110 80 128 160 168 232"/><path d="M-10 62H190L300 232"/><path d="M416 -10V116L492 232"/></g><g fill="#fff" fill-opacity=".45"><circle cx="54" cy="163" r="8"/><circle cx="116" cy="62" r="8"/><circle cx="474" cy="70" r="11"/><circle cx="520" cy="55" r="6"/><circle cx="416" cy="116" r="8"/></g>';
 const WAY_PICTURES = {
-    manual: '<svg class="presto-way-picture" viewBox="0 0 400 150" aria-hidden="true"><rect x="90" y="24" width="220" height="150" rx="14" fill="#f6f1e4"/><path d="M90 48V38a14 14 0 0 1 14-14h192a14 14 0 0 1 14 14v10Z" fill="#102a2a"/><g fill="#7cc04b"><circle cx="106" cy="36" r="4"/><circle cx="120" cy="36" r="4"/><circle cx="134" cy="36" r="4"/></g><g fill="#b9c4b4"><rect x="110" y="64" width="120" height="10" rx="5"/><rect x="110" y="86" width="150" height="10" rx="5"/></g><rect x="110" y="108" width="84" height="24" rx="8" fill="#0f9f6e"/><path d="M182 116l34 14-14 5-6 14Z" fill="#102a2a" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>',
-    steps: '<svg class="presto-way-picture" viewBox="0 0 400 150" aria-hidden="true"><g fill="#f6f1e4"><circle cx="120" cy="38" r="15"/><circle cx="120" cy="77" r="15"/><circle cx="120" cy="116" r="15"/><rect x="150" y="31" width="140" height="14" rx="7"/><rect x="150" y="70" width="110" height="14" rx="7"/><rect x="150" y="109" width="126" height="14" rx="7"/></g><g fill="#102a2a" font-size="17" font-weight="900" text-anchor="middle" font-family="Inter, Helvetica, Arial, sans-serif"><text x="120" y="44">1</text><text x="120" y="83">2</text><text x="120" y="122">3</text></g></svg>',
-    ai: '<svg class="presto-way-picture" viewBox="0 0 400 150" aria-hidden="true"><rect x="80" y="26" width="176" height="44" rx="20" fill="#0f9f6e"/><rect x="100" y="43" width="120" height="10" rx="5" fill="#fff"/><rect x="150" y="84" width="170" height="44" rx="20" fill="#f6f1e4"/><rect x="170" y="101" width="92" height="10" rx="5" fill="#102a2a"/><path d="M292 92l4 10 10 4-10 4-4 10-4-10-10-4 10-4Z" fill="#0f9f6e"/></svg>',
-    file: '<svg class="presto-way-picture" viewBox="0 0 400 150" aria-hidden="true"><g transform="rotate(-6 200 75)"><path d="M158 18h62l30 30v80a12 12 0 0 1-12 12h-80a12 12 0 0 1-12-12V30a12 12 0 0 1 12-12Z" fill="#f6f1e4"/><path d="M220 18l30 30h-22a8 8 0 0 1-8-8Z" fill="#c9b98f"/><text x="198" y="78" text-anchor="middle" fill="#102a2a" font-size="24" font-weight="900" font-family="Inter, Helvetica, Arial, sans-serif">CSV</text><g fill="#0f9f6e"><rect x="164" y="92" width="68" height="8" rx="4"/><rect x="164" y="108" width="46" height="8" rx="4"/></g></g></svg>',
+    manual: scene(`${BACKDROP}<rect x="150" y="54" width="272" height="240" rx="18" fill="#000" fill-opacity=".22"/><rect x="144" y="42" width="272" height="240" rx="18" fill="#fff"/><path d="M144 72V60a18 18 0 0 1 18-18h236a18 18 0 0 1 18 18v12Z" fill="#102a2a"/><g fill="#7cc04b"><circle cx="163" cy="57" r="4.5"/><circle cx="178" cy="57" r="4.5"/><circle cx="193" cy="57" r="4.5"/></g><rect x="212" y="50" width="186" height="14" rx="7" fill="#fff" fill-opacity=".18"/><g fill="#dfe5df"><rect x="166" y="88" width="120" height="11" rx="5.5"/><rect x="350" y="88" width="44" height="11" rx="5.5"/><rect x="166" y="111" width="154" height="11" rx="5.5"/><rect x="350" y="111" width="44" height="11" rx="5.5"/></g><rect x="166" y="137" width="112" height="34" rx="11" fill="#0ea06c"/><path d="M222 144v15m-7-6 7 7 7-7M210 164h24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M262 152l36 17-15 5-7 15Z" fill="#102a2a" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>`),
+    steps: scene('<g fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="10" stroke-linecap="round"><path d="M-10 46H150L230 -10"/><path d="M318 -10V60L440 232"/><path d="M150 232 240 176H580"/></g><path d="M-10 164C50 160 70 130 110 130S160 108 195 108s50 12 85 12 50-30 85-30 50 8 85 8 80-22 130-46" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"/><circle cx="110" cy="130" r="20" fill="#f6f1e4" stroke="#102a2a" stroke-width="5"/><text x="110" y="137" text-anchor="middle" fill="#102a2a" font-size="20" font-weight="900" font-family="Schibsted Grotesk, Inter, sans-serif">1</text><rect x="83" y="90" width="54" height="11" rx="5.5" fill="#fff" fill-opacity=".55"/><circle cx="195" cy="108" r="20" fill="#f6f1e4" stroke="#102a2a" stroke-width="5"/><text x="195" y="115" text-anchor="middle" fill="#102a2a" font-size="20" font-weight="900" font-family="Schibsted Grotesk, Inter, sans-serif">2</text><rect x="168" y="134" width="54" height="11" rx="5.5" fill="#fff" fill-opacity=".55"/><circle cx="280" cy="120" r="20" fill="#f6f1e4" stroke="#102a2a" stroke-width="5"/><text x="280" y="127" text-anchor="middle" fill="#102a2a" font-size="20" font-weight="900" font-family="Schibsted Grotesk, Inter, sans-serif">3</text><rect x="253" y="80" width="54" height="11" rx="5.5" fill="#fff" fill-opacity=".55"/><circle cx="365" cy="90" r="20" fill="#f6f1e4" stroke="#102a2a" stroke-width="5"/><text x="365" y="97" text-anchor="middle" fill="#102a2a" font-size="20" font-weight="900" font-family="Schibsted Grotesk, Inter, sans-serif">4</text><rect x="338" y="118" width="54" height="11" rx="5.5" fill="#fff" fill-opacity=".55"/><circle cx="450" cy="98" r="20" fill="#f6f1e4" stroke="#102a2a" stroke-width="5"/><text x="450" y="105" text-anchor="middle" fill="#102a2a" font-size="20" font-weight="900" font-family="Schibsted Grotesk, Inter, sans-serif">5</text><rect x="423" y="60" width="54" height="11" rx="5.5" fill="#fff" fill-opacity=".55"/>'),
+    ai: scene(`${BACKDROP}<g fill="#000" fill-opacity=".25"><rect x="188" y="52" width="232" height="52" rx="24"/><rect x="150" y="128" width="216" height="52" rx="24"/></g><path d="M212 40h184a24 24 0 0 1 24 24v18a8 8 0 0 1-8 8H212a24 24 0 0 1-24-25 24 24 0 0 1 24-25Z" fill="#0ea06c"/><g fill="#fff"><rect x="214" y="60" width="150" height="11" rx="5.5"/></g><path d="M174 116h168a24 24 0 0 1 24 25 24 24 0 0 1-24 25H158a8 8 0 0 1-8-8v-18a24 24 0 0 1 24-24Z" fill="#fff"/><g fill="#102a2a"><rect x="176" y="130" width="142" height="10" rx="5"/><rect x="176" y="147" width="92" height="10" rx="5" fill-opacity=".45"/></g><circle cx="114" cy="142" r="24" fill="#f6f1e4"/><path d="M114 126l4.5 11.5L130 142l-11.5 4.5L114 158l-4.5-11.5L98 142l11.5-4.5Z" fill="#0ea06c"/>`),
+    file: scene(`${BACKDROP}<g class="presto-file-art"><rect x="160" y="118" width="240" height="66" rx="18" fill="#fff" fill-opacity=".16" stroke="#fff" stroke-width="4" stroke-dasharray="12 10" stroke-linecap="round"/><g transform="rotate(-6 280 100)"><path d="M242 46h62l30 30v86a12 12 0 0 1-12 12h-80a12 12 0 0 1-12-12V58a12 12 0 0 1 12-12Z" fill="#000" fill-opacity=".22"/><path d="M238 36h62l30 30v86a12 12 0 0 1-12 12h-80a12 12 0 0 1-12-12V48a12 12 0 0 1 12-12Z" fill="#f6f1e4"/><path d="M300 36l30 30h-22a8 8 0 0 1-8-8Z" fill="#c9b98f"/><text x="278" y="94" text-anchor="middle" fill="#102a2a" font-size="26" font-weight="900" font-family="Schibsted Grotesk, Inter, sans-serif">CSV</text><path d="M254 112h0M266 112h0M278 112h0M290 112h0M302 112h0M314 112h0M254 126h0M266 126h0M278 126h0M290 126h0M302 126h0M314 126h0M254 140h0M266 140h0M278 140h0M290 140h0" fill="none" stroke="#0ea06c" stroke-width="7" stroke-linecap="round"/></g><circle cx="368" cy="126" r="27" fill="#0ea06c" stroke="#fff" stroke-width="4"/><path d="M368 113v25m-11-10 11 11 11-11" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></g>`),
 };
 
 // Offered on the choice screen and again beside the file card; only the button's job differs.
@@ -150,14 +154,14 @@ function importerMarkup() {
             </ol>
 
             <section class="presto-screen" data-screen="source">
-                <h3 class="presto-title">Where are your rides from?</h3>
+                <h3 class="presto-title" tabindex="-1">Where are your rides from?</h3>
                 <div class="import-sources">
                     ${IMPORT_SOURCES.map(sourceCardMarkup).join('')}
                 </div>
             </section>
 
             <section class="presto-screen hidden" data-screen="file">
-                <h3 class="presto-title">Export your PRESTO rides</h3>
+                <h3 class="presto-title" tabindex="-1">Export your PRESTO rides</h3>
                 <div class="presto-file-layout">
                     <div class="presto-way is-manual">
                         ${WAY_PICTURES.manual}
@@ -172,7 +176,7 @@ function importerMarkup() {
             </section>
 
             <section class="presto-screen hidden" data-screen="get">
-                <h3 class="presto-title">Get your PRESTO file</h3>
+                <h3 class="presto-title" tabindex="-1">Get your PRESTO file</h3>
                 <div class="presto-file-layout">
                     <div class="presto-way is-steps">
                         ${WAY_PICTURES.steps}
@@ -200,7 +204,7 @@ function importerMarkup() {
             <!-- Review, saving and done share one card, so only its words and button change. -->
             <section class="presto-outcome hidden" data-outcome>
                 <div class="presto-result">
-                    <p class="presto-big"><strong data-review-count></strong> <span data-review-noun></span></p>
+                    <p class="presto-big" tabindex="-1"><strong data-review-count></strong> <span data-review-noun></span></p>
                     <div class="presto-screen hidden" data-screen="review">
                         <ul class="presto-facts" data-review-facts></ul>
                         <div class="presto-actions">
@@ -212,7 +216,7 @@ function importerMarkup() {
                         <div class="presto-actions"><progress class="presto-progress" max="1"></progress></div>
                     </div>
                     <div class="presto-screen hidden" data-screen="done">
-                        <p class="presto-lede" data-done-text></p>
+                        <p class="presto-lede" data-done-text tabindex="-1"></p>
                         <div class="presto-actions">
                             <button type="button" class="btn btn-ghost" data-go="get">Add another file</button>
                             <a class="btn btn-primary" href="/dashboard">See your map</a>
@@ -264,14 +268,11 @@ export function initPrestoImporter({ user, onScreen }) {
         $('[data-copy-ai]').textContent = COPY_LABEL;
     };
 
-    // Where the keyboard goes on arriving at a screen.
-    const focusTarget = (name, from) => {
-        if (name === 'source') return '[data-source]:not(:disabled)';
-        if (name === 'file') return `[data-screen="file"] [data-way="${from === 'get' ? way : 'manual'}"]`;
-        if (name === 'get') return { manual: '.is-steps a', ai: '[data-copy-ai]', file: '#presto-file-input' }[way];
-        if (name === 'review') return '#presto-import-button';
-        if (name === 'done') return '[data-screen="done"] a';
-        return null;
+    // Where the keyboard and screen readers land on arriving at a screen: its heading, not a button.
+    // Done has its own, or focus would stay where saving left it and say nothing.
+    const focusTarget = name => {
+        if (name === 'done') return '[data-done-text]';
+        return OUTCOME_SCREENS.includes(name) ? '.presto-big' : `[data-screen="${name}"] .presto-title`;
     };
 
     const drawScreen = name => {
@@ -298,10 +299,7 @@ export function initPrestoImporter({ user, onScreen }) {
         const from = drawn;
         drawn = name;
         // Not on the page's first screen: nobody has asked to move yet.
-        if (from && from !== name) {
-            const selector = focusTarget(name, from);
-            if (selector) $(selector)?.focus({ preventScroll: true });
-        }
+        if (from && from !== name) $(focusTarget(name))?.focus({ preventScroll: true });
         if (!OUTCOME_SCREENS.includes(name)) clearPreviewMap();
         if (name === 'source') refreshImported();
         onScreen?.(name);
