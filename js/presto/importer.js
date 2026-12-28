@@ -131,7 +131,7 @@ function importerMarkup() {
                         ${WAY_PICTURES.manual}
                         <div class="presto-way-words">
                             <h4 class="presto-way-title">Do it yourself</h4>
-                            <p class="presto-way-text">Download it from PRESTO's website in five steps.</p>
+                            <p class="presto-way-text">Download it from PRESTO's website. Fair warning: the more you ride, the more clicking it takes. It can be 100+ clicks.</p>
                             <button type="button" class="presto-way-button" data-toggle-steps aria-expanded="false">Show me the steps</button>
                         </div>
                     </div>

@@ -1,4 +1,5 @@
-// Dev-only sample of a brand-new person, for /welcome?demo=1 and /import?demo=1. Made-up data, kept
+// Dev-only sample of a brand-new person, for /welcome?demo=1 and /import?demo=1
+// (&step=file for the get-your-file screen). Made-up data, kept
 // in memory: nothing is signed in or saved. Only imported behind import.meta.env.DEV.
 import { initPrestoImporter } from '../presto/importer.js';
 import { sharingAfterImport } from '../presto/share-after-import.js';
@@ -44,9 +45,17 @@ export function demoImport({ showStep }) {
     const address = window.location.pathname + window.location.search;
     initPrestoImporter({ user, onScreen: offer });
     window.history.replaceState(window.history.state, '', address);
+    const group = document.getElementById('presto-import-group');
+
+    // &step=file lands on "Get your file" instead.
+    if (new URLSearchParams(window.location.search).get('step') === 'file') {
+        group.querySelector('[data-source="presto"]').click();
+        window.history.replaceState(window.history.state, '', address);
+        refreshIcons();
+        return;
+    }
 
     // Jump to the finished screen, as after adding a first file.
-    const group = document.getElementById('presto-import-group');
     group.querySelectorAll('.presto-screen').forEach(screen => screen.classList.toggle('hidden', screen.dataset.screen !== 'done'));
     group.querySelector('[data-outcome]').classList.remove('hidden');
     group.querySelectorAll('.presto-steps li').forEach((item, index) => {
