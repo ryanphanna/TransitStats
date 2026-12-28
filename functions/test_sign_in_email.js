@@ -105,9 +105,9 @@ test('the sign-in email has the approved words, a plain-text version, and links 
   assert.equal(subject, 'Your TransitStats sign-in link');
   assert.match(html, /Your sign&#8209;in <span[^>]*>link\.<\/span>/);
   assert.ok(html.includes('>Sign in</a>'));
-  assert.deepEqual(closing(html), ['<strong>Don&#39;t share this email, since the link logs you in.</strong>',
+  assert.deepEqual(closing(html), ['<strong>Don&#39;t share this email. It logs you in.</strong>',
     'You got this because someone asked to sign in to TransitStats with this email. Not you? Just ignore it.']);
-  assert.ok(text.endsWith('\n\nDon\'t share this email, since the link logs you in.\n\n'
+  assert.ok(text.endsWith('\n\nDon\'t share this email. It logs you in.\n\n'
     + 'You got this because someone asked to sign in to TransitStats with this email. Not you? Just ignore it.'));
   assert.ok(html.includes(DIRECT_LINK.replace(/&/g, '&amp;')));
   assert.ok(text.includes(DIRECT_LINK));
@@ -119,9 +119,9 @@ test('the sign-in email has the approved words, a plain-text version, and links 
 
 test('the text-invite email warns against sharing it too', () => {
   const { html, text } = signInEmail(DIRECT_LINK);
-  assert.deepEqual(closing(html), ['<strong>Don&#39;t share this email, since the link logs you in.</strong>',
+  assert.deepEqual(closing(html), ['<strong>Don&#39;t share this email. It logs you in.</strong>',
     'You can also just text your trips to the TransitStats number.']);
-  assert.ok(text.endsWith('\n\nDon\'t share this email, since the link logs you in.\n\n'
+  assert.ok(text.endsWith('\n\nDon\'t share this email. It logs you in.\n\n'
     + 'You can also just text your trips to the TransitStats number.'));
   assert.equal(closing(registerCodeEmail('123456').html).length, 1);
 });

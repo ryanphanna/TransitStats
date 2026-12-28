@@ -154,7 +154,7 @@ function registerCodeEmail(code) {
   };
 }
 
-const LINK_WARNING = 'Don\'t share this email, since the link logs you in.';
+const LINK_WARNING = 'Don\'t share this email. It logs you in.';
 
 /** The website's own sign-in email: someone asked for a link on the sign-in card. */
 function signInLinkEmail(link) {
