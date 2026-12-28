@@ -14,7 +14,7 @@ const DOM = {
     emailStep: document.getElementById('auth-email-step'),
     codeStep: document.getElementById('auth-code-step'),
     sentStep: document.getElementById('auth-sent-step'),
-    sentTo: document.getElementById('auth-sent-to'),
+    sentMessage: document.getElementById('auth-sent-message'),
     otherEmail: document.getElementById('btn-auth-other-email'),
     stepFrame: document.querySelector('.auth-step-frame'),
     heading: document.getElementById('auth-heading'),
@@ -274,7 +274,7 @@ async function redeemInvite() {
         await Auth.redeemInvite(code, email, await turnstile.getToken());
         // The code used up that token, and each one works once.
         await Auth.sendMagicLink(email, loginUrlFor('/welcome'), await turnstile.getToken());
-        showSent(email);
+        showSent(`We sent a sign-in link to ${email}`);
     } catch (error) {
         setStatus(error.message || 'Could not use that invite code.');
     } finally {
@@ -284,9 +284,9 @@ async function redeemInvite() {
 }
 
 // The link is on its way: the message takes the form's place. The form keeps what was typed.
-function showSent(email) {
+function showSent(message) {
     if (DOM.panel.open === false) return; // closed while sending: it opens on the form again
-    DOM.sentTo.textContent = email;
+    DOM.sentMessage.textContent = message;
     showSentStep(true);
     DOM.sentStep.focus();
 }
@@ -326,8 +326,8 @@ async function sendEmailLink(email) {
     setBusy(DOM.requestCode, true, 'Sending…');
     try {
         await Auth.sendMagicLink(email, loginUrlFor(safeReturnPath(window.location.search)), await turnstile.getToken());
-        // The same for every email, so this never says who has an account.
-        showSent(email);
+        // The same words for every email, so this never says who has an account.
+        showSent(`If ${email} has an account, its sign-in link is on the way. New here? Use your invite code.`);
     } catch (error) {
         setStatus(error.code === 'auth/invalid-email' ? 'Enter a valid email address.' : 'Could not send the link. Please try again.');
     } finally {

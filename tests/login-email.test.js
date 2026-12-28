@@ -16,8 +16,10 @@ vi.mock('../js/shared/turnstile.js', () => ({ createTurnstileClient: () => ({ ge
 
 const $ = id => document.getElementById(id);
 const status = () => $('auth-status').textContent;
-// Who the card says it emailed, or null while the form is showing.
-const sentTo = () => (hidden('auth-sent-step') ? null : $('auth-sent-to').textContent);
+// What the card says once a link is sent, or null while the form is showing.
+const sent = () => (hidden('auth-sent-step') ? null : $('auth-sent-message').textContent);
+const loginSent = email => `If ${email} has an account, its sign-in link is on the way. New here? Use your invite code.`;
+const joinSent = email => `We sent a sign-in link to ${email}`;
 const hidden = id => $(id).classList.contains('hidden');
 
 const loading = () => document.documentElement.classList.contains('link-pending');
@@ -47,7 +49,7 @@ describe('logging in by email', () => {
         await open('/?next=%2Fpass', 'token-1');
         $('auth-phone').value = 'a@example.com';
         $('btn-auth-request-code').click();
-        await vi.waitFor(() => expect(sentTo()).toBe('a@example.com'));
+        await vi.waitFor(() => expect(sent()).toBe(loginSent('a@example.com')));
         expect(Auth.sendMagicLink).toHaveBeenCalledWith('a@example.com', '/?next=%2Fpass', 'token-1');
     });
 
@@ -179,7 +181,7 @@ describe('the invite code box', () => {
         await vi.waitFor(() => expect(Auth.redeemInvite).toHaveBeenCalledWith('CODE', 'a@example.com', 'token-1'));
         expect(Auth.sendMagicLink).not.toHaveBeenCalled();
         finish({ success: true });
-        await vi.waitFor(() => expect(sentTo()).toBe('a@example.com'));
+        await vi.waitFor(() => expect(sent()).toBe(joinSent('a@example.com')));
         expect(Auth.redeemInvite).toHaveBeenCalledTimes(1);
         expect(Auth.sendMagicLink).toHaveBeenCalledTimes(1);
         expect(Auth.requestPhoneCode).not.toHaveBeenCalled();
@@ -203,7 +205,7 @@ describe('the invite code box', () => {
         expect($('auth-invite-code').value).toBe('CODE');
 
         $('btn-auth-request-code').click();
-        await vi.waitFor(() => expect(sentTo()).toBe('a@example.com'));
+        await vi.waitFor(() => expect(sent()).toBe(joinSent('a@example.com')));
         expect(Auth.redeemInvite).toHaveBeenCalledTimes(2);
         expect(Auth.sendMagicLink).toHaveBeenLastCalledWith('a@example.com', '/?next=%2Fwelcome', 'token-2');
     });
@@ -271,7 +273,7 @@ describe('sending from the log-in box', () => {
             await open('/');
             $('auth-phone').value = email;
             $('btn-auth-request-code').click();
-            await vi.waitFor(() => expect(sentTo()).toBe(email));
+            await vi.waitFor(() => expect(sent()).toBe(loginSent(email)));
             said.push($('sign-in').textContent.replace(email, 'EMAIL'));
         }
         expect(said[1]).toBe(said[0]);
@@ -312,13 +314,14 @@ describe('once the link is sent', () => {
         $('auth-invite-code').value = code;
         $('auth-phone').value = email;
         $('btn-auth-request-code').click();
-        await vi.waitFor(() => expect(sentTo()).toBe(email));
+        await vi.waitFor(() => expect(sent()).toBe((code ? joinSent : loginSent)(email)));
     }
 
     it.each(['', 'CODE'])('swaps the form for the message, and moves focus to it (code "%s")', async (code) => {
         await send({ code });
         expect($('auth-heading').textContent).toBe('Check your email');
-        expect($('auth-sent-message').textContent).toBe('We sent a sign-in link to a@example.com');
+        expect(sent()).toBe(code ? 'We sent a sign-in link to a@example.com'
+            : 'If a@example.com has an account, its sign-in link is on the way. New here? Use your invite code.');
         for (const id of ['auth-phone-step', 'auth-email-step', 'auth-code-step', 'auth-turnstile', 'auth-status']) expect(hidden(id), id).toBe(true);
         expect(document.activeElement.id).toBe('auth-sent-step');
     });
@@ -336,13 +339,23 @@ describe('once the link is sent', () => {
 
         $('auth-phone').value = 'b@example.com';
         $('btn-auth-request-code').click();
-        await vi.waitFor(() => expect(sentTo()).toBe('b@example.com'));
+        await vi.waitFor(() => expect(sent()).toBe((code ? joinSent : loginSent)('b@example.com')));
         expect(Auth.sendMagicLink).toHaveBeenLastCalledWith('b@example.com', expect.any(String), `token-${used * 2}`);
     });
 
-    it('shows the email as plain text', async () => {
+    it.each([true, false])('uses the right words after switching mode (Join first: %s)', async (joinFirst) => {
+        await send({ code: joinFirst ? 'CODE' : '' });
+        $('btn-auth-other-email').click();
+        $(joinFirst ? 'btn-auth-invite-back' : 'btn-auth-invite-mode').click();
+        $('auth-invite-code').value = 'CODE';
+        $('btn-auth-request-code').click();
+        await vi.waitFor(() => expect(sent()).toBe((joinFirst ? loginSent : joinSent)('a@example.com')));
+    });
+
+    it.each(['', 'CODE'])('shows the email as plain text (code "%s")', async (code) => {
+        // Log in only accepts something shaped like an email, which this still is.
         const nasty = '<img/src=x>@example.com';
-        await send({ code: 'CODE', email: nasty });
+        await send({ code, email: nasty });
         expect($('auth-sent-step').querySelector('img')).toBe(null);
     });
 
