@@ -303,6 +303,7 @@ describe('PRESTO import screens', () => {
             pick(dom, 'ai');
             expect(writeText).toHaveBeenCalledTimes(1); // inside the press
             expect(writeText.mock.calls[0][0]).toMatch(/wait while I sign in myself/);
+            expect(card(dom, 'is-ai').querySelector('.presto-way-title').textContent).toBe('Let your AI do it');
             const again = card(dom, 'is-ai').querySelector('[data-copy-ai]');
             await vi.waitFor(() => expect(again.textContent).toBe('Copied'));
             expect(shown(dom)).toEqual({ steps: false, ai: true, title: 'Then add your file' });

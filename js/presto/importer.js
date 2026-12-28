@@ -130,12 +130,12 @@ const WAY_PICTURES = {
 };
 
 // Offered on the choice screen and again beside the file card; only the button's job differs.
-function aiCardMarkup(buttonAttributes) {
+function aiCardMarkup(title, buttonAttributes) {
     return `
                     <div class="presto-way is-ai">
                         ${WAY_PICTURES.ai}
                         <div class="presto-way-words">
-                            <h4 class="presto-way-title">Or let your AI do it</h4>
+                            <h4 class="presto-way-title">${title}</h4>
                             <p class="presto-way-text">If it can use your browser, it can get the file for you. You just sign in.</p>
                             <button type="button" class="presto-way-button" ${buttonAttributes}>${COPY_LABEL}</button>
                         </div>
@@ -166,7 +166,7 @@ function importerMarkup() {
                             <p class="presto-way-text">Download it from PRESTO's website. If you ride a lot, you'll be clicking "Load More" for a while.</p>
                             <button type="button" class="presto-way-button" data-way="manual">Show me the steps</button>
                         </div>
-                    </div>${aiCardMarkup('data-way="ai"')}
+                    </div>${aiCardMarkup('Or let your AI do it', 'data-way="ai"')}
                 </div>
                 <button type="button" class="btn btn-link presto-have-file" data-way="file">Already have your file?</button>
             </section>
@@ -183,7 +183,7 @@ function importerMarkup() {
                             </ol>
                             <a class="presto-way-button" href="${PRESTO_URL}" target="_blank" rel="noopener">Open PRESTO</a>
                         </div>
-                    </div>${aiCardMarkup('data-copy-ai aria-live="polite"')}
+                    </div>${aiCardMarkup('Let your AI do it', 'data-copy-ai aria-live="polite"')}
                     <label class="presto-way presto-drop" data-drop>
                         ${WAY_PICTURES.file}
                         <input id="presto-file-input" type="file" accept=".csv,text/csv" multiple>
