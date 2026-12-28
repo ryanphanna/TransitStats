@@ -23,7 +23,7 @@ Violating this may result in your phone number or account being rate-limited, su
 
 Sending child sexual abuse material (CSAM) or any other illegal content through TransitStats — by MMS photo or any other means — is strictly prohibited and will result in an immediate, permanent ban. Where the operator becomes aware of apparent CSAM, it will be reported to the National Center for Missing & Exploited Children (NCMEC) via the CyberTipline and to law enforcement, as required by U.S. law (18 U.S.C. § 2258A) for providers who become aware of such content. Photos sent via MMS are processed through Google's Gemini API, which is subject to Google's own content-safety systems, in addition to any review by the operator.
 
-This obligation exists under federal law independent of anything written here — this section documents it, it doesn't create it. Submitted photos are never stored; they are processed in memory and discarded (see [SECURITY.md](./docs/SECURITY.md)).
+This obligation exists under federal law independent of anything written here — this section documents it, it doesn't create it. TransitStats doesn't save submitted photos, but Twilio, which delivers your texts, keeps a copy, and Google may keep one for a short time to check for abuse (see [SECURITY.md](./docs/SECURITY.md)).
 
 ## SMS terms
 
