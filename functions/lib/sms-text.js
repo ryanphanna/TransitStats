@@ -158,13 +158,13 @@ function registerCodeEmail(code) {
 function signInLinkEmail(link) {
   return {
     subject: 'Your TransitStats sign-in link',
-    text: `Your sign-in link\n\nOpen this link to sign in to TransitStats:\n\n${link}\n\nDidn't ask for this? You can ignore this email.`,
+    text: `Your sign-in link\n\nOpen this link to sign in to TransitStats:\n\n${link}\n\nYou got this because someone asked to sign in to TransitStats with this email. Not you? Just ignore it.`,
     html: emailCard({
       title: 'Sign in to TransitStats',
       heading: 'Your sign-in',
       greyEnd: 'link.',
       button: { label: 'Sign in', link },
-      note: 'Didn\'t ask for this? You can ignore this email.',
+      note: 'You got this because someone asked to sign in to TransitStats with this email. Not you? Just ignore it.',
     }),
   };
 }

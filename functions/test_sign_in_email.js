@@ -102,7 +102,9 @@ test('the sign-in email has the approved words, a plain-text version, and links 
   assert.equal(subject, 'Your TransitStats sign-in link');
   assert.match(html, /Your sign&#8209;in <span[^>]*>link\.<\/span>/);
   assert.ok(html.includes('>Sign in</a>'));
-  assert.ok(html.includes('Didn&#39;t ask for this? You can ignore this email.'));
+  const note = 'You got this because someone asked to sign in to TransitStats with this email. Not you? Just ignore it.';
+  assert.ok(html.includes(`>${note}</p>`));
+  assert.ok(text.endsWith(`\n\n${note}`));
   assert.ok(html.includes(DIRECT_LINK.replace(/&/g, '&amp;')));
   assert.ok(text.includes(DIRECT_LINK));
   assert.match(text, /sign in to TransitStats/);
