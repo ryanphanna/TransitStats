@@ -505,8 +505,8 @@ export function initPrestoImporter({ user, onScreen }) {
                 stops && newRides ? placedText(counts.placed, newRides) : null,
             ];
             $('[data-review-facts]').innerHTML = facts.filter(Boolean).map(fact => `<li>${Utils.hide(fact)}</li>`).join('');
-            // Only tap-offs for rides already saved: nothing new to count, but still worth saving.
-            importButton.textContent = newRides ? `Add ${plural(newRides, 'ride')}` : 'Add the tap-offs';
+            // Only the other tap of rides already saved: nothing new to count, but still worth saving.
+            importButton.textContent = newRides ? `Add ${plural(newRides, 'ride')}` : 'Add these taps';
             // Hold the map's place from the start, so it doesn't pop in after the cards.
             show($('[data-review-map]'), matched.length > 0 && typeof window.L !== 'undefined');
             await showScreen('review');

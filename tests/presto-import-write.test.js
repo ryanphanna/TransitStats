@@ -439,7 +439,7 @@ describe('PRESTO ride counts with GO tap-on and tap-off', () => {
         dom = setupDom();
         await chooseFile(dom, csv(tapOn('8:00:00 AM'), tapOff('9:00:00 AM')));
         expect(dom.count()).toMatch(/0\s*new rides to add/);
-        expect(dom.importButton.textContent).toBe('Add the tap-offs');
+        expect(dom.importButton.textContent).toBe('Add these taps');
         expect(facts(dom).join(' ')).not.toMatch(/map/);
         await runImport(dom);
         expect(store.size).toBe(2);
@@ -456,7 +456,38 @@ describe('PRESTO ride counts with GO tap-on and tap-off', () => {
         expect(dom.count()).toMatch(/1\s*new ride to add/);
         await runImport(dom);
         expect(doneText(dom)).toMatch(/You now have 2 PRESTO rides in all\./);
-        expect(doneText(dom)).toMatch(/place these|on your map/);
+    });
+
+    it('counts placed and still-to-place rides, not taps', async () => {
+        const { PredictionEngine } = await import('../js/predict.js');
+        const before = PredictionEngine.stopsLibrary;
+        PredictionEngine.stopsLibrary = ['MADE UP GO', 'PRETEND GO'].map((name, i) => ({ id: name, name, agency: 'GO Transit', lat: 43 + i / 10, lng: -79 }));
+        try {
+            const dom = setupDom();
+            await chooseFile(dom, csv(
+                tapOn('6:00:00 AM'), tapOff('7:00:00 AM'), // both taps placed
+                tapOn('10:00:00 AM', 'NOWHERE AT ALL'), tapOff('11:00:00 AM'), // only the tap-off
+                tapOn('3:00:00 PM', 'NOWHERE AT ALL'), tapOff('4:00:00 PM', 'NOWHERE AT ALL'), // neither
+            ));
+            expect(dom.count()).toMatch(/3\s*new rides to add/);
+            expect(facts(dom)).toContain("2 will go on your map. We'll keep trying to place the other one.");
+            expect(dom.importButton.textContent).toBe('Add 3 rides');
+            await runImport(dom);
+            expect(dom.count()).toMatch(/3\s*rides added/);
+            expect(doneText(dom)).toBe("2 are on your map. We'll keep trying to place the other one.");
+        } finally {
+            PredictionEngine.stopsLibrary = before;
+        }
+    });
+
+    it('adds no ride for a tap-on whose tap-off is already saved', async () => {
+        let dom = setupDom();
+        await chooseFile(dom, csv(tapOff('9:00:00 AM')));
+        await runImport(dom);
+        dom = setupDom();
+        await chooseFile(dom, csv(tapOn('8:00:00 AM')));
+        expect(dom.count()).toMatch(/0\s*new rides to add/);
+        expect(dom.importButton.textContent).toBe('Add these taps');
     });
 });
 
