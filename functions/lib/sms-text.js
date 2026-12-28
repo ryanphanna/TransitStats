@@ -156,30 +156,36 @@ function registerCodeEmail(code) {
 
 /** The website's own sign-in email: someone asked for a link on the sign-in card. */
 function signInLinkEmail(link) {
+  const boldNote = 'Don\'t share it, since the link logs you in.';
+  const note = `You got this because someone asked to sign in to TransitStats with this email. ${boldNote} Not you? Just ignore it.`;
   return {
     subject: 'Your TransitStats sign-in link',
-    text: `Your sign-in link\n\nOpen this link to sign in to TransitStats:\n\n${link}\n\nYou got this because someone asked to sign in to TransitStats with this email. Not you? Just ignore it.`,
+    text: `Your sign-in link\n\nOpen this link to sign in to TransitStats:\n\n${link}\n\n${note}`,
     html: emailCard({
       title: 'Sign in to TransitStats',
       heading: 'Your sign-in',
       greyEnd: 'link.',
       button: { label: 'Sign in', link },
-      note: 'You got this because someone asked to sign in to TransitStats with this email. Not you? Just ignore it.',
+      note,
+      boldNote,
     }),
   };
 }
 
 /** Sent when an invited person's first text sets up their account (sms-invite.js). */
 function signInEmail(link) {
+  const boldNote = 'Don\'t share this email, since the link logs you in.';
+  const note = `You can also just text your trips to the TransitStats number. ${boldNote}`;
   return {
     subject: 'Your TransitStats sign-in link',
-    text: `Your TransitStats account is ready. Open this link to sign in on the website:\n\n${link}\n\nYou can also just text your trips to the TransitStats number.`,
+    text: `Your TransitStats account is ready. Open this link to sign in on the website:\n\n${link}\n\n${note}`,
     html: emailCard({
       title: 'Your TransitStats sign-in link',
       heading: 'Your TransitStats account is',
       greyEnd: 'ready.',
       button: { label: 'Sign in on the website', link },
-      note: 'You can also just text your trips to the TransitStats number.',
+      note,
+      boldNote,
     }),
   };
 }

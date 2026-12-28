@@ -36,14 +36,21 @@ function codeHtml(code) {
 // A hyphen that can't break, so "sign-in" is never split over two lines.
 const headingHtml = value => escapeHtml(value).replace(/-/g, '&#8209;');
 
+// Both parts are escaped before the tags go in, so neither can add any of its own.
+function noteHtml(note, bold) {
+  const html = escapeHtml(note);
+  return bold ? html.replace(escapeHtml(bold), words => `<strong>${words}</strong>`) : html;
+}
+
 /**
  * `greyEnd` is the end of the heading, in the homepage's grey. The map's cell has the map's own
  * background and least height, so a mail app that blocks pictures shows a plain strip there. The
  * picture is inline with an automatic width because Chrome then hides a blocked one completely.
- * @param {{ title: string, heading: string, greyEnd?: string, note: string,
+ * `boldNote` is the part of the note to show in bold, word for word.
+ * @param {{ title: string, heading: string, greyEnd?: string, note: string, boldNote?: string,
  *   button?: { label: string, link: string }, code?: string }} card
  */
-function emailCard({ title, heading, greyEnd, button, code, note }) {
+function emailCard({ title, heading, greyEnd, button, code, note, boldNote }) {
   return `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark"><title>${escapeHtml(title)}</title>
@@ -60,7 +67,7 @@ function emailCard({ title, heading, greyEnd, button, code, note }) {
 <p class="muted" style="margin:0;font-size:16px;line-height:20px;font-weight:800;color:#4d6361;">TransitStats</p>
 <h1 class="ink heading" style="margin:12px 0 22px;${HEAVY}font-size:35px;line-height:1;color:#102a2a;">${headingHtml(heading)}${greyEnd ? ` <span class="grey" style="color:#748784;">${headingHtml(greyEnd)}</span>` : ''}</h1>
 ${button ? buttonHtml(button) : codeHtml(code)}
-<p class="muted" style="margin:22px 0 0;font-size:14px;line-height:1.5;color:#4d6361;">${escapeHtml(note)}</p>
+<p class="muted" style="margin:22px 0 0;font-size:14px;line-height:1.5;color:#4d6361;">${noteHtml(note, boldNote)}</p>
 </td></tr></table>
 <!--[if mso]></td></tr></table><![endif]-->
 </td></tr></table>
