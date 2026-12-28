@@ -3,6 +3,7 @@ import { prestoMatchFields } from './stop-matcher.js';
 import { Utils } from '../utils.js';
 import { markMyMapChanged } from '../map/my-map.js';
 import { loadPrestoStops } from './rematch.js';
+import { buildPrestoTrips } from '../shared/presto-trips.js';
 import {
     assertDatesReadable, classifyType, fingerprint, isRecordUsable, markRefundedFares, money, parseAmountCents, parseCsv, parseDate,
     summarize, toRecord, withoutCrossExportDuplicates,
@@ -77,6 +78,22 @@ function rangeLabel(records) {
 
 function plural(count, word) {
     return `${count.toLocaleString('en-CA')} ${word}${count === 1 ? '' : 's'}`;
+}
+
+// The page counts rides, not rows (GO Transit taps on and off), paired as the dashboard pairs them.
+// What `records` add is the difference they make to the saved rides, so the parts add up: a tap-off
+// for a tap-on that's already saved completes that ride and adds none.
+function countRides(saved, records) {
+    const before = buildPrestoTrips(saved).length;
+    const rides = buildPrestoTrips([...saved, ...records]);
+    const added = Math.max(0, rides.length - before);
+    // A new ride shows on the map if either of its taps was matched to a stop.
+    const old = new Set(saved);
+    const matched = rides.filter(ride => {
+        const taps = [ride.startRecord, ride.endRecord].filter(Boolean);
+        return !taps.some(tap => old.has(tap)) && taps.some(tap => tap.stopMatchStatus === 'matched');
+    }).length;
+    return { added, total: rides.length, placed: Math.min(added, matched) };
 }
 
 // How many of these rides show on the map; the rest are saved and retried daily (rematch.js).
@@ -227,6 +244,7 @@ export function initPrestoImporter({ user, onScreen }) {
     const drop = $('[data-drop]');
     let pendingRecords = [];
     let fareRecords = [];
+    let newRides = 0;
 
     let screenName = null;
     let drawn = null;
@@ -476,15 +494,19 @@ export function initPrestoImporter({ user, onScreen }) {
             );
             if (!fareRecords.length) throw new Error('Every ride in this file is already on your map.');
             const stops = await loadPrestoStops(fareRecords).catch(() => null);
-            matched = stops ? fareRecords.map(record => prestoMatchFields(record, stops)).filter(fields => fields.stopMatchStatus === 'matched') : [];
+            const fields = stops ? fareRecords.map(record => prestoMatchFields(record, stops)) : [];
+            matched = fields.filter(field => field.stopMatchStatus === 'matched');
+            const counts = countRides(saved, fareRecords.map((record, index) => ({ ...record, ...fields[index] })));
+            newRides = counts.added;
 
-            showCount(fareRecords.length, 'new ride', 'to add');
+            showCount(newRides, 'new ride', 'to add');
             const facts = [
                 rangeLabel(fareRecords),
-                stops ? placedText(matched.length, fareRecords.length) : null,
+                stops && newRides ? placedText(counts.placed, newRides) : null,
             ];
             $('[data-review-facts]').innerHTML = facts.filter(Boolean).map(fact => `<li>${Utils.hide(fact)}</li>`).join('');
-            importButton.textContent = `Add ${plural(fareRecords.length, 'ride')}`;
+            // Only tap-offs for rides already saved: nothing new to count, but still worth saving.
+            importButton.textContent = newRides ? `Add ${plural(newRides, 'ride')}` : 'Add the tap-offs';
             // Hold the map's place from the start, so it doesn't pop in after the cards.
             show($('[data-review-map]'), matched.length > 0 && typeof window.L !== 'undefined');
             await showScreen('review');
@@ -528,10 +550,12 @@ export function initPrestoImporter({ user, onScreen }) {
                 importedAt: serverTimestamp(),
             })));
             const before = await db.collection('prestoTransactions').where('userId', '==', user.uid).get();
+            const savedRows = before.docs.map(doc => doc.data());
+            const toSave = countRides(savedRows, records).added;
             for (let start = 0; start < records.length; start += 400) {
                 if (start) progress.value = start / records.length;
                 savingText.textContent = start
-                    ? `Saved ${start.toLocaleString('en-CA')} of ${records.length.toLocaleString('en-CA')}`
+                    ? `Saved ${countRides(savedRows, records.slice(0, start)).added.toLocaleString('en-CA')} of ${toSave.toLocaleString('en-CA')}`
                     : 'Saving your rides…';
                 const batch = db.batch();
                 records.slice(start, start + 400).forEach(record => {
@@ -546,23 +570,26 @@ export function initPrestoImporter({ user, onScreen }) {
             }
             progress.value = 1;
             const after = await db.collection('prestoTransactions').where('userId', '==', user.uid).get();
-            const added = after.size - before.size;
-            const matchedNow = records.filter(record => record.stopMatchStatus === 'matched').length;
-            const repeats = records.length - added;
+            const afterRows = after.docs.map(doc => doc.data());
+            const total = buildPrestoTrips(afterRows).length;
+            const added = Math.max(0, total - buildPrestoTrips(savedRows).length);
+            const { placed } = countRides(savedRows, records);
+            // Rows another tab saved between the review and now.
+            const repeats = records.length > after.size - before.size ? Math.max(0, buildPrestoTrips(records).length - added) : 0;
             $('[data-done-text]').textContent = added > 0
                 ? [
-                    stops ? placedText(matchedNow, records.length, { saved: true }) : "We'll place them on your map soon.",
+                    stops ? placedText(Math.min(placed, added), added, { saved: true }) : "We'll place them on your map soon.",
                     repeats > 0 ? `${plural(repeats, 'ride')} ${repeats === 1 ? 'was' : 'were'} already imported.` : '',
-                    after.size > added ? `You now have ${plural(after.size, 'PRESTO ride')} in all.` : '',
+                    total > added ? `You now have ${plural(total, 'PRESTO ride')} in all.` : '',
                 ].filter(Boolean).join(' ')
-                : `Every ride in this file was already imported. You have ${plural(after.size, 'PRESTO ride')} in all.`;
-            showCount(Math.max(added, 0), added > 0 ? 'ride' : 'new ride', 'added');
+                : `Every ride in this file was already imported. You have ${plural(total, 'PRESTO ride')} in all.`;
+            showCount(added, added > 0 ? 'ride' : 'new ride', 'added');
             pendingRecords = [];
             fareRecords = [];
             showScreen('done');
         } catch (error) {
             console.error('PRESTO import failed:', error);
-            showCount(fareRecords.length, 'new ride', 'to add');
+            showCount(newRides, 'new ride', 'to add');
             await showScreen('review');
             status(statusElement, "Something went wrong partway through. It's safe to try again: rides already saved won't be added twice.");
         } finally {
@@ -589,5 +616,6 @@ export function initPrestoImporter({ user, onScreen }) {
 export function importedNoteText(rows) {
     if (!rows?.length) return '';
     const range = rangeLabel(rows);
-    return `${plural(rows.length, 'ride')} imported${range ? ` · ${range}` : ''}`;
+    const rides = buildPrestoTrips(rows).length;
+    return `${plural(rides, 'ride')} imported${range ? ` · ${range}` : ''}`;
 }

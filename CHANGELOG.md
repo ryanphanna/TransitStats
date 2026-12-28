@@ -25,6 +25,10 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **Once your sign-in link is sent, the card says to check your email** in place of the form, so it's clear what to do next.
 - **Connecting a phone by text works again**: the emailed codes and sign-in links were never actually sent. If a code can't be emailed, the reply no longer says it was.
 
+### Import
+
+- **The import now counts the same rides as your dashboard**: a GO trip with a tap on and a tap off was counted as two.
+
 ### Annual Pass
 
 - **The raccoon's snowball now lands where you can see it**: if your busiest month was February, March or April, the train left before it hit the snowman.

@@ -236,8 +236,8 @@ describe('PRESTO import screens', () => {
         let dom = setupDom();
         const note = () => dom.group.querySelector('[data-source-note="presto"]');
         await vi.waitFor(() => expect(visible(note())).toBe(false));
-        store.set('prestoTransactions/a', { userId: 'user_1', occurredAtSortKey: Date.UTC(2024, 10, 3) });
-        store.set('prestoTransactions/b', { userId: 'user_1', occurredAtSortKey: Date.UTC(2026, 10, 20), passRide: true });
+        store.set('prestoTransactions/a', { userId: 'user_1', type: 'fare_payment', occurredAtSortKey: Date.UTC(2024, 10, 3) });
+        store.set('prestoTransactions/b', { userId: 'user_1', type: 'fare_payment', occurredAtSortKey: Date.UTC(2026, 10, 20), passRide: true });
         dom = setupDom();
         await vi.waitFor(() => expect(visible(note())).toBe(true));
         expect(note().textContent).toBe('2 rides imported · Nov 2024 to Nov 2026');
@@ -254,7 +254,7 @@ describe('PRESTO import screens', () => {
 
     it('words the imported note for one ride and for none', () => {
         expect(importedNoteText([])).toBe('');
-        expect(importedNoteText([{ occurredAtSortKey: Date.UTC(2026, 0, 5) }])).toBe('1 ride imported · Jan 2026');
+        expect(importedNoteText([{ type: 'fare_payment', occurredAtSortKey: Date.UTC(2026, 0, 5) }])).toBe('1 ride imported · Jan 2026');
     });
 
     const card = (dom, name) => dom.group.querySelector(`[data-screen="get"] .${name}`);
@@ -410,6 +410,53 @@ describe('PRESTO import screens', () => {
         const dom = setupDom();
         expect(visible(dom.screen('file'))).toBe(true);
         expect(visible(dom.screen('get'))).toBe(false);
+    });
+});
+
+describe('PRESTO ride counts with GO tap-on and tap-off', () => {
+    beforeEach(() => { store.clear(); batches.length = 0; failCommit = false; history.replaceState(null, '', '/import'); });
+
+    const tapOn = (time, location = 'MADE UP GO') => fare(`2/3/2026 ${time}`, '$-4.00', 'GO Transit', location);
+    const tapOff = (time, location = 'PRETEND GO') => fare(`2/3/2026 ${time}`, '$0.00', 'GO Transit', location);
+    const facts = dom => [...dom.group.querySelectorAll('[data-review-facts] li')].map(li => li.textContent);
+    const doneText = dom => dom.group.querySelector('[data-done-text]').textContent;
+
+    it('counts a tap-on and its tap-off as one ride everywhere', async () => {
+        const dom = setupDom();
+        await chooseFile(dom, csv(tapOn('8:00:00 AM'), tapOff('9:00:00 AM'), fare('2/3/2026 10:00:00 AM')));
+        expect(dom.count()).toMatch(/2\s*new rides to add/);
+        expect(dom.importButton.textContent).toBe('Add 2 rides');
+        await runImport(dom);
+        expect(store.size).toBe(3); // every row is still saved
+        expect(dom.count()).toMatch(/2\s*rides added/);
+        expect(importedNoteText([...store.values()])).toMatch(/^2 rides imported/);
+    });
+
+    it('adds no ride for a tap-off whose tap-on is already saved, and still saves it', async () => {
+        let dom = setupDom();
+        await chooseFile(dom, csv(tapOn('8:00:00 AM')));
+        await runImport(dom);
+        dom = setupDom();
+        await chooseFile(dom, csv(tapOn('8:00:00 AM'), tapOff('9:00:00 AM')));
+        expect(dom.count()).toMatch(/0\s*new rides to add/);
+        expect(dom.importButton.textContent).toBe('Add the tap-offs');
+        expect(facts(dom).join(' ')).not.toMatch(/map/);
+        await runImport(dom);
+        expect(store.size).toBe(2);
+        expect(dom.count()).toMatch(/0\s*new rides added/);
+        expect(doneText(dom)).toBe('Every ride in this file was already imported. You have 1 PRESTO ride in all.');
+    });
+
+    it('makes the parts add up when a file finishes a saved ride and adds another', async () => {
+        let dom = setupDom();
+        await chooseFile(dom, csv(tapOn('8:00:00 AM')));
+        await runImport(dom);
+        dom = setupDom();
+        await chooseFile(dom, csv(tapOff('9:00:00 AM'), tapOn('5:00:00 PM'), tapOff('6:00:00 PM')));
+        expect(dom.count()).toMatch(/1\s*new ride to add/);
+        await runImport(dom);
+        expect(doneText(dom)).toMatch(/You now have 2 PRESTO rides in all\./);
+        expect(doneText(dom)).toMatch(/place these|on your map/);
     });
 });
 
