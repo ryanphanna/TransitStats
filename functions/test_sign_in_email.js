@@ -93,7 +93,7 @@ test('everything put in an email is escaped', () => {
   const html = emailCard({ title: nasty, heading: nasty, greyEnd: nasty, button: { label: nasty, link: nasty }, note: nasty, warning: nasty })
     + emailCard({ title: nasty, heading: nasty, code: nasty, note: nasty });
   assert.doesNotMatch(html, /<img src=x/);
-  assert.equal(html.match(/<img /g).length, 2); // the map, once per card
+  assert.equal(html.match(/<img /g).length, 2); // the picture, once per card
   assert.ok(html.includes('&quot;&gt;&lt;img src=x onerror=alert(1)&gt;&amp;&#39;'));
 });
 

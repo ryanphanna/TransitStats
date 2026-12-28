@@ -1,5 +1,5 @@
 /**
- * The one design for TransitStats emails: the homepage's map, a heading, and a button or
+ * The one design for TransitStats emails: a punched ticket, a heading, and a button or
  * a large code. Approved in PLA-1265. Everything passed in is escaped here.
  */
 function escapeHtml(value) {
@@ -8,10 +8,10 @@ function escapeHtml(value) {
   ));
 }
 
-// Our own site, so the picture and the button are the only addresses in the email. Drawn from the
-// homepage's map; a PNG because mail apps don't show SVG.
-const MAP_URL = 'https://transitstats.fyi/brand/email-map.png';
-const MAP_BACKGROUND = '#e9efec';
+// Our own site, so the picture and the button are the only addresses in the email. A PNG
+// because mail apps don't show SVG. Emails sent before it still load brand/email-map.png.
+const PICTURE_URL = 'https://transitstats.fyi/brand/email-ticket.png';
+const PICTURE_BACKGROUND = '#066b4b';
 
 const DARK = '.bg{background:#10201f!important}.card{background:#172b2a!important;border-color:#2a3632!important}'
   + '.ink{color:#eef8f4!important}.grey{color:#8fa39f!important}.muted{color:#c3d7d1!important}';
@@ -39,7 +39,7 @@ const headingHtml = value => escapeHtml(value).replace(/-/g, '&#8209;');
 const noteHtml = (html, gap) => `<p class="muted" style="margin:${gap}px 0 0;font-size:14px;line-height:1.5;color:#4d6361;">${html}</p>`;
 
 /**
- * `greyEnd` is the end of the heading, in the homepage's grey. The map's cell has the map's own
+ * `greyEnd` is the end of the heading, in the homepage's grey. The picture's cell has its own
  * background and least height, so a mail app that blocks pictures shows a plain strip there. The
  * picture is inline with an automatic width because Chrome then hides a blocked one completely.
  * `warning` is a bold paragraph above the note.
@@ -58,7 +58,7 @@ function emailCard({ title, heading, greyEnd, button, code, note, warning }) {
 <table class="bg" ${TABLE} style="background:#f4f7f6;"><tr><td align="center" style="padding:24px 16px;">
 <!--[if mso]><table role="presentation" width="480" cellpadding="0" cellspacing="0" border="0"><tr><td><![endif]-->
 <table class="card" ${TABLE} style="max-width:480px;border-collapse:separate;background:#ffffff;border:1px solid #dce7e3;border-radius:22px;${FONT}">
-<tr><td height="136" valign="top" bgcolor="${MAP_BACKGROUND}" style="height:136px;padding:0;background:${MAP_BACKGROUND};border-radius:21px 21px 0 0;font-size:0;line-height:0;"><img src="${MAP_URL}" width="478" height="228" alt="" style="display:inline;vertical-align:top;width:auto;max-width:100%;height:auto;border:0;border-radius:21px 21px 0 0;"></td></tr>
+<tr><td height="136" valign="top" bgcolor="${PICTURE_BACKGROUND}" style="height:136px;padding:0;background:${PICTURE_BACKGROUND};border-radius:21px 21px 0 0;font-size:0;line-height:0;"><img src="${PICTURE_URL}" width="478" height="228" alt="" style="display:inline;vertical-align:top;width:auto;max-width:100%;height:auto;border:0;border-radius:21px 21px 0 0;"></td></tr>
 <tr><td align="left" style="padding:26px 26px 30px;">
 <p class="muted" style="margin:0;font-size:16px;line-height:20px;font-weight:800;color:#4d6361;">TransitStats</p>
 <h1 class="ink heading" style="margin:12px 0 22px;${HEAVY}font-size:35px;line-height:1;color:#102a2a;">${headingHtml(heading)}${greyEnd ? ` <span class="grey" style="color:#748784;">${headingHtml(greyEnd)}</span>` : ''}</h1>
