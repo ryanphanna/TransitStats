@@ -1,38 +1,138 @@
-const { test } = require('node:test');
+const { test, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const schedule = require('./lib/schedule');
+const { resetAgencyCachesForTests } = require('./atlas-agency');
+const { resetMetaCacheForTests } = require('./lib/atlas-enrich');
 
-// A packed release, as Atlas's reader understands it: shards are byte ranges of one file.
+// The shape of a packed release as Atlas publishes it: the pack index names a pack file (by its
+// content) and gives each shard's [byte offset, byte length] in it. Unknown addresses are 404.
 const today = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-const shard = { places: { p1: [0, 0, 600, 600], p2: [0, 0, 600, 600] } };
-const files = {
-  'agencies.json': { agencies: [{ slug: 'ttc', name: 'Toronto Transit Commission' }] },
-  'ttc-stops-meta.json': { stops: [{ code: '1', id: 'p1' }, { code: '2', id: 'p2' }] },
-  'release.json': { releaseId: 'r1' },
-  'manifest.json': { builtAt: 'b1', packs: true },
-  'index.json': {
-    referenceDate: today, placeShards: { p1: 0, p2: 1 }, routes: [['r', '511']], headsigns: [], trips: [[0, -1, 7, 3]],
-  },
-  'timetable.pack.json': { '0.json': [0, 100] },
-  'timetable.pack': shard,
-};
+const realFetch = global.fetch;
+const realWarn = console.warn;
+const realError = console.error;
+let files; let requests; let logged;
 
-test('packed shards are read by byte range, and never the whole pack', async () => {
-  const originalFetch = global.fetch;
-  const requests = [];
-  global.fetch = async (url, options = {}) => {
-    const name = new URL(url).pathname.split('/').pop();
-    requests.push({ name, url, range: options.headers?.Range || null });
-    return { ok: true, status: options.headers?.Range ? 206 : 200, json: async () => files[name] };
+function publish(build, pack, routes) {
+  const folder = '/atlas/releases/r1/mcp';
+  Object.keys(files).filter(path => path.endsWith('.pack')).forEach(path => delete files[path]);
+  Object.assign(files, {
+    [`${folder}/manifest.json`]: { builtAt: build, packs: true },
+    [`${folder}/agencies/ttc/timetable/index.json`]: {
+      referenceDate: today, placeShards: { p1: 0, p2: 1 }, headsigns: [],
+      routes: routes.map(name => [name, name]), trips: routes.map((_, i) => [i, -1, 7, 3]),
+    },
+    [`${folder}/agencies/ttc/timetable.pack.json`]: { pack, files: { '0.json': [0, 100], '1.json': [100, 50] } },
+    [`${folder}/agencies/ttc/${pack}`]: {
+      0: { places: { p1: [0, 0, 600, 600] } },
+      100: { places: { p2: [1, 0, 600, 600] } },
+    },
+  });
+}
+
+beforeEach(() => {
+  files = {
+    '/atlas/agencies.json': { agencies: [{ slug: 'ttc', name: 'Toronto Transit Commission' }] },
+    '/atlas/ttc-stops-meta.json': { stops: [{ code: '90001', id: 'p1' }, { code: '90002', id: 'p2' }] },
+    '/atlas/release.json': { releaseId: 'r1' },
   };
-  try {
-    const found = await schedule.loadStopService('TTC', '1');
-    assert.equal(found.departures[0].route, '511');
-    assert.equal(await schedule.loadStopService('TTC', '2'), null); // no entry for its shard
-  } finally {
-    global.fetch = originalFetch;
-  }
-  const packReads = requests.filter(r => r.name === 'timetable.pack');
-  assert.deepEqual(packReads.map(r => r.range), ['bytes=0-99']);
-  assert.match(requests.find(r => r.name === 'index.json').url, /\?v=b1$/);
+  publish('b1', 'timetable-aaa.pack', ['506', '511']);
+  requests = [];
+  logged = [];
+  console.warn = console.error = (...args) => logged.push(args.map(a => JSON.stringify(a)).join(' '));
+  global.fetch = async (url, options = {}) => {
+    const { pathname } = new URL(url);
+    const range = options.headers?.Range || null;
+    requests.push({ path: pathname, url, range });
+    let body = files[pathname];
+    if (body && range) body = body[/bytes=(\d+)-/.exec(range)[1]];
+    return { ok: !!body, status: !body ? 404 : range ? 206 : 200, json: async () => body };
+  };
+  schedule._cache.clear();
+  resetAgencyCachesForTests();
+  resetMetaCacheForTests();
+});
+
+afterEach(() => {
+  global.fetch = realFetch;
+  console.warn = realWarn;
+  console.error = realError;
+});
+
+const routesAt = async code => (await schedule.loadStopService('TTC', code))?.departures.map(d => d.route);
+
+test('a shard is read by byte range from the pack the pack index names', async () => {
+  assert.deepEqual(await routesAt('90001'), ['506']);
+  const reads = requests.filter(r => r.path.endsWith('.pack'));
+  assert.deepEqual(reads.map(r => [r.path.split('/').pop(), r.range]), [['timetable-aaa.pack', 'bytes=0-99']]);
+  assert.match(requests.find(r => r.path.endsWith('index.json')).url, /\?v=b1$/);
+  assert.deepEqual(logged, []);
+});
+
+test('a failed read answers null and logs why, without the stop', async () => {
+  delete files['/atlas/releases/r1/mcp/agencies/ttc/timetable-aaa.pack'];
+  assert.equal(await schedule.loadStopService('TTC', '90001'), null);
+  assert.equal(logged.length, 1);
+  assert.match(logged[0], /timetable-aaa\.pack unavailable \(404\).*Stop schedule unavailable/);
+  assert.doesNotMatch(logged[0], /90001/);
+});
+
+test('a pack index without pack and files is logged, not silently skipped', async () => {
+  files['/atlas/releases/r1/mcp/agencies/ttc/timetable.pack.json'] = { '0.json': [0, 100] };
+  assert.equal(await schedule.loadStopService('TTC', '90001'), null);
+  assert.match(logged.join(), /unexpected shape/);
+});
+
+test('a new publish that removed the cached pack is read afresh, index and all', async () => {
+  assert.deepEqual(await routesAt('90001'), ['506']);
+  // Same release, rebuilt: trips renumbered, new pack name, old pack gone.
+  publish('b2', 'timetable-bbb.pack', ['511', '506']);
+  assert.deepEqual(await routesAt('90002'), ['506']);
+  assert.equal(requests.filter(r => r.path.endsWith('timetable-bbb.pack')).length, 1);
+  assert.deepEqual(logged, []);
+});
+
+test('an agency the release does not hold reads nothing and keeps what is cached', async () => {
+  assert.deepEqual(await routesAt('90001'), ['506']);
+  files['/atlas/agencies.json'].agencies.push({ slug: 'norta', name: 'New Orleans RTA' });
+  files['/atlas/releases/r1/mcp/manifest.json'].agencies = ['ttc'];
+  schedule._cache.forEach((_, key) => { if (key.endsWith('manifest.json')) schedule._cache.delete(key); });
+  resetAgencyCachesForTests();
+  requests = [];
+  assert.equal(await schedule.loadStopService('New Orleans RTA', '90001'), null);
+  assert.equal(requests.some(r => r.path.includes('/agencies/norta')), false);
+  assert.ok([...schedule._cache.keys()].some(k => k.includes('timetable-aaa.pack')));
+  assert.match(logged.join(), /No stop schedule for agency/);
+});
+
+test('a missing agency file leaves other agencies cached', async () => {
+  assert.deepEqual(await routesAt('90001'), ['506']);
+  files['/atlas/agencies.json'].agencies.push({ slug: 'norta', name: 'New Orleans RTA' });
+  files['/atlas/norta-stops-meta.json'] = { stops: [] };
+  resetAgencyCachesForTests();
+  assert.equal(await schedule.loadStopService('New Orleans RTA', '90001'), null);
+  assert.ok([...schedule._cache.keys()].some(k => k.includes('/agencies/ttc/timetable-aaa.pack')));
+  assert.match(logged.join(), /index\.json unavailable \(404\)/);
+});
+
+test('a one-shard timetable without a stop list is still read', async () => {
+  const index = files['/atlas/releases/r1/mcp/agencies/ttc/timetable/index.json'];
+  delete index.placeShards;
+  index.shards = 1;
+  assert.deepEqual(await routesAt('90001'), ['506']);
+  assert.deepEqual(logged, []);
+});
+
+test('a stop the timetable does not list is logged, without the stop', async () => {
+  assert.equal(await schedule.loadStopService('TTC', '12345'), null);
+  assert.match(logged.join(), /Stop not found in the stop schedule/);
+  assert.doesNotMatch(logged.join(), /12345/);
+});
+
+test('a read slower than the deadline answers null and logs it', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  global.fetch = () => new Promise(() => {});
+  const pending = schedule.loadStopService('TTC', '90001');
+  t.mock.timers.tick(2500);
+  assert.equal(await pending, null);
+  assert.match(logged.join(), /passed its deadline/);
 });

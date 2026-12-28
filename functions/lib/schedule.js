@@ -4,6 +4,8 @@
  * Atlas's hosted MCP release splits each agency's timetable into small per-place files on the
  * public bucket (Civic-Minds/Atlas shared/timetable.ts and shared/mcpSplitStore.ts):
  *   atlas/release.json -> atlas/releases/<id>/mcp/agencies/<slug>/timetable/{index,<n>}.json
+ * A packed release (manifest.packs) keeps the <n>.json shards in one file instead:
+ * timetable.pack.json is { pack: 'timetable-<hash>.pack', files: { '<n>.json': [offset, length] } }.
  *
  * Limits: it is one representative week (a weekday, a Saturday, a Sunday) with no holiday or
  * other dated exceptions. So nothing here rules a route out because of the day of the week: a
@@ -16,6 +18,7 @@
 const { resolveAtlasAgency } = require('../atlas-agency');
 const { fetchStopsMeta } = require('./atlas-enrich');
 const { normalizeDirection, normalizeRoute } = require('./utils');
+const logger = require('./logger');
 const { timezoneForAgency } = require('./constants');
 
 const ATLAS_R2_BASE = process.env.ATLAS_R2_BASE || 'https://data.transitatlas.fyi';
@@ -41,7 +44,10 @@ function cachedJson(url, { ttl = CACHE_TTL_MS, range = null } = {}) {
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       ...(range ? { headers: { Range: `bytes=${range[0]}-${range[0] + range[1] - 1}` } } : {}),
     });
-    if (!res.ok || (range && res.status !== 206)) throw new Error(`Atlas schedule file unavailable (${res.status})`);
+    if (!res.ok || (range && res.status !== 206)) {
+      const file = new URL(url).pathname.split('/').pop();
+      throw Object.assign(new Error(`Atlas schedule file ${file} unavailable (${res.status})`), { status: res.status });
+    }
     return res.json();
   })();
   cache.delete(key);
@@ -59,44 +65,97 @@ function referenceIsFresh(referenceDate, now = Date.now()) {
   return Math.abs(now - Date.UTC(+m[1], +m[2] - 1, +m[3])) <= MAX_REFERENCE_AGE_DAYS * DAY_MIN * 60000;
 }
 
-async function readStopService(agency, stopCode) {
-  const slug = await resolveAtlasAgency(agency);
-  if (!slug) return null;
+async function readRelease() {
   const pointer = await cachedJson(`${ATLAS_R2_BASE}/atlas/release.json`, { ttl: POINTER_TTL_MS });
   const releaseBase = id => `${ATLAS_R2_BASE}/atlas/releases/${encodeURIComponent(id)}/mcp`;
   const manifest = await cachedJson(`${releaseBase(pointer.releaseId)}/manifest.json`, { ttl: POINTER_TTL_MS });
+  return { pointer, releaseBase, manifest };
+}
+
+/** Atlas's shard for a place its index doesn't list (shared/timetable.ts shardOf). */
+function shardOf(placeId, shards) {
+  let h = 2166136261;
+  for (let i = 0; i < placeId.length; i++) {
+    h ^= placeId.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0) % shards;
+}
+
+async function readStopService(agency, stopCode) {
+  const [slug, { pointer, releaseBase, manifest }] = await Promise.all([resolveAtlasAgency(agency), readRelease()]);
+  if (!slug) return null;
+  // The directory lists more agencies than a release holds.
+  if (manifest.agencies && !manifest.agencies.includes(slug)) {
+    logger.warn('No stop schedule for agency', { agency: slug });
+    return null;
+  }
   // A release may serve an unchanged agency folder from an earlier release.
   const folder = `${releaseBase(manifest.reuse?.[`agencies/${slug}`] || pointer.releaseId)}/agencies/${slug}`;
   // A live release's files are rewritten in place each day. Shard trip numbers only fit the index
   // of the same build, so the build time is part of every address.
-  const file = (path, options) => cachedJson(`${folder}/${path}?v=${encodeURIComponent(manifest.builtAt)}`, options);
-  const [index, meta] = await Promise.all([
+  const file = (path, options) => cachedJson(`${folder}/${path}?v=${encodeURIComponent(manifest.builtAt)}`, options)
+    .catch(err => { throw Object.assign(err, { folder }); });
+  // The two indexes are read together so they come from the same build.
+  const [index, packIndex, meta] = await Promise.all([
     file('timetable/index.json'),
+    manifest.packs ? file('timetable.pack.json') : null,
     fetchStopsMeta(slug),
   ]);
-  if (!referenceIsFresh(index?.referenceDate)) return null;
+  if (!referenceIsFresh(index?.referenceDate)) {
+    logger.warn('Stop schedule is out of date', { agency: slug, referenceDate: index?.referenceDate || null });
+    return null;
+  }
+  if (!meta?.stops) throw new Error('Atlas stops list unavailable');
+  if (manifest.packs && !(packIndex?.pack && packIndex.files)) {
+    throw new Error('Atlas schedule pack index has an unexpected shape');
+  }
 
   const code = String(stopCode).trim();
-  const places = [...new Set((meta?.stops || [])
+  // A small agency's one shard comes without a list; Atlas then places a stop by hash. Where there
+  // is a list, an unlisted stop (a station platform) sits in a shard that can't be worked out here.
+  const shardFor = id => (index.placeShards ? index.placeShards[id] : shardOf(id, index.shards));
+  const places = [...new Set(meta.stops
     .filter(s => String(s.code || '').trim() === code)
     .map(s => String(s.id)))]
-    .filter(id => index.placeShards?.[id] !== undefined);
-  if (places.length === 0) return null;
+    .filter(id => shardFor(id) !== undefined);
+  if (places.length === 0) {
+    logger.warn('Stop not found in the stop schedule', { agency: slug });
+    return null;
+  }
 
   const visits = await Promise.all(places.map(async (place) => {
-    const name = `${index.placeShards[place]}.json`;
+    const name = `${shardFor(place)}.json`;
     let shard;
     if (manifest.packs) {
-      const entry = (await file('timetable.pack.json'))[name];
+      const entry = packIndex.files[name];
       // Without a byte range the whole pack (every shard) would be read.
       if (!entry) throw new Error(`Atlas schedule pack has no ${name}`);
-      shard = await file('timetable.pack', { range: entry });
+      // The pack is named by its content, so the name changes when the shards do.
+      shard = await file(packIndex.pack, { range: entry });
     } else {
       shard = await file(`timetable/${name}`);
     }
     return shard.places?.[place] || [];
   }));
   return { departures: departuresFrom(index, visits) };
+}
+
+/**
+ * readStopService, once more from scratch if a file has gone: a cached release or pack index can
+ * name files that a newer publish has removed.
+ */
+async function readCurrentStopService(agency, stopCode) {
+  try {
+    return await readStopService(agency, stopCode);
+  } catch (err) {
+    if (err.status !== 404) throw err;
+    // Forget the release and this agency's files; other agencies keep theirs.
+    [...cache.keys()]
+      .filter(k => /\/(release|manifest)\.json$/.test(k) || (err.folder && k.startsWith(`${err.folder}/`)))
+      .forEach(k => cache.delete(k));
+    return readStopService(agency, stopCode);
+  }
 }
 
 /** Boardable departures from a place's visits ([trip, position, departure, arrival] repeated). */
@@ -120,15 +179,20 @@ function departuresFrom(index, visitLists) {
 /** What is scheduled at a stop code: { departures } or null when it can't be told. Never throws. */
 async function loadStopService(agency, stopCode) {
   if (!agency || !stopCode) return null;
-  let timer;
-  try {
-    return await Promise.race([
-      readStopService(agency, stopCode),
-      new Promise(resolve => { timer = setTimeout(resolve, DEADLINE_MS, null); }),
-    ]);
-  } catch (err) {
-    console.warn('Stop schedule unavailable:', err.message);
+  // Logged here, not where the race is awaited, so a read that fails after the deadline still shows.
+  const read = readCurrentStopService(agency, stopCode).catch(err => {
+    logger.error('Stop schedule unavailable', { agency, error: err.message });
     return null;
+  });
+  let timer;
+  const deadline = new Promise(resolve => {
+    timer = setTimeout(() => {
+      logger.warn('Stop schedule read passed its deadline', { agency });
+      resolve(null);
+    }, DEADLINE_MS);
+  });
+  try {
+    return await Promise.race([read, deadline]);
   } finally {
     clearTimeout(timer);
   }
