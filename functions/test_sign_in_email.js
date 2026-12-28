@@ -90,22 +90,25 @@ test('never emails anyone from the emulator', async () => {
 
 test('everything put in an email is escaped', () => {
   const nasty = '"><img src=x onerror=alert(1)>&\'';
-  const html = emailCard({ title: nasty, heading: nasty, greyEnd: nasty, button: { label: nasty, link: nasty }, note: nasty, boldNote: nasty })
+  const html = emailCard({ title: nasty, heading: nasty, greyEnd: nasty, button: { label: nasty, link: nasty }, note: nasty, warning: nasty })
     + emailCard({ title: nasty, heading: nasty, code: nasty, note: nasty });
   assert.doesNotMatch(html, /<img src=x/);
   assert.equal(html.match(/<img /g).length, 2); // the map, once per card
   assert.ok(html.includes('&quot;&gt;&lt;img src=x onerror=alert(1)&gt;&amp;&#39;'));
 });
 
+// The paragraphs under the button or code.
+const closing = html => [...html.matchAll(/<p [^>]*font-size:14px[^>]*>(.*?)<\/p>/g)].map(([, words]) => words);
+
 test('the sign-in email has the approved words, a plain-text version, and links only to our own site', () => {
   const { subject, html, text } = signInLinkEmail(DIRECT_LINK);
   assert.equal(subject, 'Your TransitStats sign-in link');
   assert.match(html, /Your sign&#8209;in <span[^>]*>link\.<\/span>/);
   assert.ok(html.includes('>Sign in</a>'));
-  assert.ok(html.includes('>You got this because someone asked to sign in to TransitStats with this email. '
-    + '<strong>Don&#39;t share it, since the link logs you in.</strong> Not you? Just ignore it.</p>'));
-  assert.ok(text.endsWith('\n\nYou got this because someone asked to sign in to TransitStats with this email. '
-    + 'Don\'t share it, since the link logs you in. Not you? Just ignore it.'));
+  assert.deepEqual(closing(html), ['<strong>Don&#39;t share this email, since the link logs you in.</strong>',
+    'You got this because someone asked to sign in to TransitStats with this email. Not you? Just ignore it.']);
+  assert.ok(text.endsWith('\n\nDon\'t share this email, since the link logs you in.\n\n'
+    + 'You got this because someone asked to sign in to TransitStats with this email. Not you? Just ignore it.'));
   assert.ok(html.includes(DIRECT_LINK.replace(/&/g, '&amp;')));
   assert.ok(text.includes(DIRECT_LINK));
   assert.match(text, /sign in to TransitStats/);
@@ -116,11 +119,11 @@ test('the sign-in email has the approved words, a plain-text version, and links 
 
 test('the text-invite email warns against sharing it too', () => {
   const { html, text } = signInEmail(DIRECT_LINK);
-  assert.ok(html.includes('>You can also just text your trips to the TransitStats number. '
-    + '<strong>Don&#39;t share this email, since the link logs you in.</strong></p>'));
-  assert.ok(text.endsWith('\n\nYou can also just text your trips to the TransitStats number. '
-    + 'Don\'t share this email, since the link logs you in.'));
-  assert.doesNotMatch(registerCodeEmail('123456').html, /<strong>/);
+  assert.deepEqual(closing(html), ['<strong>Don&#39;t share this email, since the link logs you in.</strong>',
+    'You can also just text your trips to the TransitStats number.']);
+  assert.ok(text.endsWith('\n\nDon\'t share this email, since the link logs you in.\n\n'
+    + 'You can also just text your trips to the TransitStats number.'));
+  assert.equal(closing(registerCodeEmail('123456').html).length, 1);
 });
 
 // --- The link, and the fallback ---
