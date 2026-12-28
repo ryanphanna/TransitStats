@@ -23,7 +23,7 @@
             <li><strong>Trip data</strong> — routes, stops, timestamps, and your phone's GPS reading at trip start and end, tied to your account</li>
             <li><strong>Contact info</strong> — your phone number and/or email address, used for authentication and to send trip-related SMS/MMS</li>
             <li><strong>Imported activity</strong> — if you import a PRESTO Transit Usage Report or similar, the fare, date, agency, and location fields from that file</li>
-            <li><strong>Stop-sign photos</strong> — sent via MMS to log a trip. These are processed in memory and immediately discarded; they are never written to storage or disk, and photo metadata (which can carry a phone's own GPS location) is never read</li>
+            <li><strong>Stop-sign photos</strong> — sent via MMS to log a trip. TransitStats reads the stop and routes from the photo and doesn't save it. Twilio, which delivers your texts, keeps a copy, and Google may keep one for a short time to check for abuse. We never read photo metadata (which can carry a phone's own GPS location)</li>
         </ul>
         <p>We do not read image EXIF metadata, and the only location data we store is your phone's GPS reading at trip start/end — never a location pulled from a photo.</p>
 
