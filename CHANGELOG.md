@@ -18,6 +18,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **An invite can be a link**: transitstats.fyi/?code=YOURCODE opens the card with the code filled in, so there's less to type.
 - **Sign-in emails now look like TransitStats** and come from transitstats.fyi, so they're easier to recognize and trust. If ours can't be sent, the old one still goes out, so nobody is locked out.
 - **A sign-in link takes you straight in**, from any browser or mail app: just "Logging you in…", with no form asking for your email again.
+- **Once your sign-in link is sent, the card says to check your email** in place of the form, so it's clear what to do next.
 - **Connecting a phone by text works again**: the emailed codes and sign-in links were never actually sent. If a code can't be emailed, the reply no longer says it was.
 
 ### Annual Pass

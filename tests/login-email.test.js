@@ -16,6 +16,8 @@ vi.mock('../js/shared/turnstile.js', () => ({ createTurnstileClient: () => ({ ge
 
 const $ = id => document.getElementById(id);
 const status = () => $('auth-status').textContent;
+// Who the card says it emailed, or null while the form is showing.
+const sentTo = () => (hidden('auth-sent-step') ? null : $('auth-sent-to').textContent);
 const hidden = id => $(id).classList.contains('hidden');
 
 const loading = () => document.documentElement.classList.contains('link-pending');
@@ -45,7 +47,7 @@ describe('logging in by email', () => {
         await open('/?next=%2Fpass', 'token-1');
         $('auth-phone').value = 'a@example.com';
         $('btn-auth-request-code').click();
-        await vi.waitFor(() => expect(status()).toBe("If a@example.com has an account, its sign-in link is on the way. New here? Use your invite code."));
+        await vi.waitFor(() => expect(sentTo()).toBe('a@example.com'));
         expect(Auth.sendMagicLink).toHaveBeenCalledWith('a@example.com', '/?next=%2Fpass', 'token-1');
     });
 
@@ -177,7 +179,7 @@ describe('the invite code box', () => {
         await vi.waitFor(() => expect(Auth.redeemInvite).toHaveBeenCalledWith('CODE', 'a@example.com', 'token-1'));
         expect(Auth.sendMagicLink).not.toHaveBeenCalled();
         finish({ success: true });
-        await vi.waitFor(() => expect(status()).toBe('Check a@example.com for your sign-in link.'));
+        await vi.waitFor(() => expect(sentTo()).toBe('a@example.com'));
         expect(Auth.redeemInvite).toHaveBeenCalledTimes(1);
         expect(Auth.sendMagicLink).toHaveBeenCalledTimes(1);
         expect(Auth.requestPhoneCode).not.toHaveBeenCalled();
@@ -201,7 +203,7 @@ describe('the invite code box', () => {
         expect($('auth-invite-code').value).toBe('CODE');
 
         $('btn-auth-request-code').click();
-        await vi.waitFor(() => expect(status()).toBe('Check a@example.com for your sign-in link.'));
+        await vi.waitFor(() => expect(sentTo()).toBe('a@example.com'));
         expect(Auth.redeemInvite).toHaveBeenCalledTimes(2);
         expect(Auth.sendMagicLink).toHaveBeenLastCalledWith('a@example.com', '/?next=%2Fwelcome', 'token-2');
     });
@@ -269,10 +271,9 @@ describe('sending from the log-in box', () => {
             await open('/');
             $('auth-phone').value = email;
             $('btn-auth-request-code').click();
-            await vi.waitFor(() => expect(status()).toContain('on the way'));
-            said.push(status().replace(email, 'EMAIL'));
+            await vi.waitFor(() => expect(sentTo()).toBe(email));
+            said.push($('sign-in').textContent.replace(email, 'EMAIL'));
         }
-        expect(said[0]).toContain('invite code');
         expect(said[1]).toBe(said[0]);
         expect(Auth.checkWhitelist).not.toHaveBeenCalled();
     });
@@ -298,6 +299,82 @@ describe('sending from the log-in box', () => {
         expect(button()).toBe('Sending…');
         await vi.waitFor(() => expect(status()).toContain('Could not send the link'));
         await vi.waitFor(() => expect(button()).toBe('Log in'));
+    });
+});
+
+describe('once the link is sent', () => {
+    const formShown = () => !hidden('auth-phone-step') && hidden('auth-sent-step') && !hidden('auth-turnstile')
+        && $('auth-heading').textContent === 'Get started or log in';
+
+    async function send({ code = '', email = 'a@example.com' } = {}) {
+        await open('/');
+        if (code) $('btn-auth-invite-mode').click();
+        $('auth-invite-code').value = code;
+        $('auth-phone').value = email;
+        $('btn-auth-request-code').click();
+        await vi.waitFor(() => expect(sentTo()).toBe(email));
+    }
+
+    it.each(['', 'CODE'])('swaps the form for the message, and moves focus to it (code "%s")', async (code) => {
+        await send({ code });
+        expect($('auth-heading').textContent).toBe('Check your email');
+        expect($('auth-sent-message').textContent).toBe('We sent a sign-in link to a@example.com');
+        for (const id of ['auth-phone-step', 'auth-email-step', 'auth-code-step', 'auth-turnstile', 'auth-status']) expect(hidden(id), id).toBe(true);
+        expect(document.activeElement.id).toBe('auth-sent-step');
+    });
+
+    it.each(['', 'CODE'])('brings the form back as it was, and sends again with a new bot check (code "%s")', async (code) => {
+        await send({ code });
+        const used = turnstile.getToken.mock.calls.length;
+        $('btn-auth-other-email').click();
+        expect(formShown()).toBe(true);
+        expect(joining()).toBe(Boolean(code));
+        expect(button()).toBe(code ? 'Join' : 'Log in');
+        expect($('auth-phone').value).toBe('a@example.com');
+        expect($('auth-invite-code').value).toBe(code);
+        expect(document.activeElement.id).toBe('auth-phone');
+
+        $('auth-phone').value = 'b@example.com';
+        $('btn-auth-request-code').click();
+        await vi.waitFor(() => expect(sentTo()).toBe('b@example.com'));
+        expect(Auth.sendMagicLink).toHaveBeenLastCalledWith('b@example.com', expect.any(String), `token-${used * 2}`);
+    });
+
+    it('shows the email as plain text', async () => {
+        const nasty = '<img/src=x>@example.com';
+        await send({ code: 'CODE', email: nasty });
+        expect($('auth-sent-step').querySelector('img')).toBe(null);
+    });
+
+    it.each(['', 'CODE'])('keeps the form when the send fails (code "%s")', async (code) => {
+        await open('/');
+        Auth.sendMagicLink.mockRejectedValue(new Error('No luck'));
+        if (code) $('btn-auth-invite-mode').click();
+        $('auth-invite-code').value = code;
+        $('auth-phone').value = 'a@example.com';
+        $('btn-auth-request-code').click();
+        await vi.waitFor(() => expect(hidden('auth-status')).toBe(false));
+        expect(formShown()).toBe(true);
+    });
+
+    it('opens on the form again after closing', async () => {
+        await send();
+        $('sign-in').open = false;
+        $('sign-in').dispatchEvent(new Event('close'));
+        expect(formShown()).toBe(true);
+    });
+
+    it('stays on the form when closed before the send finishes', async () => {
+        await open('/');
+        let finish;
+        Auth.sendMagicLink.mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+        $('auth-phone').value = 'a@example.com';
+        $('btn-auth-request-code').click();
+        await vi.waitFor(() => expect(Auth.sendMagicLink).toHaveBeenCalled());
+        $('sign-in').open = false;
+        finish();
+        await vi.waitFor(() => expect(button()).toBe('Log in'));
+        expect(formShown()).toBe(true);
     });
 });
 

@@ -9,9 +9,13 @@ import { createTurnstileClient } from '../shared/turnstile.js';
 import { hideLinkScreen, linkProblem, showLinkScreen, takeSignInLink } from '../shared/email-link.js';
 
 const DOM = {
+    panel: document.getElementById('sign-in'),
     phoneStep: document.getElementById('auth-phone-step'),
     emailStep: document.getElementById('auth-email-step'),
     codeStep: document.getElementById('auth-code-step'),
+    sentStep: document.getElementById('auth-sent-step'),
+    sentTo: document.getElementById('auth-sent-to'),
+    otherEmail: document.getElementById('btn-auth-other-email'),
     stepFrame: document.querySelector('.auth-step-frame'),
     heading: document.getElementById('auth-heading'),
     phoneLabel: document.getElementById('auth-phone-label'),
@@ -270,13 +274,30 @@ async function redeemInvite() {
         await Auth.redeemInvite(code, email, await turnstile.getToken());
         // The code used up that token, and each one works once.
         await Auth.sendMagicLink(email, loginUrlFor('/welcome'), await turnstile.getToken());
-        setStatus(`Check ${email} for your sign-in link.`, 'success');
+        showSent(email);
     } catch (error) {
         setStatus(error.message || 'Could not use that invite code.');
     } finally {
         setRequestBusy(false);
         syncButtons();
     }
+}
+
+// The link is on its way: the message takes the form's place. The form keeps what was typed.
+function showSent(email) {
+    if (DOM.panel.open === false) return; // closed while sending: it opens on the form again
+    DOM.sentTo.textContent = email;
+    showSentStep(true);
+    DOM.sentStep.focus();
+}
+
+function showSentStep(sent) {
+    easeFrame(() => {
+        DOM.phoneStep.classList.toggle('hidden', sent);
+        DOM.sentStep.classList.toggle('hidden', !sent);
+    });
+    DOM.turnstile.classList.toggle('hidden', sent);
+    DOM.heading.textContent = sent ? 'Check your email' : 'Get started or log in';
 }
 
 function showPhoneStep() {
@@ -305,8 +326,8 @@ async function sendEmailLink(email) {
     setBusy(DOM.requestCode, true, 'Sending…');
     try {
         await Auth.sendMagicLink(email, loginUrlFor(safeReturnPath(window.location.search)), await turnstile.getToken());
-        // The same words for every email, so this never says who has an account.
-        setStatus(`If ${email} has an account, its sign-in link is on the way. New here? Use your invite code.`, 'success');
+        // The same for every email, so this never says who has an account.
+        showSent(email);
     } catch (error) {
         setStatus(error.code === 'auth/invalid-email' ? 'Enter a valid email address.' : 'Could not send the link. Please try again.');
     } finally {
@@ -500,6 +521,13 @@ function setupListeners() {
     DOM.verifyCode.addEventListener('click', verifyCode);
     DOM.resendCode.addEventListener('click', requestCode);
     DOM.changeNumber.addEventListener('click', changeNumber);
+    DOM.otherEmail.addEventListener('click', () => {
+        showSentStep(false);
+        DOM.phoneInput.focus();
+    });
+    DOM.panel.addEventListener('close', () => {
+        if (!DOM.sentStep.classList.contains('hidden')) showSentStep(false);
+    });
     DOM.inviteMode.addEventListener('click', () => setJoining(true));
     DOM.inviteBack.addEventListener('click', () => setJoining(false));
     DOM.inviteCode.addEventListener('keydown', (event) => {
