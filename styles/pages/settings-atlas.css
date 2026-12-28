@@ -205,18 +205,10 @@
 .presto-howto li + li { margin-top: 2px; }
 .presto-way-button { display: inline-block; align-self: flex-start; margin-top: 8px; padding: 7px 12px; border: 1px solid var(--border); border-radius: 10px; background: none; color: var(--text-primary); font: inherit; font-size: 0.76rem; font-weight: 700; text-decoration: none; cursor: pointer; }
 .presto-way-button:hover { border-color: var(--accent); }
-.is-ai .presto-way-button { margin-top: 0; }
 .presto-drop-text { color: var(--text-secondary); font-size: 0.76rem; }
 .presto-drop .presto-way-button { align-self: center; }
 .presto-file-layout { display: grid; gap: 10px; }
-/* The /import page turns these three into picture cards; here they stay compact. */
-.presto-way-picture, .presto-way-title, .presto-way-text, .presto-way.is-manual { display: none; }
 .presto-drop .presto-way-words { display: flex; flex-direction: column; gap: 4px; }
-/* Wide enough: the drop area sits beside the steps so it's on screen without scrolling. */
-@container (min-width: 600px) {
-  .presto-file-layout { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: start; }
-  .presto-file-layout .presto-drop { grid-area: 1 / 2 / span 2; align-self: stretch; justify-content: center; }
-}
 .presto-drop {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px;
   padding: 16px 14px; border: 2px dashed var(--border); border-radius: 14px; text-align: center; cursor: pointer;

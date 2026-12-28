@@ -58,7 +58,9 @@ const STEP_LABELS = ['Card', 'Get file', 'Review', 'Done'];
 // Finished steps are buttons that go back to these screens.
 const STEP_SCREENS = ['source', 'file'];
 const OUTCOME_SCREENS = ['review', 'saving', 'done'];
-const STEP_FOR_SCREEN = { source: 0, file: 1, review: 2, saving: 2, done: 3 };
+// "file" is the choice of how to get the file; "get" is that way's cards, with where to add it.
+const STEP_FOR_SCREEN = { source: 0, file: 1, get: 1, review: 2, saving: 2, done: 3 };
+const COPY_LABEL = 'Copy instructions for your AI';
 
 function monthLabel(sortKey) {
     if (!Number.isFinite(sortKey)) return null;
@@ -110,6 +112,19 @@ const WAY_PICTURES = {
     file: '<svg class="presto-way-picture" viewBox="0 0 400 150" aria-hidden="true"><g transform="rotate(-6 200 75)"><path d="M158 18h62l30 30v80a12 12 0 0 1-12 12h-80a12 12 0 0 1-12-12V30a12 12 0 0 1 12-12Z" fill="#f6f1e4"/><path d="M220 18l30 30h-22a8 8 0 0 1-8-8Z" fill="#c9b98f"/><text x="198" y="78" text-anchor="middle" fill="#102a2a" font-size="24" font-weight="900" font-family="Inter, Helvetica, Arial, sans-serif">CSV</text><g fill="#0f9f6e"><rect x="164" y="92" width="68" height="8" rx="4"/><rect x="164" y="108" width="46" height="8" rx="4"/></g></g></svg>',
 };
 
+// Offered on the choice screen and again beside the file card; only the button's job differs.
+function aiCardMarkup(buttonAttributes) {
+    return `
+                    <div class="presto-way is-ai">
+                        ${WAY_PICTURES.ai}
+                        <div class="presto-way-words">
+                            <h4 class="presto-way-title">Or let your AI do it</h4>
+                            <p class="presto-way-text">If it can use your browser, it can get the file for you. You just sign in.</p>
+                            <button type="button" class="presto-way-button" ${buttonAttributes}>${COPY_LABEL}</button>
+                        </div>
+                    </div>`;
+}
+
 function importerMarkup() {
     return `
         <div class="presto-flow">
@@ -132,9 +147,16 @@ function importerMarkup() {
                         <div class="presto-way-words">
                             <h4 class="presto-way-title">Do it yourself</h4>
                             <p class="presto-way-text">Download it from PRESTO's website. If you ride a lot, you'll be clicking "Load More" for a while.</p>
-                            <button type="button" class="presto-way-button" data-toggle-steps aria-expanded="false">Show me the steps</button>
+                            <button type="button" class="presto-way-button" data-way="manual">Show me the steps</button>
                         </div>
-                    </div>
+                    </div>${aiCardMarkup('data-way="ai"')}
+                </div>
+                <button type="button" class="btn btn-link presto-have-file" data-way="file">Already have your file?</button>
+            </section>
+
+            <section class="presto-screen hidden" data-screen="get">
+                <h3 class="presto-title">Get your PRESTO file</h3>
+                <div class="presto-file-layout">
                     <div class="presto-way is-steps">
                         ${WAY_PICTURES.steps}
                         <div class="presto-way-words">
@@ -144,20 +166,12 @@ function importerMarkup() {
                             </ol>
                             <a class="presto-way-button" href="${PRESTO_URL}" target="_blank" rel="noopener">Open PRESTO</a>
                         </div>
-                    </div>
-                    <div class="presto-way is-ai">
-                        ${WAY_PICTURES.ai}
-                        <div class="presto-way-words">
-                            <h4 class="presto-way-title">Or let your AI do it</h4>
-                            <p class="presto-way-text">If it can use your browser, it can get the file for you. You just sign in.</p>
-                            <button type="button" class="presto-way-button" data-copy-ai aria-live="polite">Copy instructions for your AI</button>
-                        </div>
-                    </div>
+                    </div>${aiCardMarkup('data-copy-ai aria-live="polite"')}
                     <label class="presto-way presto-drop" data-drop>
                         ${WAY_PICTURES.file}
                         <input id="presto-file-input" type="file" accept=".csv,text/csv" multiple>
                         <span class="presto-way-words">
-                            <span class="presto-way-title">Then add your file</span>
+                            <span class="presto-way-title" data-drop-title>Then add your file</span>
                             <span class="presto-drop-text">Drop your file here. Nothing is saved until you confirm.</span>
                             <span class="presto-way-button">Choose file</span>
                         </span>
@@ -183,7 +197,7 @@ function importerMarkup() {
                     <div class="presto-screen hidden" data-screen="done">
                         <p class="presto-lede" data-done-text></p>
                         <div class="presto-actions">
-                            <button type="button" class="btn btn-ghost" data-go="file">Add another file</button>
+                            <button type="button" class="btn btn-ghost" data-go="get">Add another file</button>
                             <a class="btn btn-primary" href="/dashboard">See your map</a>
                         </div>
                     </div>
@@ -215,12 +229,31 @@ export function initPrestoImporter({ user, onScreen }) {
     let fareRecords = [];
 
     let screenName = null;
+    let drawn = null;
+    let way = 'file'; // how they're getting the file: 'manual', 'ai', or 'file' when they have it
     const updateAddress = name => {
         // Saving isn't a step to come back to; "done" takes the review step's place.
         if (name === 'saving') return;
         const current = window.history.state?.importStep;
         const method = !current || current === name || name === 'done' ? 'replaceState' : 'pushState';
-        window.history[method]({ importStep: name }, '', name === 'source' ? '/import' : PRESTO_PATH);
+        const state = { importStep: name, ...(name === 'get' && { way }) };
+        window.history[method](state, '', name === 'source' ? '/import' : PRESTO_PATH);
+    };
+
+    let copiedTimer = null;
+    const resetCopyButton = () => {
+        clearTimeout(copiedTimer);
+        $('[data-copy-ai]').textContent = COPY_LABEL;
+    };
+
+    // Where the keyboard goes on arriving at a screen.
+    const focusTarget = (name, from) => {
+        if (name === 'source') return '[data-source]:not(:disabled)';
+        if (name === 'file') return `[data-screen="file"] [data-way="${from === 'get' ? way : 'manual'}"]`;
+        if (name === 'get') return { manual: '.is-steps a', ai: '[data-copy-ai]', file: '#presto-file-input' }[way];
+        if (name === 'review') return '#presto-import-button';
+        if (name === 'done') return '[data-screen="done"] a';
+        return null;
     };
 
     const drawScreen = name => {
@@ -233,9 +266,24 @@ export function initPrestoImporter({ user, onScreen }) {
             item.classList.toggle('is-done', index < stepIndex);
             // No going back while rides are saving, or once they're saved.
             const button = item.querySelector('button');
-            if (button) button.disabled = index >= stepIndex || name === 'saving' || name === 'done';
+            // On a way's screen, "Get file" goes back to the choice.
+            const reachable = index < stepIndex || (name === 'get' && index === stepIndex);
+            if (button) button.disabled = !reachable || name === 'saving' || name === 'done';
         });
         show(statusElement, false);
+        if (name === 'get') {
+            show($('[data-screen="get"] .is-steps'), way === 'manual');
+            show($('[data-screen="get"] .is-ai'), way === 'ai');
+            $('[data-drop-title]').textContent = way === 'file' ? 'Add your file' : 'Then add your file';
+            resetCopyButton();
+        }
+        const from = drawn;
+        drawn = name;
+        // Not on the page's first screen: nobody has asked to move yet.
+        if (from && from !== name) {
+            const selector = focusTarget(name, from);
+            if (selector) $(selector)?.focus({ preventScroll: true });
+        }
         if (!OUTCOME_SCREENS.includes(name)) clearPreviewMap();
         if (name === 'source') refreshImported();
         onScreen?.(name);
@@ -244,7 +292,8 @@ export function initPrestoImporter({ user, onScreen }) {
     // Resolves once the screen is showing. On /import the old cards clear first, then the new
     // ones arrive (import.css); review, saving and done share a card, so they change in place.
     const page = group.closest('.import-page');
-    const showScreen = async (name, { fromAddress = false, skipMotion = false } = {}) => {
+    const showScreen = async (name, { fromAddress = false, skipMotion = false, way: picked } = {}) => {
+        if (picked) way = picked;
         const inPlace = OUTCOME_SCREENS.includes(screenName) && OUTCOME_SCREENS.includes(name);
         const animates = page && !skipMotion && screenName && screenName !== name && !inPlace
             && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -277,18 +326,31 @@ export function initPrestoImporter({ user, onScreen }) {
         $('[data-review-noun]').textContent = `${noun}${count === 1 ? '' : 's'} ${ending}`;
     };
 
-    let copiedTimer = null;
-    const copyInstructions = async button => {
+    // Has to start in the press itself, or the browser refuses it.
+    const copyInstructions = () => {
         try {
-            await navigator.clipboard.writeText(AI_INSTRUCTIONS);
+            return navigator.clipboard.writeText(AI_INSTRUCTIONS).then(() => true, () => false);
         } catch {
+            return Promise.resolve(false);
+        }
+    };
+    const showCopyResult = copied => {
+        if (!copied) {
             status(statusElement, "Couldn't copy the instructions. Try again.");
             return;
         }
         show(statusElement, false);
-        button.textContent = 'Copied';
-        clearTimeout(copiedTimer);
-        copiedTimer = setTimeout(() => { button.textContent = 'Copy instructions for your AI'; }, 3000);
+        resetCopyButton();
+        $('[data-copy-ai]').textContent = 'Copied';
+        copiedTimer = setTimeout(resetCopyButton, 3000);
+    };
+    const pickWay = async picked => {
+        input.value = '';
+        const copying = picked === 'ai' ? copyInstructions() : null;
+        await showScreen('get', { way: picked });
+        if (!copying) return;
+        const copied = await copying;
+        if (screenName === 'get' && way === 'ai') showCopyResult(copied);
     };
 
     group.addEventListener('click', event => {
@@ -299,22 +361,18 @@ export function initPrestoImporter({ user, onScreen }) {
             showScreen('file');
             return;
         }
-        // On /import the steps take the AI card's place while they're open.
-        const toggle = event.target.closest('[data-toggle-steps]');
-        if (toggle) {
-            const open = $('.presto-file-layout').classList.toggle('has-steps');
-            toggle.setAttribute('aria-expanded', String(open));
-            toggle.textContent = open ? 'Hide the steps' : 'Show me the steps';
+        const choice = event.target.closest('[data-way]');
+        if (choice) {
+            pickWay(choice.dataset.way);
             return;
         }
-        const copy = event.target.closest('[data-copy-ai]');
-        if (copy) {
-            copyInstructions(copy);
+        if (event.target.closest('[data-copy-ai]')) {
+            copyInstructions().then(showCopyResult);
             return;
         }
         const go = event.target.closest('[data-go]');
         if (go) {
-            if (go.dataset.go === 'file') input.value = '';
+            input.value = '';
             showScreen(go.dataset.go);
         }
     });
@@ -518,10 +576,10 @@ export function initPrestoImporter({ user, onScreen }) {
         if (screenName === 'saving') return;
         let name = event.state?.importStep || stepFromAddress();
         // Review and done only make sense while this page still has their rides.
-        if (name === 'done' || (name === 'review' && !fareRecords.length)) name = 'file';
-        if (name === 'file') input.value = '';
+        if (name === 'done' || (name === 'review' && !fareRecords.length)) name = 'get';
+        if (name === 'get' || name === 'file') input.value = '';
         // Some browsers slide the page themselves on a back swipe.
-        showScreen(name, { fromAddress: true, skipMotion: Boolean(event.hasUAVisualTransition) });
+        showScreen(name, { fromAddress: true, skipMotion: Boolean(event.hasUAVisualTransition), way: event.state?.way });
     };
     window.addEventListener('popstate', onPopState);
     window.history.replaceState(null, '', window.location.pathname);

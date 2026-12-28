@@ -42,15 +42,19 @@ export function demoImport({ showStep }) {
 
     document.getElementById('view-auth').classList.add('is-importing');
     showStep('active');
-    const address = window.location.pathname + window.location.search;
+    const wantsFile = window.location.pathname === '/import/presto'
+        || new URLSearchParams(window.location.search).get('step') === 'file';
+    // The importer rewrites the address; keep the sample in it so a reload doesn't leave.
+    ['pushState', 'replaceState'].forEach(method => {
+        const original = window.history[method].bind(window.history);
+        window.history[method] = (state, title, url) => original(state, title, url && `${String(url).split('?')[0]}?demo=1`);
+    });
     initPrestoImporter({ user, onScreen: offer });
-    window.history.replaceState(window.history.state, '', address);
     const group = document.getElementById('presto-import-group');
 
-    // &step=file lands on "Get your file" instead.
-    if (new URLSearchParams(window.location.search).get('step') === 'file') {
+    // &step=file lands on "Get your file", at the choice of how.
+    if (wantsFile) {
         group.querySelector('[data-source="presto"]').click();
-        window.history.replaceState(window.history.state, '', address);
         refreshIcons();
         return;
     }

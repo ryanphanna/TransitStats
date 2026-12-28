@@ -8,7 +8,7 @@
 .import-page.is-importing h1 { min-height: 2em; }
 .import-page h1 span { display: none; color: var(--text-muted); }
 .import-page.is-importing:has([data-screen="source"]:not(.hidden)) h1 [data-for="source"],
-.import-page.is-importing:has([data-screen="file"]:not(.hidden)) h1 [data-for="file"],
+.import-page.is-importing:has(:is([data-screen="file"], [data-screen="get"]):not(.hidden)) h1 [data-for="file"],
 .import-page.is-importing:has([data-screen="review"]:not(.hidden)) h1 [data-for="review"],
 .import-page.is-importing:has([data-screen="saving"]:not(.hidden)) h1 [data-for="saving"],
 .import-page.is-importing:has([data-screen="done"]:not(.hidden)) h1 [data-for="done"] { display: block; }
@@ -29,7 +29,7 @@
 #import-active:has([data-screen="source"]:not(.hidden)) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 #import-active:has([data-screen="source"]:not(.hidden)) :is(#presto-import-group, .presto-flow) { display: contents; }
 #import-active:has([data-screen="source"]:not(.hidden)) .presto-steps { grid-column: 1 / -1; }
-.import-page :is([data-screen="source"], [data-screen="file"]) .presto-title { display: none; }
+.import-page :is([data-screen="source"], [data-screen="file"], [data-screen="get"]) .presto-title { display: none; }
 .import-page [data-screen="source"], .import-page .import-sources { flex: 1; }
 .import-page .import-source, .import-page .import-request { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; height: 100%; padding: 0; border: 1px solid var(--border); border-radius: 26px; background: var(--bg-card); box-shadow: 0 20px 50px rgb(20 40 40 / 10%); overflow: hidden; }
 .import-page .import-source:hover:not(:disabled) { background: var(--bg-card); border-color: var(--border); }
@@ -54,14 +54,12 @@
 .import-page .presto-steps li { font-size: .85rem; }
 .import-page .presto-steps li.is-done { border-color: color-mix(in srgb, var(--green) 50%, transparent); }
 .import-page .presto-title { font: 800 1.8rem/1.1 'Schibsted Grotesk', Inter, sans-serif; letter-spacing: -.02em; }
-/* Getting the file: two ways to do it, then where it goes. */
-.import-page .presto-screen[data-screen="file"] { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
-.import-page .presto-file-layout { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 24px; }
+/* Getting the file: pick one of two ways, then that way's card beside where the file goes. */
+.import-page .presto-screen:is([data-screen="file"], [data-screen="get"]) { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.import-page .presto-file-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 24px; }
 .import-page .presto-way { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0; grid-area: auto; padding: 0; border: 1px solid var(--border); border-radius: 26px; background: var(--bg-card); box-shadow: 0 20px 50px rgb(20 40 40 / 10%); text-align: left; overflow: hidden; }
 .import-page .presto-way-picture { display: block; flex: none; width: 100%; height: 130px; background: #066b4b; }
-.import-page .presto-file-layout:not(.has-steps) .is-steps, .import-page .has-steps .is-ai { display: none; }
 .import-page .is-steps .presto-way-picture { background: #b06a5b; }
-.import-page .has-steps [data-toggle-steps] { background: var(--bg-muted); color: var(--ink); }
 .import-page .is-ai .presto-way-picture { background: #102a2a; }
 .import-page .presto-drop .presto-way-picture { background: #7f93a6; }
 .import-page .presto-way-words { display: flex; flex: 1; flex-direction: column; align-items: flex-start; gap: 10px; padding: 20px 22px 24px; }
@@ -71,6 +69,9 @@
 .import-page .presto-howto li + li { margin-top: 6px; }
 .import-page .presto-way-button { align-self: stretch; margin-top: auto; padding: 13px 18px; border: 0; border-radius: 14px; background: var(--green); color: #fff; font: 700 1rem/1.3 Inter, sans-serif; text-align: center; }
 .import-page .presto-howto { margin-bottom: 8px; }
+.import-page .presto-have-file { align-self: center; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--text-secondary); font: 500 .96rem Inter, sans-serif; text-decoration: underline; }
+/* The step they're on keeps its own colour even while it can be pressed. */
+.import-page .presto-steps li.is-current button:enabled { color: inherit; }
 .import-page .presto-drop:hover { border-color: var(--border); background: var(--bg-card); }
 .import-page .presto-drop:is(.is-over, :has(input:focus-visible)) { outline: 3px solid var(--green); outline-offset: 3px; background: var(--bg-card); }
 /* Rides older than two years are a Settings detail; a first import doesn't need it. */
@@ -114,11 +115,6 @@
   #import-active:has([data-screen="source"]:not(.hidden)) { row-gap: 18px; }
   .import-page .presto-screen { gap: 14px; }
   .import-page .presto-way-picture { height: clamp(72px, 12svh, 150px); }
-  /* The steps and AI cards share the middle spot, so the row is already tall enough for the steps. */
-  .import-page .is-manual { grid-area: 1 / 1; }
-  .import-page :is(.is-steps, .is-ai) { grid-area: 1 / 2; }
-  .import-page .presto-drop { grid-area: 1 / 3; }
-  .import-page .presto-file-layout:not(.has-steps) .is-steps, .import-page .has-steps .is-ai { display: flex; visibility: hidden; }
   .import-page .presto-way-words { gap: 8px; padding: 18px 22px 20px; }
   .import-page .presto-howto { line-height: 1.45; }
   .import-page .presto-howto li + li { margin-top: 5px; }
@@ -142,24 +138,14 @@
   .import-page .import-source-name, .import-request-words h2 { font-size: 1.25rem; }
   .import-page .presto-title { font-size: 1.45rem; }
 }
-/* Opening the steps: they slide out from behind "Do it yourself" as the AI card fades back. */
-@media (min-width: 961px) and (prefers-reduced-motion: no-preference) {
-  .import-page .is-manual, .import-page .presto-drop { position: relative; z-index: 2; }
-  .import-page :is(.is-steps, .is-ai) { transition: transform .5s cubic-bezier(.2,.8,.2,1), opacity .3s ease, visibility 0s; }
-  .import-page .is-steps { z-index: 1; }
-  .import-page .presto-file-layout:not(.has-steps) .is-steps { transform: translateX(calc(-100% - 24px)); transition-delay: 0s, 0s, .5s; }
-  .import-page .has-steps .is-ai { opacity: 0; transform: scale(.94); transition-delay: 0s, 0s, .5s; }
-}
-@media (max-width: 960px) and (prefers-reduced-motion: no-preference) {
-  .import-page .has-steps .is-steps { animation: import-card-in .35s cubic-bezier(.2,.8,.2,1); }
-  @keyframes import-card-in { from { opacity: 0; transform: translateY(-18px); } }
-}
 /* Moving between steps: the old cards clear, then the new ones arrive one after another, the way
    the homepage's texts do (home.css "arrive"). The heading and progress steps stay put. */
 @media (prefers-reduced-motion: no-preference) {
   :where(.import-page) :is(.import-source, .is-manual, .presto-result) { animation: import-arrive .4s cubic-bezier(.2,.8,.2,1) backwards; }
   :where(.import-page) :is(.is-ai, .import-request, .presto-map) { animation: import-arrive .4s cubic-bezier(.2,.8,.2,1) .09s backwards; }
-  :where(.import-page) .presto-drop { animation: import-arrive .4s cubic-bezier(.2,.8,.2,1) .18s backwards; }
+  :where(.import-page) .is-steps { animation: import-arrive .4s cubic-bezier(.2,.8,.2,1) backwards; }
+  :where(.import-page) .presto-drop { animation: import-arrive .4s cubic-bezier(.2,.8,.2,1) .09s backwards; }
+  .import-page [data-screen="get"] .is-ai { animation-delay: 0s; }
   .import-page.is-clearing :is(.presto-screen, .presto-outcome, .import-request) { opacity: 0; transition: opacity .12s ease-out; }
   @keyframes import-arrive { from { opacity: 0; transform: translateY(18px) scale(.97); } }
 }

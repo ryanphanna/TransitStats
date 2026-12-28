@@ -196,6 +196,7 @@ describe('PRESTO import screens', () => {
         expect(visible(dom.screen('file'))).toBe(false);
         dom.group.querySelector('[data-source="presto"]').click();
         expect(visible(dom.screen('file'))).toBe(true);
+        dom.group.querySelector('[data-way="file"]').click();
         await chooseFile(dom, csv(fare('1/1/2026 8:00:00 AM'), fare('1/2/2026 8:00:00 AM')));
         expect(dom.count()).toMatch(/2\s*new rides to add/);
         expect(dom.importButton.textContent).toBe('Add 2 rides');
@@ -256,81 +257,159 @@ describe('PRESTO import screens', () => {
         expect(importedNoteText([{ occurredAtSortKey: Date.UTC(2026, 0, 5) }])).toBe('1 ride imported · Jan 2026');
     });
 
-    it('picking PRESTO opens its steps, with older years from the Usage Report', () => {
+    const card = (dom, name) => dom.group.querySelector(`[data-screen="get"] .${name}`);
+    const pick = (dom, way) => dom.group.querySelector(`[data-screen="file"] [data-way="${way}"]`).click();
+    const step = (dom, name) => dom.group.querySelector(`.presto-steps [data-go="${name}"]`);
+    const toChoice = dom => dom.group.querySelector('[data-source="presto"]').click();
+    const travel = direction => {
+        const moved = new Promise(done => window.addEventListener('popstate', () => setTimeout(done), { once: true }));
+        history[direction]();
+        return moved;
+    };
+    const shown = dom => ({
+        steps: visible(card(dom, 'is-steps')), ai: visible(card(dom, 'is-ai')),
+        title: dom.group.querySelector('[data-drop-title]').textContent,
+    });
+    const clipboard = writeText => vi.stubGlobal('navigator', { clipboard: { writeText } });
+
+    it('offers two ways and a link for people with their file, and no file card yet', () => {
         const dom = setupDom();
-        dom.group.querySelector('[data-source="presto"]').click();
-        expect(visible(dom.screen('file'))).toBe(true);
+        toChoice(dom);
+        const choice = dom.screen('file');
+        expect(visible(choice)).toBe(true);
+        expect([...choice.querySelectorAll('.presto-way-title')].map(el => el.textContent)).toEqual(['Do it yourself', 'Or let your AI do it']);
+        expect(choice.querySelector('[data-drop]')).toBeNull();
+        expect(choice.querySelector('[data-way="file"]').textContent).toBe('Already have your file?');
+    });
+
+    it('shows the steps beside the file card, with the older-years note kept', () => {
+        const dom = setupDom();
+        document.body.appendChild(dom.group);
+        toChoice(dom);
+        pick(dom, 'manual');
+        expect(shown(dom)).toEqual({ steps: true, ai: false, title: 'Then add your file' });
+        expect(dom.screen('get').textContent).toMatch(/Transaction History[\s\S]*Load More/);
+        expect(dom.screen('get').textContent).toMatch(/Transit Usage Report/);
         expect(dom.group.querySelector('.presto-steps li.is-current').textContent).toBe('Get file');
-        expect(dom.screen('file').textContent).toMatch(/Transaction History/);
-        expect(dom.screen('file').textContent).toMatch(/Load More/);
-        expect(dom.screen('file').textContent).toMatch(/Transit Usage Report/);
+        expect(document.activeElement.textContent).toBe('Open PRESTO');
+    });
+
+    it('copies and moves on in one press, and can copy again', async () => {
+        const writeText = vi.fn().mockResolvedValue();
+        clipboard(writeText);
+        try {
+            const dom = setupDom();
+            toChoice(dom);
+            pick(dom, 'ai');
+            expect(writeText).toHaveBeenCalledTimes(1); // inside the press
+            expect(writeText.mock.calls[0][0]).toMatch(/wait while I sign in myself/);
+            const again = card(dom, 'is-ai').querySelector('[data-copy-ai]');
+            await vi.waitFor(() => expect(again.textContent).toBe('Copied'));
+            expect(shown(dom)).toEqual({ steps: false, ai: true, title: 'Then add your file' });
+            again.click();
+            expect(writeText).toHaveBeenCalledTimes(2);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('still moves on when the clipboard is refused, and says so', async () => {
+        clipboard(vi.fn().mockRejectedValue(new Error('blocked')));
+        try {
+            const dom = setupDom();
+            toChoice(dom);
+            pick(dom, 'ai');
+            await vi.waitFor(() => expect(dom.status.textContent).toMatch(/Couldn't copy/));
+            expect(visible(dom.screen('get'))).toBe(true);
+            expect(card(dom, 'is-ai').querySelector('[data-copy-ai]').textContent).toBe('Copy instructions for your AI');
+            await chooseFile(dom, csv(fare('1/1/2026 8:00:00 AM')));
+            expect(visible(dom.screen('review'))).toBe(true);
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+
+    it('takes people with a file straight to the file card, where dropping works', async () => {
+        const dom = setupDom();
+        toChoice(dom);
+        pick(dom, 'file');
+        expect(shown(dom)).toEqual({ steps: false, ai: false, title: 'Add your file' });
+        const text = csv(fare('1/1/2026 8:00:00 AM'));
+        const file = new File([text], 'PRESTO.csv');
+        file.text = async () => text;
+        const drop = new Event('drop', { cancelable: true });
+        drop.dataTransfer = { files: [file] };
+        dom.group.querySelector('[data-drop]').dispatchEvent(drop);
+        await vi.waitFor(() => expect(visible(dom.screen('review'))).toBe(true));
     });
 
     it('goes back through the finished steps, but not once rides are saved', async () => {
         const dom = setupDom();
-        const step = name => dom.group.querySelector(`.presto-steps [data-go="${name}"]`);
-        dom.group.querySelector('[data-source="presto"]').click();
-        expect([step('source').disabled, step('file').disabled]).toEqual([false, true]);
-        step('source').click();
-        expect(visible(dom.screen('source'))).toBe(true);
-        await chooseFile(dom, csv(fare('1/1/2026 8:00:00 AM')));
-        step('file').click();
+        toChoice(dom);
+        expect([step(dom, 'source').disabled, step(dom, 'file').disabled]).toEqual([false, true]);
+        pick(dom, 'manual');
+        expect(step(dom, 'file').disabled).toBe(false);
+        step(dom, 'file').click();
         expect(visible(dom.screen('file'))).toBe(true);
+        step(dom, 'source').click();
+        expect(visible(dom.screen('source'))).toBe(true);
+        toChoice(dom);
+        pick(dom, 'file');
         await chooseFile(dom, csv(fare('1/1/2026 8:00:00 AM')));
         await runImport(dom);
-        expect([step('source').disabled, step('file').disabled]).toEqual([true, true]);
+        expect([step(dom, 'source').disabled, step(dom, 'file').disabled]).toEqual([true, true]);
     });
 
-    it('Back goes back a step and /import/presto opens the PRESTO steps', async () => {
-        history.replaceState(null, '', '/import');
-        let dom = setupDom('user_1');
-        const back = () => { history.back(); return new Promise(done => window.addEventListener('popstate', () => setTimeout(done), { once: true })); };
-        dom.group.querySelector('[data-source="presto"]').click();
+    it('Back and Forward move between the card, the choice and the way picked', async () => {
+        const dom = setupDom();
+        toChoice(dom);
+        pick(dom, 'manual');
         expect(location.pathname).toBe('/import/presto');
-        await chooseFile(dom, csv(fare('1/1/2026 8:00:00 AM')));
-        await back();
+        await travel('back');
         expect(visible(dom.screen('file'))).toBe(true);
-        await back();
+        await travel('back');
         expect(location.pathname).toBe('/import');
         expect(visible(dom.screen('source'))).toBe(true);
-        // Once rides are saved, Back can't return to a review that would add them again.
-        dom.group.querySelector('[data-source="presto"]').click();
+        await travel('forward');
+        expect(visible(dom.screen('file'))).toBe(true);
+        await travel('forward');
+        expect(visible(dom.screen('get'))).toBe(true);
+        expect(shown(dom).steps).toBe(true);
+        await chooseFile(dom, csv(fare('1/1/2026 8:00:00 AM')));
+        await travel('back');
+        expect(visible(dom.screen('get'))).toBe(true);
+    });
+
+    it('returns "Add another file", and Back after saving, to the way they picked', async () => {
+        const dom = setupDom();
+        toChoice(dom);
+        pick(dom, 'manual');
         await chooseFile(dom, csv(fare('1/1/2026 8:00:00 AM')));
         await runImport(dom);
-        await back();
-        expect(visible(dom.screen('file'))).toBe(true);
-
-        history.replaceState(null, '', '/import/presto');
-        dom = setupDom('user_1');
-        expect(visible(dom.screen('file'))).toBe(true);
+        await travel('back');
+        expect(shown(dom).steps).toBe(true);
+        await chooseFile(dom, csv(fare('1/2/2026 8:00:00 AM')));
+        await runImport(dom);
+        dom.screen('done').querySelector('[data-go="get"]').click();
+        expect(visible(dom.screen('get'))).toBe(true);
+        expect(shown(dom)).toEqual({ steps: true, ai: false, title: 'Then add your file' });
     });
 
-    it('shows the PRESTO steps in place of the AI option, and puts it back', () => {
+    it('returns "Add another file" to the file card alone when no way was picked', async () => {
         const dom = setupDom();
-        const toggle = dom.group.querySelector('[data-toggle-steps]');
-        const layout = dom.group.querySelector('.presto-file-layout');
-        toggle.click();
-        expect(layout.classList.contains('has-steps')).toBe(true);
-        expect(toggle.getAttribute('aria-expanded')).toBe('true');
-        toggle.click();
-        expect(layout.classList.contains('has-steps')).toBe(false);
-        expect(toggle.textContent).toBe('Show me the steps');
+        toChoice(dom);
+        pick(dom, 'file');
+        await chooseFile(dom, csv(fare('1/1/2026 8:00:00 AM')));
+        await runImport(dom);
+        dom.screen('done').querySelector('[data-go="get"]').click();
+        expect(shown(dom)).toEqual({ steps: false, ai: false, title: 'Add your file' });
     });
 
-    it('copies instructions for an AI, and says so when it can\'t', async () => {
-        const writeText = vi.fn().mockResolvedValueOnce().mockRejectedValueOnce(new Error('blocked'));
-        vi.stubGlobal('navigator', { clipboard: { writeText } });
-        try {
-            const dom = setupDom();
-            const button = dom.group.querySelector('[data-copy-ai]');
-            button.click();
-            await vi.waitFor(() => expect(button.textContent).toMatch(/Copied/));
-            expect(writeText.mock.calls[0][0]).toMatch(/wait while I sign in myself/);
-            button.click();
-            await vi.waitFor(() => expect(dom.status.textContent).toMatch(/Couldn't copy/));
-        } finally {
-            vi.unstubAllGlobals();
-        }
+    it('opens /import/presto on the choice, also after a reload part-way', () => {
+        history.replaceState({ importStep: 'get', way: 'ai' }, '', '/import/presto');
+        const dom = setupDom();
+        expect(visible(dom.screen('file'))).toBe(true);
+        expect(visible(dom.screen('get'))).toBe(false);
     });
 });
 
