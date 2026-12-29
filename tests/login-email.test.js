@@ -326,7 +326,9 @@ describe('once the link is sent', () => {
             : 'If a@example.com has an account, its sign-in link is on the way. New here? Use your invite code.');
         for (const id of ['auth-phone-step', 'auth-email-step', 'auth-code-step', 'auth-turnstile', 'auth-status']) expect(hidden(id), id).toBe(true);
         expect(document.activeElement.id).toBe('auth-sent-step');
-        expect($('auth-sent-junk').textContent).toBe('Not there? Check your junk folder.');
+        expect($('auth-sent-junk').textContent).toBe('Not there? Check your junk folder or use a different email.');
+        expect($('auth-sent-junk').contains($('btn-auth-other-email'))).toBe(true);
+        expect($('btn-auth-other-email').type).toBe('button');
         expect(junkShown()).toBe(true);
     });
 
