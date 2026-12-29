@@ -305,6 +305,8 @@ describe('sending from the log-in box', () => {
 });
 
 describe('once the link is sent', () => {
+    const junkShown = () => !$('auth-sent-junk').closest('.hidden');
+
     const formShown = () => !hidden('auth-phone-step') && hidden('auth-sent-step') && !hidden('auth-turnstile')
         && $('auth-heading').textContent === 'Get started or log in';
 
@@ -324,6 +326,8 @@ describe('once the link is sent', () => {
             : 'If a@example.com has an account, its sign-in link is on the way. New here? Use your invite code.');
         for (const id of ['auth-phone-step', 'auth-email-step', 'auth-code-step', 'auth-turnstile', 'auth-status']) expect(hidden(id), id).toBe(true);
         expect(document.activeElement.id).toBe('auth-sent-step');
+        expect($('auth-sent-junk').textContent).toBe('Not there? Check your junk folder.');
+        expect(junkShown()).toBe(true);
     });
 
     it.each(['', 'CODE'])('brings the form back as it was, and sends again with a new bot check (code "%s")', async (code) => {
@@ -331,6 +335,7 @@ describe('once the link is sent', () => {
         const used = turnstile.getToken.mock.calls.length;
         $('btn-auth-other-email').click();
         expect(formShown()).toBe(true);
+        expect(junkShown()).toBe(false);
         expect(joining()).toBe(Boolean(code));
         expect(button()).toBe(code ? 'Join' : 'Log in');
         expect($('auth-phone').value).toBe('a@example.com');

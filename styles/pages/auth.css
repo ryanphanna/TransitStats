@@ -68,6 +68,7 @@
 .auth-help { margin: 13px 2px 0; }
 #auth-sent-step { outline: none; } /* takes focus only so the message is read out */
 #auth-sent-message { margin: 0 0 8px; color: var(--text-secondary); line-height: 1.5; overflow-wrap: anywhere; }
+#auth-sent-junk { margin-inline: 0; }
 .auth-invite-note { display: flex; align-items: center; gap: 7px; margin: 26px 0 0; }
 .auth-invite-note svg { width: 14px; }
 .auth-code-wrap { display: flex; align-items: center; gap: 8px; padding: 0 8px 0 14px; background: var(--bg-muted); border: 1px solid var(--border); border-radius: 13px; transition: border-color 160ms, background 160ms, box-shadow 160ms; }

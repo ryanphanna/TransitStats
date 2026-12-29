@@ -14,6 +14,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Joining
 
+- **"Check your email" now says to look in your junk folder**, since sign-in links can land there.
 - **An invite link now keeps its code on a browser with an old login that no longer works**, instead of dropping you on a blank homepage.
 
 - **New people can add their first name on the welcome page**, so their page isn't titled "Traveler".
