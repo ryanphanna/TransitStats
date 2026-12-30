@@ -70,7 +70,8 @@
             } catch (e) { internal = internal || flagged; }
             if (internal) { window['ga-disable-' + ID] = true; return; }
             // Google only gets origin, path and campaign tags of our own addresses: never invite codes, emails,
-            // sign-in links or anything else from the query or hash. GA reads the live address again on history
+            // sign-in links or anything else from the query or hash. Share links and profile names in paths and
+            // titles are replaced too: the privacy page calls this anonymous. GA reads the live address again on history
             // changes and form use, so this cleans each hit as it leaves instead of setting page_location.
             var clean = function (address) {
                 var u = new URL(address), tags = new URLSearchParams();
@@ -78,12 +79,15 @@
                     if (/^utm_(source|medium|campaign|term|content)$/.test(name)) tags.append(name, value);
                 });
                 var s = tags.toString();
-                return u.origin + u.pathname + (s ? '?' + s : '');
+                var path = u.pathname.replace(/^\/(pass|pass-preview)\/.+/i, '/$1/shared').replace(/^\/user\/.+/i, '/user/profile');
+                return u.origin + path + (s ? '?' + s : '');
             };
             var scrub = function (hit) {
                 return hit.split('&').map(function (pair) {
                     var at = pair.indexOf('='), name = pair.slice(0, at);
                     if (name === 'ep.search_term') return ''; // site search copies ?q= and the like
+                    // A public profile's title is the person's name.
+                    if (name === 'dt' && /^\/(user|public)(\/|\.html|$)/i.test(location.pathname)) return 'dt=Public%20profile';
                     try {
                         var value = decodeURIComponent(pair.slice(at + 1));
                         if (value !== location.origin && value.indexOf(location.origin + '/') !== 0) return pair;

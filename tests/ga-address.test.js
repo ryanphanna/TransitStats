@@ -54,6 +54,38 @@ describe('what Analytics is sent', () => {
         expect(fetched.mock.lastCall).toEqual(['/auth/session?code=MADEUP', options]);
     });
 
+    it.each([
+        ['/pass/madeupshare01', '/pass/shared'],
+        ['/pass-preview/madeupshare01-1700000000.jpg', '/pass-preview/shared'],
+        ['/user/made-up-name', '/user/profile'],
+        ['/user/Made%20Up/', '/user/profile'],
+        ['/pass', '/pass'],
+        ['/import/presto', '/import/presto'],
+        ['/privacy', '/privacy'],
+    ])('sends %s as %s, as page, referrer and link', (path, sent) => {
+        const address = `https://transitstats.fyi${path}`;
+        window.fetch(`${HIT}?${new URLSearchParams({ dl: address, dr: address, 'ep.link_url': address })}`);
+        const query = fetched.mock.lastCall[0].split('?')[1];
+        for (const name of ['dl', 'dr', 'ep.link_url']) expect(param(query, name)).toBe(`https://transitstats.fyi${sent}`);
+    });
+
+    it.each(['/user/made-up-name', '/public'])('sends the title of %s as "Public profile", and leaves the page’s own', path => {
+        window.history.pushState({}, '', path);
+        document.title = 'Zelda’s TransitStats';
+        const body = `en=page_view&dt=${encodeURIComponent(document.title)}`;
+        window.fetch(`${HIT}?v=2&dt=${encodeURIComponent(document.title)}`, { body });
+        const [url, options] = fetched.mock.lastCall;
+        expect(param(url.split('?')[1], 'dt')).toBe('Public profile');
+        expect(param(options.body, 'dt')).toBe('Public profile');
+        expect(document.title).toBe('Zelda’s TransitStats');
+        window.history.pushState({}, '', '/');
+    });
+
+    it('leaves other pages’ titles as they are', () => {
+        window.fetch(`${HIT}?dt=${encodeURIComponent('Privacy Policy — TransitStats')}`);
+        expect(param(fetched.mock.lastCall[0].split('?')[1], 'dt')).toBe('Privacy Policy — TransitStats');
+    });
+
     it('is the same snippet on every page that loads Analytics', () => {
         const snippets = readdirSync('.').filter(page => page.endsWith('.html'))
             .map(page => SNIPPET.exec(readFileSync(page, 'utf8'))?.[1]).filter(Boolean);
