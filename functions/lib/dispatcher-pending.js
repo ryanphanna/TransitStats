@@ -281,7 +281,8 @@ function createPendingHandlers({
         : await handlers.scheduledRoute(stopReply, state.routeCandidates, state.receivedAt);
       if (chosen) {
         await handlers.handleTripLog(
-          phoneNumber, user, stopReply, chosen.route, null, chosen.agency, mmsTripOptions(state.receivedAt), trace
+          phoneNumber, user, stopReply, chosen.route, null, chosen.agency,
+          { ...mmsTripOptions(state.receivedAt), ...(chosen.agencyExplicit ? { agencyExplicit: true } : {}) }, trace
         );
       } else {
         await setPendingState(phoneNumber, {
@@ -311,7 +312,7 @@ function createPendingHandlers({
         await handlers.handleTripLog(
           phoneNumber, user, state.stopInput, byName ? byName.route : chosen.route, null,
           chosen.agency || state.defaultAgency,
-          mmsTripOptions(state.receivedAt),
+          { ...mmsTripOptions(state.receivedAt), ...(chosen.agencyExplicit ? { agencyExplicit: true } : {}) },
           trace
         );
       }

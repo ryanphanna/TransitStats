@@ -28,7 +28,9 @@ const { mmsTripOptions } = require('./trip-updates');
 const { guessMlEndStops } = require('./trip-predictions');
 const { handleTripLog } = require('./handlers-trip');
 const schedule = require('./schedule');
-const { parseStopInput } = require('./parsing');
+const { parseStopInput, resolveKnownAgency } = require('./parsing');
+const { normalizeAgency } = require('./utils');
+const { canonicalAgency } = require('./agency-aliases');
 const { isModelReady } = require('./intelligence-eligibility');
 
 /**
@@ -200,28 +202,32 @@ async function handleMmsTrip(phoneNumber, user, mediaUrl, receivedAt, traceId = 
   const defaultAgency = getConfiguredPrimaryAgency(userProfile);
 
   const tripOptions = mmsTripOptions(receivedAt);
+  // Another agency named on the sign is not overridden by the rider's usual one. The usual one read
+  // off a sign may be the reader's guess, so it is still checked.
+  const namesAnother = agency => !!resolveKnownAgency(agency) && canonicalAgency(normalizeAgency(agency)) !== canonicalAgency(defaultAgency);
+  const signOptions = agency => (namesAnother(agency) ? { ...tripOptions, agencyExplicit: true } : tripOptions);
 
   if (parsed.routes.length === 1) {
     const { route, agency } = parsed.routes[0];
-    const { normalizeAgency } = require('./utils');
     await handleTripLog(
       phoneNumber, user, stopInput, route, null,
       agency ? normalizeAgency(agency) : defaultAgency,
-      tripOptions,
+      signOptions(agency),
       traceId,
     );
     return;
   }
 
   // Multiple routes at this stop — take the only one scheduled now, else ask user to pick
-  const { normalizeAgency } = require('./utils');
   const candidates = parsed.routes.map(r => ({
     route: r.route,
     agency: r.agency ? normalizeAgency(r.agency) : defaultAgency,
+    ...(namesAnother(r.agency) ? { agencyExplicit: true } : {}),
   }));
   const only = await scheduledRoute(stopInput, candidates, receivedAt);
   if (only) {
-    await handleTripLog(phoneNumber, user, stopInput, only.route, null, only.agency, tripOptions, traceId);
+    await handleTripLog(phoneNumber, user, stopInput, only.route, null, only.agency,
+      only.agencyExplicit ? { ...tripOptions, agencyExplicit: true } : tripOptions, traceId);
     return;
   }
   // A photo of a stop sign often gives only the code; name the stop the way the

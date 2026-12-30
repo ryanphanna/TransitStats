@@ -13,6 +13,7 @@ const {
   createTrip,
   getLastTripAgency,
   getImportedAgencies,
+  getRouteRides,
   getTripCount,
 } = require('./db');
 const { getConfiguredPrimaryAgency } = require('./primary-agency');
@@ -28,6 +29,8 @@ const { AGENCY_CITY } = require('./constants');
 const { phoneTag } = require('./phone-confirmation');
 const text = require('./sms-text');
 const schedule = require('./schedule');
+const { findAtlasStopByCode } = require('./atlas-enrich');
+const { checkUsualAgency } = require('./agency-fit');
 const { normalizeStopLabel } = require('./topology-constraints');
 
 /**
@@ -83,6 +86,30 @@ async function firstRideAgency(phoneNumber, userId, parsedStop, route, direction
   return { resolvedAgency: null, handled: true };
 }
 
+// Read-only lookups for checkUsualAgency.
+const agencyFitLookups = {
+  checkCode: async (code, agency, route) => (await lookupStopCheck(code, null, agency, route)).status,
+  findByName: (name, agency) => findMatchingStops(name, agency),
+  // What the schedule data says is served there. Routes learned onto a library stop from past
+  // rides are left out: a ride saved under the wrong agency teaches them too.
+  routesAt: async (code, agency) => {
+    const [listed, atlas] = await Promise.all([getRoutesAtStop(code, agency), findAtlasStopByCode(agency, code)]);
+    if (atlas.status === 'error') return null;
+    return [...(listed || []), ...(atlas.stop?.routes || [])];
+  },
+};
+
+/** checkUsualAgency against live data. A failed read leaves the usual agency. */
+async function usualAgencyCheck(userId, parsedStop, route, agency) {
+  try {
+    const rides = await getRouteRides(userId, route);
+    return await checkUsualAgency({ ...parsedStop, route, agency, rides }, agencyFitLookups);
+  } catch (err) {
+    console.error('Usual agency check failed:', err.message);
+    return null;
+  }
+}
+
 async function resolveTripAgency(
   phoneNumber, userId, parsedStop, route, direction, agency, options, stopInput, stopDisplay
 ) {
@@ -91,6 +118,13 @@ async function resolveTripAgency(
   const configuredAgency = getConfiguredPrimaryAgency(userProfile);
   let resolvedAgency = agency || configuredAgency;
   if (options.agencyExplicit || options.unconfirmed) return { resolvedAgency, handled: false };
+
+  const fit = resolvedAgency ? await usualAgencyCheck(userId, parsedStop, route, resolvedAgency) : null;
+  if (fit?.agency) return { resolvedAgency: fit.agency, handled: false };
+  if (fit?.ask) {
+    await promptAgencyChoice(phoneNumber, stopDisplay, route, direction, stopInput, options, fit.ask, resolvedAgency);
+    return { resolvedAgency, handled: true };
+  }
 
   const lastAgency = await getLastTripAgency(userId);
   if (!lastAgency && !resolvedAgency) return firstRideAgency(phoneNumber, userId, parsedStop, route, direction, options, stopInput);

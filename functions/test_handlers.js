@@ -112,6 +112,7 @@ function loadHandlers(overrides = {}) {
     getConversationHistory: async () => [],
     saveConversationTurn: async () => {},
     getLastTripAgency: async () => null,
+    getRouteRides: async () => [],
     getImportedAgencies: async () => [],
     getTripCount: async () => 0,
     FieldValue: {
@@ -197,6 +198,7 @@ function loadHandlers(overrides = {}) {
   };
 
   const parsing = {
+    resolveKnownAgency: require('./lib/parsing').resolveKnownAgency,
     parseStopInput: (input) => (/^\d+$/.test(String(input))
       ? { stopCode: String(input), stopName: null }
       : { stopCode: null, stopName: String(input) }),
@@ -2927,4 +2929,68 @@ test('END [stop] to "start the new ride?" gives the old ride its stop but no rid
   assert.match(saved, /"endStopName":"Union Station"/);
   assert.equal(calls.createTrip.length, 1);
   assert.match(calls.sendSmsReply[0].message, /^510 ended at .*\n\nStarted 504 from King/);
+});
+
+const goRides = async () => [{ agency: 'GO Transit', route: '88', startStopName: 'Orchard' }];
+
+test('a ride boarded before on another agency is not saved under the usual one', async () => {
+  const { handlers, calls } = loadHandlers({
+    dbModule: { getRouteRides: goRides, getLastTripAgency: async () => 'TTC' },
+  });
+  await handlers.handleTripLog('+14165550100', { userId: 'u1', email: 'user@example.com' }, 'Orchard', '88', 'Eastbound', 'TTC');
+  assert.equal(calls.createTrip[0].agency, 'GO Transit');
+});
+
+test('the start-over question keeps the agency the new ride resolved to', async () => {
+  const { handlers, calls } = loadHandlers({
+    dbModule: {
+      getRouteRides: goRides,
+      getActiveTrip: async () => ({ id: 't0', route: '504', startStopName: 'King / Elm', agency: 'TTC', startTime: { toDate: () => new Date() } }),
+    },
+  });
+  await handlers.handleTripLog('+14165550101', { userId: 'u1', email: 'user@example.com' }, 'Orchard', '88', 'Eastbound', 'TTC');
+  assert.equal(calls.setPendingState[0].newTrip.agency, 'GO Transit');
+});
+
+test('a stop code the usual agency does not have asks which agency', async () => {
+  const { handlers, calls } = loadHandlers({
+    dbModule: {
+      getRouteRides: async () => [{ agency: 'HSR', route: '91', startStopName: 'Oak' }],
+      lookupStop: async () => null,
+    },
+  });
+  await handlers.handleTripLog('+14165550102', { userId: 'u1', email: 'user@example.com' }, '99999', '91', null, 'TTC');
+  assert.equal(calls.createTrip.length, 0);
+  assert.equal(calls.setPendingState[0].type, 'confirm_agency');
+  assert.deepEqual(calls.setPendingState[0].agencyOptions, ['HSR', 'TTC']);
+});
+
+test('an agency named on a stop sign is not replaced by the rider\'s usual one', async () => {
+  const { handlers, calls } = loadHandlers({
+    dbModule: { getRouteRides: async () => assert.fail('not consulted') },
+    gemini: { parseStopSignImage: async () => ({ routes: [{ route: '88', agency: 'GO Transit' }], stopName: 'Orchard' }) },
+  });
+  const originalFetch = global.fetch;
+  global.fetch = async () => ({ ok: true, headers: { get: () => 'image/jpeg' }, arrayBuffer: async () => new ArrayBuffer(1) });
+  try {
+    await handlers.handleMmsTrip('+14165550103', { userId: 'u1', email: 'user@example.com' }, 'https://api.twilio.com/m/1', new Date());
+  } finally {
+    global.fetch = originalFetch;
+  }
+  assert.equal(calls.createTrip[0].agency, 'GO Transit');
+});
+
+test('a sign agency that is only the usual one is still checked against past rides', async () => {
+  const { handlers, calls } = loadHandlers({
+    dbModule: { getRouteRides: goRides },
+    gemini: { parseStopSignImage: async () => ({ routes: [{ route: '88', agency: 'TTC' }], stopName: 'Orchard' }) },
+  });
+  const originalFetch = global.fetch;
+  global.fetch = async () => ({ ok: true, headers: { get: () => 'image/jpeg' }, arrayBuffer: async () => new ArrayBuffer(1) });
+  try {
+    await handlers.handleMmsTrip('+14165550104', { userId: 'u1', email: 'user@example.com' }, 'https://api.twilio.com/m/1', new Date());
+  } finally {
+    global.fetch = originalFetch;
+  }
+  assert.equal(calls.createTrip[0].agency, 'GO Transit');
 });

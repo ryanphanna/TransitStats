@@ -181,6 +181,20 @@ async function getLastTripAgency(userId) {
 }
 
 /**
+ * The rider's past rides of a route (and of its base route, "504A" -> "504"), newest first, whatever
+ * the agency. Two equality filters only, so no composite index is needed.
+ */
+async function getRouteRides(userId, route) {
+  const routes = [...new Set([String(route), String(route).replace(/^(\d+)[A-Za-z]+$/, '$1')])];
+  const snap = await db.collection('trips')
+    .where('userId', '==', userId)
+    .where('route', 'in', routes)
+    .get();
+  return snap.docs.map(doc => doc.data())
+    .sort((a, b) => (b.startTime?.toMillis?.() || 0) - (a.startTime?.toMillis?.() || 0));
+}
+
+/**
  * The agencies on a rider's imported PRESTO rides, most rides first: what a new rider with no logged
  * trip rides. Reads up to 100 rides; the ids are hashes, so those are a fair sample of all of them.
  */
@@ -216,5 +230,6 @@ module.exports = {
   setPendingState,
   clearPendingState,
   getLastTripAgency,
+  getRouteRides,
   getImportedAgencies,
 };

@@ -199,7 +199,7 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
         stopName: startStopName,
         route,
         direction,
-        agency,
+        agency: resolvedAgency,
         stopMatched,
         ...tripDetailFields(options),
       },

@@ -16,6 +16,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 ### Texting
 
 - **A stop photo no longer asks about routes that aren't running**, such as an overnight route in the afternoon.
+- **A ride on another agency is no longer saved under your usual one** when the stop or your past rides show otherwise; when a stop code could be either, you're asked.
 
 ### Joining
 

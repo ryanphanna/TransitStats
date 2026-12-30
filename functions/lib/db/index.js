@@ -13,7 +13,7 @@ const {
   storeVerificationCode,
   getVerificationData,
 } = require('./users');
-const { getActiveTrip, createTrip, getRecentCompletedTrips, getLatestEndedTrip, hasBlockingCorrection, getPendingState, setPendingState, clearPendingState, getLastTripAgency, getImportedAgencies, getTripCount } = require('./trips');
+const { getActiveTrip, createTrip, getRecentCompletedTrips, getLatestEndedTrip, hasBlockingCorrection, getPendingState, setPendingState, clearPendingState, getLastTripAgency, getRouteRides, getImportedAgencies, getTripCount } = require('./trips');
 const { lookupStop, lookupStopCheck, findMatchingStops, getRoutesAtStop, getRouteStops, getStopsLibrary, invalidateStopsLibrary, resetStopsLibraryForTests } = require('./stops');
 const { getConversationHistory, saveConversationTurn } = require('./conversations');
 
@@ -59,6 +59,7 @@ module.exports = {
   getConversationHistory,
   saveConversationTurn,
   getLastTripAgency,
+  getRouteRides,
   getImportedAgencies,
   getTripCount,
   getFirestore: () => db,
