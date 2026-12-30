@@ -22,7 +22,7 @@ const SAMPLES = {
   phoneAlreadyLinked: [['rider@example.com']],
   tooManyAttemptsTryIn: [[1], [7]],
   registerCodeSent: [['rider@example.com']],
-  otpLoginCode: [['123456']],
+  otpLoginCode: [['123456'], ['123456', { forApp: true }]],
   registerCodeEmail: [['123456']],
   signInLinkEmail: [['https://transitstats.fyi/?mode=signIn&oobCode=abc']],
   signInEmail: [['https://transitstats.fyi/sign-in?code=abc']],

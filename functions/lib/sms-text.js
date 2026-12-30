@@ -135,8 +135,11 @@ const NOT_INVITED_TEXT = 'This number isn\'t linked to a TransitStats account ye
 
 // --- Phone sign-in code (otp.js) ---
 
-function otpLoginCode(code) {
-  return `Your TransitStats login verification code is: ${code}.\n\nThis code expires in 10 minutes.\n\n@transitstats.fyi #${code}`;
+// The last line ties the code to the website, so a browser offers it only there. The iPhone app can't
+// autofill a code tied that way, so its texts leave the line out.
+function otpLoginCode(code, { forApp = false } = {}) {
+  const siteLine = forApp ? '' : `\n\n@transitstats.fyi #${code}`;
+  return `Your TransitStats login verification code is: ${code}.\n\nThis code expires in 10 minutes.${siteLine}`;
 }
 
 // --- Emails (sent by email.js; the HTML is the shared card in email-card.js) ---

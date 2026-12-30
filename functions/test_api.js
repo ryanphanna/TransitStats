@@ -428,6 +428,28 @@ test('request_otp answers an unregistered number exactly like a registered one',
   assert.equal(guess.body.token, undefined);
 });
 
+test('request_otp leaves the website line out of the text only for the iPhone app', async () => {
+  const phone = '+15195550143';
+  const textFor = async extra => {
+    const { handlers, sentMessages, db } = createOtpHarness({ [`phoneNumbers/${phone}`]: { userId: 'user-1' } });
+    const response = new FakeResponse();
+    await handlers.handleRequestOtp({ body: { phoneNumber: phone, ...extra }, headers: {} }, response, 't1');
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.body, { success: true });
+    const { code } = db.read('phoneLoginVerification', phone);
+    return { message: sentMessages[0].message, code };
+  };
+  const web = code => `Your TransitStats login verification code is: ${code}.\n\nThis code expires in 10 minutes.\n\n@transitstats.fyi #${code}`;
+
+  const app = await textFor({ client: 'ios' });
+  assert.equal(app.message, `Your TransitStats login verification code is: ${app.code}.\n\nThis code expires in 10 minutes.`);
+
+  for (const client of [undefined, null, '', 'IOS', 'ios ', 'web', 'ios'.repeat(10000), ['ios'], { toString: () => 'ios' }, true, 1]) {
+    const other = await textFor({ client });
+    assert.equal(other.message, web(other.code));
+  }
+});
+
 test('verifying a code is also refused for an unconfirmed link', async () => {
   const phone = '+15195550143';
   const { handlers } = createOtpHarness({

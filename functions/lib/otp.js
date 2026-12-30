@@ -106,7 +106,8 @@ function createOtpHandlers({ db, adminAuth, sendSmsReply, verifyTurnstile, getTu
         phoneNumber,
         eligible,
         verificationRef: db.collection('phoneLoginVerification').doc(phoneNumber),
-        message: otpLoginCode,
+        // Chooses the wording only: who gets a text, and the limits, are the same either way.
+        message: req.body.client === 'ios' ? sent => otpLoginCode(sent, { forApp: true }) : otpLoginCode,
       });
     } catch (error) {
       logger.error('Error in request_otp handler', { error: error.message, phoneNumber, traceId }, traceId);
