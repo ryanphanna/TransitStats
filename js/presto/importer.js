@@ -8,6 +8,7 @@ import {
     assertDatesReadable, classifyType, fingerprint, isRecordUsable, markRefundedFares, money, parseAmountCents, parseCsv, parseDate,
     summarize, toRecord, withoutCrossExportDuplicates,
 } from './parse.js';
+import { track } from '../shared/track.js';
 
 function show(element, visible) {
     element?.classList.toggle('hidden', !visible);
@@ -456,6 +457,9 @@ export function initPrestoImporter({ user, onScreen }) {
         status(statusElement, `Reading ${files.length === 1 ? files[0].name : `${files.length} files`}…`, 'info');
         let matched;
         let saved;
+        track('import_file_picked');
+        // Why the file couldn't be read, from this fixed list; null once it has been read.
+        let unreadable = 'unreadable';
         try {
             const recordsByFile = await Promise.all(files.map(async file => {
                 const rows = parseCsv(await file.text());
@@ -467,8 +471,10 @@ export function initPrestoImporter({ user, onScreen }) {
             if (!fareRecords.length) {
                 const summary = summarize(pendingRecords);
                 const skipped = Object.entries(summary.skipped).map(([label, count]) => `${count} ${label}`).join(', ');
+                unreadable = 'no_rides';
                 throw new Error(`No rides to import in this file${skipped ? ` (it has ${skipped})` : ''}. Check it's the right export.`);
             }
+            unreadable = null;
             // Without the saved rides there's no way to skip fares already imported
             // from the other PRESTO export, so a failed read stops the review.
             saved = await db.collection('prestoTransactions').where('userId', '==', user.uid).get()
@@ -513,6 +519,7 @@ export function initPrestoImporter({ user, onScreen }) {
             fareRecords = [];
             input.value = '';
             status(statusElement, error.message || 'Could not read this PRESTO file.');
+            if (unreadable) track('import_file_failed', { reason: unreadable });
             return;
         }
         // Drawing the map is heavy enough to freeze the cards while they arrive, so it waits for them.
@@ -566,6 +573,7 @@ export function initPrestoImporter({ user, onScreen }) {
                 await batch.commit();
                 markMyMapChanged(user.uid);
             }
+            track('import_done'); // every batch is saved
             progress.value = 1;
             const after = await db.collection('prestoTransactions').where('userId', '==', user.uid).get();
             const afterRows = after.docs.map(doc => doc.data());

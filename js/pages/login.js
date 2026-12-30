@@ -5,6 +5,7 @@ import { Auth } from '../auth.js';
 import { normalizePhone } from '../profile/phone-fields.js';
 import { getPhoneCooldownSeconds, persistPhoneCooldown, clearPhoneCooldown } from '../shared/phone-cooldown.js';
 import { refreshIcons } from '../shared/icons.js';
+import { track } from '../shared/track.js';
 import { createTurnstileClient } from '../shared/turnstile.js';
 import { hideLinkScreen, linkProblem, showLinkScreen, takeSignInLink } from '../shared/email-link.js';
 
@@ -276,6 +277,7 @@ async function redeemInvite() {
         await Auth.redeemInvite(code, email, await turnstile.getToken());
         // The code used up that token, and each one works once.
         await Auth.sendMagicLink(email, loginUrlFor('/welcome'), await turnstile.getToken());
+        track('join_link_sent');
         showSent(`We sent a sign-in link to ${email}`);
     } catch (error) {
         setStatus(error.message || 'Could not use that invite code.');
@@ -328,6 +330,7 @@ async function sendEmailLink(email) {
     setBusy(DOM.requestCode, true, 'Sending…');
     try {
         await Auth.sendMagicLink(email, loginUrlFor(safeReturnPath(window.location.search)), await turnstile.getToken());
+        track('login_link_sent');
         // The same words for every email, so this never says who has an account.
         showSent(`If ${email} has an account, its sign-in link is on the way. New here? Use your invite code.`);
     } catch (error) {
@@ -377,6 +380,7 @@ async function finishEmailLink(typedEmail) {
     } else if (email) {
         const access = await Auth.checkWhitelist(auth.currentUser.email, auth.currentUser.uid);
         if (access.allowed || access.retryable) {
+            track('login_done', { method: 'email' });
             await Auth.syncSharedSession(auth.currentUser);
             window.location.replace(next); // so Back doesn't return to the loading screen
             return true;

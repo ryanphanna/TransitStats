@@ -1,5 +1,6 @@
 import { auth, authPersistenceReady, db } from './firebase.js';
 import { getFunctionUrl } from './shared/function-urls.js';
+import { track } from './shared/track.js';
 
 /**
  * TransitStats V2 Authentication Module
@@ -243,6 +244,7 @@ export const Auth = {
         if (!data.token) throw new Error('Verification succeeded but sign-in could not be completed.');
         await authPersistenceReady;
         await auth.signInWithCustomToken(data.token);
+        track('login_done', { method: 'phone' }); // before the next await: the page may be moving on
         await this.syncSharedSession(auth.currentUser);
         return data;
     },

@@ -8,6 +8,7 @@ import { normalizePhone } from '../profile/phone-fields.js';
 import { getPhoneCooldownSeconds, persistPhoneCooldown, clearPhoneCooldown } from '../shared/phone-cooldown.js';
 import { hideLinkScreen, linkProblem, showLinkScreen, takeSignInLink } from '../shared/email-link.js';
 import { refreshIcons } from '../shared/icons.js';
+import { track } from '../shared/track.js';
 import { createTurnstileClient } from '../shared/turnstile.js';
 
 const DOM = {
@@ -41,6 +42,7 @@ const STEPS = ['emailStep', 'phoneStep', 'codeStep', 'checkEmailStep', 'deniedSt
 let normalizedPhone = '';
 let requestBusy = false;
 let linkUrl = null; // an opened sign-in link that still needs its email
+let signingInByLink = false; // counted once the invite list lets them in; a reload never sets it
 
 function showStep(name) {
     STEPS.forEach(step => DOM[step].classList.toggle('hidden', step !== name));
@@ -65,11 +67,13 @@ function labelEmailStep() {
 // Signs in with the opened link; onAuthStateChanged takes it from there. If that fails, or nobody
 // knows whose link it is, the email step comes back.
 async function finishLink(typedEmail) {
+    signingInByLink = true; // before the call: the auth listener can run before it returns
     const { email, error } = await Auth.signInFromLink(linkUrl, typedEmail);
     if (email && !error) {
         linkUrl = null;
         return;
     }
+    signingInByLink = false;
     const problem = error && linkProblem(error);
     if (problem && !problem.canRetry) linkUrl = null;
     if (email) DOM.emailInput.value = email;
@@ -96,6 +100,7 @@ async function sendLink() {
     DOM.sendLink.textContent = 'Sending…';
     try {
         await Auth.sendMagicLink(email, window.location.pathname, await turnstile.getToken());
+        track('login_link_sent');
         DOM.sentTo.textContent = email;
         DOM.heading.textContent = 'Check your email';
         showStep('checkEmailStep');
@@ -170,12 +175,17 @@ async function handleSignedInUser(user) {
     showStep('loadingStep');
     const verification = await Auth.checkWhitelist(user.email || null, user.uid);
     if (!verification.allowed) {
+        signingInByLink = false;
         await Auth.signOut();
         DOM.deniedMessage.textContent = verification.error || 'This account is not invited yet.';
         DOM.heading.textContent = 'Not available';
         showStep('deniedStep');
         hideLinkScreen();
         return;
+    }
+    if (signingInByLink) {
+        signingInByLink = false;
+        track('login_done', { method: 'email' });
     }
     DOM.heading.textContent = 'Import your rides';
     document.getElementById('view-auth')?.classList.add('is-importing');

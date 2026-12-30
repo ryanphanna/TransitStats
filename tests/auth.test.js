@@ -315,6 +315,22 @@ describe('Auth.signInFromLink', () => {
         expect(Auth.savedLinkEmail()).toBe(null);
     });
 
+    it('counts a phone sign-in once the code is accepted, and not a restored session', async () => {
+        const firebase = (await import('../js/firebase.js')).auth;
+        firebase.signInWithCustomToken = async () => {};
+        window.gtag = vi.fn();
+        const answer = (ok, body) => { global.fetch = vi.fn(async () => ({ ok, status: ok ? 200 : 400, headers: { get: () => 'application/json' }, json: async () => body })); };
+        answer(false, { error: 'Wrong code.' });
+        await expect(Auth.verifyPhoneCode('+15195550143', '000000')).rejects.toThrow('Wrong code.');
+        answer(true, { token: 'custom' });
+        await Auth.restoreSharedSession();
+        expect(window.gtag).not.toHaveBeenCalled();
+        await Auth.verifyPhoneCode('+15195550143', '123456');
+        expect(window.gtag.mock.calls).toEqual([['event', 'login_done', { method: 'phone' }]]);
+        delete window.gtag;
+        delete firebase.signInWithCustomToken;
+    });
+
     it('asks the server in a new browser', async () => {
         serverKnows('a@example.com');
         await expect(Auth.signInFromLink(LINK)).resolves.toEqual({ email: 'a@example.com', error: null });

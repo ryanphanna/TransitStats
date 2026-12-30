@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Fake Firestore: records every batch.set so we can check ids and contents.
 const store = new Map();
@@ -509,5 +509,56 @@ describe('PRESTO later re-match', () => {
         expect(updates).toEqual([]);
         // A second call in the same session does nothing.
         expect(await rematchUnmatchedPresto('user_9')).toBe(0);
+    });
+});
+
+describe('PRESTO import step counts', () => {
+    let events;
+    beforeEach(() => {
+        store.clear(); batches.length = 0; failCommit = false; history.replaceState(null, '', '/import');
+        events = [];
+        window.gtag = (...args) => events.push(args);
+    });
+    afterEach(() => { delete window.gtag; });
+
+    const file = csv(fare('1/1/2026 8:00:00 AM'));
+
+    it('counts a file picked, then done once saved, with nothing about the file', async () => {
+        const dom = setupDom();
+        await chooseFile(dom, file);
+        expect(events).toEqual([['event', 'import_file_picked']]);
+        await runImport(dom);
+        expect(events).toEqual([['event', 'import_file_picked'], ['event', 'import_done']]);
+    });
+
+    it('does not count done for a save that failed', async () => {
+        const dom = setupDom();
+        await chooseFile(dom, file);
+        failCommit = true;
+        vi.spyOn(console, 'error').mockImplementationOnce(() => {});
+        await runImport(dom);
+        expect(events).toEqual([['event', 'import_file_picked']]);
+    });
+
+    it.each([
+        ['unreadable', '%PDF-1.7'],
+        ['no_rides', 'Date,TransitAgency,Location,Type,Amount'],
+    ])('counts a file that could not be read as %s', async (reason, text) => {
+        const dom = setupDom();
+        const bad = new File([text], 'private name.csv');
+        bad.text = async () => text;
+        await pickFile(dom, bad);
+        await vi.waitFor(() => expect(events).toHaveLength(2));
+        expect(events[1]).toEqual(['event', 'import_file_failed', { reason }]);
+    });
+
+    it('does not call a file with nothing new unreadable', async () => {
+        let dom = setupDom();
+        await chooseFile(dom, file);
+        await runImport(dom);
+        events.length = 0;
+        dom = setupDom();
+        await chooseFile(dom, file);
+        expect(events).toEqual([['event', 'import_file_picked']]);
     });
 });

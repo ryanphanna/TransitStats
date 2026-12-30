@@ -39,6 +39,7 @@ async function open(address, { link = false, signIn = async () => ({ email: null
     turnstile.getToken.mockImplementation(async () => `token-${tokens += 1}`); // each works once
     Auth.redeemInvite.mockResolvedValue({ success: true });
     Auth.signInFromLink.mockImplementation(signIn);
+    window.gtag = vi.fn();
     await import('../js/pages/login.js');
 }
 
@@ -495,5 +496,56 @@ describe('an invite link opened in a browser with a saved login', () => {
         await arrive(user(getIdToken), access);
         expect(wentToApp()).toBe(true);
         expect(Auth.signOut).not.toHaveBeenCalled();
+    });
+});
+
+describe('step counts', () => {
+    const join = () => {
+        $('btn-auth-invite-mode').click();
+        $('auth-phone').value = 'a@example.com';
+        $('auth-invite-code').value = 'CODE';
+        $('btn-auth-request-code').click();
+    };
+
+    it('counts join_link_sent once the code is accepted and the link sent', async () => {
+        await open('/');
+        join();
+        await vi.waitFor(() => expect(sent()).toBe(joinSent('a@example.com')));
+        expect(window.gtag.mock.calls).toEqual([['event', 'join_link_sent']]);
+    });
+
+    it('counts login_link_sent with nothing about the account', async () => {
+        await open('/');
+        $('auth-phone').value = 'a@example.com';
+        $('btn-auth-request-code').click();
+        await vi.waitFor(() => expect(sent()).toBe(loginSent('a@example.com')));
+        expect(window.gtag.mock.calls).toEqual([['event', 'login_link_sent']]);
+    });
+
+    it.each(['redeemInvite', 'sendMagicLink'])('counts nothing when %s fails', async failing => {
+        await open('/');
+        Auth[failing].mockRejectedValue(new Error('no'));
+        join();
+        await vi.waitFor(() => expect(status()).toBe('no'));
+        expect(window.gtag).not.toHaveBeenCalled();
+    });
+});
+
+describe('counting a finished email sign-in', () => {
+    const linkSignIn = allowed => {
+        const signIn = async () => ({ email: 'a@example.com', error: null });
+        Auth.checkWhitelist.mockResolvedValue({ allowed });
+        return open('/?mode=signIn&oobCode=C', { link: true, signIn });
+    };
+
+    it('counts login_done once the invite list lets them in', async () => {
+        await linkSignIn(true);
+        expect(window.gtag.mock.calls).toEqual([['event', 'login_done', { method: 'email' }]]);
+    });
+
+    it('counts nothing for an email that is turned away', async () => {
+        await linkSignIn(false);
+        expect(Auth.signOut).toHaveBeenCalled();
+        expect(window.gtag).not.toHaveBeenCalled();
     });
 });

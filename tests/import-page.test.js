@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const signOut = vi.fn(async () => {});
 const checkWhitelist = vi.fn();
@@ -138,5 +138,65 @@ describe('/import opened from a sign-in link', () => {
         expect($('import-status').textContent).toContain('Could not reach TransitStats');
         click();
         await vi.waitFor(() => expect(signInFromLink).toHaveBeenLastCalledWith(link(), 'a@example.com'));
+    });
+});
+
+describe('/import page step counts', () => {
+    beforeEach(async () => {
+        vi.resetModules();
+        sendMagicLink.mockClear();
+        isLink.mockReturnValue(false);
+        localStorage.clear();
+        document.body.innerHTML = IDS.map(id => `<div id="${id}" class="hidden"></div>`).join('').replace('<div id="import-email"', '<input id="import-email"');
+        window.history.replaceState({}, '', '/import');
+        window.gtag = vi.fn();
+        await import('../js/pages/import.js');
+    });
+    afterEach(() => { delete window.gtag; });
+
+    const ask = () => {
+        document.getElementById('import-email').value = 'a@example.com';
+        document.getElementById('btn-import-send-link').click();
+    };
+
+    it('counts login_link_sent only when the request goes through', async () => {
+        sendMagicLink.mockRejectedValueOnce(Object.assign(new Error('no'), { code: 'x' }));
+        const { Auth } = await import('../js/auth.js');
+        Auth.getErrorMessage = () => 'failed';
+        ask();
+        await vi.waitFor(() => expect(document.getElementById('import-status').textContent).toBe('failed'));
+        expect(window.gtag).not.toHaveBeenCalled();
+        ask();
+        await vi.waitFor(() => expect(window.gtag.mock.calls).toEqual([['event', 'login_link_sent']]));
+    });
+});
+
+describe('/import page: counting a finished email sign-in', () => {
+    const open = async ({ link, allowed }) => {
+        vi.resetModules();
+        isLink.mockReturnValue(link);
+        signInFromLink.mockResolvedValue({ email: 'a@example.com', error: null });
+        checkWhitelist.mockResolvedValue({ allowed });
+        localStorage.clear();
+        document.body.innerHTML = IDS.map(id => `<div id="${id}" class="hidden"></div>`).join('');
+        window.history.replaceState({}, '', '/import');
+        window.gtag = vi.fn();
+        await import('../js/pages/import.js');
+        await vi.waitFor(() => expect(authListener).not.toBeNull());
+        authListener({ uid: 'u1', email: 'a@example.com' });
+        await vi.waitFor(() => expect(document.getElementById(allowed ? 'import-active' : 'import-denied-step').classList.contains('hidden')).toBe(false));
+    };
+    beforeEach(() => { authListener = null; });
+    afterEach(() => { delete window.gtag; });
+
+    it('counts a link sign-in once, even if the listener runs again', async () => {
+        await open({ link: true, allowed: true });
+        authListener({ uid: 'u1', email: 'a@example.com' });
+        await vi.waitFor(() => expect(window.gtag.mock.calls).toEqual([['event', 'login_done', { method: 'email' }]]));
+    });
+
+    it.each([['turned away', true, false], ['only reloading', false, true]])('counts nothing when %s', async (_, link, allowed) => {
+        await open({ link, allowed });
+        expect(window.gtag).not.toHaveBeenCalled();
     });
 });

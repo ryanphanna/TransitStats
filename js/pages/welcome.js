@@ -3,12 +3,23 @@ import { requireAuth } from '../shared/auth-guard.js';
 import { refreshIcons } from '../shared/icons.js';
 import { Profile } from '../profile/profile.js';
 import { initWelcomeName } from '../profile/welcome-name.js';
+import { track } from '../shared/track.js';
+
+// Picking one of the three cards finishes the page.
+let finished = false;
+function countFinished() {
+    if (finished) return;
+    finished = true;
+    track('welcome_done');
+}
 
 function start({ signedIn, profile }) {
+    const cards = [...document.querySelectorAll('.welcome-card')];
+    cards.forEach(card => card.addEventListener('click', countFinished));
     initWelcomeName({
         input: document.getElementById('welcome-name'),
         problem: document.getElementById('welcome-name-problem'),
-        cards: [...document.querySelectorAll('.welcome-card')],
+        cards,
         signedIn,
         profile,
         navigate: url => window.location.assign(url),
