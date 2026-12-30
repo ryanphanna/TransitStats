@@ -119,13 +119,24 @@ function seedTwoRiders({ myTrips = 950 } = {}) {
   for (let i = 0; i < myTrips; i++) seed[`trips/me-extra-${i}`] = { userId: 'me' };
   for (const uid of ['me', 'other']) limitKeys(`${uid}@example.com`).forEach(key => { seed[key] = { sentAt: [1] }; });
   for (const uid of ['me', 'other']) seed[`signInLinks/${uid}`] = { email: `${uid}@example.com` };
+  // Named one by one, not from the exported lists, so dropping one there fails here.
+  for (const uid of ['me', 'other']) {
+    seed[`importRequests/${uid}-req`] = { userId: uid, text: 'made-up request' };
+    seed[`mlShadowGrades/2026-01-01__${uid}`] = { userId: uid };
+    seed[`passShares/${uid}share1`] = { ownerId: uid, year: 2025 };
+    seed[`passShares/${uid}share2`] = { ownerId: uid, year: 2026 };
+    // Started on numbers that never got linked.
+    seed[`phoneLinkVerification/unlinked-${uid}`] = { userId: uid, email: `${uid}@example.com` };
+    seed[`smsVerification/pending-${uid}`] = { email: `${uid}@example.com` };
+  }
   seed['networkGraph/global_ttc_504'] = { agency: 'TTC', global: true };
   return seed;
 }
 
 function keysFor(db, owner, phone) {
   return [...db.data.entries()]
-    .filter(([key, value]) => value?.userId === owner || value?.uid === owner
+    .filter(([key, value]) => value?.userId === owner || value?.uid === owner || value?.ownerId === owner
+      || value?.email === `${owner}@example.com`
       || key.endsWith(`/${owner}`) || key.endsWith(`/web:${owner}`) || key.endsWith(`/${phone}`)
       || value?.phone === phone || key.startsWith(`allowedUsers/${owner}`)
       || key.startsWith(`usernames/${owner}-`))

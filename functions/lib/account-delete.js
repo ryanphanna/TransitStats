@@ -24,6 +24,9 @@ const USER_ID_COLLECTIONS = [
   'networkGraph', // per-rider graphs only; the shared graphs have no userId
   'mlTasks',
   'nameChanges',
+  'importRequests', // "add my export" requests: free text the rider typed
+  'mlShadowGrades', // per-rider prediction grades (scripts/weekly-shadow-grade.js)
+  'phoneLinkVerification', // a link asked for and never finished, on a number that isn't linked
 ];
 
 // Collections keyed by the rider's uid.
@@ -62,6 +65,10 @@ async function deleteQueryInChunks(db, query) {
     if (snap.docs.length < BATCH_SIZE) return deleted;
   }
 }
+
+// A texted REGISTER that was never finished holds the account's email, under a
+// number that isn't linked, so deleting by linked phone would miss it.
+const pendingRegisterQuery = (db, email) => db.collection('smsVerification').where('email', '==', email);
 
 async function isAdminAccount(db, uid, email, emailVerified) {
   if (email && emailVerified) {
@@ -110,6 +117,8 @@ function createAccountDeleter({ db, adminAuth, logger, FieldValue = AdminFieldVa
     for (const name of USER_ID_COLLECTIONS) {
       counts[name] = await deleteQueryInChunks(db, db.collection(name).where('userId', '==', uid));
     }
+    // Shared Annual Pass links are public and carry `ownerId`, not `userId`.
+    counts.passShares = await deleteQueryInChunks(db, db.collection('passShares').where('ownerId', '==', uid));
     counts.usernamesReleased = await releaseUsernames(db, uid, FieldValue);
 
     // Each linked phone: its per-number records, its invite (allowedUsers
@@ -129,6 +138,7 @@ function createAccountDeleter({ db, adminAuth, logger, FieldValue = AdminFieldVa
       if (linkEmail) {
         inviteIds.add(linkEmail);
         await deleteQueryInChunks(db, linkEmailQuery(db, linkEmail));
+        await deleteQueryInChunks(db, pendingRegisterQuery(db, linkEmail));
         emailLimitRefs(db, linkEmail).forEach(ref => batch.delete(ref));
       }
       const invites = await db.collection('allowedUsers').where('phone', '==', phone).limit(10).get();
@@ -148,6 +158,7 @@ function createAccountDeleter({ db, adminAuth, logger, FieldValue = AdminFieldVa
     UID_DOC_COLLECTIONS.forEach(name => uidBatch.delete(db.collection(name).doc(uid)));
     if (email && emailVerified) {
       await deleteQueryInChunks(db, linkEmailQuery(db, email));
+      await deleteQueryInChunks(db, pendingRegisterQuery(db, String(email).toLowerCase()));
       uidBatch.delete(db.collection('allowedUsers').doc(String(email).toLowerCase()));
       emailLimitRefs(db, email).forEach(ref => uidBatch.delete(ref));
       invitesRemoved += 1;

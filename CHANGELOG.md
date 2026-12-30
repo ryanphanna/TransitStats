@@ -8,6 +8,10 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ## [Unreleased]
 
+### Accounts
+
+- **Delete account now also removes your shared Annual Pass links, your export requests and a few other leftover records**, which used to stay behind.
+
 ### Texting
 
 - **A stop photo no longer asks about routes that aren't running**, such as an overnight route in the afternoon.
