@@ -265,6 +265,17 @@ function parseCasualTripFormat(body, defaultAgency) {
   };
 }
 
+/** A route written by itself ("7", "510A", "B12", "Line 1"), not a sentence with a number in it. */
+function isRouteToken(text) {
+  return /^(?:line\s+\w{1,12}|[a-z]{0,2}\d{1,3}[a-z]?)$/i.test(String(text || '').trim());
+}
+
+/** "Stop 12345" or "stop #12345" gives a stop code, not the command to end a ride: the number, or null. */
+function labelledStopCode(text) {
+  const match = String(text || '').trim().match(/^stop\s*#?\s*(\d{3,8})$/i);
+  return match ? match[1] : null;
+}
+
 /**
  * Parse multi-line END trip format
  * @param {string} body - Message body
@@ -460,6 +471,8 @@ function parseSingleLineTripFormat(body, defaultAgency) {
 
 module.exports = {
   parseStopInput,
+  isRouteToken,
+  labelledStopCode,
   parseMultiLineTripFormat,
   parseSingleLineTripFormat,
   parseCasualTripFormat,

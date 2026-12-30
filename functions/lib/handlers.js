@@ -33,6 +33,8 @@ const {
   fillPredictions,
   handleMmsTrip,
   scheduledRoute,
+  namesStop,
+  askAboutStop,
 } = require('./handlers-intelligence');
 
 module.exports = {
@@ -55,4 +57,6 @@ module.exports = {
   handleMmsTrip,
   fillPredictions,
   scheduledRoute,
+  namesStop,
+  askAboutStop,
 };

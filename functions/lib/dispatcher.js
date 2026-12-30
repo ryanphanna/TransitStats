@@ -248,7 +248,10 @@ async function dispatchMessage(phoneNumber, body, messageSid, media, traceId, ma
   const pendingState = await getPendingState(phoneNumber);
   // The phone-linking exchanges are for a real phone only.
   const apiBlocked = !!apiOwner && ['awaiting_verification', 'awaiting_email'].includes(pendingState?.type);
-  if (pendingState && !apiBlocked) {
+  // A new photo is a new ride, not the answer to a question about the last one (its caption included).
+  const replacedByPhoto = isMms && ['mms_stop_needed', 'confirm_mms_route'].includes(pendingState?.type);
+  if (replacedByPhoto) await clearPendingState(phoneNumber);
+  if (pendingState && !apiBlocked && !replacedByPhoto) {
     const handled = await handlePendingState(phoneNumber, body, upperBody, pendingState, trace, { locked, user: actor });
     if (handled) return '';
   }
@@ -264,7 +267,7 @@ async function dispatchMessage(phoneNumber, body, messageSid, media, traceId, ma
       await promptUnlock(phoneNumber, user);
       return '';
     }
-    await handlers.handleMmsTrip(phoneNumber, user, mediaUrl, receivedAt, trace);
+    await handlers.handleMmsTrip(phoneNumber, user, mediaUrl, receivedAt, trace, body);
     return '';
   }
 

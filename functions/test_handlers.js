@@ -198,7 +198,7 @@ function loadHandlers(overrides = {}) {
   };
 
   const parsing = {
-    resolveKnownAgency: require('./lib/parsing').resolveKnownAgency,
+    ...require('./lib/parsing'),
     parseStopInput: (input) => (/^\d+$/.test(String(input))
       ? { stopCode: String(input), stopName: null }
       : { stopCode: null, stopName: String(input) }),
@@ -2993,4 +2993,131 @@ test('a sign agency that is only the usual one is still checked against past rid
     global.fetch = originalFetch;
   }
   assert.equal(calls.createTrip[0].agency, 'GO Transit');
+});
+
+async function photoWithCaption(caption, { dbModule = {}, sign, ai = null } = {}) {
+  const harness = loadHandlers({
+    dbModule: { lookupStop: async () => null, ...dbModule },
+    gemini: { parseStopSignImage: async () => sign },
+    claude: { parseWithClaude: async () => ai },
+  });
+  const originalFetch = global.fetch;
+  global.fetch = async () => ({ ok: true, headers: { get: () => 'image/jpeg' }, arrayBuffer: async () => new ArrayBuffer(1) });
+  try {
+    await harness.handlers.handleMmsTrip(
+      '+14165550110', { userId: 'u1', email: 'user@example.com' }, 'https://api.twilio.com/m/1', new Date(), null, caption,
+    );
+  } finally {
+    global.fetch = originalFetch;
+  }
+  return harness.calls;
+}
+
+const manyRoutes = { routes: [{ route: '7' }, { route: '8' }, { route: '9' }] };
+const mallAI = { intent: 'START_TRIP', route: '7', direction: 'Inbound', stop_name: 'Elm Mall' };
+const mallStop = { id: 's_mall', stopCode: '12345', stopName: 'Elm Mall' };
+
+test('a caption naming route and stop starts that ride without asking', async () => {
+  const calls = await photoWithCaption('Getting on the 7 inbound at Elm Mall', {
+    sign: manyRoutes,
+    ai: mallAI,
+    dbModule: { findMatchingStops: async () => [mallStop], lookupStop: async () => mallStop },
+  });
+  assert.equal(calls.sendSmsReply.filter(r => /Which route|what stop/.test(r.message)).length, 0);
+  assert.deepEqual(
+    [calls.createTrip[0].route, calls.createTrip[0].direction, calls.createTrip[0].startStopName],
+    ['7', 'Inbound', 'Elm Mall'],
+  );
+});
+
+test('a caption stop that is not known is asked about, never saved', async () => {
+  const calls = await photoWithCaption('Getting on the 7 inbound at Elm Mall', { sign: manyRoutes, ai: mallAI });
+  assert.equal(calls.createTrip.length, 0);
+  assert.equal(calls.setPendingState[0].type, 'mms_stop_needed');
+  assert.deepEqual(calls.setPendingState[0].routeCandidates.map(r => r.route), ['7']);
+  assert.equal(calls.setPendingState[0].unrecognized.typed, 'Elm Mall');
+  assert.match(calls.sendSmsReply[0].message, /Stop not recognized: Elm Mall/);
+});
+
+test('a caption with only a route is not asked for the route again', async () => {
+  const calls = await photoWithCaption('7 inbound', { sign: manyRoutes });
+  assert.match(calls.sendSmsReply[0].message, /^Got 7 — what stop/);
+  assert.equal(calls.setPendingState[0].direction, 'Inbound');
+});
+
+test('a caption with route and stop works when the photo shows no routes', async () => {
+  const calls = await photoWithCaption('7\n12345\nInbound', { sign: null });
+  assert.equal(calls.createTrip[0].route, '7');
+});
+
+test('the sign\'s stop code is used when the caption names the same stop', async () => {
+  const calls = await photoWithCaption('at Elm Mall', {
+    sign: { routes: [{ route: '7' }], stopCode: '12345' },
+    ai: { intent: 'OTHER', stop_name: 'Elm Mall' },
+    dbModule: { findMatchingStops: async () => [mallStop], lookupStop: async (code) => (code === '12345' ? mallStop : null) },
+  });
+  assert.equal(calls.createTrip[0].startStopCode, '12345');
+});
+
+const stopQuestion = async (dbModule, stopText, routeCandidates = [{ route: '7', agency: 'TTC' }]) => {
+  const { handlers } = loadHandlers({ dbModule: { lookupStop: async () => null, ...dbModule } });
+  return handlers.namesStop('u1', stopText, routeCandidates, null);
+};
+
+test('a sentence is not a stop, even when one unmatched ride was once saved under it', async () => {
+  const saved = matched => async () => [{ route: '7', agency: 'TTC', startStopName: 'I Told You Already', stop_matched: matched }];
+  assert.equal(await stopQuestion({ getRouteRides: saved(false) }, 'I told you already'), false);
+  assert.equal(await stopQuestion({ getRouteRides: saved(true) }, 'I told you already'), true);
+});
+
+test('a short bare number is a stop only when it is a known code', async () => {
+  assert.equal(await stopQuestion({}, '2'), false);
+  assert.equal(await stopQuestion({ lookupStop: async () => mallStop }, '2'), true);
+  assert.equal(await stopQuestion({}, '98765'), true);
+});
+
+test('a stop known at another agency the rider uses on the route is recognized', async () => {
+  const dbModule = {
+    getRouteRides: async () => [{ route: '7', agency: 'HSR', startStopName: 'Elsewhere' }],
+    findMatchingStops: async (_name, agency) => (agency === 'HSR' ? [mallStop] : []),
+  };
+  assert.equal(await stopQuestion(dbModule, 'Elm Mall'), true);
+});
+
+test('a caption about getting off is not taken as the boarding stop', async () => {
+  const calls = await photoWithCaption('getting off at Elm Mall', {
+    sign: { routes: [{ route: '7' }] },
+    ai: { intent: 'END_TRIP', stop_name: 'Elm Mall' },
+  });
+  assert.match(calls.sendSmsReply[0].message, /^Got 7 — what stop/);
+});
+
+test('a caption giving "Stop 12345" is read as the stop code', async () => {
+  const calls = await photoWithCaption('Stop 12345', { sign: { routes: [{ route: '7' }] } });
+  assert.equal(calls.createTrip[0].route, '7');
+  assert.equal(calls.setPendingState.length, 0);
+});
+
+test('a typed caption\'s stop comes before the sign\'s, known or not', async () => {
+  const calls = await photoWithCaption('7\nElm Mall', { sign: { routes: [{ route: '7' }], stopCode: '54321' } });
+  assert.equal(calls.createTrip[0].startStopName, 'Elm Mall');
+});
+
+test('an unknown place in the caption is asked about when the sign has only a name', async () => {
+  const calls = await photoWithCaption('at Elm Mall', {
+    sign: { routes: [{ route: '7' }], stopName: 'Crossing' },
+    ai: { intent: 'OTHER', stop_name: 'Elm Mall' },
+  });
+  assert.equal(calls.createTrip.length, 0);
+  assert.equal(calls.setPendingState[0].unrecognized.typed, 'Elm Mall');
+});
+
+test('a sentence over several lines is not read as a typed ride', async () => {
+  const calls = await photoWithCaption('Boarding route 7 inbound\nElm Mall\ngreen entrance', {
+    sign: { routes: [{ route: '7' }, { route: '8' }] },
+    ai: mallAI,
+  });
+  assert.equal(calls.createTrip.length, 0);
+  assert.deepEqual(calls.setPendingState[0].routeCandidates.map(r => r.route), ['7']);
+  assert.equal(calls.setPendingState[0].routeCandidates[0].agencyExplicit, undefined);
 });

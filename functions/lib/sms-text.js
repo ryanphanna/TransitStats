@@ -375,6 +375,14 @@ function mmsStopNeeded(routes) {
   return `Got ${routes.join(' and ')} — what stop are you at? (or DISCARD to cancel)`;
 }
 
+/** suggestion: the close stop's name, or nothing. */
+function mmsStopNotRecognized(typedStop, suggestion) {
+  const list = suggestion
+    ? `1. Use it as typed\n2. ${shown(suggestion)}\n\nReply with a number or another stop, or DISCARD to cancel.`
+    : '1. Use it as typed\n\nReply 1, send another stop, or DISCARD to cancel.';
+  return `Stop not recognized: ${shown(typedStop)}\n\n${list}`;
+}
+
 function mmsMultipleRoutes(stopLabel, routes) {
   stopLabel = shown(stopLabel);
   return `Multiple routes at ${stopLabel}:\n\n${numberedRouteList(routes)}\n\nWhich route? Reply with a number, or DISCARD to cancel.`;
@@ -585,6 +593,7 @@ module.exports = {
   STOP_SIGN_UNREADABLE,
   NO_STOP_IN_PHOTO,
   mmsStopNeeded,
+  mmsStopNotRecognized,
   mmsMultipleRoutes,
   mmsWhichRoute,
   mmsRouteReminder,

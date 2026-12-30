@@ -49,6 +49,7 @@ const SAMPLES = {
   activeSavedNewCancelled: [['501 Queen', 'Union Station']],
   confirmStartReminder: [['504 King']],
   mmsStopNeeded: [[['504', '510']]],
+  mmsStopNotRecognized: [['Elm and Oak'], ['Elm and Oka', 'Elm / Oak']],
   mmsMultipleRoutes: [['Spadina Ave', ['504', '510']]],
   mmsWhichRoute: [[['504', '510']]],
   mmsRouteReminder: [[2]],
@@ -279,6 +280,7 @@ const STOP_REPLIES = {
   newTripCancelled: stop => smsText.newTripCancelled('501 Queen', stop),
   activeSavedNewCancelled: stop => smsText.activeSavedNewCancelled('501 Queen', stop),
   mmsMultipleRoutes: stop => smsText.mmsMultipleRoutes(stop, ['504', '510']),
+  mmsStopNotRecognized: stop => smsText.mmsStopNotRecognized(stop),
   tripEndedBasic: stop => smsText.tripEndedBasic('504 King', stop, 22),
   tripEnded: stop => smsText.tripEnded('504 King', stop, '', 22, ''),
 };

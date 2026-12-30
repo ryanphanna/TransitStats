@@ -69,6 +69,7 @@ function buildHarness({
     handleQuery: async () => { calls.handleQuery++; },
     fillPredictions: async () => {},
     scheduledRoute: async () => null,
+    namesStop: async () => true,
     handleConfirmStart: async () => {},
     handleVerificationCode: async () => {},
     ...handlerOverrides,
@@ -1238,4 +1239,87 @@ test('dispatcher: a question the AI missed, or that it could not read, still get
       assert.equal(calls.handleQuery, 1, body);
     }
   }
+});
+
+const askingStop = extra => ({
+  type: 'mms_stop_needed',
+  routeCandidates: [{ route: '7', agency: 'NFTA Metro' }],
+  direction: 'Inbound',
+  receivedAt: 1710000000789,
+  ...extra,
+});
+
+test('dispatcher: a photo reply that is not a stop starts nothing and asks', async () => {
+  const asked = [];
+  const { dispatch, calls } = buildHarness({
+    user: { userId: 'u_photo' },
+    pendingState: askingStop(),
+    handlers: { namesStop: async () => false, askAboutStop: async (...args) => asked.push(args) },
+  });
+  await dispatch('+14165557777', 'I already said where I am', 'SM_NOT_A_STOP');
+  assert.equal(calls.handleTripLog, 0);
+  assert.equal(asked[0][2], 'I already said where I am');
+});
+
+test('dispatcher: replying 1 uses the unrecognized stop as typed, keeping the direction', async () => {
+  const { dispatch, calls } = buildHarness({
+    user: { userId: 'u_photo' },
+    pendingState: askingStop({ unrecognized: { typed: 'Elm Mall', suggestion: null } }),
+    handlers: { namesStop: async () => assert.fail('not checked again') },
+  });
+  await dispatch('+14165557777', '1', 'SM_AS_TYPED');
+  const [, , stopInput, route, direction] = calls.handleTripLogArgs[0];
+  assert.deepEqual([stopInput, route, direction], ['Elm Mall', '7', 'Inbound']);
+});
+
+test('dispatcher: replying 2 takes the suggested stop', async () => {
+  const { dispatch, calls } = buildHarness({
+    user: { userId: 'u_photo' },
+    pendingState: askingStop({ unrecognized: { typed: 'Elm Mal', suggestion: { name: 'Elm Mall', input: '12345', agency: 'HSR' } } }),
+  });
+  await dispatch('+14165557777', '2.', 'SM_SUGGESTED');
+  assert.equal(calls.handleTripLogArgs[0][2], '12345');
+  assert.equal(calls.handleTripLogArgs[0][5], 'HSR');
+  assert.equal(calls.handleTripLogArgs[0][6].agencyExplicit, true);
+});
+
+test('dispatcher: END, STATUS or a whole ride while asked for a stop is not saved as the stop', async () => {
+  for (const [n, body] of ['END Elm Mall', 'STATUS', '504\nKing / Elm'].entries()) {
+    const { dispatch, calls } = buildHarness({ user: { userId: 'u_photo' }, pendingState: askingStop() });
+    await dispatch('+14165557777', body, `SM_NOT_REPLY_${n}`);
+    assert.equal(calls.handleTripLogArgs.filter(args => args[2] === body).length, 0, body);
+  }
+});
+
+test('dispatcher: a new photo and its caption replace an open stop question', async () => {
+  const { dispatch, calls } = buildHarness({ user: { userId: 'u_photo' }, pendingState: askingStop() });
+  await dispatch('+14165557777', '7 inbound', 'SM_NEW_PHOTO', { numMedia: 1, mediaUrl: 'https://api.twilio.com/m/2' });
+  assert.equal(calls.clearPendingState, 1);
+  assert.equal(calls.handleTripLog, 0);
+  assert.equal(calls.handleMmsTrip.length, 1);
+});
+
+test('dispatcher: a listed route on its own settles the route and asks for the stop again', async () => {
+  const { dispatch, calls } = buildHarness({
+    user: { userId: 'u_photo' },
+    pendingState: askingStop({ routeCandidates: [{ route: '7', agency: 'TTC' }, { route: '8', agency: 'TTC' }] }),
+  });
+  await dispatch('+14165557777', '8', 'SM_ROUTE_REPLY');
+  assert.equal(calls.handleTripLog, 0);
+  assert.deepEqual(calls.setPendingState[0].routeCandidates.map(r => r.route), ['8']);
+});
+
+test('dispatcher: "Stop 12345" answers the stop question instead of ending a ride', async () => {
+  for (const [n, body] of ['Stop 12345', 'stop #12345'].entries()) {
+    const { dispatch, calls } = buildHarness({ user: { userId: 'u_photo' }, pendingState: askingStop() });
+    await dispatch('+14165557777', body, `SM_STOP_CODE_${n}`);
+    assert.equal(calls.handleEndTrip, 0, body);
+    assert.equal(calls.handleTripLogArgs[0][2], '12345', body);
+  }
+});
+
+test('dispatcher: a place described over two lines is one stop reply, not a new ride', async () => {
+  const { dispatch, calls } = buildHarness({ user: { userId: 'u_photo' }, pendingState: askingStop() });
+  await dispatch('+14165557777', 'Elm Mall\ngreen entrance', 'SM_TWO_LINES');
+  assert.equal(calls.handleTripLogArgs[0][2], 'Elm Mall green entrance');
 });

@@ -10,7 +10,9 @@
  */
 const text = require('./sms-text');
 const { normalizeRoute } = require('./utils');
-const { resolveKnownAgency, parseAgencyOverride, readEndText } = require('./parsing');
+const {
+  resolveKnownAgency, parseAgencyOverride, readEndText, isRouteToken, labelledStopCode,
+} = require('./parsing');
 const { isPhoneConfirmed } = require('./phone-confirmation');
 const { incompleteTripUpdate, mmsTripOptions, teachStopRoute } = require('./trip-updates');
 
@@ -270,30 +272,64 @@ function createPendingHandlers({
     return false;
   }
 
+  /**
+   * "What stop are you at?" for a photo ride. Only a reply that names a stop starts it. Anything else
+   * is asked about, and can then be used as typed, so an unlisted stop is never a dead end.
+   */
   async function handleMmsStopNeededState(phoneNumber, body, upperBody, state, traceId = null, user = null) {
     const trace = traceId || generateTraceId();
     if (upperBody === 'DISCARD') return cancelPending(phoneNumber);
-    if (user && body.trim()) {
-      await clearPendingState(phoneNumber);
-      const stopReply = body.trim();
-      const chosen = state.routeCandidates.length === 1
-        ? state.routeCandidates[0]
-        : await handlers.scheduledRoute(stopReply, state.routeCandidates, state.receivedAt);
-      if (chosen) {
-        await handlers.handleTripLog(
-          phoneNumber, user, stopReply, chosen.route, null, chosen.agency,
-          { ...mmsTripOptions(state.receivedAt), ...(chosen.agencyExplicit ? { agencyExplicit: true } : {}) }, trace
-        );
-      } else {
-        await setPendingState(phoneNumber, {
-          type: 'confirm_mms_route',
-          routeCandidates: state.routeCandidates,
-          stopInput: stopReply,
-          defaultAgency: state.defaultAgency,
-          receivedAt: state.receivedAt,
-        });
-        await sendSmsReply(phoneNumber, text.mmsWhichRoute(state.routeCandidates.map(r => r.route)), { rideNotSaved: true });
+    if (passesThrough(upperBody, { notes: true })) return false;
+    let reply = body.trim();
+    if (!user || !reply) return true;
+
+    let { unrecognized, ...ride } = state;
+    const choices = unrecognized
+      ? [unrecognized.typed, ...(unrecognized.suggestion ? [unrecognized.suggestion.input] : [])]
+      : [];
+    const chosen = numberedChoice(stripChoicePunctuation(reply), choices, { strict: true });
+    // A listed route by itself settles the route, not the stop: ask for the stop again.
+    const named = chosen ? null : namedRouteChoice(reply, ride.routeCandidates);
+    if (named) {
+      const routeCandidates = [{ ...named.candidate, route: named.route }];
+      await setPendingState(phoneNumber, { ...ride, type: 'mms_stop_needed', routeCandidates });
+      await sendSmsReply(phoneNumber, text.mmsStopNeeded([named.route]), { rideNotSaved: true });
+      return true;
+    }
+    // Ending the last ride, or a ride texted out on its own lines, is not an answer. A place
+    // described over several lines is.
+    if (!chosen) {
+      const lines = reply.split('\n').map(line => line.trim()).filter(Boolean);
+      const first = /^start$/i.test(lines[0]) ? lines[1] : lines[0];
+      const code = labelledStopCode(reply);
+      if (!code && (readEndText(reply) || (lines.length > 1 && isRouteToken(first)))) {
+        await clearPendingState(phoneNumber);
+        return false;
       }
+      reply = code || lines.join(' ');
+    } else if (chosen === unrecognized.suggestion?.input) {
+      // The suggested stop belongs to the agency it was found at.
+      const { agency } = unrecognized.suggestion;
+      if (agency) ride = { ...ride, routeCandidates: ride.routeCandidates.map(c => ({ ...c, agency, agencyExplicit: true })) };
+    }
+
+    await clearPendingState(phoneNumber);
+    const stopInput = chosen || reply;
+    if (!chosen && !(await handlers.namesStop(user.userId, stopInput, ride.routeCandidates, ride.direction))) {
+      await handlers.askAboutStop(phoneNumber, user.userId, stopInput, ride);
+      return true;
+    }
+    const chosenRoute = ride.routeCandidates.length === 1
+      ? ride.routeCandidates[0]
+      : await handlers.scheduledRoute(stopInput, ride.routeCandidates, ride.receivedAt);
+    if (chosenRoute) {
+      await handlers.handleTripLog(
+        phoneNumber, user, stopInput, chosenRoute.route, ride.direction || null, chosenRoute.agency,
+        { ...mmsTripOptions(ride.receivedAt), ...(chosenRoute.agencyExplicit ? { agencyExplicit: true } : {}) }, trace
+      );
+    } else {
+      await setPendingState(phoneNumber, { ...ride, type: 'confirm_mms_route', stopInput });
+      await sendSmsReply(phoneNumber, text.mmsWhichRoute(ride.routeCandidates.map(r => r.route)), { rideNotSaved: true });
     }
     return true;
   }
@@ -310,7 +346,7 @@ function createPendingHandlers({
       if (user) {
         await clearPendingState(phoneNumber);
         await handlers.handleTripLog(
-          phoneNumber, user, state.stopInput, byName ? byName.route : chosen.route, null,
+          phoneNumber, user, state.stopInput, byName ? byName.route : chosen.route, state.direction || null,
           chosen.agency || state.defaultAgency,
           { ...mmsTripOptions(state.receivedAt), ...(chosen.agencyExplicit ? { agencyExplicit: true } : {}) },
           trace
