@@ -20,6 +20,46 @@
                 }
             } catch (e) { internal = internal || flagged; }
             if (internal) { window['ga-disable-' + ID] = true; return; }
+            // Google only gets origin, path and campaign tags of our own addresses: never invite codes, emails,
+            // sign-in links or anything else from the query or hash. GA reads the live address again on history
+            // changes and form use, so this cleans each hit as it leaves instead of setting page_location.
+            var clean = function (address) {
+                var u = new URL(address), tags = new URLSearchParams();
+                u.searchParams.forEach(function (value, name) {
+                    if (/^utm_(source|medium|campaign|term|content)$/.test(name)) tags.append(name, value);
+                });
+                var s = tags.toString();
+                return u.origin + u.pathname + (s ? '?' + s : '');
+            };
+            var scrub = function (hit) {
+                return hit.split('&').map(function (pair) {
+                    var at = pair.indexOf('='), name = pair.slice(0, at);
+                    if (name === 'ep.search_term') return ''; // site search copies ?q= and the like
+                    try {
+                        var value = decodeURIComponent(pair.slice(at + 1));
+                        if (value !== location.origin && value.indexOf(location.origin + '/') !== 0) return pair;
+                        return name + '=' + encodeURIComponent(clean(value));
+                    } catch (e) { return ''; } // unreadable: leave it out
+                }).filter(Boolean).join('&');
+            };
+            var guard = function (owner, method) {
+                var send = owner[method];
+                if (!send) return;
+                owner[method] = function (target, body) {
+                    var args = Array.prototype.slice.call(arguments), url = String((target && target.url) || target);
+                    if (/(google-analytics\.com|analytics\.google\.com)\/|\/g\/collect/.test(url)) {
+                        var q = url.indexOf('?');
+                        if (q > -1) args[0] = url.slice(0, q + 1) + scrub(url.slice(q + 1));
+                        var lines = function (text) { return text.split('\r\n').map(scrub).join('\r\n'); };
+                        if (typeof body === 'string') args[1] = lines(body); // sendBeacon
+                        else if (body && typeof body.body === 'string') args[1] = Object.assign({}, body, { body: lines(body.body) }); // fetch
+                    }
+                    return send.apply(owner, args);
+                };
+            };
+            guard(window, 'fetch');
+            guard(window, 'fetchLater');
+            guard(navigator, 'sendBeacon');
             window.dataLayer = window.dataLayer || [];
             window.gtag = function () { dataLayer.push(arguments); };
             gtag('js', new Date());

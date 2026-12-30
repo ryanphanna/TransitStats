@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Accounts
 
+- **Invite codes no longer reach Google Analytics**: it now gets only the page's address, without codes, emails or sign-in links.
 - **Delete account now also removes your shared Annual Pass links, your export requests and a few other leftover records**, which used to stay behind.
 
 ### Texting
