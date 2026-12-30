@@ -6,6 +6,8 @@
  *   atlas/release.json -> atlas/releases/<id>/mcp/agencies/<slug>/timetable/{index,<n>}.json
  * A packed release (manifest.packs) keeps the <n>.json shards in one file instead:
  * timetable.pack.json is { pack: 'timetable-<hash>.pack', files: { '<n>.json': [offset, length] } }.
+ * With encoding: 'br' each shard in the pack is Brotli compressed, and offset and length count the
+ * compressed bytes. A release may also hold only some of a folder's files (see holderOf).
  *
  * Limits: it is one representative week (a weekday, a Saturday, a Sunday) with no holiday or
  * other dated exceptions. So nothing here rules a route out because of the day of the week: a
@@ -15,6 +17,7 @@
  * Used while a rider's text is being handled, so the whole read has a short deadline. Reads that
  * outlive it still fill the cache for the next text.
  */
+const { brotliDecompressSync } = require('zlib');
 const { resolveAtlasAgency } = require('../atlas-agency');
 const { fetchStopsMeta } = require('./atlas-enrich');
 const { normalizeDirection, normalizeRoute } = require('./utils');
@@ -35,7 +38,7 @@ const DAY_MIN = 24 * 60;
 
 const cache = new Map(); // url -> { expires, promise }
 
-function cachedJson(url, { ttl = CACHE_TTL_MS, range = null } = {}) {
+function cachedJson(url, { ttl = CACHE_TTL_MS, range = null, encoding = null } = {}) {
   const key = range ? `${url}#${range[0]}` : url;
   const hit = cache.get(key);
   if (hit && Date.now() < hit.expires) return hit.promise;
@@ -48,6 +51,7 @@ function cachedJson(url, { ttl = CACHE_TTL_MS, range = null } = {}) {
       const file = new URL(url).pathname.split('/').pop();
       throw Object.assign(new Error(`Atlas schedule file ${file} unavailable (${res.status})`), { status: res.status });
     }
+    if (encoding === 'br') return JSON.parse(brotliDecompressSync(Buffer.from(await res.arrayBuffer())));
     return res.json();
   })();
   cache.delete(key);
@@ -72,6 +76,16 @@ async function readRelease() {
   return { pointer, releaseBase, manifest };
 }
 
+/**
+ * The release a file of an agencies/<slug> folder is read from (Atlas shared/mcpSplitStore.ts
+ * mcpHolderOf). The file's own line in reuse comes first; then the files the current release says it
+ * holds itself (ownFiles); then the folder's line in reuse; otherwise the current release.
+ */
+function holderOf(manifest, current, group, path) {
+  return manifest.reuse?.[`${group}/${path}`]
+    || (manifest.ownFiles?.[group]?.includes(path) ? current : manifest.reuse?.[group] || current);
+}
+
 /** Atlas's shard for a place its index doesn't list (shared/timetable.ts shardOf). */
 function shardOf(placeId, shards) {
   let h = 2166136261;
@@ -90,12 +104,13 @@ async function readStopService(agency, stopCode) {
     logger.warn('No stop schedule for agency', { agency: slug });
     return null;
   }
-  // A release may serve an unchanged agency folder from an earlier release.
-  const folder = `${releaseBase(manifest.reuse?.[`agencies/${slug}`] || pointer.releaseId)}/agencies/${slug}`;
+  // A release may serve unchanged files from earlier releases, file by file.
+  const group = `agencies/${slug}`;
+  const folderOf = path => `${releaseBase(holderOf(manifest, pointer.releaseId, group, path))}/${group}`;
   // A live release's files are rewritten in place each day. Shard trip numbers only fit the index
   // of the same build, so the build time is part of every address.
-  const file = (path, options) => cachedJson(`${folder}/${path}?v=${encodeURIComponent(manifest.builtAt)}`, options)
-    .catch(err => { throw Object.assign(err, { folder }); });
+  const file = (path, options) => cachedJson(`${folderOf(path)}/${path}?v=${encodeURIComponent(manifest.builtAt)}`, options)
+    .catch(err => { throw Object.assign(err, { group }); });
   // The two indexes are read together so they come from the same build.
   const [index, packIndex, meta] = await Promise.all([
     file('timetable/index.json'),
@@ -109,6 +124,10 @@ async function readStopService(agency, stopCode) {
   if (!meta?.stops) throw new Error('Atlas stops list unavailable');
   if (manifest.packs && !(packIndex?.pack && packIndex.files)) {
     throw new Error('Atlas schedule pack index has an unexpected shape');
+  }
+  const encoding = packIndex?.encoding ?? null;
+  if (encoding !== null && encoding !== 'br') {
+    throw new Error(`Atlas schedule pack has an unknown encoding (${String(encoding).slice(0, 20)})`);
   }
 
   const code = String(stopCode).trim();
@@ -132,7 +151,7 @@ async function readStopService(agency, stopCode) {
       // Without a byte range the whole pack (every shard) would be read.
       if (!entry) throw new Error(`Atlas schedule pack has no ${name}`);
       // The pack is named by its content, so the name changes when the shards do.
-      shard = await file(packIndex.pack, { range: entry });
+      shard = await file(packIndex.pack, { range: entry, encoding });
     } else {
       shard = await file(`timetable/${name}`);
     }
@@ -152,7 +171,7 @@ async function readCurrentStopService(agency, stopCode) {
     if (err.status !== 404) throw err;
     // Forget the release and this agency's files; other agencies keep theirs.
     [...cache.keys()]
-      .filter(k => /\/(release|manifest)\.json$/.test(k) || (err.folder && k.startsWith(`${err.folder}/`)))
+      .filter(k => /\/(release|manifest)\.json$/.test(k) || (err.group && k.includes(`/mcp/${err.group}/`)))
       .forEach(k => cache.delete(k));
     return readStopService(agency, stopCode);
   }

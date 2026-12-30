@@ -45,7 +45,10 @@ beforeEach(() => {
     requests.push({ path: pathname, url, range });
     let body = files[pathname];
     if (body && range) body = body[/bytes=(\d+)-/.exec(range)[1]];
-    return { ok: !!body, status: !body ? 404 : range ? 206 : 200, json: async () => body };
+    return {
+      ok: !!body, status: !body ? 404 : range ? 206 : 200,
+      json: async () => body, arrayBuffer: async () => body,
+    };
   };
   schedule._cache.clear();
   resetAgencyCachesForTests();
@@ -135,4 +138,66 @@ test('a read slower than the deadline answers null and logs it', async (t) => {
   t.mock.timers.tick(2500);
   assert.equal(await pending, null);
   assert.match(logged.join(), /passed its deadline/);
+});
+
+const release = id => `/atlas/releases/${id}/mcp/agencies/ttc`;
+// Moves one of the current release's files to an earlier release's folder.
+const moveTo = (id, name) => {
+  files[`${release(id)}/${name}`] = files[`${release('r1')}/${name}`];
+  delete files[`${release('r1')}/${name}`];
+};
+const manifest = () => files['/atlas/releases/r1/mcp/manifest.json'];
+const readFrom = () => Object.fromEntries(requests.filter(r => r.path.includes('/agencies/ttc/'))
+  .map(r => [r.path.split('/agencies/ttc/')[1], r.path.split('/')[3]]));
+
+test('a folder kept from an earlier release is read there', async () => {
+  for (const name of ['timetable/index.json', 'timetable.pack.json', 'timetable-aaa.pack']) moveTo('r0', name);
+  manifest().reuse = { 'agencies/ttc': 'r0' };
+  assert.deepEqual(await routesAt('90001'), ['506']);
+  assert.deepEqual(readFrom(), { 'timetable/index.json': 'r0', 'timetable.pack.json': 'r0', 'timetable-aaa.pack': 'r0' });
+});
+
+test('a file the current release says it holds is read from it, not the folder\'s release', async () => {
+  for (const name of ['timetable.pack.json', 'timetable-aaa.pack']) moveTo('r0', name);
+  Object.assign(manifest(), { reuse: { 'agencies/ttc': 'r0' }, ownFiles: { 'agencies/ttc': ['timetable/index.json'] } });
+  assert.deepEqual(await routesAt('90001'), ['506']);
+  assert.deepEqual(readFrom(), { 'timetable/index.json': 'r1', 'timetable.pack.json': 'r0', 'timetable-aaa.pack': 'r0' });
+});
+
+test('a file with its own line in reuse is read from that release, whatever else is said', async () => {
+  moveTo('r0', 'timetable.pack.json');
+  moveTo('r9', 'timetable-aaa.pack');
+  Object.assign(manifest(), {
+    reuse: { 'agencies/ttc': 'r0', 'agencies/ttc/timetable-aaa.pack': 'r9' },
+    ownFiles: { 'agencies/ttc': ['timetable/index.json', 'timetable-aaa.pack'] },
+  });
+  assert.deepEqual(await routesAt('90001'), ['506']);
+  assert.deepEqual(readFrom(), { 'timetable/index.json': 'r1', 'timetable.pack.json': 'r0', 'timetable-aaa.pack': 'r9' });
+});
+
+test('a file gone from an earlier release is forgotten with the rest of the agency and read afresh', async () => {
+  moveTo('r0', 'timetable-aaa.pack');
+  manifest().reuse = { 'agencies/ttc/timetable-aaa.pack': 'r0' };
+  assert.deepEqual(await routesAt('90001'), ['506']);
+  publish('b2', 'timetable-bbb.pack', ['511', '506']);
+  delete files[`${release('r0')}/timetable-aaa.pack`];
+  assert.deepEqual(await routesAt('90002'), ['506']);
+  assert.deepEqual(logged, []);
+});
+
+test('a Brotli pack is read by its compressed bytes and unpacked', async () => {
+  const packed = shard => require('zlib').brotliCompressSync(JSON.stringify(shard));
+  const pack = files[`${release('r1')}/timetable-aaa.pack`];
+  files[`${release('r1')}/timetable-aaa.pack`] = { 0: packed(pack[0]), 100: packed(pack[100]) };
+  files[`${release('r1')}/timetable.pack.json`].encoding = 'br';
+  assert.deepEqual(await routesAt('90001'), ['506']);
+  assert.equal(requests.find(r => r.path.endsWith('.pack')).range, 'bytes=0-99');
+  assert.deepEqual(logged, []);
+});
+
+test('a pack with an encoding we do not know is not read, and is logged', async () => {
+  files[`${release('r1')}/timetable.pack.json`].encoding = 'zstd';
+  assert.equal(await schedule.loadStopService('TTC', '90001'), null);
+  assert.equal(requests.some(r => r.path.endsWith('.pack')), false);
+  assert.match(logged.join(), /unknown encoding \(zstd\)/);
 });
