@@ -116,7 +116,7 @@
           ]
         },
         {
-          "source": "/{dashboard,public,pass,pass/*,import,import/presto,welcome,connect-phone,recap,privacy,terms}",
+          "source": "/{app-check,dashboard,public,pass,pass/*,import,import/presto,welcome,connect-phone,recap,privacy,terms}",
           "headers": [
             {
               "key": "Cache-Control",

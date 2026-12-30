@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://challenges.cloudflare.com; style-src 'unsafe-inline'; frame-src https://challenges.cloudflare.com; connect-src https://challenges.cloudflare.com; base-uri 'none'; form-action 'none'">
+<title>TransitStats app security check</title>
+<style>
+:root { color-scheme: light dark; }
+html, body { margin: 0; background: transparent; }
+#check { display: flex; justify-content: center; }
+</style>
+</head>
+<body>
+<div id="check"></div>
+<script>
+// Used only by the iPhone app (TurnstileCheck.swift). In a browser it does nothing.
+var app = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.turnstile;
+function send(message) { app.postMessage(message); }
+function start() {
+    send({ type: 'ready' });
+    window.turnstile.render('#check', {
+        sitekey: '0x4AAAAAAEk8ciKktVYaFU9J',
+        action: 'otp_request',
+        appearance: 'interaction-only',
+        callback: function (token) { send({ type: 'token', token: token }); },
+        'error-callback': function (code) { send({ type: 'error', code: String(code) }); return true; },
+        'expired-callback': function () { send({ type: 'expired' }); },
+        'timeout-callback': function () { send({ type: 'timeout' }); },
+        'unsupported-callback': function () { send({ type: 'unsupported' }); },
+        'before-interactive-callback': function () { send({ type: 'interactive' }); },
+        'after-interactive-callback': function () { send({ type: 'interactiveDone' }); }
+    });
+}
+if (app) {
+    var script = document.createElement('script');
+    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=start';
+    script.onerror = function () { send({ type: 'unreachable' }); };
+    document.head.appendChild(script);
+}
+</script>
+</body>
+</html>
