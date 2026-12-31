@@ -762,11 +762,27 @@ test('find_rides combines filters and agrees with the other tools', async () => 
 test('a plain route number takes in its branches and no other route', async () => {
   const { claude, restore } = loadClaude();
   try {
-    const { db } = fakeTripsDb(['510', '510a', '510 Shuttle', '5100', '51', '5'].map((route, i) => (
+    const { db } = fakeTripsDb(['510', '510a', '510 Shuttle', '5100', '51', '5', 'Line 1'].map((route, i) => (
       { userId: 'user-1', agency: 'TTC', route, startTime: toronto(`2026-09-1${i}T09:00:00`), endTime: null })));
     const tools = claude.buildQueryToolExecutors(db, 'user-1', 'America/Toronto');
     const count = async (route) => (await tools.get_average_trip_duration({ route, agency: null })).total_trips;
-    assert.deepEqual([await count('510'), await count('510A'), await count('5'), await count(null)], [3, 1, 1, 6]);
+    assert.deepEqual([await count('510'), await count('510A'), await count('5'), await count(null)], [3, 1, 1, 7]);
+    assert.deepEqual([await count('1'), await count('Line 1')], [1, 1]);
+    const { routes_counted: saved } = await tools.get_average_trip_duration({ route: '510', agency: null });
+    assert.deepEqual(Object.fromEntries(saved), { '510 (TTC)': 1, '510a (TTC)': 1, '510 Shuttle (TTC)': 1 });
+  } finally {
+    restore();
+  }
+});
+
+test('a plain route number leaves out lettered routes that are separate', async () => {
+  const { claude, restore } = loadClaude();
+  try {
+    const { db } = fakeTripsDb([['AC Transit', '1T'], ['TTC', '1'], ['PRT', '71A'], ['PRT', '71']].map(([agency, route], i) => (
+      { userId: 'user-1', agency, route, startTime: toronto(`2026-09-1${i}T09:00:00`), endTime: null })));
+    const tools = claude.buildQueryToolExecutors(db, 'user-1', 'America/Toronto');
+    const count = async (route) => (await tools.get_average_trip_duration({ route, agency: null })).total_trips;
+    assert.deepEqual([await count('1'), await count('1T'), await count('71'), await count('71A')], [1, 1, 1, 1]);
   } finally {
     restore();
   }
@@ -779,7 +795,7 @@ test('ASK keeps a route number two agencies share apart, and can look at one age
     const { db } = fakeTripsDb([ride('TTC', '1', 10), ride('TTC', '1', 11), ride('STM', '1', 12), ride('STM', '24', 13), ride('TTC', '510a', 14), ride('TTC', '510A', 15)]);
     const tools = claude.buildQueryToolExecutors(db, 'user-1', 'America/Toronto');
     const all = await tools.get_all_time_route_stats();
-    assert.deepEqual(Object.fromEntries(all.top_routes), { '1 (TTC)': 2, '510A (TTC)': 2, '1 (STM)': 1, '24 (STM)': 1 });
+    assert.deepEqual(Object.fromEntries(all.top_routes), { '1 (TTC)': 2, '510 (TTC)': 2, '1 (STM)': 1, '24 (STM)': 1 });
     // Always named with its agency, even when only one agency has the number.
     assert.deepEqual(await tools.get_route_stats_for_period({ start_date: '2026-09-10', end_date: '2026-09-11', agency: null }), { '1 (TTC)': 2 });
     assert.deepEqual(await tools.get_route_stats_for_period({ start_date: null, end_date: null, agency: 'stm' }), { '1 (STM)': 1, '24 (STM)': 1 });

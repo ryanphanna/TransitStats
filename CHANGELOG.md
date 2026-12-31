@@ -8,6 +8,10 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ## [Unreleased]
 
+### Counting
+
+- **A route's branches, shuttles and short turns now count as one route** (510A and a 510 shuttle are the 510), except where the letter is a different route, such as Pittsburgh's 61A and 61B. Your rides keep the labels you saved.
+
 ### Accounts
 
 - **Invite codes, names and shared-pass links no longer reach Google Analytics**: it now gets only a general page address, without codes, emails or sign-in links.
