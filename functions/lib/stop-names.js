@@ -46,4 +46,56 @@ function stopGroupName(name) {
   return withoutSubwayTag(stationBaseName(name)).trim();
 }
 
-module.exports = { normalizeStopName, stationBaseName, isPlatformRecord, withoutSubwayTag, stopGroupName };
+// Short forms in stop names that stay capitals: agencies and places, stop sides (near/far side),
+// directions, station types and roman numerals.
+const KEPT_CAPITALS = new Set(['GO', 'UP', 'TTC', 'YRT', 'HSR', 'GRT', 'OC', 'TMU', 'GTA', 'RTC', 'SODO', 'PRTX', 'VMC',
+  'NB', 'SB', 'EB', 'WB', 'NE', 'NW', 'SE', 'SW', 'NS', 'FS', 'LRT', 'BRT', 'II', 'III', 'IV', 'IX', 'US', 'UQAM']);
+const OWN_SPELLING = { SMARTVMC: 'SmartVMC', YORKU: 'YorkU' };
+// Lowercase inside a name; the second set only after one of the first ("de la Commune", but "La Brea").
+const SMALL_WORDS = new Set(['de', 'du', 'des', 'del', 'au', 'aux', 'à', 'sur', 'sous', 'et', 'y', 'of', 'and', 'at', 'the']);
+const ARTICLES = new Set(['la', 'le', 'les', 'los', 'las']);
+const BEFORE_ARTICLE = new Set(['de', 'à', 'sur', 'sous', 'et']);
+// Between two words, these start a new name ("Pico / De Soto").
+const NEW_NAME = /[/&+@(,[]|\s[-\u2013\u2014]\s/;
+
+const capital = word => word.replace(/\p{L}/u, letter => letter.toUpperCase());
+
+function normalWord(word, { startsName, previous, followedByDot }) {
+  if (KEPT_CAPITALS.has(word)) return word;
+  if (OWN_SPELLING[word]) return OWN_SPELLING[word];
+  const lower = word.toLowerCase();
+  if (/\p{N}/u.test(word)) return /^\p{N}+(ST|ND|RD|TH|ER|RE)$/u.test(word) ? lower : word; // "9th"; "407", "10A" as they are
+  if (!startsName && !followedByDot
+    && (SMALL_WORDS.has(lower) || (ARTICLES.has(lower) && BEFORE_ARTICLE.has(previous)))) return lower;
+  const parts = lower.split(/(['\u2019])/);
+  // "O'Brien", "L'Acadie", but "Queen's"; mid-name French keeps "d'Iberville" and "de l'Église" small.
+  if (parts.length === 3 && parts[0].length === 1) {
+    const small = !startsName && (parts[0] === 'd' || (parts[0] === 'l' && BEFORE_ARTICLE.has(previous)));
+    return (small ? parts[0] : capital(parts[0])) + parts[1] + capital(parts[2]);
+  }
+  if (/^mc\p{L}{2}/u.test(lower)) return `Mc${capital(lower.slice(2))}`;
+  return capital(lower);
+}
+
+/**
+ * An all-capitals stop name, as some agencies publish them, in normal capitals. A name with any
+ * lowercase letter is returned unchanged; known short forms ("SODO", "GO") stay capitals. Only
+ * letter case ever changes, so matching, which ignores case, finds the same stop.
+ */
+function normalCaps(name) {
+  if (typeof name !== 'string' || /\p{Ll}/u.test(name) || !/\p{Lu}/u.test(name)) return name;
+  let previous = '';
+  let end = 0;
+  return name.replace(/[\p{L}\p{M}\p{N}'\u2019\u00b7\u2022]+/gu, (word, at) => {
+    const context = {
+      startsName: !previous || NEW_NAME.test(name.slice(end, at)),
+      previous,
+      followedByDot: name[at + word.length] === '.',
+    };
+    previous = word.toLowerCase();
+    end = at + word.length;
+    return normalWord(word, context);
+  });
+}
+
+module.exports = { normalizeStopName, stationBaseName, isPlatformRecord, withoutSubwayTag, stopGroupName, normalCaps };

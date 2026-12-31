@@ -8,6 +8,7 @@
  */
 const { initializeApp, cert } = require('firebase-admin/app');
 const { getFirestore, FieldValue } = require('firebase-admin/firestore');
+const { normalCaps } = require('../functions/lib/stop-names');
 
 const KEY_PATH = require('os').homedir() + '/Developer/Credentials/Firebase for TransitStats.json';
 const APPLY = process.argv.includes('--apply');
@@ -38,7 +39,7 @@ async function run() {
       const aliases = [...new Set(stop.aliases || [])]
         .filter((alias) => alias !== stop.name && (!/^\d+$/.test(String(alias).trim()) || String(alias).trim() === own));
       const data = {
-        name: stop.name,
+        name: normalCaps(stop.name),
         code: stop.code || '',
         agency,
         agencies: [agency],

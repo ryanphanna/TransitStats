@@ -1,4 +1,5 @@
 import { getFunctionUrl } from '../shared/function-urls.js';
+import { normalCaps } from '../shared/stop-names.js';
 
 const ATLAS_STOPS_PROXY = import.meta.env.VITE_ATLAS_STOPS_URL
     || (import.meta.env.DEV ? '/atlas-dev/stops' : getFunctionUrl('atlasStops', import.meta.env));
@@ -73,7 +74,7 @@ function formatAgencyStops(agency, index) {
     return Object.entries(index || {})
         .map(([code, stop]) => ({
             code,
-            name: stop.name,
+            name: normalCaps(stop.name),
             lat: Number(stop.lat),
             lng: Number(stop.lon),
             agency,
