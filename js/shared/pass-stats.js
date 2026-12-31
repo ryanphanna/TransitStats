@@ -1,8 +1,10 @@
 // The numbers and the nickname on the Annual Pass page (/pass). Pure: no DOM, no network.
 // Everything is worked out from the rider's own trips, each placed in its own time zone.
-import { agencyKey, canonicalAgency } from './agency-aliases.js';
+import { agencyKey } from './agency-aliases.js';
+import { agencyInfo, sunPointForZone } from './agency-timezones.js';
 import {
     DAY_NAMES,
+    agencyCounts,
     boardingStop,
     exitStop,
     finishedTrips,
@@ -79,12 +81,19 @@ export function sunTimes(dayKey, lat, lng) {
     };
 }
 
-/** After local sunset or before local sunrise, in the trip's own zone and its agency's city. */
+// Where the sun is taken from: the agency's place, else one in the trip's time zone, else Toronto.
+function sunPoint(trip) {
+    const info = agencyInfo(trip.agency);
+    if (info && info.lat !== null) return info;
+    return sunPointForZone(storedTripTimeZone(trip)) || TORONTO;
+}
+
+/** After local sunset or before local sunrise, in the trip's own zone and its agency's place. */
 export function isAfterDark(trip) {
     const date = tripStartDate(trip);
     const local = tripLocalDay(trip);
     if (!date || !local) return false;
-    const { lat, lng } = cityOfAgency(trip.agency);
+    const { lat, lng } = sunPoint(trip);
     const sun = sunTimes(local.dayKey, lat, lng);
     if (sun.alwaysDark) return true;
     if (sun.alwaysLight) return false;
@@ -299,9 +308,7 @@ export function passFacts(trips, { resolveStop = null } = {}) {
     const agencies = new Set(rides.map(trip => agencyKey(tripAgency(trip))).filter(Boolean));
 
     // Which agency's city the rider lives in: the one with most rides.
-    const byAgency = new Map();
-    rides.forEach(trip => { const a = tripAgency(trip) && canonicalAgency(tripAgency(trip)); if (a) byAgency.set(a, (byAgency.get(a) || 0) + 1); });
-    const mainAgency = [...byAgency].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
+    const mainAgency = agencyCounts(rides.map(tripAgency))[0]?.[0] || null;
 
     // Early is 4 to 7 am: anything before 4 am is still last night (the same cutoff as the latest ride).
     const early = rides.filter(trip => { const h = tripLocalHour(trip); return h !== null && h >= 4 && h < 7; });

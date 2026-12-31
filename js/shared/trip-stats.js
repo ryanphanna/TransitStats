@@ -9,7 +9,7 @@
 // plain `export const` / `export function`, importing only from other shared
 // modules.
 import { agencyKey, canonicalAgency, stopBelongsToAgency } from './agency-aliases.js';
-import { timezoneForAgency } from './agency-timezones.js';
+import { agencyInfo, timezoneForAgency } from './agency-timezones.js';
 import { stopGroupName } from './stop-names.js';
 import { isFarApart, validLocation } from './stop-locator.js';
 import { summaryTrips } from './ride-merge.js';
@@ -29,16 +29,8 @@ export function activeTripWindowMs(trip) {
 // Trips with no stored timezone and no known agency are assumed to be in the Toronto area.
 export const DEFAULT_TRIP_TIME_ZONE = 'America/Toronto';
 
-export const AGENCY_COUNTRIES = new Map([
-    ...['TTC', 'GO', 'GO Transit', 'MiWay', 'YRT', 'Brampton Transit', 'Durham Transit', 'HSR', 'GRT', 'Grand River Transit', 'OC Transpo', 'STM', 'TransLink', 'Oakville Transit', 'GTAA Terminal Link', 'Flagship Cruises & Events', 'Exo', 'CDPQ Infra', 'Niagara Region Transit', 'VIA Rail'].map(agency => [agency.toLowerCase(), 'Canada']),
-    ...['NYC MTA', 'New York City Transit', 'LA Metro', 'LADOT', 'Los Angeles Department of Transportation', 'Big Blue Bus', 'Culver CityBus', 'BART', 'Muni', 'Caltrain', 'VTA', 'AC Transit', 'SamTrans', 'MTS', 'Amtrak', 'Golden Gate Transit', 'SMART', 'Santa Rosa CityBus', 'CDTA', 'NFTA Metro', 'TriMet', 'C-Tran', 'Sound Transit', 'King County Metro', 'Utah Transit Authority', 'Sacramento Regional Transit', 'GCRTA'].map(agency => [agency.toLowerCase(), 'United States']),
-    ...['RATP', 'SNCF Transilien'].map(agency => [agency.toLowerCase(), 'France']),
-    ...['TMB'].map(agency => [agency.toLowerCase(), 'Spain']),
-]);
-
 export function agencyCountry(agency) {
-    const name = typeof agency === 'string' ? canonicalAgency(agency) : '';
-    return AGENCY_COUNTRIES.get(String(name || '').toLowerCase()) || null;
+    return typeof agency === 'string' ? agencyInfo(agency)?.country || null : null;
 }
 
 export function tripStartDate(trip) {
@@ -254,7 +246,8 @@ export function ridingStreaks(trips, options = {}) {
     const dayKey = number => new Date(number * 86400000).toISOString().slice(0, 10);
     const today = dayNumber(tripDayKey(options.now ? new Date(options.now) : new Date(), options.timeZone || null));
     const last = days[days.length - 1];
-    const current = last === today || last === today - 1 ? run : 0;
+    // A ride in a zone ahead of the viewer's can already be dated tomorrow.
+    const current = last >= today - 1 && last <= today + 1 ? run : 0;
     return {
         longest,
         current,
@@ -303,16 +296,27 @@ export function tripAgency(trip) {
     return name || null;
 }
 
+/**
+ * [agency, count] pairs for these agency names, most first. One agency under two spellings or
+ * capitals counts once, shown as the spelling used most.
+ */
+export function agencyCounts(names) {
+    const groups = new Map();
+    (names || []).forEach(name => {
+        const key = agencyKey(name);
+        if (!key) return;
+        if (!groups.has(key)) groups.set(key, {});
+        tally(groups.get(key), canonicalAgency(name));
+    });
+    return [...groups.values()]
+        .map(spellings => [sortedCounts(spellings)[0][0], Object.values(spellings).reduce((a, b) => a + b, 0)])
+        .sort((a, b) => b[1] - a[1]);
+}
+
 /** Trips per canonical agency, most first, and how many trips have no agency. */
 export function tripsByAgency(trips) {
-    const counts = {};
-    let withoutAgency = 0;
-    (trips || []).forEach(trip => {
-        const agency = tripAgency(trip);
-        if (agency) tally(counts, agency);
-        else withoutAgency++;
-    });
-    return { counts: sortedCounts(counts), withoutAgency };
+    const names = (trips || []).map(tripAgency);
+    return { counts: agencyCounts(names.filter(Boolean)), withoutAgency: names.filter(name => !name).length };
 }
 
 export function countAgencies(trips) {

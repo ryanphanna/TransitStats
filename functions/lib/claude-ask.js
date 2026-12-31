@@ -282,7 +282,7 @@ const ASK_TRIP_FIELDS = [
   'timezone',
 ];
 // Fields of an imported PRESTO row that decide whether and when it counts as a ride.
-const ASK_PRESTO_FIELDS = ['type', 'agency', 'agencySource', 'amountCents', 'occurredAtSortKey', 'stopMatchStatus', 'matchedStop'];
+const ASK_PRESTO_FIELDS = ['type', 'agency', 'agencySource', 'amountCents', 'occurredAtSortKey', 'stopMatchStatus', 'matchedStop', 'raw.Type'];
 // Most run times or routes one tool result may list.
 const MAX_LISTED_RUN_TIMES = 100;
 const MAX_LISTED_ROUTES = 50;
@@ -493,6 +493,8 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
       const endHour = to_hour ?? 24;
       const inHours = (trip) => {
         if (firstHour === 0 && endHour === 24) return true;
+        // to_hour is the hour to stop before, so equal hours hold no time at all.
+        if (firstHour === endHour) return false;
         const hour = tripLocalHour(trip, zone);
         if (hour === null) return false;
         return firstHour < endHour ? hour >= firstHour && hour < endHour : hour >= firstHour || hour < endHour;
@@ -530,6 +532,10 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
         total: matches.length,
         // So a misspelled or unridden agency doesn't read as a plain zero.
         ...(agency && !rides.some(onAgency(agency)) ? { note: 'No ride has this agency. See get_agency_stats for the names used.' } : {}),
+        ...(firstHour === endHour ? {
+          hours_note: `from_hour and to_hour are both ${firstHour}, which is no time at all. ` +
+            `For one hour use to_hour ${firstHour + 1}.`,
+        } : {}),
         first_ride: listed[0]?.() || null,
         last_ride: listed.at(-1)?.() || null,
         ...(listed.length <= MAX_LISTED_RIDES ? { rides: listed.map((ride) => ride()) } : {}),

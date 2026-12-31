@@ -1,4 +1,5 @@
 import {
+    agencyCounts,
     agencyCountry,
     computePeriodCounts,
     countCountries,
@@ -21,16 +22,10 @@ const SUBWAY_LINES = { TTC: new Set(['1', '2', '4', '5', '6']) };
 export function routeDisplayName(name, agency) {
     return SUBWAY_LINES[agency]?.has(String(name)) ? `Line ${name}` : name;
 }
-import { canonicalAgency } from './shared/agency-aliases.js';
 
 /** The agency ridden most: { name, count }, or null when no ride names one. */
 function topAgencyOf(trips) {
-    const counts = new Map();
-    trips.forEach(trip => {
-        const name = canonicalAgency(String(trip.agency || trip.startRecord?.agency || '').trim());
-        if (name) counts.set(name, (counts.get(name) || 0) + 1);
-    });
-    const [top] = [...counts].sort((a, b) => b[1] - a[1]);
+    const [top] = agencyCounts(trips.map(trip => String(trip.agency || trip.startRecord?.agency || '').trim()));
     return top ? { name: top[0], count: top[1] } : null;
 }
 

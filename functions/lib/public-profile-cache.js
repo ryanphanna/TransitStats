@@ -25,7 +25,7 @@
  */
 
 const COLLECTION = 'publicProfileCache';
-const CACHE_VERSION = 7; // 7: a route is an agency plus a number; all-capitals stop names in normal capitals
+const CACHE_VERSION = 8; // 8: more agencies have a country; GO pass-file tap-ons stay separate rides; dates by each ride's own zone
 // The stop library can gain names or coordinates without any trip changing;
 // a week bounds how long a map point can lag behind that.
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;

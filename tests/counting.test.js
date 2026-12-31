@@ -594,3 +594,20 @@ describe('stops are counted by the stop they resolve to, as on the map', () => {
             .toEqual(['Exhibition', 'Spadina Station', 'Union Station (GO Transit)', 'Union Station (TTC)']);
     });
 });
+
+describe('places and dates', () => {
+    it('counts countries and agencies whatever the capitals', () => {
+        const trips = ['STIB-MIVB', 'stib-mivb', 'PRT', 'Flagship Cruises & Events', 'ratp'].map(agency => ({ agency }));
+        expect(computeSummaryStats(trips).countries).toBe(3);
+        expect(countAgencies(trips)).toBe(4);
+        expect(tripsByAgency(trips).counts[0]).toEqual(['STIB-MIVB', 2]);
+    });
+
+    it('keeps the current streak when the latest ride is already tomorrow for the viewer', () => {
+        const trips = ['2026-05-02T16:00:00Z', '2026-05-03T16:00:00Z', '2026-05-04T01:00:00Z']
+            .map((startTime, i) => ({ startTime, timezone: i === 2 ? 'Europe/Paris' : 'America/Toronto' }));
+        const options = { now: '2026-05-04T02:00:00Z', timeZone: 'America/Toronto' };
+        expect(ridingStreaks(trips, options).current).toBe(3);
+        expect(ridingStreaks(trips, { ...options, now: '2026-05-08T02:00:00Z' }).current).toBe(0);
+    });
+});

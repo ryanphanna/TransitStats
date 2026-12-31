@@ -743,6 +743,11 @@ test('find_rides combines filters and agrees with the other tools', async () => 
     // Filters together, and hours that run past midnight.
     assert.deepEqual((await find({ route: '506', from_hour: 18, to_hour: 19 })).rides.map((r) => [r.date, r.time]), [['2026-09-30', '6:17 PM']]);
     assert.equal((await find({ from_hour: 23, to_hour: 1 })).total, 3);
+    const noHours = await find({ agency: 'OC Transpo', from_hour: 9, to_hour: 9 });
+    assert.equal(noHours.total, 0);
+    assert.match(noHours.hours_note, /no time at all/);
+    assert.match(noHours.note, /No ride has this agency/);
+    assert.equal((await find({ from_hour: 18, to_hour: 18 })).total, 0);
     // Stops: either end, or one end, saying how many rides have no exit to check.
     assert.equal((await find({ stop: 'union' })).total, 2);
     const toUnion = await find({ start_stop: 'spadina', end_stop: 'union' });

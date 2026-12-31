@@ -251,3 +251,19 @@ describe('facts', () => {
         expect(passFacts([trip('Union', 'X'), trip('Union', 'X')]).topStop).toBe(null);
     });
 });
+
+describe('after dark away from the Pass cities', () => {
+    const ride = (agency, iso, timezone) => ({ agency, startTime: new Date(iso), timezone });
+
+    it('uses the sunset where the agency runs', () => {
+        expect(isAfterDark(ride('RATP', '2026-07-01T07:00:00Z', 'Europe/Paris'))).toBe(false); // 9 am
+        expect(isAfterDark(ride('RATP', '2026-07-01T21:00:00Z', 'Europe/Paris'))).toBe(true); // 11 pm
+        expect(isAfterDark(ride('LA Metro', '2026-07-02T01:30:00Z', 'America/Los_Angeles'))).toBe(false); // 6:30 pm
+    });
+
+    it("goes by the ride's time zone for an unlisted agency or a national one", () => {
+        for (const agency of ['Some Shuttle', 'Amtrak']) {
+            expect(isAfterDark(ride(agency, '2026-07-02T01:30:00Z', 'America/Los_Angeles'))).toBe(false);
+        }
+    });
+});

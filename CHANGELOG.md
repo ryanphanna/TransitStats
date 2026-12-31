@@ -10,6 +10,13 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Counting
 
+- **The countries total now covers Belgium and many more agencies**, which had no country before, and a San Diego ferry is no longer counted as Canada.
+- **Rides at more agencies outside Toronto use local time and local sunset**, instead of falling back to Toronto's.
+- **An imported GO tap-on that cost $0.00 is its own ride again**, instead of being taken as the end of the ride before it.
+- **"This month" and "This year" on a profile, and its first and last dates, go by each ride's own local date**, so late-evening rides no longer land in the wrong month.
+- **A current streak no longer reads zero** when your latest ride is already dated tomorrow where you're looking from.
+- **One agency typed with different capitals now counts once.**
+- **Asking for rides between an hour and that same hour no longer returns every ride.**
 - **The same route number at two agencies now counts as two routes**, so route totals go up for riders of more than one system.
 - **GO's LSW now counts with Lakeshore West, and UP with UP Express**, instead of showing as separate routes.
 - **A route's branches, shuttles and short turns now count as one route** (510A and a 510 shuttle are the 510), except where the letter is a different route, such as Pittsburgh's 61A and 61B. Your rides keep the labels you saved.
