@@ -10,12 +10,25 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Counting
 
+- **The countries total now covers Belgium and many more agencies**, which had no country before, and a San Diego ferry is no longer counted as Canada.
+- **Rides at more agencies outside Toronto use local time and local sunset**, instead of falling back to Toronto's.
+- **An imported GO tap-on that cost $0.00 is its own ride again**, instead of being taken as the end of the ride before it.
+- **"This month" and "This year" on a profile, and its first and last dates, go by each ride's own local date**, so late-evening rides no longer land in the wrong month.
+- **A current streak no longer reads zero** when your latest ride is already dated tomorrow where you're looking from.
+- **One agency typed with different capitals now counts once.**
+- **Asking for rides between an hour and that same hour no longer returns every ride.**
+- **The same route number at two agencies now counts as two routes**, so route totals go up for riders of more than one system.
+- **GO's LSW now counts with Lakeshore West, and UP with UP Express**, instead of showing as separate routes.
 - **A route's branches, shuttles and short turns now count as one route** (510A and a 510 shuttle are the 510), except where the letter is a different route, such as Pittsburgh's 61A and 61B. Your rides keep the labels you saved.
+- **An agency's full name now counts with its short one** (New York City Transit is NYC MTA, Los Angeles Department of Transportation is LADOT).
 
 ### Accounts
 
 - **Invite codes, names and shared-pass links no longer reach Google Analytics**: it now gets only a general page address, without codes, emails or sign-in links.
 - **Delete account now also removes your shared Annual Pass links, your export requests and a few other leftover records**, which used to stay behind.
+- **Times in your downloaded trips use the same time zone as your totals**, instead of your browser's when a ride had none saved.
+- **Your saved Boarding or Exiting map choice now wins** over an older one remembered by the browser, and the dashboard map follows it without opening Settings first.
+- **The Dashboard button now shows on your own profile when you open it through an older or emoji link.**
 
 ### Texting
 
@@ -50,6 +63,10 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Stops
 
+- **The website and the server now name the same stop** when a typed name fits more than one, so the Annual Pass agrees with the rest of the app.
+- **Map stops are found under every name of an agency and every agency a stop serves**, and a stop no longer shows up for another city's agency.
+- **Route numbers and subway lines only follow Toronto's rules on TTC rides**, so other systems' rides are no longer matched against TTC stops and lines.
+- **Muni's N and T stops are recognized**, and typed stop names are found under every spelling of their agency.
 - **Stop names that agencies publish in all capitals now show in normal capitals** on your map, public profile and in texts.
 
 ## [2.0.0] — 2026-12-24

@@ -48,6 +48,7 @@ const PredictionEngineV5 = {
       const { NetworkEngine } = require('./network.js');
       const networkMask = NetworkEngine.getMask(context.networkGraph, displayClasses, context.startStopName, context.direction);
       const topology = TopologyConstraints.getMask(_topology, context.route, context.startStopName, context.direction, displayClasses, {
+      agency: context.agency,
       // Canonicalize both sides through the stops library, as V3's own matching does.
         canonicalizeStop: name => canonicalizeStop(name, context.stopsLibrary || [], context.agency),
       });

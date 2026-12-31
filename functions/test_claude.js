@@ -743,6 +743,11 @@ test('find_rides combines filters and agrees with the other tools', async () => 
     // Filters together, and hours that run past midnight.
     assert.deepEqual((await find({ route: '506', from_hour: 18, to_hour: 19 })).rides.map((r) => [r.date, r.time]), [['2026-09-30', '6:17 PM']]);
     assert.equal((await find({ from_hour: 23, to_hour: 1 })).total, 3);
+    const noHours = await find({ agency: 'OC Transpo', from_hour: 9, to_hour: 9 });
+    assert.equal(noHours.total, 0);
+    assert.match(noHours.hours_note, /no time at all/);
+    assert.match(noHours.note, /No ride has this agency/);
+    assert.equal((await find({ from_hour: 18, to_hour: 18 })).total, 0);
     // Stops: either end, or one end, saying how many rides have no exit to check.
     assert.equal((await find({ stop: 'union' })).total, 2);
     const toUnion = await find({ start_stop: 'spadina', end_stop: 'union' });
@@ -783,6 +788,19 @@ test('a plain route number leaves out lettered routes that are separate', async 
     const tools = claude.buildQueryToolExecutors(db, 'user-1', 'America/Toronto');
     const count = async (route) => (await tools.get_average_trip_duration({ route, agency: null })).total_trips;
     assert.deepEqual([await count('1'), await count('1T'), await count('71'), await count('71A')], [1, 1, 1, 1]);
+  } finally {
+    restore();
+  }
+});
+
+test('a named route takes in its other name at that agency', async () => {
+  const { claude, restore } = loadClaude();
+  try {
+    const { db } = fakeTripsDb([['GO Transit', 'LSW'], ['GO Transit', 'Lakeshore West'], ['TTC', 'LSW']].map(([agency, route], i) => (
+      { userId: 'user-1', agency, route, startTime: toronto(`2026-09-1${i}T09:00:00`), endTime: null })));
+    const tools = claude.buildQueryToolExecutors(db, 'user-1', 'America/Toronto');
+    const count = async (route) => (await tools.get_average_trip_duration({ route, agency: null })).total_trips;
+    assert.deepEqual([await count('Lakeshore West'), await count('LSW')], [2, 3]);
   } finally {
     restore();
   }

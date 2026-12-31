@@ -87,3 +87,19 @@ describe('generated CommonJS copies for functions', () => {
         expect(copy).toBe(generated(name));
     });
 });
+
+describe('buildPrestoTrips Transaction History rows', () => {
+    const row = (hours, amountCents, Type) => ({ ...go(hours, amountCents), raw: { Type } });
+
+    it('keeps a $0.00 tap-on as its own ride', () => {
+        const trips = buildPrestoTrips([row(1, -300, 'Tap On'), row(2, -0, 'Tap On'), row(3, 0, 'Free Transfer'), row(4, 0, 'Transit Pass Tap')]);
+        expect(trips).toHaveLength(4);
+        expect(trips.every(t => t.endRecord === null)).toBe(true);
+    });
+
+    it('still lets a Usage Report exit complete a history boarding', () => {
+        const trips = buildPrestoTrips([row(1, 0, 'Tap On'), row(2, 264, 'Fare Payment')]);
+        expect(trips).toHaveLength(1);
+        expect(trips[0].endRecord).not.toBeNull();
+    });
+});

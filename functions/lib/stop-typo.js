@@ -18,6 +18,7 @@
  * every other stop on the route by MIN_MARGIN. When several stops are that close, the rider's own
  * rides on this route break the tie; history never promotes a stop whose spelling isn't close.
  */
+const { sameAgency } = require('./agency-aliases');
 const { normalizeStopName } = require('./stop-names');
 const { stationBaseName, isPlatformRecord } = require('./utils');
 
@@ -320,7 +321,6 @@ async function suggestStopCorrection({ typed, candidates, historyRides = null })
 function countRidesAtStop(history, candidate, { route, agency }) {
   if (!Array.isArray(history) || !candidate) return 0;
   const routeKey = String(route || '').trim().toLowerCase();
-  const agencyKey = String(agency || '').trim().toLowerCase();
   const names = new Set([candidate.stopName, ...(candidate.aliases || [])].filter(Boolean).map(normalizeStopName));
   const code = candidate.stopCode ? String(candidate.stopCode) : null;
   const isStop = (stopCode, stopName) =>
@@ -329,7 +329,7 @@ function countRidesAtStop(history, candidate, { route, agency }) {
   for (const trip of history) {
     if (!trip) continue;
     if (String(trip.route || '').trim().toLowerCase() !== routeKey) continue;
-    if (String(trip.agency || '').trim().toLowerCase() !== agencyKey) continue;
+    if (!sameAgency(trip.agency || '', agency || '')) continue;
     if (isStop(trip.startStopCode, trip.startStopName || trip.startStop) ||
         isStop(trip.endStopCode, trip.endStopName || trip.endStop)) rides++;
   }

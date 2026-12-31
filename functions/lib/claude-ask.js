@@ -98,7 +98,8 @@ const QUERY_TOOLS = [
       end_date: filterInput('Last day, YYYY-MM-DD (inclusive)'),
       agency: filterInput('Agency name (e.g. "TTC")'),
       route: filterInput('Route; a plain number includes its branches, shuttles and short turns ("510" also finds 510A and 510 Shuttle); ' +
-        '"510A" finds only rides saved as 510A. Lettered routes that are separate (PRT 71A) are not part of the plain number'),
+        '"510A" finds only rides saved as 510A. Lettered routes that are separate (PRT 71A) are not part of the plain number. A number alone matches it at every agency, though each is a separate route: ' +
+        'pass agency, or use top_routes to split them'),
       stop: filterInput('Part of a stop name, at either end of the ride'),
       start_stop: filterInput('Part of the boarding stop name'),
       end_stop: filterInput('Part of the exit stop name; rides with no exit recorded cannot match'),
@@ -123,7 +124,7 @@ const QUERY_TOOLS = [
     name: 'get_all_time_route_stats',
     description: 'Get the number of different routes and the most-ridden routes (up to 50) with their ' +
       'trip counts across all time. Each route is listed with its agency, ' +
-      'e.g. "1 (TTC)" and "1 (STM)"; route_count counts a number two agencies share once. ' +
+      'e.g. "1 (TTC)" and "1 (STM)"; a route is an agency plus a number, so route_count counts "1 (TTC)" and "1 (STM)" as two. ' +
       'Branches, shuttles and short turns count as one route (510A and "510 Shuttle" are 510), except where an agency\'s letters are ' +
       'separate routes (PRT 61A, 61B). To count one branch, use find_rides with route "510A". Call this for all-time route frequency questions.',
   },
@@ -231,7 +232,7 @@ const QUERY_TOOLS = [
     input_schema: toolInput({
       route: {
         type: ['string', 'null'],
-        description: 'Route to filter by (e.g. "505", which includes 505A; "505A" counts alone; separate lettered routes such as PRT 71A are not part of "71"; see routes_counted for the saved labels included), or null for all routes',
+        description: 'Route to filter by (e.g. "505", which includes 505A; "505A" counts alone; separate lettered routes such as PRT 71A are not part of "71"). A number alone matches it at every agency, each a separate route: pass agency, or use routes_counted to split them. Null for all routes',
       },
       agency: { type: ['string', 'null'], description: 'Agency name (e.g. "TTC"), or null for all' },
     }),
@@ -281,7 +282,7 @@ const ASK_TRIP_FIELDS = [
   'timezone',
 ];
 // Fields of an imported PRESTO row that decide whether and when it counts as a ride.
-const ASK_PRESTO_FIELDS = ['type', 'agency', 'agencySource', 'amountCents', 'occurredAtSortKey', 'stopMatchStatus', 'matchedStop'];
+const ASK_PRESTO_FIELDS = ['type', 'agency', 'agencySource', 'amountCents', 'occurredAtSortKey', 'stopMatchStatus', 'matchedStop', 'raw.Type'];
 // Most run times or routes one tool result may list.
 const MAX_LISTED_RUN_TIMES = 100;
 const MAX_LISTED_ROUTES = 50;
@@ -354,12 +355,15 @@ const onAgency = (agency) => (trip) =>
 /**
  * Whether a ride was on the asked route: as saved, or, for a plain number, anything counted as that route (routeKey),
  * so "510" covers 510A and "510 Shuttle" but "1" leaves out AC Transit's 1T. A branch ("510A") counts alone.
+ * A named route takes in its other name at that agency ("Lakeshore West" covers GO's "LSW").
  */
 const onRoute = (asked) => {
   const bare = (route) => String(route ?? '').trim().toUpperCase().replace(/^LINE\s+(?=\d)/, '');
   const wanted = bare(asked);
+  const counted = (route, agency) => routeKey(route, agency).toUpperCase();
   return (trip) => !wanted || bare(trip.route) === wanted ||
-    (/^\d+$/.test(wanted) && routeKey(trip.route, trip.agency) === wanted);
+    (/^\d+$/.test(wanted) && counted(trip.route, trip.agency) === wanted) ||
+    (!/^\d/.test(wanted) && counted(trip.route, trip.agency) === counted(wanted, trip.agency));
 };
 
 /**
@@ -369,15 +373,7 @@ const onRoute = (asked) => {
  * @returns {Array<[string, number]>}
  */
 function routesByAgency(trips) {
-  const groups = new Map();
-  trips.forEach((trip) => {
-    const agency = tripAgency(trip) || 'no agency';
-    if (!groups.has(agency)) groups.set(agency, []);
-    groups.get(agency).push(trip);
-  });
-  return [...groups].flatMap(([agency, group]) =>
-    tripsByRoute(group).counts.map(([route, count]) => [`${route} (${agency})`, count]))
-    .sort((a, b) => b[1] - a[1]);
+  return tripsByRoute(trips).routes.map((route) => [`${route.name} (${route.agency || 'no agency'})`, route.count]);
 }
 
 /** Trips per route label as saved (capitals aside), so a route filter's answer can say which branches it took in. */
@@ -497,6 +493,8 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
       const endHour = to_hour ?? 24;
       const inHours = (trip) => {
         if (firstHour === 0 && endHour === 24) return true;
+        // to_hour is the hour to stop before, so equal hours hold no time at all.
+        if (firstHour === endHour) return false;
         const hour = tripLocalHour(trip, zone);
         if (hour === null) return false;
         return firstHour < endHour ? hour >= firstHour && hour < endHour : hour >= firstHour || hour < endHour;
@@ -534,6 +532,10 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
         total: matches.length,
         // So a misspelled or unridden agency doesn't read as a plain zero.
         ...(agency && !rides.some(onAgency(agency)) ? { note: 'No ride has this agency. See get_agency_stats for the names used.' } : {}),
+        ...(firstHour === endHour ? {
+          hours_note: `from_hour and to_hour are both ${firstHour}, which is no time at all. ` +
+            `For one hour use to_hour ${firstHour + 1}.`,
+        } : {}),
         first_ride: listed[0]?.() || null,
         last_ride: listed.at(-1)?.() || null,
         ...(listed.length <= MAX_LISTED_RIDES ? { rides: listed.map((ride) => ride()) } : {}),
@@ -577,7 +579,7 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
       const routes = tripsByRoute(trips);
       return {
         total_trips: trips.length,
-        route_count: routes.counts.length,
+        route_count: routes.routes.length,
         trips_without_route: routes.withoutRoute,
         top_routes: routesByAgency(trips).slice(0, MAX_LISTED_ROUTES),
       };

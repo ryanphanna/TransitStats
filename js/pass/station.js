@@ -109,7 +109,7 @@ export function buildStation(model) {
   board.hidden = !model.top5.length;
   model.top5.forEach((r, i) => {
     // A named line (Lakeshore West) gets its initials on the badge and its full name beside it.
-    const tag = /^[A-Za-z]/.test(r.key) && r.key.length > 4 ? r.key.split(/\s+/).map(w => w[0]).join('').toUpperCase() : r.key;
+    const tag = tagOf(r.key);
     const row = document.createElement('div');
     row.className = `row ${i === 0 ? 'first' : ''}`;
     row.dataset.rank = i;

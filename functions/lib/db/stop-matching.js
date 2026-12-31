@@ -6,6 +6,7 @@ const { getConnectionGroup, areConnectedStops, normalizeStopName } = require('..
 const { getStopCandidateDirection, collapseEquivalentStopCandidates, stopNameKey } = require('../utils');
 const { usableAliases } = require('../stop-code-alias');
 const { cornerStreets, sameCorner } = require('../stop-typo');
+const { canonicalAgency } = require('../agency-aliases');
 
 /**
  * Stops of the agency at the same corner as the typed name, in any street order (RYN-926):
@@ -193,7 +194,7 @@ function _inferRouteMode(route, agency) {
   const routeStr = route?.toString().trim();
   if (!routeStr) return 'unknown';
 
-  if (agency === 'TTC') {
+  if (canonicalAgency(agency) === 'TTC') {
     if (/^[1-6]$/.test(routeStr)) return 'rapid';
     if (/^5\d\d/.test(routeStr)) return 'surface';
     if (/^\d+/.test(routeStr)) return 'surface';

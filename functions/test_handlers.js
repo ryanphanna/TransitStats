@@ -3121,3 +3121,14 @@ test('a sentence over several lines is not read as a typed ride', async () => {
   assert.deepEqual(calls.setPendingState[0].routeCandidates.map(r => r.route), ['7']);
   assert.equal(calls.setPendingState[0].routeCandidates[0].agencyExplicit, undefined);
 });
+
+test('route numbers pick a station or street stop only at the TTC', async () => {
+  const { narrowStopCandidates } = require('./lib/handlers-utils');
+  const candidates = [
+    { stopName: 'Elm Station', stopCode: '1', routes: ['1'] },
+    { stopName: 'Elm St at Oak Ave', stopCode: '2', routes: ['1'], direction: 'Northbound' },
+  ];
+  const names = async agency => (await narrowStopCandidates(candidates, '1', null, agency)).map(c => c.stopName);
+  assert.deepEqual(await names('TTC'), ['Elm Station']);
+  assert.deepEqual(await names('LA Metro'), ['Elm Station', 'Elm St at Oak Ave']);
+});

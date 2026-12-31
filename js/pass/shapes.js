@@ -31,33 +31,34 @@ function lineOf(features) {
 const hex = color => (color ? (String(color).startsWith('#') ? String(color) : `#${color}`) : null);
 
 /**
- * { shapes, names } for the routes wanted: [{ key, agency }]. shapes[key] is { color, pts } and
- * names[key] is the route's long name, both only when Atlas has them. A failure leaves them empty:
+ * { shapes, names } for the routes wanted: [{ id, key, agency }]. shapes[id] is { color, pts } and
+ * names[id] is the route's long name, both only when Atlas has them. A failure leaves them empty:
  * the story still plays, with plain badges and no route lines.
  */
 export async function loadRouteData(wanted, { shapesFor }) {
     const byAgency = new Map();
-    for (const { key, agency } of wanted) {
+    for (const { id, key, agency } of wanted) {
         const name = agency || DEFAULT_AGENCY;
-        if (!byAgency.has(name)) byAgency.set(name, { shapes: new Set(), names: new Set() });
-        byAgency.get(name).names.add(key);
-        if (shapesFor.has(key)) byAgency.get(name).shapes.add(key);
+        if (!byAgency.has(name)) byAgency.set(name, { lines: new Map(), names: new Map() });
+        byAgency.get(name).names.set(key, id);
+        if (shapesFor.has(id)) byAgency.get(name).lines.set(key, id);
     }
     const shapes = {};
     const names = {};
-    await Promise.all([...byAgency].map(async ([agency, { shapes: lines }]) => {
+    await Promise.all([...byAgency].map(async ([agency, group]) => {
         const [lineData, list] = await Promise.all([
-            lines.size ? getJson({ agency, routes: [...lines].join(',') }).catch(() => null) : null,
+            group.lines.size ? getJson({ agency, routes: [...group.lines.keys()].join(',') }).catch(() => null) : null,
             getJson({ agency, all: 'true' }).catch(() => null),
         ]);
         const features = lineData?.features || [];
-        for (const key of lines) {
+        for (const [key, id] of group.lines) {
             const mine = features.filter(f => String(f.properties?.routeShortName || '').trim() === key);
             const pts = lineOf(mine);
-            if (pts.length > 1) shapes[key] = { color: hex(mine.find(f => f.properties?.routeColor)?.properties.routeColor) || NEUTRAL_ROUTE, pts };
+            if (pts.length > 1) shapes[id] = { color: hex(mine.find(f => f.properties?.routeColor)?.properties.routeColor) || NEUTRAL_ROUTE, pts };
         }
         for (const route of list?.routes || []) {
-            if (wanted.some(w => w.key === route.routeShortName)) names[route.routeShortName] = route.routeLongName;
+            const id = group.names.get(route.routeShortName);
+            if (id !== undefined) names[id] = route.routeLongName;
         }
     }));
     return { shapes, names };
@@ -109,4 +110,7 @@ export function placeTags(lines, { h, gap, minX, maxX, cx }) {
 }
 
 // The badge text for a route: a named line (Lakeshore West) gets its initials.
-export const tagOf = key => /^[A-Za-z]/.test(key) && key.length > 4 ? key.split(/\s+/).map(w => w[0]).join('').toUpperCase() : key;
+export const tagOf = key => {
+    const name = key.split('|')[0]; // two agencies' "1" are filed as "1|ttc" and "1|stm"
+    return /^[A-Za-z]/.test(name) && name.length > 4 ? name.split(/\s+/).map(w => w[0]).join('').toUpperCase() : name;
+};

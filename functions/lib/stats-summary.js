@@ -2,7 +2,7 @@
  * Figures for the STATS text reply, counted with the shared trip rule
  * (countedRides in trip-stats), the same one the dashboard and ASK use.
  */
-const { countedRides, finishedTrips, routeCounts, tripStartDate } = require('./trip-stats');
+const { countedRides, finishedTrips, tripsByRoute, tripStartDate } = require('./trip-stats');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -24,7 +24,7 @@ function recentRideStats(loggedTrips, prestoTrips, now = new Date()) {
 
   const last30 = aged(0, 30);
   // Branches, shuttles and short turns count as one route, as on the dashboard.
-  const routesLast30 = routeCounts(last30);
+  const routesLast30 = tripsByRoute(last30).routes;
 
   return {
     total: rides.length,
@@ -32,9 +32,9 @@ function recentRideStats(loggedTrips, prestoTrips, now = new Date()) {
     prevWeekCount: aged(7, 14).length,
     monthCount: last30.length,
     prevMonthCount: aged(30, 60).length,
-    routeCount: Object.keys(routesLast30).length,
+    routeCount: routesLast30.length,
     totalMinutes: finishedTrips(last30).reduce((sum, ride) => sum + ride.duration, 0),
-    topRoute: Object.entries(routesLast30).sort((x, y) => y[1] - x[1])[0],
+    topRoute: routesLast30[0] && [routesLast30[0].name, routesLast30[0].count],
   };
 }
 

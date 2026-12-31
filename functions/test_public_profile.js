@@ -446,9 +446,9 @@ test('picture periods bucket by the rider\'s timezone, not UTC', () => {
   const count = (trips, range) => publicProfileRides(trips, [], { now: nowDec, range }).stats.totalTrips;
   assert.equal(toronto.year, 2026);
   assert.equal(count([lateNewYearsEve], toronto), 1); // still 2026 on the rider's clock
-  assert.equal(count([lateNewYearsEve], utc), 0);     // UTC would call it 2027
+  assert.equal(count([lateNewYearsEve], utc), 1);     // the ride's own zone decides, not the viewer's
   assert.equal(count([earlyNewYear], toronto), 0);    // 31 Dec 2025 in Toronto
-  assert.equal(count([earlyNewYear], utc), 1);
+  assert.equal(count([earlyNewYear], utc), 0);
   assert.equal(toronto.since, Date.UTC(2026, 0, 1, 5)); // local midnight Toronto
   // Month boundary across daylight saving.
   const march = periodRange('month', Date.UTC(2026, 2, 20), 'America/Toronto');
@@ -501,4 +501,13 @@ test('a platform shares its station\'s dot, within one agency; with no station r
   const { data } = await computePublicProfileData('u1', { now: startTime.getTime() + 1000 });
   assert.deepEqual(data.points.filter(p => p.type === 'start').map(p => [p.lat, p.usage, p.labels]), [[43.661, 2, ['College Station']]]);
   assert.deepEqual(data.points.filter(p => p.type === 'end').map(p => p.lat), [43.7806]);
+});
+
+test('first and last ride dates are the ride\'s local days', () => {
+  const { publicProfileRides } = require('./lib/public-profile');
+  // 9:30 pm on 31 August in Toronto is already September in UTC.
+  const trips = [{ startTime: new Date('2026-09-01T01:30:00Z'), endTime: new Date('2026-09-01T01:40:00Z'), agency: 'TTC', route: '1' }];
+  const result = publicProfileRides(trips, [], { now: Date.UTC(2026, 9, 1) });
+  assert.equal(result.firstTripAt, Date.UTC(2026, 7, 31));
+  assert.equal(result.lastTripAt, Date.UTC(2026, 7, 31));
 });

@@ -15,7 +15,7 @@ const { buildStopIndex, resolveStopLocation, validLocation, isFarApart } = requi
 const { stopGroupName, normalCaps } = require('./stop-names');
 const logger = require('./logger');
 const { getMapStopMode } = require('./profile-fields');
-const { unmatchedImportedRides, projectPrestoTripsForStats, importedRideTime } = require('./ride-merge');
+const { unmatchedImportedRides, projectPrestoTripsForStats } = require('./ride-merge');
 const { buildPrestoTrips } = require('./presto-trips');
 const {
   activeTripWindowMs,
@@ -24,6 +24,7 @@ const {
   isActiveTrip,
   recentWindowCounts,
   storedTripTimeZone,
+  tripLocalDay,
   tripStartDate,
 } = require('./trip-stats');
 const {
@@ -186,8 +187,8 @@ function zonedMonthStart(year, month, timeZone) {
 
 /**
  * The time window for a picture period: all (null, no window), the current
- * calendar year, or the current calendar month, bucketed in the rider's
- * timezone (a ride at 11:30 pm on 31 December is that year's, not the next).
+ * calendar year, or the current calendar month. timeZone says which one is
+ * current; since and until only narrow the database read (see publicProfileRides).
  */
 function periodRange(period, now = Date.now(), timeZone = DEFAULT_PERIOD_TIME_ZONE) {
   if (period !== 'year' && period !== 'month') return null;
@@ -215,10 +216,16 @@ function publicProfileRides(tripDocs, prestoRecords, { now = Date.now(), countUn
   const allHistory = countedTrips(tripDocs, now, countUnreadableTexts);
   // Rides the user also logged as trips are already counted and mapped.
   const allPresto = unmatchedImportedRides(allHistory, buildPrestoTrips(prestoRecords));
-  // A period (picture for one year or month) keeps only rides that started in it.
-  const inRange = ms => !range || (Number.isFinite(ms) && ms >= range.since && ms < range.until);
-  const historyTrips = range ? allHistory.filter(trip => inRange(tripStartDate(trip)?.getTime())) : allHistory;
-  const prestoTrips = range ? allPresto.filter(trip => inRange(importedRideTime(trip))) : allPresto;
+  // A period (picture for one year or month) keeps only rides on its days, each by the ride's own
+  // time zone, as on the dashboard. The viewer's zone only says which year or month is current.
+  const inRange = trip => {
+    const local = tripLocalDay(trip);
+    return !!local && local.year === range.year && (!range.month || Number(local.month.slice(5)) === range.month);
+  };
+  const historyTrips = range ? allHistory.filter(inRange) : allHistory;
+  // An imported ride's day comes from its projection, which drops one with no readable time.
+  const prestoInRange = trip => projectPrestoTripsForStats([trip]).some(inRange);
+  const prestoTrips = range ? allPresto.filter(prestoInRange) : allPresto;
   const statTrips = [...historyTrips, ...projectPrestoTripsForStats(prestoTrips)];
   // Days are counted in each trip's time zone (storedTripTimeZone), never
   // the server clock.
@@ -226,9 +233,6 @@ function publicProfileRides(tripDocs, prestoRecords, { now = Date.now(), countUn
     now: new Date(now),
     timeZoneFor: storedTripTimeZone,
   });
-  const startTimes = statTrips
-    .map(trip => tripStartDate(trip)?.getTime())
-    .filter(Number.isFinite);
   const recentCutoff = now - RECENT_WINDOW_MS;
   const recentStarts = statTrips
     .map(trip => tripStartDate(trip)?.getTime())
@@ -242,10 +246,11 @@ function publicProfileRides(tripDocs, prestoRecords, { now = Date.now(), countUn
     const countsFrom = startMs + activeTripWindowMs(trip);
     if (validUntil === null || countsFrom < validUntil) validUntil = countsFrom;
   }
-  // First and last ride as whole days (not exact times) for the picture's date range.
-  const dayMs = 24 * 60 * 60 * 1000;
-  const firstTripAt = startTimes.length ? Math.floor(Math.min(...startTimes) / dayMs) * dayMs : null;
-  const lastTripAt = startTimes.length ? Math.floor(Math.max(...startTimes) / dayMs) * dayMs : null;
+  // First and last ride as whole local days (not exact times) for the picture's date range,
+  // each written as that date's midnight UTC.
+  const rideDays = statTrips.map(trip => tripLocalDay(trip)?.dayKey).filter(Boolean).sort();
+  const firstTripAt = rideDays.length ? Date.parse(`${rideDays[0]}T00:00:00Z`) : null;
+  const lastTripAt = rideDays.length ? Date.parse(`${rideDays[rideDays.length - 1]}T00:00:00Z`) : null;
   return { historyTrips, prestoTrips, stats, recentStarts, validUntil, firstTripAt, lastTripAt };
 }
 

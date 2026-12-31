@@ -1,74 +1,194 @@
 {
-  "about": "What a saved route label counts as. key: the rule for one label, given the ride's agency. Totals also merge keys that differ only by capitals, showing the most common spelling.",
+  "about": "A route is an agency plus a number. For one ride: key is what its label counts as, and id is the route's identity, the lowercased canonical agency name (aliases applied, empty with no agency), '|', then the lowercased key. Rides with the same id are one route. Each route in counts.expected shows its agency and name (the key spelled as most often typed), most ridden first; ties go by name with numbers in order, then by id.",
   "cases": [
-    {"agency": "TTC", "route": "510", "key": "510"},
-    {"agency": "TTC", "route": "510A", "key": "510"},
-    {"agency": "TTC", "route": "510a", "key": "510"},
-    {"agency": "TTC", "route": "510B", "key": "510"},
-    {"agency": "TTC", "route": "510b Shuttle", "key": "510"},
-    {"agency": "TTC", "route": "510 Shuttle", "key": "510"},
-    {"agency": "TTC", "route": "510 SHUTTLE", "key": "510"},
-    {"agency": "TTC", "route": "510 Short TURN", "key": "510"},
-    {"agency": "TTC", "route": "510 to Queen Short TURN", "key": "510"},
-    {"agency": "TTC", "route": "510 (to Queen)", "key": "510"},
-    {"agency": "TTC", "route": "510 Short Turn (to Queen)", "key": "510"},
-    {"agency": "TTC", "route": "510 Queen Short TURN", "key": "510"},
-    {"agency": "TTC", "route": "510 Replacement BUS", "key": "510"},
-    {"agency": "TTC", "route": "510a Shuttle", "key": "510"},
-    {"agency": "TTC", "route": "506 Bus B", "key": "506"},
-    {"agency": "TTC", "route": "2 Shuttle", "key": "2"},
-    {"agency": "TTC", "route": "1", "key": "1"},
-    {"agency": "TTC", "route": "Line 1", "key": "1"},
-    {"agency": "TTC", "route": "line 1", "key": "1"},
-    {"agency": "TTC", "route": "5", "key": "5"},
-    {"agency": "TTC", "route": "50", "key": "50"},
-    {"agency": "TTC", "route": "310", "key": "310"},
-    {"agency": "GO Transit", "route": "18C", "key": "18"},
-    {"agency": "GO Transit", "route": "18J", "key": "18"},
-    {"agency": "GO Transit", "route": "12B", "key": "12"},
-    {"agency": "GO Transit", "route": "30A", "key": "30"},
-    {"agency": "HSR", "route": "5A", "key": "5"},
-    {"agency": "HSR", "route": "5B", "key": "5"},
-    {"agency": "HSR", "route": "41K", "key": "41"},
-    {"agency": "NFTA Metro", "route": "34B", "key": "34"},
-    {"agency": "LA Metro", "route": "4X", "key": "4"},
-    {"agency": "MiWay", "route": "1C", "key": "1"},
-    {"agency": null, "route": "510A", "key": "510"},
-    {"agency": "PRT", "route": "61A", "key": "61A"},
-    {"agency": "PRT", "route": "61B", "key": "61B"},
-    {"agency": "PRT", "route": "61C", "key": "61C"},
-    {"agency": "PRT", "route": "71A", "key": "71A"},
-    {"agency": "PRT", "route": "71B", "key": "71B"},
-    {"agency": "PRT", "route": "71C", "key": "71C"},
-    {"agency": "PRT", "route": "28X", "key": "28X"},
-    {"agency": "AC Transit", "route": "1T", "key": "1T"},
-    {"agency": "AC Transit", "route": "51A", "key": "51A"},
-    {"agency": "AC Transit", "route": "51B", "key": "51B"},
-    {"agency": "CTA", "route": "54A", "key": "54A"},
-    {"agency": "CTA", "route": "54B", "key": "54B"},
-    {"agency": "Muni", "route": "38R", "key": "38R"},
-    {"agency": "High Valley Transit", "route": "10X", "key": "10X"},
-    {"agency": "High Valley Transit", "route": "103B", "key": "103"},
-    {"agency": "RATP", "route": "3B", "key": "3B"},
-    {"agency": "RATP", "route": "7B", "key": "7B"},
-    {"agency": "PRT", "route": "61a", "key": "61A"},
-    {"agency": "PRT", "route": "61A Shuttle", "key": "61A"},
-    {"agency": "Pittsburgh Regional Transit", "route": "61B", "key": "61B"},
-    {"agency": "PRT", "route": "71", "key": "71"},
-    {"agency": "RATP", "route": "3", "key": "3"},
-    {"agency": "GO Transit", "route": "Lakeshore West", "key": "Lakeshore West"},
-    {"agency": "YRT", "route": "Blue", "key": "Blue"},
-    {"agency": "LA Metro", "route": "A Line", "key": "A Line"},
-    {"agency": "TMB", "route": "L5", "key": "L5"},
-    {"agency": "PRT", "route": "P7", "key": "P7"},
-    {"agency": "TriMet", "route": "FX2", "key": "FX2"},
-    {"agency": "LADOT", "route": "DASH D", "key": "DASH D"},
-    {"agency": "Sound Transit", "route": "1 Line", "key": "1 Line"}
+    {"agency": "GO Transit", "route": "LSW", "key": "Lakeshore West", "id": "go transit|lakeshore west"},
+    {"agency": "GO", "route": "lsw", "key": "Lakeshore West", "id": "go transit|lakeshore west"},
+    {"agency": "Metrolinx", "route": "UP", "key": "UP Express", "id": "go transit|up express"},
+    {"agency": "GO Transit", "route": "UP Express", "key": "UP Express", "id": "go transit|up express"},
+    {"agency": "TTC", "route": "LSW", "key": "LSW", "id": "ttc|lsw"},
+    {"agency":"TTC","route":"510","key":"510","id":"ttc|510"},
+    {"agency":"TTC","route":"510A","key":"510","id":"ttc|510"},
+    {"agency":"TTC","route":"510a","key":"510","id":"ttc|510"},
+    {"agency":"TTC","route":"510B","key":"510","id":"ttc|510"},
+    {"agency":"TTC","route":"510b Shuttle","key":"510","id":"ttc|510"},
+    {"agency":"TTC","route":"510 Shuttle","key":"510","id":"ttc|510"},
+    {"agency":"TTC","route":"510 SHUTTLE","key":"510","id":"ttc|510"},
+    {"agency":"TTC","route":"510 Short TURN","key":"510","id":"ttc|510"},
+    {"agency":"TTC","route":"510 to Queen Short TURN","key":"510","id":"ttc|510"},
+    {"agency":"TTC","route":"510 (to Queen)","key":"510","id":"ttc|510"},
+    {"agency":"TTC","route":"510 Short Turn (to Queen)","key":"510","id":"ttc|510"},
+    {"agency":"TTC","route":"510 Queen Short TURN","key":"510","id":"ttc|510"},
+    {"agency":"TTC","route":"510 Replacement BUS","key":"510","id":"ttc|510"},
+    {"agency":"TTC","route":"510a Shuttle","key":"510","id":"ttc|510"},
+    {"agency":"TTC","route":"506 Bus B","key":"506","id":"ttc|506"},
+    {"agency":"TTC","route":"2 Shuttle","key":"2","id":"ttc|2"},
+    {"agency":"TTC","route":"1","key":"1","id":"ttc|1"},
+    {"agency":"TTC","route":"Line 1","key":"1","id":"ttc|1"},
+    {"agency":"TTC","route":"line 1","key":"1","id":"ttc|1"},
+    {"agency":"TTC","route":"5","key":"5","id":"ttc|5"},
+    {"agency":"TTC","route":"50","key":"50","id":"ttc|50"},
+    {"agency":"TTC","route":"310","key":"310","id":"ttc|310"},
+    {"agency":"GO Transit","route":"18C","key":"18","id":"go transit|18"},
+    {"agency":"GO Transit","route":"18J","key":"18","id":"go transit|18"},
+    {"agency":"GO Transit","route":"12B","key":"12","id":"go transit|12"},
+    {"agency":"GO Transit","route":"30A","key":"30","id":"go transit|30"},
+    {"agency":"HSR","route":"5A","key":"5","id":"hsr|5"},
+    {"agency":"HSR","route":"5B","key":"5","id":"hsr|5"},
+    {"agency":"HSR","route":"41K","key":"41","id":"hsr|41"},
+    {"agency":"NFTA Metro","route":"34B","key":"34","id":"nfta metro|34"},
+    {"agency":"LA Metro","route":"4X","key":"4","id":"la metro|4"},
+    {"agency":"MiWay","route":"1C","key":"1","id":"miway|1"},
+    {"agency":null,"route":"510A","key":"510","id":"|510"},
+    {"agency":"PRT","route":"61A","key":"61A","id":"prt|61a"},
+    {"agency":"PRT","route":"61B","key":"61B","id":"prt|61b"},
+    {"agency":"PRT","route":"61C","key":"61C","id":"prt|61c"},
+    {"agency":"PRT","route":"71A","key":"71A","id":"prt|71a"},
+    {"agency":"PRT","route":"71B","key":"71B","id":"prt|71b"},
+    {"agency":"PRT","route":"71C","key":"71C","id":"prt|71c"},
+    {"agency":"PRT","route":"28X","key":"28X","id":"prt|28x"},
+    {"agency":"AC Transit","route":"1T","key":"1T","id":"ac transit|1t"},
+    {"agency":"AC Transit","route":"51A","key":"51A","id":"ac transit|51a"},
+    {"agency":"AC Transit","route":"51B","key":"51B","id":"ac transit|51b"},
+    {"agency":"CTA","route":"54A","key":"54A","id":"cta|54a"},
+    {"agency":"CTA","route":"54B","key":"54B","id":"cta|54b"},
+    {"agency":"Muni","route":"38R","key":"38R","id":"muni|38r"},
+    {"agency":"High Valley Transit","route":"10X","key":"10X","id":"high valley transit|10x"},
+    {"agency":"High Valley Transit","route":"103B","key":"103","id":"high valley transit|103"},
+    {"agency":"RATP","route":"3B","key":"3B","id":"ratp|3b"},
+    {"agency":"RATP","route":"7B","key":"7B","id":"ratp|7b"},
+    {"agency":"PRT","route":"61a","key":"61A","id":"prt|61a"},
+    {"agency":"PRT","route":"61A Shuttle","key":"61A","id":"prt|61a"},
+    {"agency":"Pittsburgh Regional Transit","route":"61B","key":"61B","id":"prt|61b"},
+    {"agency":"PRT","route":"71","key":"71","id":"prt|71"},
+    {"agency":"RATP","route":"3","key":"3","id":"ratp|3"},
+    {"agency":"GO Transit","route":"Lakeshore West","key":"Lakeshore West","id":"go transit|lakeshore west"},
+    {"agency":"YRT","route":"Blue","key":"Blue","id":"yrt|blue"},
+    {"agency":"LA Metro","route":"A Line","key":"A Line","id":"la metro|a line"},
+    {"agency":"TMB","route":"L5","key":"L5","id":"tmb|l5"},
+    {"agency":"PRT","route":"P7","key":"P7","id":"prt|p7"},
+    {"agency":"TriMet","route":"FX2","key":"FX2","id":"trimet|fx2"},
+    {"agency":"LADOT","route":"DASH D","key":"DASH D","id":"ladot|dash d"},
+    {"agency":"Sound Transit","route":"1 Line","key":"1 Line","id":"sound transit|1 line"},
+    {"agency":"STM","route":"1","key":"1","id":"stm|1"},
+    {"agency":"NFTA","route":"9","key":"9","id":"nfta metro|9"},
+    {"agency":"NFTA Metro","route":"9","key":"9","id":"nfta metro|9"},
+    {"agency":"mfta","route":"9","key":"9","id":"nfta metro|9"},
+    {"agency":"ttc","route":"510","key":"510","id":"ttc|510"},
+    {"agency":"Metrolinx","route":"18","key":"18","id":"go transit|18"},
+    {"agency":"GO","route":"18C","key":"18","id":"go transit|18"}
   ],
   "counts": [
     {
-      "rides": [{"agency": "TTC", "route": "510A"}, {"agency": "TTC", "route": "510 Shuttle"}, {"agency": "TTC", "route": "510"}, {"agency": "PRT", "route": "61A"}, {"agency": "PRT", "route": "61B"}, {"agency": "GO Transit", "route": "Lakeshore West"}, {"agency": "GO Transit", "route": "Lakeshore West"}, {"agency": "GO Transit", "route": "Lakeshore WEST"}, {"agency": "TTC", "route": ""}],
-      "expected": {"510": 3, "Lakeshore West": 3, "61A": 1, "61B": 1}
+      "rides": [
+        {
+          "agency": "TTC",
+          "route": "510A"
+        },
+        {
+          "agency": "TTC",
+          "route": "510 Shuttle"
+        },
+        {
+          "agency": "TTC",
+          "route": "510"
+        },
+        {
+          "agency": "PRT",
+          "route": "61A"
+        },
+        {
+          "agency": "PRT",
+          "route": "61B"
+        },
+        {
+          "agency": "GO Transit",
+          "route": "Lakeshore West"
+        },
+        {
+          "agency": "GO Transit",
+          "route": "Lakeshore West"
+        },
+        {
+          "agency": "GO Transit",
+          "route": "Lakeshore WEST"
+        },
+        {
+          "agency": "TTC",
+          "route": ""
+        }
+      ],
+      "expected": [
+        {
+          "agency": "TTC",
+          "name": "510",
+          "count": 3
+        },
+        {
+          "agency": "GO Transit",
+          "name": "Lakeshore West",
+          "count": 3
+        },
+        {
+          "agency": "PRT",
+          "name": "61A",
+          "count": 1
+        },
+        {
+          "agency": "PRT",
+          "name": "61B",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "rides": [
+        {
+          "agency": "TTC",
+          "route": "1"
+        },
+        {
+          "agency": "ttc",
+          "route": "Line 1"
+        },
+        {
+          "agency": "STM",
+          "route": "1"
+        },
+        {
+          "agency": "NFTA",
+          "route": "9"
+        },
+        {
+          "agency": "NFTA Metro",
+          "route": "9"
+        },
+        {
+          "agency": null,
+          "route": "1"
+        }
+      ],
+      "expected": [
+        {
+          "agency": "TTC",
+          "name": "1",
+          "count": 2
+        },
+        {
+          "agency": "NFTA Metro",
+          "name": "9",
+          "count": 2
+        },
+        {
+          "agency": null,
+          "name": "1",
+          "count": 1
+        },
+        {
+          "agency": "STM",
+          "name": "1",
+          "count": 1
+        }
+      ]
     }
   ]
 }

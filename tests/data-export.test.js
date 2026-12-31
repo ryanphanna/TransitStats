@@ -118,3 +118,21 @@ describe('Download my data', () => {
         expect(bestLarge / bestSmall).toBeLessThan(10);
     }, 120_000);
 });
+
+describe('Download my data time zone', () => {
+    it('uses the same zone as the stats, never the browser\'s', () => {
+        const before = process.env.TZ;
+        process.env.TZ = 'Asia/Tokyo';
+        try {
+            const startTime = ts('2026-06-01T16:00:00Z');
+            const csv = tripsToCsv([
+                { id: 'a', agency: 'Some Small Agency', startTime },
+                { id: 'b', agency: 'Some Small Agency', timezone: 'Not/AZone', startTime },
+            ]);
+            expect(csv.split('\r\n').slice(1, 3).map(row => row.split(',').slice(0, 2)))
+                .toEqual([['2026-06-01', '12:00'], ['2026-06-01', '12:00']]);
+        } finally {
+            if (before === undefined) delete process.env.TZ; else process.env.TZ = before;
+        }
+    });
+});

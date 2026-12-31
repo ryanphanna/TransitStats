@@ -31,6 +31,7 @@ const text = require('./sms-text');
 const schedule = require('./schedule');
 const { findAtlasStopByCode } = require('./atlas-enrich');
 const { checkUsualAgency } = require('./agency-fit');
+const { canonicalAgency, sameAgency } = require('./agency-aliases');
 const { normalizeStopLabel } = require('./topology-constraints');
 
 /**
@@ -40,7 +41,7 @@ const { normalizeStopLabel } = require('./topology-constraints');
  * @returns {string}
  */
 function agencySuffix(tripAgency, defaultAgency) {
-  if (!tripAgency || !defaultAgency || tripAgency === defaultAgency) return '';
+  if (!tripAgency || !defaultAgency || sameAgency(tripAgency, defaultAgency)) return '';
   return text.viaAgency(tripAgency);
 }
 
@@ -128,7 +129,7 @@ async function resolveTripAgency(
 
   const lastAgency = await getLastTripAgency(userId);
   if (!lastAgency && !resolvedAgency) return firstRideAgency(phoneNumber, userId, parsedStop, route, direction, options, stopInput);
-  if (!lastAgency || lastAgency === resolvedAgency) return { resolvedAgency, handled: false };
+  if (!lastAgency || sameAgency(lastAgency, resolvedAgency)) return { resolvedAgency, handled: false };
 
   // Guessing which agency a stop belongs to must never write or depend on Atlas (numeric codes
   // resolve through Atlas almost anywhere): read-only check against the library only.
@@ -215,7 +216,7 @@ async function narrowStopCandidates(candidates, route, direction, agency = null)
     if (confirmed.length >= 1) narrowed = confirmed;
   }
   if (narrowed.length > 1 && route) {
-    const modePreferred = preferCandidatesByRouteMode(narrowed, route);
+    const modePreferred = preferCandidatesByRouteMode(narrowed, route, agency);
     if (modePreferred.length >= 1) narrowed = modePreferred;
   }
   return narrowed;
@@ -238,17 +239,18 @@ async function enrichStopCandidatesWithRoutes(candidates, agency, route) {
   }));
 }
 
-function preferCandidatesByRouteMode(candidates, route) {
-  const routeMode = inferRouteMode(route);
+function preferCandidatesByRouteMode(candidates, route, agency) {
+  const routeMode = inferRouteMode(route, agency);
   if (routeMode === 'unknown') return candidates;
 
   const preferred = candidates.filter(candidate => candidateMatchesRouteMode(candidate, routeMode));
   return preferred.length > 0 ? preferred : candidates;
 }
 
-function inferRouteMode(route) {
+// Route numbers say what kind of vehicle only at the TTC (as db/stop-matching.js has it).
+function inferRouteMode(route, agency) {
   const routeStr = route?.toString().trim();
-  if (!routeStr) return 'unknown';
+  if (!routeStr || canonicalAgency(agency) !== 'TTC') return 'unknown';
   if (/^[1-6]$/.test(routeStr)) return 'rapid';
   if (/^5\d\d/.test(routeStr)) return 'surface';
   if (/^\d+/.test(routeStr)) return 'surface';

@@ -37,11 +37,11 @@ function announceMapStopMode(mode) {
 
 export function syncPreferences(profile) {
     const mapStopModeEl = document.getElementById('settings-map-stop-mode');
-    if (mapStopModeEl) {
-        const mode = getMapStopMode(profile.data || {}, localStorage.getItem(MAP_STOP_MODE_KEY));
-        setMapStopToggle(mapStopModeEl, mode);
-        announceMapStopMode(mode);
-    }
+    // Announced with or without the toggle: the settings panel is only built
+    // once opened, and the dashboard map has to follow the saved choice before then.
+    const mode = getMapStopMode(profile.data || {}, localStorage.getItem(MAP_STOP_MODE_KEY));
+    setMapStopToggle(mapStopModeEl, mode);
+    announceMapStopMode(mode);
 }
 
 export function setupPreferences(profile) {

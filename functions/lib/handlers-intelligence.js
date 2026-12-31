@@ -43,7 +43,7 @@ const {
 const { parseWithClaude } = require('./claude');
 const { findStopSuggestion } = require('./stop-suggestion');
 const { relatedRoute } = require('./agency-fit');
-const { canonicalAgency } = require('./agency-aliases');
+const { canonicalAgency, sameAgency } = require('./agency-aliases');
 const { normalizeAgency, normalizeRoute, normalizeDirection, isValidRoute, stopNameKey } = require('./utils');
 const { isModelReady } = require('./intelligence-eligibility');
 
@@ -242,7 +242,7 @@ async function startPhotoRide(phoneNumber, user, stopInput, state, traceId = nul
 async function scheduledRoute(stopInput, candidates, atMs) {
   try {
     const agency = candidates[0]?.agency;
-    if (!agency || candidates.some(c => c.agency !== agency)) return null;
+    if (!agency || candidates.some(c => !sameAgency(c.agency, agency))) return null;
     const { stopCode, stopName } = parseStopInput(stopInput);
     const codes = stopCode
       ? [stopCode]

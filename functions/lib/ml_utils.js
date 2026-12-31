@@ -3,66 +3,16 @@
  * Centralizes the canonicalization logic used by both training (Python) and inference (Node).
  */
 
-const { canonicalAgency } = require('./agency-aliases');
-const { normalizeStopName: normalizeStopString } = require('./stop-names');
-
-function agencyKey(agency) {
-  return canonicalAgency(agency.toString()).toLowerCase();
-}
-
-// Normalized name/alias -> [{ canonical, agencies }] in library order, cached per library array.
-const _stopIndexByLibrary = new WeakMap();
-
-function stopIndex(stopsLibrary) {
-  let index = _stopIndexByLibrary.get(stopsLibrary);
-  if (index) return index;
-  index = new Map();
-  for (const s of stopsLibrary) {
-    if (!s || !s.name) continue;
-    const entry = {
-      canonical: normalizeStopString(s.name),
-      agencies: new Set([s.agency, ...(s.agencies || [])].filter(Boolean).map(agencyKey)),
-    };
-    const seen = new Set();
-    for (const c of [s.name, ...(s.aliases || [])]) {
-      if (!c) continue;
-      const key = normalizeStopString(c);
-      if (seen.has(key)) continue;
-      seen.add(key);
-      if (!index.has(key)) index.set(key, []);
-      index.get(key).push(entry);
-    }
-  }
-  _stopIndexByLibrary.set(stopsLibrary, index);
-  return index;
-}
+const { canonicalStopName, stopNameIndex } = require('./stop-names');
 
 /**
- * Standardize a stop name using the stops library.
+ * Standardize a stop name using the stops library (js/shared/stop-names.js); 'unknown' for no name,
+ * which is a feature value the trained models know.
  * This MUST match canonicalize_stop() in ml/train_endstop.py for feature alignment.
- *
- * The same name can belong to stops at different agencies (TTC's "Union Station" and LA Metro's
- * "Union Station Patsaouras Bus Plaza", alias "Union Station"), so the first library entry at the
- * trip's agency wins. With no agency, or no entry at that agency, the first entry at any agency
- * wins, as V3's _canonicalizeStop does.
  */
 function canonicalizeStop(name, stopsLibrary = [], agency = null) {
   if (!name) return 'unknown';
-
-  const lower = normalizeStopString(name);
-
-  if (stopsLibrary && stopsLibrary.length > 0) {
-    const entries = stopIndex(stopsLibrary).get(lower);
-    if (entries) {
-      if (agency) {
-        const want = agencyKey(agency);
-        const own = entries.find(e => e.agencies.has(want));
-        if (own) return own.canonical;
-      }
-      return entries[0].canonical;
-    }
-  }
-  return lower;
+  return canonicalStopName(name, stopNameIndex(stopsLibrary), agency);
 }
 
 /**

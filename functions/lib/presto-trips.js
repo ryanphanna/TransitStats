@@ -11,10 +11,15 @@ function isGoTransitRecord(record) {
     return agencyKey(record?.agency || record?.agencySource || '') === 'go transit';
 }
 
-// GO taps on (a charge, negative) and off (an adjustment, zero or positive).
-// A row is only treated as a new boarding when it is clearly another charge;
-// a row with no amount is assumed to be an exit.
+// Row types in PRESTO's Transaction History that are always a boarding: its tap-offs
+// have their own type, which the import leaves out, and a tap-on can cost $0.00.
+const BOARDING_TYPES = new Set(['Transit Pass Tap', 'Free Transfer', 'Tap On']);
+
+// In the Usage Report, GO taps on (a charge, negative) and off (an adjustment, zero or
+// positive). A row is only treated as a new boarding when it is clearly another charge
+// or a boarding by type; a row with no amount is assumed to be an exit.
 function looksLikeExit(record) {
+    if (BOARDING_TYPES.has(record?.raw?.Type)) return false;
     return !(Number.isFinite(record?.amountCents) && record.amountCents < 0);
 }
 

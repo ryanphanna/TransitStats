@@ -27,14 +27,14 @@ const hoursText = (h, opens = false) => (h < 1 ? (opens ? 'Less than an hour' : 
 /** Which routes need a name or a line from Atlas: the board, the stripe, and the nickname's place. */
 export function routesWanted(facts) {
     const wanted = new Map();
-    const add = route => { if (route?.key && !wanted.has(route.key)) wanted.set(route.key, { key: route.key, agency: route.agency }); };
+    const add = route => { if (route?.id && !wanted.has(route.id)) wanted.set(route.id, { id: route.id, key: route.key, agency: route.agency }); };
     if (!facts.byStop) facts.top5.forEach(add);
     add(facts.recentRoute);
     add(facts.nightTop);
     add(facts.longest);
     add(facts.firstRide);
     add(pickHabit(facts).place);
-    return { wanted: [...wanted.values()], shapesFor: new Set([...(facts.byStop ? [] : facts.top5).map(r => r.key), facts.recentRoute?.key].filter(Boolean)) };
+    return { wanted: [...wanted.values()], shapesFor: new Set([...(facts.byStop ? [] : facts.top5).map(r => r.id), facts.recentRoute?.id].filter(Boolean)) };
 }
 
 /**
@@ -45,39 +45,38 @@ export function routesWanted(facts) {
 export function buildModel({ W, facts, name, route, forFriend = false }) {
     const { shapes, names } = route;
     const YEAR = W.year, NAME = name || '';
-    const agencyOf = key => facts.routes.find(r => r.key === key)?.agency || null;
     // A route as it reads in a sentence: "Line 1", or "the 510".
-    const routeLabel = ({ key, agency }) => {
-        const shown = routeDisplayName(key, agency || agencyOf(key));
+    const routeLabel = ({ id, key, agency }) => {
+        const shown = routeDisplayName(key, agency);
         if (shown !== key) return shown;
         // A numbered route gets its name too ("the 510 Spadina"), so people who don't know the number follow.
         // Word joiners keep "Bloor–Danforth" on one line.
-        const name = boardRouteName(names[key]).replace(/–/g, '\u2060–\u2060');
+        const name = boardRouteName(names[id]).replace(/–/g, '\u2060–\u2060');
         return name && name !== key ? `the ${key} ${name}` : `the ${key}`;
     };
     const colorOf = key => shapes[key]?.color || NEUTRAL_ROUTE;
-    const stripeKey = facts.recentRoute?.key || null;
+    const stripeKey = facts.recentRoute?.id || null;
     const stripeColor = stripeKey ? colorOf(stripeKey) : NEUTRAL_ROUTE;
 
     // The board: top 5 merged routes, badge colour from the route's own colour. For a year that mostly came
     // from a PRESTO file (no routes in it), the top 5 stops: just names, no badges and no map lines.
     const byStop = !!facts.byStop;
     const topRoutes = byStop ? [] : facts.top5;
-    const order = topRoutes.map(r => r.key);
+    const order = topRoutes.map(r => r.id);
     const top5 = byStop ? facts.topStops.map(s => ({ key: '', name: s.name, count: s.count, color: NEUTRAL_ROUTE, hasShape: false })) : topRoutes.map(r => ({
-        key: r.key,
+        key: r.id, // files the line and its colour; shown through tagOf
         count: r.count,
-        name: boardRouteName(names[r.key]) || (/^[A-Za-z]/.test(r.key) ? r.key : ''),
-        color: colorOf(r.key),
-        hasShape: !!shapes[r.key],
+        name: boardRouteName(names[r.id]) || (/^[A-Za-z]/.test(r.key) ? r.key : ''),
+        color: colorOf(r.id),
+        hasShape: !!shapes[r.id],
     }));
-    const rideCounts = Object.fromEntries(topRoutes.map(r => [r.key, r.count]));
+    const rideCounts = Object.fromEntries(topRoutes.map(r => [r.id, r.count]));
 
     // The nickname.
     const pick = pickHabit(facts);
     // Only cities on our list get a flavour word; anywhere else uses the plain names (Night Owl, Explorer).
     const city = knowsCity(facts.mainAgency) ? cityOfAgency(facts.mainAgency) : { city: null, flavour: null };
-    const placeWord = byStop ? (facts.topStops.length ? shortStopName(facts.topStops[0].name) : null) : pick.place ? (shortRouteName(names[pick.place.key]) || pick.place.key) : null;
+    const placeWord = byStop ? (facts.topStops.length ? shortStopName(facts.topStops[0].name) : null) : pick.place ? (shortRouteName(names[pick.place.id]) || pick.place.key) : null;
     const nickname = formatNickname({ habit: pick.habit, placeWord, city });
     const stat = habitStat(facts, pick, routeLabel);
 

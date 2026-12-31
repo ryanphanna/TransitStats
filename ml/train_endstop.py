@@ -108,7 +108,7 @@ def normalize_direction(d):
     return _DIRECTION_MAP.get(s, s or None)
 
 def _normalize_stop_str(s):
-    """Same steps, in the same order, as canonicalizeStop() in functions/lib/ml_utils.js."""
+    """Same steps, in the same order, as normalizeStopName() in js/shared/stop-names.js."""
     return ml_norm(s)
 
 def canonicalize_stop(name, lib, agency=None):

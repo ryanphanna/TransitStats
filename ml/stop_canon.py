@@ -1,9 +1,9 @@
 """
 Agency-aware stop-name canonicalization for the Python ML code.
 
-Mirrors functions/lib/ml_utils.js canonicalizeStop() (ML features and labels) and
-functions/lib/predict_v3.js _canonicalizeStop() (grading, as finalization.js grades). Since RYN-541
-both use one string rule, js/shared/stop-names.js, copied here as ml_norm(). Both pick the
+Mirrors js/shared/stop-names.js, the one rule behind ml_utils.js canonicalizeStop() (ML features
+and labels) and predict_v3.js _canonicalizeStop() (grading, as finalization.js grades): its
+normalizeStopName() is copied here as ml_norm(), and canonicalStopName() as StopIndex. Both pick the
 first stops-library entry at the trip's agency, and fall back to the first entry at any agency when
 the agency is unknown or has no stop by that name. Without the agency step, LA Metro's "Union Station
 Patsaouras Bus Plaza" (alias "Union Station") captured TTC/GO Union Station trips (GitHub #405).
@@ -58,7 +58,7 @@ def ml_norm(s):
     return re.sub(r"\s+at\s+", "/", s)
 
 
-# predict_v3.js _normStopName (live grading) uses the same shared rule since RYN-541.
+# predict_v3.js (live grading) uses the same shared rule since RYN-541.
 v3_norm = ml_norm
 
 

@@ -12,7 +12,8 @@ import {
     isHistoryTrip,
     isUnreadableText,
     ridingStreaks,
-    routeCounts,
+    routeGroups,
+    routeId,
     routeKey,
     totalTripHours,
     tripAgency,
@@ -153,12 +154,13 @@ describe('canonical agency names', () => {
 });
 
 describe('route labels', () => {
-    it.each(routeCases.cases)('$agency "$route" counts as $key', ({ agency, route, key }) => {
+    it.each(routeCases.cases)('$agency "$route" counts as $key', ({ agency, route, key, id }) => {
         expect(routeKey(route, agency)).toBe(key);
+        expect(routeId({ agency, route })).toBe(id);
     });
 
     it.each(routeCases.counts)('counts a list of rides by route', ({ rides, expected }) => {
-        expect(routeCounts(rides)).toEqual(expected);
+        expect(routeGroups(rides).routes.map(({ agency, name, count }) => ({ agency, name, count }))).toEqual(expected);
         expect(tripsByRoute(rides).withoutRoute).toBe(rides.filter(ride => !ride.route).length);
     });
 });
@@ -316,8 +318,9 @@ describe('the website and ASK give the same totals from the same records', () =>
         expect(routes.route_count).toBe(metrics.routes);
         // ASK names each route's agency, "506 (TTC)"; the counts are the dashboard's.
         const withoutAgency = counts => Object.fromEntries(counts.map(([name, count]) => [name.replace(/ \([^)]*\)$/, ''), count]));
+        const named = list => Object.fromEntries(list.map(({ name, agency, count }) => [`${name} (${agency || 'no agency'})`, count]));
         const askRoutes = withoutAgency(routes.top_routes);
-        expect(askRoutes).toEqual(Object.fromEntries(tripsByRoute(rides).counts));
+        expect(Object.fromEntries(routes.top_routes)).toEqual(named(tripsByRoute(rides).routes));
         expect(askRoutes).toMatchObject(Object.fromEntries(metrics.topRoutes.map(({ name, count }) => [name, count])));
 
         expect(all.uniqueStops).toBe(metrics.stops);
@@ -344,7 +347,7 @@ describe('the website and ASK give the same totals from the same records', () =>
         const range = await tools.get_trips_for_date_range(period);
         expect(range.count).toBe(Stats.filterByCalendarMonth(rides, 2026, 8).length);
         expect(range.count).toBe(septemberRides.length);
-        expect(withoutAgency(Object.entries(await tools.get_route_stats_for_period(period)))).toEqual(Object.fromEntries(tripsByRoute(septemberRides).counts));
+        expect(await tools.get_route_stats_for_period(period)).toEqual(named(tripsByRoute(septemberRides).routes));
         const periodAgencies = await tools.get_agency_stats(period);
         expect(periodAgencies.total_trips).toBe(range.count);
         expect(periodAgencies.trips_by_agency).toEqual(tripsByAgency(septemberRides).counts);
@@ -589,5 +592,22 @@ describe('stops are counted by the stop they resolve to, as on the map', () => {
             .toEqual([['Spadina Station', 2], ['Union Station (GO Transit)', 1]]);
         expect((await tools.get_unique_stops()).stops)
             .toEqual(['Exhibition', 'Spadina Station', 'Union Station (GO Transit)', 'Union Station (TTC)']);
+    });
+});
+
+describe('places and dates', () => {
+    it('counts countries and agencies whatever the capitals', () => {
+        const trips = ['STIB-MIVB', 'stib-mivb', 'PRT', 'Flagship Cruises & Events', 'ratp'].map(agency => ({ agency }));
+        expect(computeSummaryStats(trips).countries).toBe(3);
+        expect(countAgencies(trips)).toBe(4);
+        expect(tripsByAgency(trips).counts[0]).toEqual(['STIB-MIVB', 2]);
+    });
+
+    it('keeps the current streak when the latest ride is already tomorrow for the viewer', () => {
+        const trips = ['2026-05-02T16:00:00Z', '2026-05-03T16:00:00Z', '2026-05-04T01:00:00Z']
+            .map((startTime, i) => ({ startTime, timezone: i === 2 ? 'Europe/Paris' : 'America/Toronto' }));
+        const options = { now: '2026-05-04T02:00:00Z', timeZone: 'America/Toronto' };
+        expect(ridingStreaks(trips, options).current).toBe(3);
+        expect(ridingStreaks(trips, { ...options, now: '2026-05-08T02:00:00Z' }).current).toBe(0);
     });
 });
