@@ -76,7 +76,6 @@ const AGENCIES = {
   'Amtrak': eastern(null),
   // New York State, Pennsylvania and Ohio
   'NYC MTA': eastern(NEW_YORK),
-  'New York City Transit': eastern(NEW_YORK),
   'NFTA Metro': eastern(BUFFALO),
   'CDTA': eastern(ALBANY),
   'PRT': eastern(PITTSBURGH),
@@ -90,6 +89,7 @@ const AGENCIES = {
   // LA and San Diego
   'LA Metro': pacific(LOS_ANGELES),
   'LADOT': pacific(LOS_ANGELES),
+  // habit.js and ml_utils.js look AGENCY_TIMEZONE up by the name as stored, so this spelling stays.
   'Los Angeles Department of Transportation': pacific(LOS_ANGELES),
   'Big Blue Bus': pacific(LOS_ANGELES),
   'Culver CityBus': pacific(LOS_ANGELES),

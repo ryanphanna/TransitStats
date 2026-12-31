@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AGENCY_ALIASES, agencyKey, canonicalAgency, sameAgency, stopBelongsToAgency } from '../js/shared/agency-aliases.js';
+import { displayAgencyName } from '../js/profile/fields.js';
 
 describe('shared agency aliases', () => {
     it('maps GO and its long name to GO Transit', () => {
@@ -41,5 +42,31 @@ describe('shared agency aliases', () => {
         expect(stopBelongsToAgency({ agency: 'Metrolinx' }, 'TTC')).toBe(false);
         expect(stopBelongsToAgency({ agency: 'Metrolinx' }, '')).toBe(true);
         expect(stopBelongsToAgency({}, 'TTC')).toBe(true);
+    });
+});
+
+describe('full agency names', () => {
+    it('count as the same agency as the short name, whatever the capitals', () => {
+        const pairs = {
+            'New York City Transit': 'NYC MTA',
+            'Los Angeles Department of Transportation': 'LADOT',
+            'Los Angeles Metro': 'LA Metro',
+            'Durham Region Transit': 'Durham Transit',
+            'Société de Transport de Montréal': 'STM',
+            'Santa Monica Big Blue Bus': 'Big Blue Bus',
+            'San Francisco Municipal Transportation Agency': 'Muni',
+            'Santa Clara Valley Transportation Authority': 'VTA',
+            'Alameda-Contra Costa Transit District': 'AC Transit',
+            'San Mateo County Transit District': 'SamTrans',
+            'San Diego Metropolitan Transit System': 'MTS',
+            'Sonoma-Marin Area Rail Transit': 'SMART',
+        };
+        for (const [full, short] of Object.entries(pairs)) expect(canonicalAgency(full)).toBe(short);
+    });
+
+    it('has an alias for every full name the app shows', () => {
+        for (const stored of new Set(Object.values(AGENCY_ALIASES))) {
+            expect(canonicalAgency(displayAgencyName(stored))).toBe(stored);
+        }
     });
 });

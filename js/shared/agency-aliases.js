@@ -27,6 +27,7 @@ export const AGENCY_ALIASES = {
   'brampton transit': 'Brampton Transit',
   // Durham Transit
   'durham transit': 'Durham Transit',
+  'durham region transit': 'Durham Transit',
   // HSR
   'hsr': 'HSR',
   'hamilton street railway': 'HSR',
@@ -35,12 +36,14 @@ export const AGENCY_ALIASES = {
   'grand river transit': 'GRT',
   // STM
   'stm': 'STM',
+  'société de transport de montréal': 'STM',
   // TransLink
   'translink': 'TransLink',
   // NYC MTA
   'nyc mta': 'NYC MTA',
   'mta nyc': 'NYC MTA',
   'new york mta': 'NYC MTA',
+  'new york city transit': 'NYC MTA',
   // Seattle
   'king county metro': 'King County Metro',
   'kc metro': 'King County Metro',
@@ -58,12 +61,15 @@ export const AGENCY_ALIASES = {
   // LA Metro
   'la metro': 'LA Metro',
   'lametro': 'LA Metro',
+  'los angeles metro': 'LA Metro',
   // 'metro' and 'mta' intentionally omitted — ambiguous across cities
   // LADOT
   'ladot': 'LADOT',
+  'los angeles department of transportation': 'LADOT',
   // Big Blue Bus
   'big blue bus': 'Big Blue Bus',
   'bbb': 'Big Blue Bus',
+  'santa monica big blue bus': 'Big Blue Bus',
   // Culver CityBus
   'culver citybus': 'Culver CityBus',
   'culver city bus': 'Culver CityBus',
@@ -75,20 +81,25 @@ export const AGENCY_ALIASES = {
   'sf muni': 'Muni',
   'sfmuni': 'Muni',
   'sfmta': 'Muni',
+  'san francisco municipal transportation agency': 'Muni',
   // Caltrain
   'caltrain': 'Caltrain',
   // VTA
   'vta': 'VTA',
+  'santa clara valley transportation authority': 'VTA',
   // AC Transit
   'ac transit': 'AC Transit',
   'actransit': 'AC Transit',
+  'alameda-contra costa transit district': 'AC Transit',
   // SamTrans
   'samtrans': 'SamTrans',
+  'san mateo county transit district': 'SamTrans',
   // MTS (San Diego)
   'mts': 'MTS',
   'sd mts': 'MTS',
   'san diego mts': 'MTS',
   'sdmts': 'MTS',
+  'san diego metropolitan transit system': 'MTS',
   // LADOT variants
   'la dot': 'LADOT',
   // Amtrak
@@ -111,6 +122,7 @@ export const AGENCY_ALIASES = {
   'port authority of allegheny county': 'PRT',
   // SMART
   'smart': 'SMART',
+  'sonoma-marin area rail transit': 'SMART',
   // Santa Rosa CityBus
   'santa rosa citybus': 'Santa Rosa CityBus',
   'citybus': 'Santa Rosa CityBus',
