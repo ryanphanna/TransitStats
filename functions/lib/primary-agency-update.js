@@ -1,6 +1,7 @@
 /**
  * Keeps a profile's primary agency in step with the rider's recent trips.
  */
+const { agenciesByUse } = require('./utils');
 const { db, FieldValue } = require('./db');
 
 /**
@@ -36,25 +37,8 @@ async function recomputeAndUpdatePrimaryAgency(userId, dbClient = null) {
     const recentCompleted = completedTrips.slice(0, 25);
     if (recentCompleted.length === 0) return;
 
-    const agencyCounts = {};
-    let mostRecentAgency = null;
-
-    recentCompleted.forEach(data => {
-      const ag = data.agency;
-      if (!ag) return;
-      agencyCounts[ag] = (agencyCounts[ag] || 0) + 1;
-      if (!mostRecentAgency) mostRecentAgency = ag;
-    });
-
-    // Pick the agency with highest count; tie-break by most recent
-    let bestAgency = mostRecentAgency;
-    let bestCount = -1;
-    for (const [ag, count] of Object.entries(agencyCounts)) {
-      if (count > bestCount) {
-        bestCount = count;
-        bestAgency = ag;
-      }
-    }
+    // Most ridden agency, ties to the most recent, saved under a label its rides use.
+    const [bestAgency] = agenciesByUse(recentCompleted.map(data => data.agency));
 
     if (!bestAgency) return;
 

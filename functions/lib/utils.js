@@ -1,6 +1,7 @@
 /**
  * Utility functions for SMS processing
  */
+const { agencyKey, canonicalAgency, sameAgency } = require('./agency-aliases');
 const crypto = require('crypto');
 const { AGENCY_CANONICAL } = require('./constants');
 const { stationBaseName, isPlatformRecord, AGENCY_CAPITALS } = require('./stop-names');
@@ -161,6 +162,24 @@ function stopNameKey(label) {
 }
 
 /**
+ * Tallies stored agency labels by agency, newest first in: most ridden agency first (ties keep the
+ * newest), each under its most used stored label (ties keep the newest).
+ */
+function agenciesByUse(labels) {
+  const groups = new Map();
+  for (const label of labels) {
+    if (!label) continue;
+    const key = agencyKey(label);
+    const group = groups.get(key) || { count: 0, labels: new Map() };
+    group.count += 1;
+    group.labels.set(label, (group.labels.get(label) || 0) + 1);
+    groups.set(key, group);
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count)
+    .map(group => [...group.labels].sort((a, b) => b[1] - a[1])[0][0]);
+}
+
+/**
  * Collapse duplicate stop records of the same station: punctuation-only twins, and platform
  * records ("X Station - Northbound Platform") folded into their parent station when the parent is
  * also a candidate. Directional platforms with no parent present stay distinct, and different
@@ -202,9 +221,10 @@ function collapseEquivalentStopCandidates(candidates, { strict = false, directio
     // Records only merge within one home agency (a shared station doc must not lend its routes to
     // another agency's record). Platform records fold into their parent regardless of code; real
     // stops also need their codes not to conflict.
-    const sameAgency = m => (m.agency ?? null) === (candidate.agency ?? null);
+    const sameHome = m => (m.agency ?? null) === (candidate.agency ?? null)
+      || (!!m.agency && !!candidate.agency && sameAgency(m.agency, candidate.agency));
     // Same-name records that both have a location but sit far apart are different stops (#425).
-    const compatible = ([, members]) => members.every(m => sameAgency(m) && !isFarApart(m, candidate) && (isPlatformChild
+    const compatible = ([, members]) => members.every(m => sameHome(m) && !isFarApart(m, candidate) && (isPlatformChild
       || isPlatformRecord(m.stopName || m.name) || !m.stopCode || !candidate.stopCode || m.stopCode === candidate.stopCode));
     const home = strict
       ? sameIdentity.find(compatible)
@@ -429,7 +449,7 @@ function normalizeAgency(agency) {
  */
 function normalizeRouteForGrading(route, agency) {
   const r = route.toString().trim();
-  if (agency === 'TTC') return (r.match(/^(\d+)/) || [])[1] || r;
+  if (canonicalAgency(agency) === 'TTC') return (r.match(/^(\d+)/) || [])[1] || r;
   const compact = r.match(/^(\d+)([a-zA-Z]+)$/);
   if (compact) return compact[1] + compact[2].toUpperCase();
   return /^[a-zA-Z]$/.test(r) ? r.toUpperCase() : r;
@@ -454,6 +474,7 @@ function withoutUndefined(value) {
 }
 
 module.exports = {
+  agenciesByUse,
   withoutUndefined,
   toTitleCase,
   escapeXml,

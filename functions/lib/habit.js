@@ -18,6 +18,7 @@
  *        never marked stale. Tuned with ml/eval (see ml/EVAL.md).
  */
 
+const { agencyKey, sameAgency } = require('./agency-aliases');
 const { AGENCY_TIMEZONE } = require('./constants');
 
 const DEFAULT_TIMEZONE = 'America/Toronto';
@@ -56,8 +57,8 @@ const HabitEngine = {
 
       const { dayGroup, hour } = this._localParts(time, trip.agency);
       const bucket = this._bucket(hour);
-      const key = [trip.agency, trip.startStopName, trip.route, trip.direction]
-        .map(v => this._norm(v)).concat(dayGroup, bucket).join('|');
+      const key = [agencyKey(trip.agency), ...[trip.startStopName, trip.route, trip.direction].map(v => this._norm(v))]
+        .concat(dayGroup, bucket).join('|');
 
       if (!groups[key]) {
         groups[key] = {
@@ -146,7 +147,7 @@ const HabitEngine = {
       if (!this._stopMatch(h.stop, stop)) continue;
       if (route && this._norm(h.route) !== this._norm(route)) continue;
       if (direction && this._norm(h.direction) !== this._norm(direction)) continue;
-      if (agency && this._norm(h.agency) !== this._norm(agency)) continue;
+      if (agency && !sameAgency(h.agency, agency)) continue;
       const { dayGroup, hour } = partsFor(h.agency || agency);
       if (h.dayGroup !== dayGroup) continue;
       if (hour < h.hourMin - this.HOUR_SLACK || hour > h.hourMax + this.HOUR_SLACK) continue;
@@ -192,7 +193,7 @@ const HabitEngine = {
     const referenceMs = this._latestTripTime(trips);
     const thirtyDaysAgo = referenceMs - 30 * 86400000;
     const recentHabits = this.extractHabits(trips, thirtyDaysAgo);
-    const slotOf = h => `${this._norm(h.agency)}|${this._norm(h.stop)}|${h.dayGroup}|${h.bucket}`;
+    const slotOf = h => `${agencyKey(h.agency)}|${this._norm(h.stop)}|${h.dayGroup}|${h.bucket}`;
     const recentBySlot = {};
     for (const h of recentHabits) {
       (recentBySlot[slotOf(h)] = recentBySlot[slotOf(h)] || []).push(h);

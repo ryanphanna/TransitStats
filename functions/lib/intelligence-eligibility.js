@@ -1,9 +1,11 @@
+const { agencyKey: aliasKey } = require('./agency-aliases');
+
 const DEFAULT_THRESHOLDS = Object.freeze({
   endStopTrips: 15,
 });
 
 function agencyKey(value) {
-  return value == null ? null : String(value).trim().toLowerCase() || null;
+  return value == null ? null : aliasKey(value) || null;
 }
 
 function cleanTripsForAgency(history, agency) {

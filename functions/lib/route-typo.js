@@ -12,6 +12,7 @@
  * B3's agency-wide fallback is never used: a suggestion must come from rides at this stop.
  */
 
+const { sameAgency } = require('./agency-aliases');
 const { getHourAndDay } = require('./ml_utils');
 
 const MIN_STOP_RIDES = 5;        // rides from this stop before any suggestion
@@ -75,9 +76,8 @@ function suggestRouteCorrection({ engine, history, startStopName, agency, route,
 
   if (Array.isArray(routesAtStop) && routesAtStop.some(r => baseRoute(r) === texted)) return null;
 
-  const agencyKey = agency.toString().trim().toLowerCase();
   const sameStop = history.filter(t =>
-    t && t.route && (t.agency || '').toString().trim().toLowerCase() === agencyKey &&
+    t && t.route && sameAgency(t.agency, agency) &&
     (!engine._isValidTrip || engine._isValidTrip(t)) &&
     engine._stopMatch(t.startStopName || t.startStop, startStopName, t.agency, agency)
   );

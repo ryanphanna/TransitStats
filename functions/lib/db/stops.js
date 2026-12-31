@@ -22,7 +22,7 @@ const { getStopCandidateDirection, stopNameKey } = require('../utils');
 const { findAtlasStopByCode } = require('../atlas-enrich');
 const { normalCaps } = require('../stop-names');
 const { usableAliases } = require('../stop-code-alias');
-const { AGENCY_ALIASES, canonicalAgency } = require('../agency-aliases');
+const { AGENCY_ALIASES, canonicalAgency, agencyKey } = require('../agency-aliases');
 const TopologyConstraints = require('../topology-constraints');
 let _topology = null;
 try { _topology = require('../topology.json'); } catch (_) { /* optional */ }
@@ -259,7 +259,7 @@ async function _findAndExpandStop(term, agency, { byCode = false } = {}) {
   const cityAgencies = new Set(
     Object.entries(AGENCY_CITY)
       .filter(([, city]) => city === tripCity)
-      .map(([a]) => a)
+      .map(([a]) => agencyKey(a))
   );
 
   const { records } = await _loadStopsCache();
@@ -267,7 +267,7 @@ async function _findAndExpandStop(term, agency, { byCode = false } = {}) {
   for (const { id, data } of records) {
 
     // Skip stops whose home agency is in a different city
-    if (data.agency && !cityAgencies.has(data.agency)) continue;
+    if (data.agency && !cityAgencies.has(agencyKey(data.agency))) continue;
 
     const match = byCode
       ? data.code != null && String(data.code) === String(term)

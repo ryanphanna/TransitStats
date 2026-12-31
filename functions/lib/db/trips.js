@@ -1,6 +1,7 @@
 /**
  * Trip and SMS state management
  */
+const { agenciesByUse } = require('../utils');
 const { db, FieldValue, Timestamp } = require('./core');
 const { getUserProfile } = require('./users');
 const { timezoneForAgency } = require('../constants');
@@ -204,12 +205,7 @@ async function getImportedAgencies(userId) {
     .select('agency')
     .limit(100)
     .get();
-  const counts = new Map();
-  snap.docs.forEach((doc) => {
-    const { agency } = doc.data();
-    if (agency) counts.set(agency, (counts.get(agency) || 0) + 1);
-  });
-  return [...counts].sort((a, b) => b[1] - a[1]).map(([agency]) => agency);
+  return agenciesByUse(snap.docs.map(doc => doc.data().agency));
 }
 
 async function getTripCount(userId) {

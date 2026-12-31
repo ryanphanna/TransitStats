@@ -31,7 +31,7 @@ const text = require('./sms-text');
 const schedule = require('./schedule');
 const { findAtlasStopByCode } = require('./atlas-enrich');
 const { checkUsualAgency } = require('./agency-fit');
-const { canonicalAgency } = require('./agency-aliases');
+const { canonicalAgency, sameAgency } = require('./agency-aliases');
 const { normalizeStopLabel } = require('./topology-constraints');
 
 /**
@@ -41,7 +41,7 @@ const { normalizeStopLabel } = require('./topology-constraints');
  * @returns {string}
  */
 function agencySuffix(tripAgency, defaultAgency) {
-  if (!tripAgency || !defaultAgency || tripAgency === defaultAgency) return '';
+  if (!tripAgency || !defaultAgency || sameAgency(tripAgency, defaultAgency)) return '';
   return text.viaAgency(tripAgency);
 }
 
@@ -129,7 +129,7 @@ async function resolveTripAgency(
 
   const lastAgency = await getLastTripAgency(userId);
   if (!lastAgency && !resolvedAgency) return firstRideAgency(phoneNumber, userId, parsedStop, route, direction, options, stopInput);
-  if (!lastAgency || lastAgency === resolvedAgency) return { resolvedAgency, handled: false };
+  if (!lastAgency || sameAgency(lastAgency, resolvedAgency)) return { resolvedAgency, handled: false };
 
   // Guessing which agency a stop belongs to must never write or depend on Atlas (numeric codes
   // resolve through Atlas almost anywhere): read-only check against the library only.

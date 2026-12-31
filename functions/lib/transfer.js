@@ -11,6 +11,7 @@
  *          confidence and extend the cold-start window from 15 → 20 min.
  */
 
+const { sameAgency } = require('./agency-aliases');
 const { areConnectedStops } = require('./transfer-connections');
 
 const TransferEngine = {
@@ -277,7 +278,7 @@ const TransferEngine = {
   },
 
   _sameAgency(a, b) {
-    return a != null && b != null && a.toString().trim().toLowerCase() === b.toString().trim().toLowerCase();
+    return a != null && b != null && sameAgency(a, b);
   },
 
   _sortedPair(a, b) {

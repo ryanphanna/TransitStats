@@ -18,6 +18,7 @@
 let _topology = null;
 try { _topology = require('./topology.json'); } catch (e) { /* topology filter disabled */ }
 
+const { agencyKey, sameAgency } = require('./agency-aliases');
 const { NetworkEngine } = require('./network');
 const { canonicalStopName, normalizeStopName, stopNameIndex } = require('./stop-names');
 const TopologyConstraints = require('./topology-constraints');
@@ -353,7 +354,7 @@ const PredictionEngineV3 = {
   },
 
   _sameAgency: function (a, b) {
-    return a != null && b != null && a.toString().trim().toLowerCase() === b.toString().trim().toLowerCase();
+    return a != null && b != null && sameAgency(a, b);
   },
 
   // Pre-compute per-trip ride counts: for each trip, how many same-agency
@@ -368,7 +369,7 @@ const PredictionEngineV3 = {
     const ridesAfter = new Map();
     for (let i = sorted.length - 1; i >= 0; i--) {
       const trip = sorted[i];
-      const agency = trip.agency || 'unknown';
+      const agency = agencyKey(trip.agency) || 'unknown';
       ridesAfter.set(trip, agencyCount[agency] || 0);
       agencyCount[agency] = (agencyCount[agency] || 0) + 1;
     }
