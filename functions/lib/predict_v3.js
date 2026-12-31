@@ -19,13 +19,8 @@ let _topology = null;
 try { _topology = require('./topology.json'); } catch (e) { /* topology filter disabled */ }
 
 const { NetworkEngine } = require('./network');
-const { canonicalAgency } = require('./agency-aliases');
-const { normalizeStopName } = require('./stop-names');
+const { canonicalStopName, normalizeStopName, stopNameIndex } = require('./stop-names');
 const TopologyConstraints = require('./topology-constraints');
-
-// Normalized stop name -> [{ canonical, agencies }] in library order, keyed by stops-library array.
-const _stopIndexByLibrary = new WeakMap();
-const _EMPTY_LIBRARY = [];
 
 const PredictionEngineV3 = {
   VERSION: '3.6.0',
@@ -330,82 +325,22 @@ const PredictionEngineV3 = {
     return true;
   },
 
-  // The shared stop-name rule (js/shared/stop-names.js), the same one ML features and the weekly
-  // gate use, so live grading and the gate agree on which spellings are one stop (RYN-541).
-  _normStopName: function (name) {
-    return normalizeStopName(name);
-  },
-
-  /**
-   * Normalized name/alias -> every library entry that lists it, in library order, as
-   * [{ canonical, agencies }]. Rebuilt whenever stopsLibrary is replaced. The same name can
-   * belong to stops at different agencies (TTC and LA Metro both have a "Union Station"), so
-   * lookups pick by agency in _lookupStop rather than taking the first entry.
-   */
-  _stopIndex: function () {
-    // Cached per library array (not on the engine), so per-request engines built with
-    // Object.create share one index for the same library and never write shared state.
-    const library = this.stopsLibrary || _EMPTY_LIBRARY;
-    let index = _stopIndexByLibrary.get(library);
-    if (!index) {
-      index = new Map();
-      for (const s of library) {
-        if (!s || !s.name) continue;
-        const entry = {
-          canonical: this._normStopName(s.name),
-          agencies: new Set([s.agency, ...(s.agencies || [])].filter(Boolean).map(a => this._agencyKey(a))),
-        };
-        const seen = new Set();
-        for (const c of [s.name, ...(s.aliases || [])]) {
-          if (!c) continue;
-          const key = this._normStopName(c);
-          if (seen.has(key)) continue;
-          seen.add(key);
-          if (!index.has(key)) index.set(key, []);
-          index.get(key).push(entry);
-        }
-      }
-      _stopIndexByLibrary.set(library, index);
-    }
-    return index;
-  },
-
   /**
    * True when the name (or one of its aliases) is an entry in the stops library.
    */
   _isLibraryStop: function (name) {
     if (!name) return false;
-    return this._stopIndex().has(this._normStopName(name.toString()));
-  },
-
-  _agencyKey: function (agency) {
-    return canonicalAgency(agency.toString()).toLowerCase();
+    return stopNameIndex(this.stopsLibrary).has(normalizeStopName(name));
   },
 
   /**
-   * Library entry for a normalized name: the first one at the given agency, or, when that agency
-   * has no stop by this name (or the agency is unknown), the first entry at any agency.
-   */
-  _lookupStop: function (key, agency) {
-    const entries = this._stopIndex().get(key);
-    if (!entries) return null;
-    if (agency) {
-      const want = this._agencyKey(agency);
-      const own = entries.find(e => e.agencies.has(want));
-      if (own) return own;
-    }
-    return entries[0];
-  },
-
-  /**
-   * Resolve a stop name to its canonical form using the stops library, preferring a stop at
-   * the trip's agency so a name shared across agencies (e.g. "Union Station") stays local.
+   * Canonical stop name (js/shared/stop-names.js, shared with the web app and ML features); null
+   * for no name, so a missing stop never matches one. The index is shared per library array, so
+   * per-request engines built with Object.create never write shared state.
    */
   _canonicalizeStop: function (name, agency) {
     if (!name) return null;
-    const lower = this._normStopName(name);
-    const entry = this._lookupStop(lower, agency);
-    return entry ? entry.canonical : lower;
+    return canonicalStopName(name, stopNameIndex(this.stopsLibrary), agency);
   },
 
   /**

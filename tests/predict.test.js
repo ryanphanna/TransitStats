@@ -118,3 +118,28 @@ describe('the website and server name the same stop', () => {
     },
   );
 });
+
+// ---------------------------------------------------------------------------
+// The examples Python reads too (ml/test_stop_name_examples.py)
+// ---------------------------------------------------------------------------
+
+describe('shared stop-name examples (PLA-1370)', () => {
+  const { library, examples } = require('../ml/stop_name_examples.json');
+  const { PredictionEngineV3 } = require('../functions/lib/predict_v3');
+  const ml = require('../functions/lib/ml_utils');
+  const server = Object.create(PredictionEngineV3);
+  server.stopsLibrary = library;
+  beforeEach(() => { PredictionEngine.stopsLibrary = library; });
+
+  it.each(examples)('$why', ({ name, agency, expected }) => {
+    expect(PredictionEngine._canonicalizeStop(name, agency)).toBe(expected);
+    expect(server._canonicalizeStop(name, agency)).toBe(expected);
+    expect(ml.canonicalizeStop(name, library, agency)).toBe(expected);
+  });
+
+  it.each(['', null, undefined])('keeps each caller\'s answer for no name (%j)', name => {
+    expect(PredictionEngine._canonicalizeStop(name)).toBeNull();
+    expect(server._canonicalizeStop(name)).toBeNull();
+    expect(ml.canonicalizeStop(name, library)).toBe('unknown');
+  });
+});

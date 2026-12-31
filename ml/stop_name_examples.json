@@ -1,0 +1,29 @@
+{
+  "about": "Made-up stops and the name each typed stop resolves to. Read by tests/predict.test.js and ml/test_stop_name_examples.py.",
+  "library": [
+    null,
+    {"agency": "TTC", "aliases": ["Ghost Corner"]},
+    {"name": "Maple Station Bus Plaza", "agency": "LA Metro", "aliases": ["Maple Station"]},
+    {"name": "Maple Station", "agency": "TTC", "agencies": ["GO Transit"], "aliases": ["Maple Stn", "MAPLE STATION", null]},
+    {"name": "Pine Loop", "agency": "TTC", "aliases": ["Pine"]},
+    {"name": "Birch & Cedar", "agency": "TTC"}
+  ],
+  "examples": [
+    {"why": "shared name, trip agency listed second", "name": "Maple Station", "agency": "TTC", "expected": "maple station"},
+    {"why": "secondary agency counts", "name": "Maple Station", "agency": "GO Transit", "expected": "maple station"},
+    {"why": "agency alias and case", "name": "Maple Station", "agency": "toronto transit commission", "expected": "maple station"},
+    {"why": "first stop at the agency", "name": "Maple Station", "agency": "LA Metro", "expected": "maple station bus plaza"},
+    {"why": "no agency: first entry", "name": "Maple Station", "agency": null, "expected": "maple station bus plaza"},
+    {"why": "unknown agency: first entry", "name": "Maple Station", "agency": "Nowhere Transit", "expected": "maple station bus plaza"},
+    {"why": "alias", "name": "Maple Stn", "agency": "TTC", "expected": "maple station"},
+    {"why": "alias on a stop at another agency", "name": "Pine", "agency": "MiWay", "expected": "pine loop"},
+    {"why": "'and' joiner", "name": "Birch and Cedar", "agency": "TTC", "expected": "birch/cedar"},
+    {"why": "'&' joiner", "name": "Birch & Cedar", "agency": "TTC", "expected": "birch/cedar"},
+    {"why": "'@' joiner", "name": "Birch@Cedar", "agency": "TTC", "expected": "birch/cedar"},
+    {"why": "'at' joiner", "name": "  BIRCH at CEDAR ", "agency": "TTC", "expected": "birch/cedar"},
+    {"why": "'and' inside a word", "name": "Sandy Rd", "agency": "TTC", "expected": "sandy rd"},
+    {"why": "not in the library", "name": "Willow  Way", "agency": "TTC", "expected": "willow  way"},
+    {"why": "nameless stop's alias is ignored", "name": "Ghost Corner", "agency": "TTC", "expected": "ghost corner"},
+    {"why": "spaces only", "name": "   ", "agency": "TTC", "expected": ""}
+  ]
+}

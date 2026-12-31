@@ -1,3 +1,5 @@
+import { agencyKey } from './agency-aliases.js';
+
 // The one stop-name cleanup rule, shared by the web app and the Cloud Functions
 // (functions/lib/stop-names.js is generated from this file by scripts/sync-shared.mjs).
 // ml/stop_canon.py ml_norm() is the Python copy and must apply the same steps.
@@ -9,6 +11,60 @@ export function normalizeStopName(name) {
     .replace(/\s+and\s+/g, '/')
     .replace(/\s*[/&@]\s*/g, '/')
     .replace(/\s+at\s+/g, '/');
+}
+
+// Which library stop a typed name means, for the web app, live grading and ML features.
+// ml/stop_canon.py is the Python copy; ml/stop_name_examples.json checks all of them.
+
+/**
+ * Normalized name/alias -> every library stop listing it, in library order (document ID). Stops
+ * with no name are left out, aliases and all.
+ */
+export function buildStopNameIndex(stopsLibrary) {
+  const index = new Map();
+  for (const s of stopsLibrary || []) {
+    if (!s || !s.name) continue;
+    const entry = {
+      canonical: normalizeStopName(s.name),
+      agencies: new Set([s.agency, ...(s.agencies || [])].filter(Boolean).map(agencyKey)),
+    };
+    for (const label of [s.name, ...(s.aliases || [])]) {
+      if (!label) continue;
+      const key = normalizeStopName(label);
+      if (!index.has(key)) index.set(key, []);
+      index.get(key).push(entry);
+    }
+  }
+  return index;
+}
+
+const indexByLibrary = new WeakMap();
+const EMPTY_LIBRARY = [];
+
+/** buildStopNameIndex, kept per library array. For libraries that are never changed in place. */
+export function stopNameIndex(stopsLibrary) {
+  const library = stopsLibrary || EMPTY_LIBRARY;
+  let index = indexByLibrary.get(library);
+  if (!index) {
+    index = buildStopNameIndex(library);
+    indexByLibrary.set(library, index);
+  }
+  return index;
+}
+
+/**
+ * The library stop's name, normalized. The same name can belong to stops at different agencies
+ * (TTC and LA Metro both have a "Union Station"), so the first stop at `agency` wins; with no
+ * agency, or no stop there by this name, the first stop at any agency does. A name the library
+ * doesn't have comes back normalized. Callers decide what an empty name means.
+ */
+export function canonicalStopName(name, index, agency = null) {
+  const key = normalizeStopName(name);
+  const entries = index.get(key);
+  if (!entries) return key;
+  const want = agency ? agencyKey(agency) : null;
+  const own = want === null ? null : entries.find(entry => entry.agencies.has(want));
+  return (own || entries[0]).canonical;
 }
 
 // "X Station - Northbound Platform", "X Station (Platform 2)", "X Station Platform 1": a platform
