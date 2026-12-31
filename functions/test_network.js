@@ -777,3 +777,12 @@ test('tripStartHour: the same hour detectAnomaly looks up (agency timezone when 
   assert.equal(tripStartHour(start, { agency: 'TTC' }), 21);
   assert.equal(tripStartHour(start, { timezone: 'America/Vancouver' }), 18);
 });
+
+test('observe: an edge saved with a stop in capitals is the same stop in normal capitals', async () => {
+  const db = makeWriteableDb();
+  await NetworkEngine.observe(db, 'user1', observeTrip({ startStopName: 'MAIN ST', endStopName: 'KING ST', duration: 20 }));
+  await NetworkEngine.observe(db, 'user1', observeTrip({ startStopName: 'Main St', endStopName: 'Bay St', duration: 8 }));
+  const graph = db._store[`networkGraph/${NetworkEngine._docId('user1', 'TTC', '510')}`];
+  const inferred = Object.values(graph.edges).filter(e => e.edgeType === 'inferred_temporal');
+  assert.deepEqual(inferred.map(e => [e.fromStop, e.toStop]), [['Bay St', 'KING ST']]);
+});

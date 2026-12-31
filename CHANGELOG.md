@@ -48,6 +48,10 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 - **The raccoon's snowball now lands where you can see it**: if your busiest month was February, March or April, the train left before it hit the snowman.
 
+### Stops
+
+- **Stop names that agencies publish in all capitals now show in normal capitals** on your map, public profile and in texts.
+
 ## [2.0.0] — 2026-12-24
 
 ### Annual Pass

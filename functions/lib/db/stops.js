@@ -20,6 +20,7 @@ const {
 const { AGENCY_CITY } = require('../constants');
 const { getStopCandidateDirection, stopNameKey } = require('../utils');
 const { findAtlasStopByCode } = require('../atlas-enrich');
+const { normalCaps } = require('../stop-names');
 const { usableAliases } = require('../stop-code-alias');
 const { AGENCY_ALIASES, canonicalAgency } = require('../agency-aliases');
 const TopologyConstraints = require('../topology-constraints');
@@ -131,7 +132,7 @@ function _atlasStopRecord(agency, stop) {
     agency,
     agencies: [agency],
     code: stop.code,
-    name: stop.name || `Stop ${stop.code}`,
+    name: normalCaps(stop.name) || `Stop ${stop.code}`,
     aliases: stop.aliases || [],
     routes: stop.routes || [],
     direction: stop.direction || null,

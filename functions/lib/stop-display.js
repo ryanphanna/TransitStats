@@ -3,7 +3,7 @@
  * gemini.js). Display only: nothing here changes what is saved, matched or counted.
  */
 
-const { stationBaseName, withoutSubwayTag } = require('./stop-names');
+const { stationBaseName, withoutSubwayTag, normalCaps } = require('./stop-names');
 const { stopLabeler, tripAgency } = require('./trip-stats');
 
 // "Spadina Ave at Nassau St South Side": the side of the street is noise in a text (#516).
@@ -12,7 +12,7 @@ const SIDE_QUALIFIER = /\s+(?:North|South|East|West|Far|Near)\s+Side$/i;
 /** The stop library spells one station "St.Clair West Station"; read it as "St. Clair" (#514). */
 function spaced(name) {
   if (typeof name !== 'string') return name;
-  return name.replace(/([A-Za-z]{2,})\.(?=[A-Z][a-z])/g, '$1. ');
+  return normalCaps(name).replace(/([A-Za-z]{2,})\.(?=[A-Z][a-z])/g, '$1. ');
 }
 
 /**

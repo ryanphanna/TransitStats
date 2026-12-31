@@ -109,11 +109,12 @@ const NetworkEngine = {
         // 2. Temporal Deduction (Phase 3)
         // Use duration to infer adjacency. If A->C takes 30m and A->B takes 15m, B likely precedes C.
         if (edge.medianMinutes) {
+          // Stops compare as they do in edge keys, so letter case never makes a second stop.
           const otherEdges = Object.values(data.edges).filter(e => 
-            e.fromStop === startStopName && 
+            this.key(e.fromStop) === this.key(startStopName) && 
             e.direction === normDir && 
             e.edgeType === 'observed' &&
-            e.toStop !== endStopName &&
+            this.key(e.toStop) !== this.key(endStopName) &&
             e.medianMinutes
           );
 

@@ -3,7 +3,7 @@
  */
 const crypto = require('crypto');
 const { AGENCY_CANONICAL } = require('./constants');
-const { stationBaseName, isPlatformRecord } = require('./stop-names');
+const { stationBaseName, isPlatformRecord, AGENCY_CAPITALS } = require('./stop-names');
 
 const INVALID_ROUTE_WORDS = new Set([
   'N', 'S', 'E', 'W',
@@ -26,9 +26,6 @@ const INVALID_ROUTE_WORDS = new Set([
 function toTitleCase(str) {
   if (!str) return str;
 
-  // List of acronyms to preserve in all-caps
-  const ACRONYMS = ['TMU', 'TTC', 'GTA', 'GO', 'UP', 'OC', 'HSR', 'GRT', 'YRT'];
-
   // Replace " and " with " & " (case insensitive)
   // Normalize slashes to a single char first to ensure clean splitting
   const normalized = str.replace(/ (and) /gi, ' & ').replace(/ *\/ */g, '/');
@@ -38,7 +35,7 @@ function toTitleCase(str) {
     .map((word) => {
       // Check if word (stripped of punctuation) is a known acronym
       const cleanWord = word.replace(/[^a-zA-Z]/g, '').toUpperCase();
-      if (ACRONYMS.includes(cleanWord)) {
+      if (AGENCY_CAPITALS.includes(cleanWord)) {
         return word.toUpperCase();
       }
 

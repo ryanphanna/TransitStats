@@ -12,7 +12,7 @@ const { withCanonicalStops } = require('./trip-stop-identity');
 const { onRequest } = require('firebase-functions/v2/https');
 const { db, getUserProfile } = require('./db');
 const { buildStopIndex, resolveStopLocation, validLocation, isFarApart } = require('./stop-locator');
-const { stopGroupName } = require('./stop-names');
+const { stopGroupName, normalCaps } = require('./stop-names');
 const logger = require('./logger');
 const { getMapStopMode } = require('./profile-fields');
 const { unmatchedImportedRides, projectPrestoTripsForStats, importedRideTime } = require('./ride-merge');
@@ -298,7 +298,9 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
   const stopIndex = resolveStops ? buildStopIndex({ normalizedStops: stops }) : null;
   const labelIndex = buildPrestoLabelIndex(stops);
   // label: shown on the rider's own map. names: the ones the public answer may show too.
-  const addPoint = (location, type, name, { label = name, estimated = false } = {}) => {
+  const addPoint = (location, type, rawName, { label: rawLabel = rawName, estimated = false } = {}) => {
+    const name = normalCaps(rawName);
+    const label = normalCaps(rawLabel);
     if (location?.lat == null || location?.lng == null) return;
     const lat = Number(location.lat);
     const lng = Number(location.lng);
