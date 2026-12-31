@@ -5,6 +5,7 @@ import {
     getConfiguredAgency,
     getMapStopMode,
     isEmojiUsername,
+    isOwnProfilePage,
 } from '../js/profile/fields.js';
 import { setMapStopToggle } from '../js/settings/preferences.js';
 
@@ -42,5 +43,53 @@ describe('profile field helpers', () => {
         expect(displayAgencyName('TTC')).toBe('Toronto Transit Commission');
         expect(isEmojiUsername('subway-subway-subway')).toBe(true);
         expect(isEmojiUsername('my-profile')).toBe(false);
+    });
+});
+
+describe('saved map stop choice', () => {
+    it('wins over the browser\'s remembered one, both ways', () => {
+        expect(getMapStopMode({ mapStopMode: 'boarding' }, 'exiting')).toBe('boarding');
+        expect(getMapStopMode({ mapStopMode: 'exiting' }, 'boarding')).toBe('exiting');
+    });
+
+    it('leaves the browser\'s copy in charge when nothing valid is saved', () => {
+        expect(getMapStopMode({}, 'exiting')).toBe('exiting');
+        expect(getMapStopMode({ mapStopMode: 'sideways' }, 'exiting')).toBe('exiting');
+        expect(getMapStopMode({}, null)).toBe('boarding');
+    });
+});
+
+describe('isOwnProfilePage', () => {
+    const profile = {
+        username: 'my-name',
+        emojiUsername: 'bus_taco_panda',
+        usernameAliases: ['old-name'],
+    };
+    const registry = {
+        'my-name': { uid: 'me' },
+        'bus_taco_panda': { uid: 'me' },
+        'old-name': { uid: 'me' },
+    };
+    const read = async name => registry[name] || null;
+
+    it('knows the current, emoji and older names, with - or _', async () => {
+        for (const name of ['My-Name', 'bus_taco_panda', 'bus-taco-panda', 'old-name']) {
+            expect(await isOwnProfilePage(profile, 'me', name, read)).toBe(true);
+        }
+    });
+
+    it('never claims a page the registry gives to someone else', async () => {
+        const claims = { username: 'their-name', usernameAliases: ['unclaimed', 'gone', 'a-b'] };
+        const others = {
+            'their-name': { uid: 'them' },
+            gone: { uid: 'me', released: true },
+            'a-b': { uid: 'them' },
+            a_b: { uid: 'me' },
+        };
+        for (const name of ['their-name', 'unclaimed', 'gone', 'a-b', 'not-in-profile']) {
+            expect(await isOwnProfilePage(claims, 'me', name, async n => others[n] || null)).toBe(false);
+        }
+        expect(await isOwnProfilePage(null, 'me', 'my-name', read)).toBe(false);
+        expect(await isOwnProfilePage(profile, undefined, 'my-name', read)).toBe(false);
     });
 });

@@ -47,6 +47,26 @@ export function getEmojiUsername(profile = {}) {
     return candidates.find(isEmojiUsername) || '';
 }
 
+/**
+ * True when the profile page at `pageName` belongs to the rider `uid`. The name
+ * must be one of their profile's (current, emoji or older, - and _ alike), and
+ * the usernames registry must give the page to them: profile fields are
+ * user-editable, and links from before names were reserved can be someone
+ * else's now. `readUsername(name)` returns that registry entry, or null. It is
+ * resolved in the same order as functions/lib/public-profile.js.
+ */
+export async function isOwnProfilePage(profile, uid, pageName, readUsername) {
+    let name = String(pageName || '').trim().toLowerCase();
+    const wanted = normalizeUsername(name);
+    if (!uid || !wanted) return false;
+    const names = [profile?.username, profile?.emojiUsername, ...(profile?.usernameAliases || [])];
+    if (!names.some(own => normalizeUsername(own) === wanted)) return false;
+
+    let entry = await readUsername(name);
+    if (!entry && name.includes('-')) entry = await readUsername(name.replace(/-/g, '_'));
+    return entry?.uid === uid && entry.released !== true;
+}
+
 export function displayAgencyName(value) {
     const name = String(value || '').trim();
     return AGENCY_DISPLAY_NAMES[name] || name;
@@ -86,8 +106,9 @@ export function getConfiguredAgency(profile = {}) {
     return String(value || '').trim() || null;
 }
 
+/** The saved choice wins; the fallback (the browser's copy) is only for profiles with none. */
 export function getMapStopMode(profile = {}, fallback = 'boarding') {
-    return profile.mapStopMode === 'exiting'
-        ? 'exiting'
-        : (fallback === 'exiting' ? 'exiting' : 'boarding');
+    const saved = profile.mapStopMode;
+    if (saved === 'boarding' || saved === 'exiting') return saved;
+    return fallback === 'exiting' ? 'exiting' : 'boarding';
 }

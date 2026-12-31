@@ -83,8 +83,11 @@ async function isOwnProfile(user) {
     try {
         const { Profile } = await import('./profile/profile.js');
         await Profile.load(user);
-        const own = Profile.data?.username;
-        return Boolean(own) && own.trim().toLowerCase() === pageUsername.trim().toLowerCase();
+        const [{ isOwnProfilePage }, { db }] = await Promise.all([import('./profile/fields.js'), import('./firebase.js')]);
+        return await isOwnProfilePage(Profile.data, user.uid, pageUsername, async name => {
+            const entry = await db.collection('usernames').doc(name).get();
+            return entry.exists() ? entry.data() : null;
+        });
     } catch (error) {
         console.warn('Own profile check unavailable:', error.message);
         return false;

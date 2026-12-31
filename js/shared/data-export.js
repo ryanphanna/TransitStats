@@ -6,7 +6,7 @@
 // The zip is written here (stored, not compressed) so no library is needed and
 // the browser saves a single file instead of asking to allow two downloads.
 
-import { timezoneForAgency } from './agency-timezones.js';
+import { DEFAULT_TRIP_TIME_ZONE, storedTripTimeZone } from './trip-stats.js';
 
 // Admin flags on the profile are not the rider's data.
 const PROFILE_EXCLUDED_FIELDS = new Set(['isAdmin', 'pilot']);
@@ -46,16 +46,16 @@ function toDate(value) {
     return Number.isNaN(date.getTime()) ? null : date;
 }
 
-// Dates and times are shown where the trip happened (its stored timezone, else
-// its agency's), falling back to this browser's timezone.
+// Dates and times are shown in the zone the stats count the trip in
+// (storedTripTimeZone), never the browser's.
 function formatParts(date, timeZone) {
     if (!date) return { date: '', time: '' };
     const options = { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' };
     let parts;
     try {
-        parts = new Intl.DateTimeFormat('en-CA', { ...options, ...(timeZone ? { timeZone } : {}) }).formatToParts(date);
+        parts = new Intl.DateTimeFormat('en-CA', { ...options, timeZone }).formatToParts(date);
     } catch {
-        parts = new Intl.DateTimeFormat('en-CA', options).formatToParts(date);
+        parts = new Intl.DateTimeFormat('en-CA', { ...options, timeZone: DEFAULT_TRIP_TIME_ZONE }).formatToParts(date);
     }
     const get = type => parts.find(part => part.type === type)?.value || '';
     return { date: `${get('year')}-${get('month')}-${get('day')}`, time: `${get('hour')}:${get('minute')}` };
@@ -78,8 +78,9 @@ function csvCell(value) {
 export function tripsToCsv(trips) {
     const sorted = [...trips].sort((a, b) => (toDate(a.startTime)?.getTime() || 0) - (toDate(b.startTime)?.getTime() || 0));
     const rows = sorted.map(trip => {
-        const start = formatParts(toDate(trip.startTime), trip.timezone || timezoneForAgency(trip.agency));
-        const end = formatParts(toDate(trip.endTime), trip.timezone || timezoneForAgency(trip.agency));
+        const timeZone = storedTripTimeZone(trip);
+        const start = formatParts(toDate(trip.startTime), timeZone);
+        const end = formatParts(toDate(trip.endTime), timeZone);
         return [
             start.date,
             start.time,
