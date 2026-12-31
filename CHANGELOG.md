@@ -28,6 +28,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **Delete account now also removes your shared Annual Pass links, your export requests and a few other leftover records**, which used to stay behind.
 - **Times in your downloaded trips use the same time zone as your totals**, instead of your browser's when a ride had none saved.
 - **Your saved Boarding or Exiting map choice now wins** over an older one remembered by the browser.
+- **The Dashboard button now shows on your own profile when you open it through an older or emoji link.**
 
 ### Texting
 
