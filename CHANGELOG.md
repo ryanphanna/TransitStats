@@ -8,6 +8,10 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ## [Unreleased]
 
+### Map
+
+- **No more thin light lines across the map** at some browser zoom levels, where the edges of map tiles met.
+
 ### Counting
 
 - **The countries total now covers Belgium and many more agencies**, which had no country before, and a San Diego ferry is no longer counted as Canada.
