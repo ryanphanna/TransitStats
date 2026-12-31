@@ -59,6 +59,10 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Stops
 
+- **The website and the server now name the same stop** when a typed name fits more than one, so the Annual Pass agrees with the rest of the app.
+- **Map stops are found under every name of an agency and every agency a stop serves**, and a stop no longer shows up for another city's agency.
+- **Route numbers and subway lines only follow Toronto's rules on TTC rides**, so other systems' rides are no longer matched against TTC stops and lines.
+- **Muni's N and T stops are recognized**, and typed stop names are found under every spelling of their agency.
 - **Stop names that agencies publish in all capitals now show in normal capitals** on your map, public profile and in texts.
 
 ## [2.0.0] — 2026-12-24

@@ -146,3 +146,23 @@ test('510 Southbound can end at the stops riders actually use at Nassau and Brem
   assert.equal(allowed('510', 'Spadina Station', 'Southbound', 'Queens Quay Loop at Lower Spadina Ave'), true);
   assert.equal(allowed('510', 'Spadina Ave at Harbord St', 'Northbound', 'Spadina Station'), true);
 });
+
+test("another agency's route 1 or 2 gets no TTC line", () => {
+  const TopologyConstraints = require('./lib/topology-constraints');
+  const topology = require('./lib/topology.json');
+  for (const route of ['1', '2']) {
+    assert.ok(TopologyConstraints.getLine(topology, route, { agency: 'TTC' }));
+    assert.equal(TopologyConstraints.getLine(topology, route, { agency: 'TransLink' }), null);
+    const stop = topology.lines[route].stops[1];
+    assert.equal(PredictionEngine.getEndStopConstraint({ route, startStopName: stop, direction: route === '1' ? 'Northbound' : 'Eastbound', agency: 'TransLink' }).source, 'none');
+  }
+});
+
+test('Muni rail lines are found under the Muni agency name', () => {
+  const TopologyConstraints = require('./lib/topology-constraints');
+  const topology = require('./lib/topology.json');
+  for (const route of ['N', 'T']) {
+    assert.ok(TopologyConstraints.getLine(topology, route, { agency: 'Muni' }));
+    assert.ok(TopologyConstraints.getLine(topology, route, { agency: 'SFMTA' }));
+  }
+});

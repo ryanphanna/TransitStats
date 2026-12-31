@@ -43,6 +43,16 @@ function agencyLabelVariants(agency) {
   return [...variants].filter(Boolean);
 }
 
+// The agency's library stops for matching a typed name: those under its own label, or, when none of
+// them matches, under any of its labels. Widening only then keeps a second record of one stop from
+// making a settled name ambiguous.
+async function _agencyStopDocs(agency, stopName) {
+  const stops = db.collection('stops');
+  const own = (await stops.where('agencies', 'array-contains', agency).get()).docs;
+  if (_findStopCandidates(stopName, own).length || _findCornerCandidates(stopName, own).length) return own;
+  return (await stops.where('agencies', 'array-contains-any', agencyLabelVariants(agency)).get()).docs;
+}
+
 // Shared lookup. Throws on a database error so callers can tell "no such stop" from "could not
 // check". crossAgency=false skips the fallback that scans the whole stops collection and writes
 // (auto-expanding a stop's agencies), for read-only checks.
@@ -74,10 +84,8 @@ async function _lookupStopCore(stopCode, stopName, agency, route, direction, { c
     }
 
     if (stopName) {
-      const agencySnap = await db.collection('stops')
-        .where('agencies', 'array-contains', agency)
-        .get();
-      const candidates = _findStopCandidates(stopName, agencySnap.docs);
+      const agencyDocs = await _agencyStopDocs(agency, stopName);
+      const candidates = _findStopCandidates(stopName, agencyDocs);
       const resolved = candidates.length > 0
         ? await _resolveCandidates(candidates, agency, route, direction, stopName)
         : null;
@@ -86,7 +94,7 @@ async function _lookupStopCore(stopCode, stopName, agency, route, direction, { c
       // The same corner typed with the streets the other way round ("King / Yonge" for "King St
       // West at Yonge St") or split into one record per direction (RYN-926). Stricter than a name
       // match: the stop must be confirmed on the trip's route, or be the only stop at that corner.
-      const cornerMatches = _findCornerCandidates(stopName, agencySnap.docs);
+      const cornerMatches = _findCornerCandidates(stopName, agencyDocs);
       if (cornerMatches.length > 0) {
         const corner = await _resolveCandidates(cornerMatches, agency, route, direction, stopName, { corner: true });
         if (corner) return corner;
@@ -285,10 +293,13 @@ async function _findAndExpandStop(term, agency, { byCode = false } = {}) {
 async function getRoutesAtStop(stopCode, agency) {
   if (!stopCode || !agency) return null;
   try {
-    const docId = `${agency}_${stopCode}`.replace(/[^a-zA-Z0-9_-]/g, '_');
-    const doc = await db.collection('stopRoutes').doc(docId).get();
-    if (!doc.exists) return null;
-    return doc.data().routes || null;
+    // The agency's own label first, then its other known labels.
+    const ids = new Set(agencyLabelVariants(agency).map(label => `${label}_${stopCode}`.replace(/[^a-zA-Z0-9_-]/g, '_')));
+    for (const docId of ids) {
+      const doc = await db.collection('stopRoutes').doc(docId).get();
+      if (doc.exists) return doc.data().routes || null;
+    }
+    return null;
   } catch (err) {
     console.error('Error fetching stopRoutes:', err);
     return null;
@@ -357,17 +368,15 @@ async function getRouteStops(agency, route) {
 async function findMatchingStops(stopName, agency, route = null, direction = null) {
   if (!stopName || !agency) return [];
 
-  const snap = await db.collection('stops')
-    .where('agencies', 'array-contains', agency)
-    .get();
+  const docs = await _agencyStopDocs(agency, stopName);
 
-  const byName = _findStopCandidates(stopName, snap.docs);
+  const byName = _findStopCandidates(stopName, docs);
   // Corner matches (RYN-926) only when the name finds nothing that could be on the trip's route,
   // and only stops the route serves in the trip's direction, so a prompt never offers a stop the
   // rider couldn't have used.
   const couldServe = c => !Array.isArray(c.routes) || c.routes.length === 0 || _servesRoute(c.routes, route);
   if (byName.length > 0 && (!route || byName.some(couldServe))) return byName.slice(0, 5);
-  const corner = _findCornerCandidates(stopName, snap.docs)
+  const corner = _findCornerCandidates(stopName, docs)
     .filter(c => !route || _servesRoute(c.routes, route))
     .filter(c => !direction || !getStopCandidateDirection(c) || _directionMatches(getStopCandidateDirection(c), direction));
   return (corner.length > 0 ? corner : byName).slice(0, 5);

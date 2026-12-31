@@ -664,7 +664,7 @@
       }
     },
     "Muni-N": {
-      "network": "Muni Metro",
+      "network": "Muni",
       "city": "San Francisco",
       "name": "N Judah",
       "type": "light_rail",
@@ -718,7 +718,7 @@
       }
     },
     "Muni-T": {
-      "network": "Muni Metro",
+      "network": "Muni",
       "city": "San Francisco",
       "name": "T Third",
       "type": "light_rail",

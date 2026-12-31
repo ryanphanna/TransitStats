@@ -1,4 +1,5 @@
 const { normalizeStopName } = require('./stop-names');
+const { sameAgency } = require('./agency-aliases');
 
 function normalizeStopLabel(name) {
   if (!name) return null;
@@ -59,11 +60,11 @@ function getLine(topology, route, options = {}) {
   const lines = topology.lines || {};
 
   const exact = lines[routeStr];
-  if (exact && (!options.agency || exact.network === options.agency)) return exact;
+  if (exact && (!options.agency || sameAgency(exact.network, options.agency))) return exact;
 
   const lower = routeStr.toLowerCase();
   for (const line of Object.values(lines)) {
-    if (options.agency && line.network !== options.agency) continue;
+    if (options.agency && !sameAgency(line.network, options.agency)) continue;
     if ((line.route_aliases || []).some(alias => alias.toLowerCase() === lower)) return line;
   }
   return null;

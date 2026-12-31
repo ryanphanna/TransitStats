@@ -227,3 +227,36 @@ describe('Atlas stop resolver', () => {
         expect(at({ agency: 'TTC', startStopName: 'Union Station' })).toMatchObject({ source: 'atlas', location: { lat: 43.6453 } });
     });
 });
+
+describe('stops and agency labels', () => {
+    const at = (lat) => ({ lat, lng: -79.4 });
+    const locate = (agency, label, stops) => resolveStopLocation(
+        { agency, startStopName: label }, 'boarding', buildStopIndex({ normalizedStops: stops }),
+    ).location;
+
+    it('reads another label of the same agency', () => {
+        const stops = [{ agency: 'Metrolinx', name: 'Elm Hub', ...at(43.1) }];
+        expect(locate('GO Transit', 'Elm Hub', stops)).toEqual(at(43.1));
+        expect(locate('GO', 'Elm Hub Station', stops)).toEqual(at(43.1));
+    });
+
+    it('finds a stop under every agency it lists', () => {
+        const stops = [{ agency: 'TTC', agencies: ['TTC', 'GO Transit'], name: 'Elm Hub', ...at(43.1) }];
+        expect(locate('GO Transit', 'Elm Hub', stops)).toEqual(at(43.1));
+    });
+
+    it("keeps an agency's own stop over one that only lists the agency", () => {
+        const stops = [
+            { agency: 'TTC', agencies: ['TTC', 'GO Transit'], name: 'Elm Hub', ...at(43.1) },
+            { agency: 'GO Transit', name: 'Elm Hub', ...at(43.9) },
+        ];
+        expect(locate('GO Transit', 'Elm Hub', stops)).toEqual(at(43.9));
+        expect(locate('TTC', 'Elm Hub', stops)).toEqual(at(43.1));
+    });
+
+    it("does not give a stop with an agencies list to other agencies' rides", () => {
+        const stops = [{ agencies: ['TTC'], name: 'Elm Hub', ...at(43.1) }];
+        expect(locate('TTC', 'Elm Hub', stops)).toEqual(at(43.1));
+        expect(locate('LA Metro', 'Elm Hub', stops)).toBeNull();
+    });
+});

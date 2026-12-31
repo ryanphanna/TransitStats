@@ -4,6 +4,7 @@
  * and the stop check, so they can't disagree. The Cloud Functions use a generated copy
  * (functions/lib/stop-locator.js, `npm run sync:shared`).
  */
+const { agencyKey } = require('./agency-aliases');
 
 function normalizeStopLabel(value) {
     return String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -40,10 +41,6 @@ function validLocation(location) {
         : null;
 }
 
-function agencyKey(value) {
-    return String(value || '').trim().toLowerCase();
-}
-
 function indexKey(agency, label) {
     const normalized = normalizeStopLabel(label);
     if (!normalized) return null;
@@ -66,15 +63,27 @@ function isFarApart(a, b) {
     return Math.hypot(north, east) > SAME_PLACE_KM;
 }
 
+// The agencies a stop lists besides its own `agency`.
+function otherAgencies(stop) {
+    const own = agencyKey(stop.agency);
+    return (stop.agencies || []).filter(agency => agency && agencyKey(agency) !== own);
+}
+
+function addCandidate(index, agency, candidate) {
+    const key = agencyKey(agency);
+    if (!index.stopsByAgency.has(key)) index.stopsByAgency.set(key, []);
+    const candidates = index.stopsByAgency.get(key);
+    if (!candidates.some(other => other.stop === candidate.stop)) candidates.push(candidate);
+}
+
 function addStops(index, stops, source) {
-    const stopsByAgency = index.stopsByAgency || new Map();
     (stops || []).forEach(stop => {
         const location = validLocation(stop);
         if (!location) return;
         const displayName = stop.name || stop.stopName || stop.code || null;
-        const key = agencyKey(stop.agency);
-        if (!stopsByAgency.has(key)) stopsByAgency.set(key, []);
-        stopsByAgency.get(key).push({ stop, location, source, label: displayName });
+        // A stop with only an `agencies` list is indexed by addOtherAgencies, never as any agency's.
+        if (!stop.agency && otherAgencies(stop).length) return;
+        addCandidate(index, stop.agency, { stop, location, source, label: displayName });
 
         stopLabels(stop).forEach(label => {
             const labelKey = indexKey(stop.agency, label);
@@ -87,14 +96,35 @@ function addStops(index, stops, source) {
             }
         });
     });
-    index.stopsByAgency = stopsByAgency;
+}
+
+// Runs after every stop is indexed under its own agency, so a stop that also lists an agency never
+// takes a name from that agency's own stop.
+function addOtherAgencies(index, stops, source) {
+    (stops || []).forEach(stop => {
+        const location = validLocation(stop);
+        if (!location) return;
+        const displayName = stop.name || stop.stopName || stop.code || null;
+        otherAgencies(stop).forEach(agency => {
+            addCandidate(index, agency, { stop, location, source, label: displayName });
+            stopLabels(stop).forEach(label => {
+                const labelKey = indexKey(agency, label);
+                if (labelKey && !index.has(labelKey)) {
+                    index.set(labelKey, { location, source, label: displayName, match: 'exact' });
+                }
+            });
+        });
+    });
 }
 
 function buildStopIndex({ atlasStops = [], normalizedStops = [] } = {}) {
     const index = new Map();
+    index.stopsByAgency = new Map();
 
     addStops(index, atlasStops, 'atlas');
     addStops(index, normalizedStops, 'firestore');
+    addOtherAgencies(index, atlasStops, 'atlas');
+    addOtherAgencies(index, normalizedStops, 'firestore');
     addNormalizedAliases(index, normalizedStops);
     return index;
 }

@@ -505,6 +505,7 @@ const PredictionEngineV3 = {
       const filtered = NetworkEngine.filterCandidates(candidates, this.networkGraph, boardingStop, direction);
       candidates = filtered !== null
         ? TopologyConstraints.filterCandidatesByPlatform(filtered, _topology, route, direction, {
+          agency,
           baseRoute: this.baseRoute.bind(this),
           getStopName: t => t.endStopName,
         })
@@ -551,6 +552,7 @@ const PredictionEngineV3 = {
     if (!normDir) return { source: 'none', legalStops: null };
 
     const topologyConstraint = TopologyConstraints.getConstraint(_topology, { route, startStopName: boardingStop, direction }, {
+      agency: context.agency,
       baseRoute: this.baseRoute.bind(this),
       canonicalizeStop: name => this._canonicalizeStop(name, context.agency),
     });

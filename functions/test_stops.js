@@ -31,9 +31,10 @@ function loadStopsModule({ stops = [], stopRoutes = {}, failQueries = false, sca
             };
           },
           where(field, op, value) {
-            if (field === 'agencies' && op === 'array-contains') {
+            if (field === 'agencies' && (op === 'array-contains' || op === 'array-contains-any')) {
+              const wanted = op === 'array-contains' ? [value] : value;
               const docs = stops
-                .filter(s => Array.isArray(s.data.agencies) && s.data.agencies.includes(value))
+                .filter(s => Array.isArray(s.data.agencies) && s.data.agencies.some(a => wanted.includes(a)))
                 .map(s => wrapDoc(s.id, s.data));
               return {
                 // code lookup: .where('agencies', ...).where('code', '==', x).limit(1).get()
@@ -629,4 +630,19 @@ test('lookupStop: a stop still matches its own code written as an alias, and nor
   ] });
   assert.equal((await lookupStop(null, '7349', 'TTC')).id, 'a');
   assert.equal((await lookupStop(null, 'spadina/dundas', 'TTC')).id, 'a');
+});
+
+test('name matching reads every label of the agency', async () => {
+  const stops = [{ id: 'elm', data: { agencies: ['Grand River Transit'], name: 'Elm Terminal' } }];
+  const found = await loadStopsModule({ stops }).findMatchingStops('Elm Terminal', 'GRT');
+  assert.equal(found.length, 1);
+  const check = await loadStopsModule({ stops }).lookupStopCheck(null, 'Elm Terminal', 'GRT', null, null, { atlas: false });
+  assert.equal(check.stop.stopName, 'Elm Terminal');
+  assert.equal((await loadStopsModule({ stops }).findMatchingStops('Elm Terminal', 'TTC')).length, 0);
+});
+
+test('getRoutesAtStop reads a stop filed under another label of the agency', async () => {
+  const stopRoutes = { Grand_River_Transit_100: ['7'] };
+  assert.deepEqual(await loadStopsModule({ stopRoutes }).getRoutesAtStop('100', 'GRT'), ['7']);
+  assert.equal(await loadStopsModule({ stopRoutes }).getRoutesAtStop('100', 'TTC'), null);
 });

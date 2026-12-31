@@ -1,4 +1,5 @@
 import { vi } from 'vitest';
+import { createRequire } from 'node:module';
 import { PredictionEngine } from '../js/predict';
 
 vi.mock('../js/firebase.js', () => ({ auth: { currentUser: null }, db: {} }));
@@ -89,9 +90,31 @@ describe('PredictionEngine._canonicalizeStop agency preference (#405)', () => {
     expect(PredictionEngine._canonicalizeStop('Union Station', 'LA Metro')).toBe('union station patsaouras bus plaza');
   });
 
-  test('unknown agency, or no stop at that agency, falls back to the library order', () => {
+  test('unknown agency, or no stop at that agency, takes the first library entry', () => {
     PredictionEngine.stopsLibrary = library;
-    expect(PredictionEngine._canonicalizeStop('Union Station')).toBe('union station patsaouras bus plaza');
+    expect(PredictionEngine._canonicalizeStop('Union Station')).toBe('union station');
     expect(PredictionEngine._canonicalizeStop('Union', 'MiWay')).toBe('union station');
   });
+});
+
+describe('the website and server name the same stop', () => {
+  const { PredictionEngineV3 } = createRequire(import.meta.url)('../functions/lib/predict_v3.js');
+  const library = [
+    { aliases: ['Elm'], agency: 'TTC' },
+    { name: 'Elm Station', aliases: ['Elm'], agency: 'TTC' },
+    { name: 'Elm St at Oak Ave', aliases: ['Elm'], agency: 'TTC' },
+    { name: 'Elm Plaza', aliases: ['Elm'], agency: 'LA Metro' },
+    { name: 'Elm Loop', aliases: ['Elm'], agency: 'LA Metro' },
+  ];
+
+  test.each([['TTC', 'elm station'], ['LA Metro', 'elm plaza'], ['MiWay', 'elm station'], [null, 'elm station']])(
+    'several matches for a %s ride',
+    (agency, expected) => {
+      PredictionEngine.stopsLibrary = library;
+      const server = Object.create(PredictionEngineV3);
+      server.stopsLibrary = library;
+      expect(PredictionEngine._canonicalizeStop('Elm', agency)).toBe(expected);
+      expect(server._canonicalizeStop('Elm', agency)).toBe(expected);
+    },
+  );
 });
