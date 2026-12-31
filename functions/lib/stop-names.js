@@ -48,7 +48,9 @@ function stopGroupName(name) {
 
 // Short forms in stop names that stay capitals: agencies and places, stop sides (near/far side),
 // directions, station types and roman numerals.
-const KEPT_CAPITALS = new Set(['GO', 'UP', 'TTC', 'YRT', 'HSR', 'GRT', 'OC', 'TMU', 'GTA', 'RTC', 'SODO', 'PRTX', 'VMC',
+// Agencies and places a rider types too (toTitleCase in functions/lib/utils.js).
+const AGENCY_CAPITALS = ['TMU', 'TTC', 'GTA', 'GO', 'UP', 'OC', 'HSR', 'GRT', 'YRT'];
+const KEPT_CAPITALS = new Set([...AGENCY_CAPITALS, 'RTC', 'SODO', 'PRTX', 'VMC',
   'NB', 'SB', 'EB', 'WB', 'NE', 'NW', 'SE', 'SW', 'NS', 'FS', 'LRT', 'BRT', 'II', 'III', 'IV', 'IX', 'US', 'UQAM']);
 const OWN_SPELLING = { SMARTVMC: 'SmartVMC', YORKU: 'YorkU' };
 // Lowercase inside a name; the second set only after one of the first ("de la Commune", but "La Brea").
@@ -98,4 +100,4 @@ function normalCaps(name) {
   });
 }
 
-module.exports = { normalizeStopName, stationBaseName, isPlatformRecord, withoutSubwayTag, stopGroupName, normalCaps };
+module.exports = { normalizeStopName, stationBaseName, isPlatformRecord, withoutSubwayTag, stopGroupName, AGENCY_CAPITALS, normalCaps };
