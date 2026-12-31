@@ -788,6 +788,19 @@ test('a plain route number leaves out lettered routes that are separate', async 
   }
 });
 
+test('a named route takes in its other name at that agency', async () => {
+  const { claude, restore } = loadClaude();
+  try {
+    const { db } = fakeTripsDb([['GO Transit', 'LSW'], ['GO Transit', 'Lakeshore West'], ['TTC', 'LSW']].map(([agency, route], i) => (
+      { userId: 'user-1', agency, route, startTime: toronto(`2026-09-1${i}T09:00:00`), endTime: null })));
+    const tools = claude.buildQueryToolExecutors(db, 'user-1', 'America/Toronto');
+    const count = async (route) => (await tools.get_average_trip_duration({ route, agency: null })).total_trips;
+    assert.deepEqual([await count('Lakeshore West'), await count('LSW')], [2, 3]);
+  } finally {
+    restore();
+  }
+});
+
 test('ASK keeps a route number two agencies share apart, and can look at one agency', async () => {
   const { claude, restore } = loadClaude();
   try {

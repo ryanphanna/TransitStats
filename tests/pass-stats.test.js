@@ -61,7 +61,9 @@ describe('routes', () => {
         expect(routeKey('Line 1')).toBe('1');
         expect(routeKey('GO 2')).toBe('GO 2');
         const merged = mergedRoutes([{ route: '510A', agency: 'TTC' }, { route: '510B', agency: 'TTC' }, { route: '510', agency: 'TTC' }, { route: '29', agency: 'TTC' }, { route: '' }]);
-        expect(merged).toEqual([{ key: '510', count: 3, agency: 'TTC' }, { key: '29', count: 1, agency: 'TTC' }]);
+        expect(merged).toEqual([{ key: '510', id: '510', count: 3, agency: 'TTC' }, { key: '29', id: '29', count: 1, agency: 'TTC' }]);
+        const two = mergedRoutes([{ route: '1', agency: 'TTC' }, { route: '1', agency: 'TTC' }, { route: '1', agency: 'STM' }]);
+        expect(two).toEqual([{ key: '1', id: '1|ttc', count: 2, agency: 'TTC' }, { key: '1', id: '1|stm', count: 1, agency: 'STM' }]);
     });
     it('shortens real TTC route names', () => {
         expect(shortRouteName('Yonge-University Line')).toBe('Yonge');
@@ -111,7 +113,7 @@ describe('longest and first ride', () => {
         expect(longestRide([...base, late, days, noEnd])).toMatchObject({ key: '510', minutes: 28 });
     });
     it('first ride is the earliest ride of the year, on its local day', () => {
-        expect(firstRide([r('504', 10, 9), at('2026-01-01T05:30:00Z', { route: '505' }), r('510', 10, 7)])).toEqual({ key: '505', agency: 'TTC', dayKey: '2026-01-01' });
+        expect(firstRide([r('504', 10, 9), at('2026-01-01T05:30:00Z', { route: '505' }), r('510', 10, 7)])).toEqual({ key: '505', agency: 'TTC', id: '505', dayKey: '2026-01-01' });
         expect(firstRide([])).toBeNull();
     });
 });
@@ -225,7 +227,7 @@ describe('facts', () => {
         expect(facts.night).toBe(2);
         expect(facts.nightTop).toMatchObject({ key: '510', count: 2 });
         expect(facts.agencyCount).toBe(2);
-        expect(facts.recentRoute).toEqual({ key: '504', agency: 'TTC' });
+        expect(facts.recentRoute).toEqual({ key: '504', agency: 'TTC', id: '504' });
         expect(facts.mainAgency).toBe('TTC');
     });
 

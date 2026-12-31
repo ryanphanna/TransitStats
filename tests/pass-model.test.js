@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { tagOf } from '../js/pass/shapes.js';
 import { describe, expect, it } from 'vitest';
 import { buildModel, routesWanted } from '../js/pass/model.js';
 import { seasonLines } from '../js/pass/seasons.js';
@@ -179,6 +180,12 @@ describe('Annual Pass copy', () => {
         const { wanted, shapesFor } = routesWanted(passFacts([ride(3, 6, 12, '29'), ride(3, 7, 23, '510')]));
         expect(wanted.map(w => w.key).sort()).toEqual(['29', '510']);
         expect([...shapesFor].sort()).toEqual(['29', '510']);
+    });
+    it('keeps two agencies\' route of one number apart on the board', () => {
+        const model = build([ride(3, 6, 12, '1'), ride(3, 7, 12, '1'), { ...ride(3, 8, 12, '1'), agency: 'STM' }], months);
+        expect(model.top5.map(r => [r.key, r.count])).toEqual([['1|ttc', 2], ['1|stm', 1]]);
+        expect(model.order).toEqual(['1|ttc', '1|stm']);
+        expect(model.top5.map(r => tagOf(r.key))).toEqual(['1', '1']);
     });
     it('words the share picture for viewers: never "your", same facts as the screen', () => {
         const many = Array.from({ length: 6 }, (_, n) => ride(3, 6, 12, String(10 + n)));

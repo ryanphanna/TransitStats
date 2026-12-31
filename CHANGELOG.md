@@ -10,6 +10,8 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Counting
 
+- **The same route number at two agencies now counts as two routes**, so route totals go up for riders of more than one system.
+- **GO's LSW now counts with Lakeshore West, and UP with UP Express**, instead of showing as separate routes.
 - **A route's branches, shuttles and short turns now count as one route** (510A and a 510 shuttle are the 510), except where the letter is a different route, such as Pittsburgh's 61A and 61B. Your rides keep the labels you saved.
 
 ### Accounts

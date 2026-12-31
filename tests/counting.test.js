@@ -12,7 +12,8 @@ import {
     isHistoryTrip,
     isUnreadableText,
     ridingStreaks,
-    routeCounts,
+    routeGroups,
+    routeId,
     routeKey,
     totalTripHours,
     tripAgency,
@@ -153,12 +154,13 @@ describe('canonical agency names', () => {
 });
 
 describe('route labels', () => {
-    it.each(routeCases.cases)('$agency "$route" counts as $key', ({ agency, route, key }) => {
+    it.each(routeCases.cases)('$agency "$route" counts as $key', ({ agency, route, key, id }) => {
         expect(routeKey(route, agency)).toBe(key);
+        expect(routeId({ agency, route })).toBe(id);
     });
 
     it.each(routeCases.counts)('counts a list of rides by route', ({ rides, expected }) => {
-        expect(routeCounts(rides)).toEqual(expected);
+        expect(routeGroups(rides).routes.map(({ agency, name, count }) => ({ agency, name, count }))).toEqual(expected);
         expect(tripsByRoute(rides).withoutRoute).toBe(rides.filter(ride => !ride.route).length);
     });
 });
@@ -316,8 +318,9 @@ describe('the website and ASK give the same totals from the same records', () =>
         expect(routes.route_count).toBe(metrics.routes);
         // ASK names each route's agency, "506 (TTC)"; the counts are the dashboard's.
         const withoutAgency = counts => Object.fromEntries(counts.map(([name, count]) => [name.replace(/ \([^)]*\)$/, ''), count]));
+        const named = list => Object.fromEntries(list.map(({ name, agency, count }) => [`${name} (${agency || 'no agency'})`, count]));
         const askRoutes = withoutAgency(routes.top_routes);
-        expect(askRoutes).toEqual(Object.fromEntries(tripsByRoute(rides).counts));
+        expect(Object.fromEntries(routes.top_routes)).toEqual(named(tripsByRoute(rides).routes));
         expect(askRoutes).toMatchObject(Object.fromEntries(metrics.topRoutes.map(({ name, count }) => [name, count])));
 
         expect(all.uniqueStops).toBe(metrics.stops);
@@ -344,7 +347,7 @@ describe('the website and ASK give the same totals from the same records', () =>
         const range = await tools.get_trips_for_date_range(period);
         expect(range.count).toBe(Stats.filterByCalendarMonth(rides, 2026, 8).length);
         expect(range.count).toBe(septemberRides.length);
-        expect(withoutAgency(Object.entries(await tools.get_route_stats_for_period(period)))).toEqual(Object.fromEntries(tripsByRoute(septemberRides).counts));
+        expect(await tools.get_route_stats_for_period(period)).toEqual(named(tripsByRoute(septemberRides).routes));
         const periodAgencies = await tools.get_agency_stats(period);
         expect(periodAgencies.total_trips).toBe(range.count);
         expect(periodAgencies.trips_by_agency).toEqual(tripsByAgency(septemberRides).counts);

@@ -6,7 +6,7 @@ import {
     boardingStop,
     exitStop,
     finishedTrips,
-    routeLabeler,
+    routeGroups,
     storedTripTimeZone,
     tripAgency,
     tripLocalDay,
@@ -144,31 +144,43 @@ export function latestRide(trips) {
 
 // ---- Routes -------------------------------------------------------------------------------
 
-/** Rides per route (routeKey in trip-stats), most first: [{ key, count, agency }]. Rides with no route are left out. */
-export function mergedRoutes(trips, labelOf = routeLabeler(trips)) {
-    const routes = new Map();
-    for (const trip of trips || []) {
-        const key = labelOf(trip);
-        if (!key) continue;
-        if (!routes.has(key)) routes.set(key, { key, count: 0, agencies: new Map() });
-        const entry = routes.get(key);
-        entry.count++;
-        const agency = tripAgency(trip);
-        if (agency) entry.agencies.set(agency, (entry.agencies.get(agency) || 0) + 1);
-    }
-    return [...routes.values()]
-        .map(({ key, count, agencies }) => ({ key, count, agency: [...agencies].sort((a, b) => b[1] - a[1])[0]?.[0] || null }))
-        .sort((a, b) => b.count - a.count);
+/**
+ * The routes of these rides (routeGroups in trip-stats: an agency plus a number). `of(trip)` gives the Pass's
+ * entry { key, agency, id }: `key` is the name shown, and `id` tells apart two agencies' routes of one name
+ * (it is the name itself unless another agency shares it). Pictures and lines are filed under `id`.
+ */
+function passRoutes(trips) {
+    const { routes, of } = routeGroups(trips);
+    const shared = new Map();
+    routes.forEach(route => shared.set(route.name, (shared.get(route.name) || 0) + 1));
+    const entries = new Map(routes.map(route => [route.id, {
+        key: route.name,
+        agency: route.agency,
+        id: shared.get(route.name) > 1 ? `${route.name}|${agencyKey(route.agency)}` : route.name,
+    }]));
+    return trip => { const route = of(trip); return route ? entries.get(route.id) : null; };
 }
 
-const topRoute = (trips, labelOf) => mergedRoutes(trips, labelOf)[0] || null;
+/** Rides per route, most first: [{ key, count, agency, id }]. Rides with no route are left out. */
+export function mergedRoutes(trips, routeOf = passRoutes(trips)) {
+    const routes = new Map();
+    for (const trip of trips || []) {
+        const route = routeOf(trip);
+        if (!route) continue;
+        if (!routes.has(route.id)) routes.set(route.id, { ...route, count: 0 });
+        routes.get(route.id).count++;
+    }
+    return [...routes.values()].sort((a, b) => b.count - a.count);
+}
+
+const topRoute = (trips, routeOf) => mergedRoutes(trips, routeOf)[0] || null;
 
 /** The year's first ride with a route: its route and local day ("2026-01-01"). */
-export function firstRide(trips, labelOf = routeLabeler(trips)) {
-    const first = (trips || []).filter(t => labelOf(t) && tripStartDate(t))
+export function firstRide(trips, routeOf = passRoutes(trips)) {
+    const first = (trips || []).filter(t => routeOf(t) && tripStartDate(t))
         .sort((a, b) => tripStartDate(a) - tripStartDate(b))[0];
     const day = first && tripLocalDay(first);
-    return day ? { key: labelOf(first), agency: tripAgency(first), dayKey: day.dayKey } : null;
+    return day ? { ...routeOf(first), dayKey: day.dayKey } : null;
 }
 
 // ---- Busiest day ---------------------------------------------------------------------------
@@ -192,17 +204,17 @@ const median = list => { const s = [...list].sort((a, b) => a - b), h = s.length
  * more than twice the rider's usual time on that route (once they've ridden it 3 or more times), and
  * anything over 6 hours is skipped outright. Too few ended rides and there's no answer.
  */
-export function longestRide(trips, resolveStop = null, labelOf = routeLabeler(trips)) {
-    const finished = (trips || []).filter(t => t.duration > 0 && t.duration <= LONGEST_MAX_MINUTES && labelOf(t));
+export function longestRide(trips, resolveStop = null, routeOf = passRoutes(trips)) {
+    const finished = (trips || []).filter(t => t.duration > 0 && t.duration <= LONGEST_MAX_MINUTES && routeOf(t));
     if (finished.length < LONGEST_MIN_RIDES) return null;
     const byRoute = new Map();
-    finished.forEach(t => { const k = labelOf(t); if (!byRoute.has(k)) byRoute.set(k, []); byRoute.get(k).push(t.duration); });
+    finished.forEach(t => { const k = routeOf(t).id; if (!byRoute.has(k)) byRoute.set(k, []); byRoute.get(k).push(t.duration); });
     const usual = new Map([...byRoute].filter(([, d]) => d.length >= 3).map(([k, d]) => [k, median(d)]));
-    const fair = finished.filter(t => { const u = usual.get(labelOf(t)); return u === undefined || t.duration <= u * 2; });
+    const fair = finished.filter(t => { const u = usual.get(routeOf(t).id); return u === undefined || t.duration <= u * 2; });
     const best = fair.sort((a, b) => b.duration - a.duration)[0];
     if (!best) return null;
     const name = side => (resolveStop && resolveStop(best, side)?.name) || null;
-    return { key: labelOf(best), agency: tripAgency(best), minutes: Math.round(best.duration), from: name('boarding'), to: name('exit') };
+    return { ...routeOf(best), minutes: Math.round(best.duration), from: name('boarding'), to: name('exit') };
 }
 
 /** A line's full name as the board shows it: "Yonge-University Line" is "Yonge–University". */
@@ -277,11 +289,11 @@ export function passFacts(trips, { resolveStop = null } = {}) {
     const rides = trips || [];
     const total = rides.length;
     const night = rides.filter(isAfterDark);
-    const labelOf = routeLabeler(rides);
-    const nightTop = topRoute(night, labelOf);
-    const routes = mergedRoutes(rides, labelOf);
+    const routeOf = passRoutes(rides);
+    const nightTop = topRoute(night, routeOf);
+    const routes = mergedRoutes(rides, routeOf);
     const recent = rides
-        .filter(trip => labelOf(trip) && tripStartDate(trip))
+        .filter(trip => routeOf(trip) && tripStartDate(trip))
         .sort((a, b) => tripStartDate(b) - tripStartDate(a))[0] || null;
     // One agency under two spellings (NFTA, NFTA Metro) counts once.
     const agencies = new Set(rides.map(trip => agencyKey(tripAgency(trip))).filter(Boolean));
@@ -345,25 +357,25 @@ export function passFacts(trips, { resolveStop = null } = {}) {
         firstStop: firstNamed,
         topStop: topStop && topStop.count >= 2 ? { name: topStop.name, count: topStop.count } : null,
         night: night.length,
-        nightTop: nightTop && { key: nightTop.key, count: nightTop.count, agency: nightTop.agency },
+        nightTop: nightTop && { ...nightTop },
         latest: latestRide(rides),
         routes,
         top5: routes.slice(0, 5),
         agencyCount: agencies.size,
         mainAgency,
-        recentRoute: recent && { key: labelOf(recent), agency: tripAgency(recent) },
-        longest: longestRide(rides, resolveStop, labelOf),
-        firstRide: firstRide(rides, labelOf),
+        recentRoute: recent && routeOf(recent),
+        longest: longestRide(rides, resolveStop, routeOf),
+        firstRide: firstRide(rides, routeOf),
         busiestDay: busiestDay(rides),
         habits: {
             night: { count: night.length, of: total, place: nightTop },
-            early: { count: early.length, of: total, place: topRoute(early, labelOf) },
-            weekend: { count: weekend.length, of: total, place: topRoute(weekend, labelOf) },
-            commuting: { count: commutePairRides.length, of: weekday.length, place: topRoute(commutePairRides, labelOf) },
+            early: { count: early.length, of: total, place: topRoute(early, routeOf) },
+            weekend: { count: weekend.length, of: total, place: topRoute(weekend, routeOf) },
+            commuting: { count: commutePairRides.length, of: weekday.length, place: topRoute(commutePairRides, routeOf) },
             loyal: { count: routes[0]?.count || 0, of: total, place: routes[0] || null },
             exploring: { count: routes.length, place: null },
             longHaul: { minutes: Math.round(averageMinutes), place: routes[0] || null },
-            transferring: { count: linked.length, of: total, place: topRoute(linked, labelOf) },
+            transferring: { count: linked.length, of: total, place: topRoute(linked, routeOf) },
         },
     };
 }

@@ -123,7 +123,7 @@ const QUERY_TOOLS = [
     name: 'get_all_time_route_stats',
     description: 'Get the number of different routes and the most-ridden routes (up to 50) with their ' +
       'trip counts across all time. Each route is listed with its agency, ' +
-      'e.g. "1 (TTC)" and "1 (STM)"; route_count counts a number two agencies share once. ' +
+      'e.g. "1 (TTC)" and "1 (STM)"; a route is an agency plus a number, so route_count counts "1 (TTC)" and "1 (STM)" as two. ' +
       'Branches, shuttles and short turns count as one route (510A and "510 Shuttle" are 510), except where an agency\'s letters are ' +
       'separate routes (PRT 61A, 61B). To count one branch, use find_rides with route "510A". Call this for all-time route frequency questions.',
   },
@@ -354,12 +354,15 @@ const onAgency = (agency) => (trip) =>
 /**
  * Whether a ride was on the asked route: as saved, or, for a plain number, anything counted as that route (routeKey),
  * so "510" covers 510A and "510 Shuttle" but "1" leaves out AC Transit's 1T. A branch ("510A") counts alone.
+ * A named route takes in its other name at that agency ("Lakeshore West" covers GO's "LSW").
  */
 const onRoute = (asked) => {
   const bare = (route) => String(route ?? '').trim().toUpperCase().replace(/^LINE\s+(?=\d)/, '');
   const wanted = bare(asked);
+  const counted = (route, agency) => routeKey(route, agency).toUpperCase();
   return (trip) => !wanted || bare(trip.route) === wanted ||
-    (/^\d+$/.test(wanted) && routeKey(trip.route, trip.agency) === wanted);
+    (/^\d+$/.test(wanted) && counted(trip.route, trip.agency) === wanted) ||
+    (!/^\d/.test(wanted) && counted(trip.route, trip.agency) === counted(wanted, trip.agency));
 };
 
 /**
@@ -369,15 +372,7 @@ const onRoute = (asked) => {
  * @returns {Array<[string, number]>}
  */
 function routesByAgency(trips) {
-  const groups = new Map();
-  trips.forEach((trip) => {
-    const agency = tripAgency(trip) || 'no agency';
-    if (!groups.has(agency)) groups.set(agency, []);
-    groups.get(agency).push(trip);
-  });
-  return [...groups].flatMap(([agency, group]) =>
-    tripsByRoute(group).counts.map(([route, count]) => [`${route} (${agency})`, count]))
-    .sort((a, b) => b[1] - a[1]);
+  return tripsByRoute(trips).routes.map((route) => [`${route.name} (${route.agency || 'no agency'})`, route.count]);
 }
 
 /** Trips per route label as saved (capitals aside), so a route filter's answer can say which branches it took in. */
@@ -577,7 +572,7 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
       const routes = tripsByRoute(trips);
       return {
         total_trips: trips.length,
-        route_count: routes.counts.length,
+        route_count: routes.routes.length,
         trips_without_route: routes.withoutRoute,
         top_routes: routesByAgency(trips).slice(0, MAX_LISTED_ROUTES),
       };

@@ -4,7 +4,6 @@ import {
     countCountries,
     countedRides,
     ridingStreaks,
-    routeLabeler,
     totalTripHours,
     tripsByDate,
     tripsByRoute,
@@ -18,18 +17,6 @@ import { PredictionEngine } from './predict.js';
 
 // TTC riders type "1" for Line 1 Yonge-University; on a card a bare "1" reads like a bus.
 const SUBWAY_LINES = { TTC: new Set(['1', '2', '4', '5', '6']) };
-
-/** The agency a route was ridden with most, over the rides counted under its label. */
-function routeAgency(trips, routeName) {
-    const labelOf = routeLabeler(trips);
-    const tally = new Map();
-    trips.forEach(trip => {
-        if (labelOf(trip) !== routeName || !trip.agency) return;
-        const agency = canonicalAgency(trip.agency);
-        tally.set(agency, (tally.get(agency) || 0) + 1);
-    });
-    return [...tally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || null;
-}
 
 export function routeDisplayName(name, agency) {
     return SUBWAY_LINES[agency]?.has(String(name)) ? `Line ${name}` : name;
@@ -98,7 +85,7 @@ export const Stats = {
 
         // Routes and stops are tallied by the shared counting module. "Stops"
         // is every distinct stop the rider has touched, boarding or exiting.
-        const routes = tripsByRoute(trips).counts;
+        const { routes } = tripsByRoute(trips);
         const stops = tripsByStop(trips, resolveAppStop).all;
         const top = counts => counts.slice(0, 5).map(([name, count]) => ({ name, count }));
 
@@ -107,7 +94,7 @@ export const Stats = {
             routes: routes.length,
             hours: totalTripHours(trips),
             stops: stops.length,
-            topRoutes: top(routes).map(route => ({ ...route, name: routeDisplayName(route.name, routeAgency(trips, route.name)) })),
+            topRoutes: routes.slice(0, 5).map(({ name, agency, count }) => ({ name: routeDisplayName(name, agency), count })),
             topStops: top(stops)
         };
     },
