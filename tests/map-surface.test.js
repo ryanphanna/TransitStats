@@ -13,7 +13,7 @@ describe('createMapSurface', () => {
                 addTo: vi.fn(),
             })),
             tileLayer: vi.fn(() => ({
-                addTo: vi.fn(),
+                addTo: vi.fn(() => ({ on: vi.fn() })),
             })),
             canvas: vi.fn(),
             layerGroup: vi.fn(() => ({

@@ -104,6 +104,16 @@
   filter: grayscale(1) saturate(0.2) brightness(1.08);
 }
 
+/* Room for the 1px under-edge set in map-surface.js. Leaflet's additive blend would turn it into a bright line. */
+.dashboard-map .minimal-basemap img.leaflet-tile {
+  box-sizing: content-box;
+  padding: 0 1px 1px 0;
+  background-origin: border-box;
+  background-size: 257px 257px;
+  background-repeat: no-repeat;
+  mix-blend-mode: normal;
+}
+
 .dashboard-map-wash {
   position: absolute;
   inset: 0;

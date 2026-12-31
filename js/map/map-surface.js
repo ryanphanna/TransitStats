@@ -21,6 +21,12 @@ export function createMapSurface({ containerId, center = DEFAULT_MAP_CENTER, zoo
         opacity: 0.58,
         className: 'minimal-basemap',
     }).addTo(map);
+    // Each tile's own edge sits 1px under its right and lower neighbours, so no light line
+    // shows between them at fractional screen scales. The tile itself stays 256px.
+    base.on('tileload', ({ tile, coords }) => {
+        tile.style.backgroundImage = `url("${tile.src}")`;
+        tile.style.zIndex = coords.x + coords.y;
+    });
     const renderer = L.canvas({ padding: 0.5 });
     const markers = L.layerGroup().addTo(map);
 
