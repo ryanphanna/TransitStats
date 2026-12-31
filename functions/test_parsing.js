@@ -12,6 +12,7 @@ const {
   parseCasualTripFormat,
   parseEndTripFormat,
   isHeuristicLogValid,
+  labelledStopCode,
 } = require('./lib/parsing');
 
 const DEFAULT_AGENCY = 'TTC';
@@ -299,4 +300,20 @@ test('single-line agency override understands aliases too', () => {
   assert.equal(parseAgencyOverride('506 college mfta').agency, 'NFTA Metro');
   assert.equal(parseAgencyOverride('506 college GO Transit').agency, 'GO Transit');
   assert.equal(parseAgencyOverride('506 college').agency, null);
+});
+
+// ─── labelledStopCode ────────────────────────────────────────────────────────
+
+test('labelled stop code: "stop" and a number, with or without a #', () => {
+  for (const typed of ['stop 12345', 'stop #12345', 'stop # 12345', 'stop12345', 'STOP#12345', '  Stop  #  12345  ']) {
+    assert.equal(labelledStopCode(typed), '12345', typed);
+  }
+  assert.equal(labelledStopCode('STOP#123'), '123');
+});
+
+test('labelled stop code: anything else is not one', () => {
+  for (const typed of ['stop', 'stop #', 'stop 12', 'stop 123456789', 'stop ##123', 'stop 123 now', 'end 12345', '12345']) {
+    assert.equal(labelledStopCode(typed), null, typed);
+  }
+  assert.equal(labelledStopCode(`stop${' '.repeat(50000)}x`), null);
 });

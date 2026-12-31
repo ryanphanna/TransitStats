@@ -4,8 +4,11 @@ import { readFileSync } from 'node:fs';
 
 const read = path => readFileSync(path, 'utf8');
 const page = read('public/app-check.html');
-// The group is the script's body, which is what gets run.
-const [, script] = /<script>([\s\S]*?)<\/script>/.exec(page);
+// The inline script's body is what gets run. Plain string search: an HTML regex is easy to get wrong.
+const open = page.indexOf('<script>');
+const close = page.indexOf('</script>', open);
+if (open < 0 || close < 0) throw new Error('app-check.html has no inline script');
+const script = page.slice(open + '<script>'.length, close);
 const loginPage = read('js/shared/turnstile.js');
 const value = (source, pattern) => pattern.exec(source)?.[1];
 

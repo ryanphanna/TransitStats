@@ -272,7 +272,7 @@ function isRouteToken(text) {
 
 /** "Stop 12345" or "stop #12345" gives a stop code, not the command to end a ride: the number, or null. */
 function labelledStopCode(text) {
-  const match = String(text || '').trim().match(/^stop\s*#?\s*(\d{3,8})$/i);
+  const match = String(text || '').trim().match(/^stop\s*(?:#\s*)?(\d{3,8})$/i);
   return match ? match[1] : null;
 }
 
