@@ -775,6 +775,19 @@ test('a plain route number takes in its branches and no other route', async () =
   }
 });
 
+test('a plain route number leaves out lettered routes that are separate', async () => {
+  const { claude, restore } = loadClaude();
+  try {
+    const { db } = fakeTripsDb([['AC Transit', '1T'], ['TTC', '1'], ['PRT', '71A'], ['PRT', '71']].map(([agency, route], i) => (
+      { userId: 'user-1', agency, route, startTime: toronto(`2026-09-1${i}T09:00:00`), endTime: null })));
+    const tools = claude.buildQueryToolExecutors(db, 'user-1', 'America/Toronto');
+    const count = async (route) => (await tools.get_average_trip_duration({ route, agency: null })).total_trips;
+    assert.deepEqual([await count('1'), await count('1T'), await count('71'), await count('71A')], [1, 1, 1, 1]);
+  } finally {
+    restore();
+  }
+});
+
 test('ASK keeps a route number two agencies share apart, and can look at one agency', async () => {
   const { claude, restore } = loadClaude();
   try {

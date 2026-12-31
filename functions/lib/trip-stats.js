@@ -338,7 +338,9 @@ const OWN_ROUTE_LETTERS = new Map([
     ['CTA', /./],
     // Atlas route list: R and X are rapid and express routes listed beside the local one (38R beside 38).
     ['Muni', /./],
-    // Paris Metro 3bis and 7bis are lines apart from 3 and 7. From general knowledge: Atlas has no RATP list.
+    // Atlas route list: 10X (The High Line) is listed with no 10. 103B is a run of 103, so it merges.
+    ['High Valley Transit', /^10x$/i],
+    // ratp.fr/en/plans-lignes/metro lists 3bis and 7bis as lines apart from 3 and 7 (Atlas has no RATP list).
     ['RATP', /^[37]b$/i],
 ].map(([agency, letters]) => [agencyKey(agency), letters]));
 

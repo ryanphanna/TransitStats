@@ -47,6 +47,8 @@
     {"agency": "CTA", "route": "54A", "key": "54A"},
     {"agency": "CTA", "route": "54B", "key": "54B"},
     {"agency": "Muni", "route": "38R", "key": "38R"},
+    {"agency": "High Valley Transit", "route": "10X", "key": "10X"},
+    {"agency": "High Valley Transit", "route": "103B", "key": "103"},
     {"agency": "RATP", "route": "3B", "key": "3B"},
     {"agency": "RATP", "route": "7B", "key": "7B"},
     {"agency": "PRT", "route": "61a", "key": "61A"},

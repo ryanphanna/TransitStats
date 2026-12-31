@@ -27,6 +27,7 @@ const {
   tripsByAgency,
   tripsByDate,
   tripsByRoute,
+  routeKey,
   tripsByStop,
 } = require('./trip-stats');
 const {
@@ -97,7 +98,7 @@ const QUERY_TOOLS = [
       end_date: filterInput('Last day, YYYY-MM-DD (inclusive)'),
       agency: filterInput('Agency name (e.g. "TTC")'),
       route: filterInput('Route; a plain number includes its branches, shuttles and short turns ("510" also finds 510A and 510 Shuttle); ' +
-        '"510A" finds only rides saved as 510A'),
+        '"510A" finds only rides saved as 510A. Lettered routes that are separate (PRT 71A) are not part of the plain number'),
       stop: filterInput('Part of a stop name, at either end of the ride'),
       start_stop: filterInput('Part of the boarding stop name'),
       end_stop: filterInput('Part of the exit stop name; rides with no exit recorded cannot match'),
@@ -230,7 +231,7 @@ const QUERY_TOOLS = [
     input_schema: toolInput({
       route: {
         type: ['string', 'null'],
-        description: 'Route to filter by (e.g. "505", which includes 505A; "505A" counts alone; see routes_counted for the saved labels included), or null for all routes',
+        description: 'Route to filter by (e.g. "505", which includes 505A; "505A" counts alone; separate lettered routes such as PRT 71A are not part of "71"; see routes_counted for the saved labels included), or null for all routes',
       },
       agency: { type: ['string', 'null'], description: 'Agency name (e.g. "TTC"), or null for all' },
     }),
@@ -351,17 +352,14 @@ const onAgency = (agency) => (trip) =>
   !agency || (!!tripAgency(trip) && sameAgency(tripAgency(trip), agency));
 
 /**
- * Whether a ride was on the asked route. A plain number takes in its branches: "510" covers 510A and "510 Shuttle",
- * not 5100. A branch ("510A") counts alone. "Line 1" and "1" are the same.
+ * Whether a ride was on the asked route: as saved, or, for a plain number, anything counted as that route (routeKey),
+ * so "510" covers 510A and "510 Shuttle" but "1" leaves out AC Transit's 1T. A branch ("510A") counts alone.
  */
 const onRoute = (asked) => {
   const bare = (route) => String(route ?? '').trim().toUpperCase().replace(/^LINE\s+(?=\d)/, '');
   const wanted = bare(asked);
-  return (trip) => {
-    if (!wanted) return true;
-    const route = bare(trip.route);
-    return route === wanted || (/^\d+$/.test(wanted) && route.startsWith(wanted) && !/\d/.test(route.charAt(wanted.length)));
-  };
+  return (trip) => !wanted || bare(trip.route) === wanted ||
+    (/^\d+$/.test(wanted) && routeKey(trip.route, trip.agency) === wanted);
 };
 
 /**
