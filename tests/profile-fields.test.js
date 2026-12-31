@@ -44,3 +44,16 @@ describe('profile field helpers', () => {
         expect(isEmojiUsername('my-profile')).toBe(false);
     });
 });
+
+describe('saved map stop choice', () => {
+    it('wins over the browser\'s remembered one, both ways', () => {
+        expect(getMapStopMode({ mapStopMode: 'boarding' }, 'exiting')).toBe('boarding');
+        expect(getMapStopMode({ mapStopMode: 'exiting' }, 'boarding')).toBe('exiting');
+    });
+
+    it('leaves the browser\'s copy in charge when nothing valid is saved', () => {
+        expect(getMapStopMode({}, 'exiting')).toBe('exiting');
+        expect(getMapStopMode({ mapStopMode: 'sideways' }, 'exiting')).toBe('exiting');
+        expect(getMapStopMode({}, null)).toBe('boarding');
+    });
+});

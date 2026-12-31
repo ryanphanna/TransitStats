@@ -86,8 +86,9 @@ export function getConfiguredAgency(profile = {}) {
     return String(value || '').trim() || null;
 }
 
+/** The saved choice wins; the fallback (the browser's copy) is only for profiles with none. */
 export function getMapStopMode(profile = {}, fallback = 'boarding') {
-    return profile.mapStopMode === 'exiting'
-        ? 'exiting'
-        : (fallback === 'exiting' ? 'exiting' : 'boarding');
+    const saved = profile.mapStopMode;
+    if (saved === 'boarding' || saved === 'exiting') return saved;
+    return fallback === 'exiting' ? 'exiting' : 'boarding';
 }
