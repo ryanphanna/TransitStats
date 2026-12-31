@@ -23,8 +23,8 @@ function recentRideStats(loggedTrips, prestoTrips, now = new Date()) {
     .map(({ ride }) => ride);
 
   const last30 = aged(0, 30);
-  // Labels that differ only by case ("510a", "510A") are one route, as on the dashboard.
-  const routesLast30 = routeCounts(last30.map(ride => ride.route).filter(Boolean));
+  // Branches, shuttles and short turns count as one route, as on the dashboard.
+  const routesLast30 = routeCounts(last30);
 
   return {
     total: rides.length,

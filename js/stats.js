@@ -4,6 +4,7 @@ import {
     countCountries,
     countedRides,
     ridingStreaks,
+    routeLabeler,
     totalTripHours,
     tripsByDate,
     tripsByRoute,
@@ -18,12 +19,12 @@ import { PredictionEngine } from './predict.js';
 // TTC riders type "1" for Line 1 Yonge-University; on a card a bare "1" reads like a bus.
 const SUBWAY_LINES = { TTC: new Set(['1', '2', '4', '5', '6']) };
 
-/** The agency a route was ridden with most, for routes typed the same way. */
+/** The agency a route was ridden with most, over the rides counted under its label. */
 function routeAgency(trips, routeName) {
-    const key = String(routeName).trim().toLowerCase();
+    const labelOf = routeLabeler(trips);
     const tally = new Map();
     trips.forEach(trip => {
-        if (String(trip.route || '').trim().toLowerCase() !== key || !trip.agency) return;
+        if (labelOf(trip) !== routeName || !trip.agency) return;
         const agency = canonicalAgency(trip.agency);
         tally.set(agency, (tally.get(agency) || 0) + 1);
     });

@@ -25,7 +25,7 @@
  */
 
 const COLLECTION = 'publicProfileCache';
-const CACHE_VERSION = 5; // 5: a station's platforms share its map dot
+const CACHE_VERSION = 6; // 6: branches, shuttles and short turns count as one route
 // The stop library can gain names or coordinates without any trip changing;
 // a week bounds how long a map point can lag behind that.
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;

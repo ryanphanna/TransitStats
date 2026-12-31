@@ -326,42 +326,75 @@ function countCountries(trips) {
         .filter(Boolean)).size;
 }
 
+// Agencies where a letter after the number names a route of its own, not a branch. Every other
+// agency, and a ride with no agency, has its letters counted with the number (510A is 510).
+// Test cases, shared with the iPhone app: tests/fixtures/route-keys.json.
+const OWN_ROUTE_LETTERS = new Map([
+    // Atlas route list: 61A to 61D are listed with no 61, and 51L, 53L, 71A to 71D beside 51, 53, 71.
+    ['PRT', /./],
+    // Atlas route list: 51A and 51B with no 51, 1T with no 1, 72M beside 72 on other streets.
+    ['AC Transit', /./],
+    // Atlas route list: 8A, 49B, 54A and 54B are listed with their own names (South Halsted, South Cicero).
+    ['CTA', /./],
+    // Atlas route list: R and X are rapid and express routes listed beside the local one (38R beside 38).
+    ['Muni', /./],
+    // Paris Metro 3bis and 7bis are lines apart from 3 and 7. From general knowledge: Atlas has no RATP list.
+    ['RATP', /^[37]b$/i],
+].map(([agency, letters]) => [agencyKey(agency), letters]));
+
+// Words after a route number that describe one run of that route, not another route.
+const SERVICE_WORDS = /\b(shuttle|short[\s-]*turn|replacement|bus)\b|^\(?\s*to\s/i;
+
 /**
- * Route counts keyed by label, where labels that differ only by letter case are one route
- * ("510a" counts with "510A"). Branches and wording stay apart: 510A and 510B are two routes,
- * and "510 Shuttle" is not 510. A number with a letter suffix is shown with the letter
- * uppercased (510A); any other label is shown the way it was most often typed.
+ * The route a saved label counts as, for totals and rankings only (the ride keeps its label).
+ * Branches, shuttles and short turns of a numbered route are that route ("510b Shuttle" is 510,
+ * "Line 1" is 1), except where the agency's letters are routes of their own (PRT 61A).
+ * Named routes (Lakeshore West, FX2, L5) are returned as typed.
  */
-function routeCounts(routes) {
+function routeKey(route, agency) {
+    const typed = String(route ?? '').trim();
+    const [, number, letter = '', rest = ''] = typed.match(/^(?:line\s+(?=\d))?(\d+)([a-z])?(?![a-z0-9])\s*(.*)$/i) || [];
+    if (number && (!rest || (/^-?\s*[a-z(]/i.test(rest) && SERVICE_WORDS.test(rest)))) {
+        const ownRoute = letter && OWN_ROUTE_LETTERS.get(agencyKey(agency))?.test(number + letter);
+        return ownRoute ? number + letter.toUpperCase() : number;
+    }
+    const lettered = typed.match(/^(\d+)([a-z]+)$/i);
+    return lettered ? lettered[1] + lettered[2].toUpperCase() : typed;
+}
+
+/**
+ * A function giving each trip's route label within these trips ('' when it has no route).
+ * Labels that differ only by letter case are one route, shown the way it was most often typed.
+ */
+function routeLabeler(trips) {
     const groups = new Map();
-    (routes || []).forEach(route => {
-        const typed = String(route).trim();
-        if (!typed) return;
-        const key = typed.toLowerCase();
-        if (!groups.has(key)) groups.set(key, { count: 0, spellings: new Map() });
-        const group = groups.get(key);
-        group.count++;
-        group.spellings.set(typed, (group.spellings.get(typed) || 0) + 1);
+    (trips || []).forEach(trip => {
+        const key = routeKey(trip.route, trip.agency);
+        if (!key) return;
+        const lower = key.toLowerCase();
+        if (!groups.has(lower)) groups.set(lower, new Map());
+        groups.get(lower).set(key, (groups.get(lower).get(key) || 0) + 1);
     });
+    const labels = new Map([...groups].map(([lower, spellings]) => [lower, [...spellings].sort((a, b) => b[1] - a[1])[0][0]]));
+    return trip => labels.get(routeKey(trip.route, trip.agency).toLowerCase()) || '';
+}
+
+/** Trips per route label (see routeKey). */
+function routeCounts(trips) {
+    const labelOf = routeLabeler(trips);
     const counts = {};
-    groups.forEach(({ count, spellings }) => {
-        let label = [...spellings.entries()].sort((a, b) => b[1] - a[1])[0][0];
-        const branch = label.match(/^(\d+)([a-z]+)$/i);
-        if (branch) label = branch[1] + branch[2].toUpperCase();
-        counts[label] = count;
+    (trips || []).forEach(trip => {
+        const label = labelOf(trip);
+        if (label) tally(counts, label);
     });
     return counts;
 }
 
 /** Trips per route, most first, and how many trips have no route. */
 function tripsByRoute(trips) {
-    const routes = [];
-    let withoutRoute = 0;
-    (trips || []).forEach(trip => {
-        if (trip.route && String(trip.route).trim()) routes.push(trip.route);
-        else withoutRoute++;
-    });
-    return { counts: sortedCounts(routeCounts(routes)), withoutRoute };
+    const counts = routeCounts(trips);
+    const withRoute = Object.values(counts).reduce((sum, count) => sum + count, 0);
+    return { counts: sortedCounts(counts), withoutRoute: (trips || []).length - withRoute };
 }
 
 function countRoutes(trips) {
@@ -576,4 +609,4 @@ function computeSummaryStats(trips, options = {}) {
     };
 }
 
-module.exports = { ACTIVE_TRIP_WINDOW_MS, LONG_TRAIN_WINDOW_MS, activeTripWindowMs, DEFAULT_TRIP_TIME_ZONE, AGENCY_COUNTRIES, agencyCountry, tripStartDate, isActiveTrip, isHistoryTrip, isUnreadableText, COUNT_UNREADABLE_TEXTS, isCountedTrip, countedTrips, countedRides, finishedTrips, storedTripTimeZone, tripDayKey, DAY_NAMES, weekStartKey, tripLocalDay, tripLocalHour, tripsBetweenDays, sortedCounts, tripsByDate, ridingStreaks, recentWindowCounts, computePeriodCounts, tripAgency, tripsByAgency, countAgencies, countCountries, routeCounts, tripsByRoute, countRoutes, boardingStop, exitStop, stopIdentityResolver, stopLabeler, tripsByStop, durationSummary, totalTripHours, computeSummaryStats };
+module.exports = { ACTIVE_TRIP_WINDOW_MS, LONG_TRAIN_WINDOW_MS, activeTripWindowMs, DEFAULT_TRIP_TIME_ZONE, AGENCY_COUNTRIES, agencyCountry, tripStartDate, isActiveTrip, isHistoryTrip, isUnreadableText, COUNT_UNREADABLE_TEXTS, isCountedTrip, countedTrips, countedRides, finishedTrips, storedTripTimeZone, tripDayKey, DAY_NAMES, weekStartKey, tripLocalDay, tripLocalHour, tripsBetweenDays, sortedCounts, tripsByDate, ridingStreaks, recentWindowCounts, computePeriodCounts, tripAgency, tripsByAgency, countAgencies, countCountries, routeKey, routeLabeler, routeCounts, tripsByRoute, countRoutes, boardingStop, exitStop, stopIdentityResolver, stopLabeler, tripsByStop, durationSummary, totalTripHours, computeSummaryStats };

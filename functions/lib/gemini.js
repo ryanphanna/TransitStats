@@ -5,6 +5,7 @@
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 const { defineSecret } = require('firebase-functions/params');
 const logger = require('./logger');
+const { routeLabeler } = require('./trip-stats');
 const { askStopNames } = require('./stop-display');
 const { timezoneForAgency } = require('./agency-timezones');
 
@@ -102,8 +103,10 @@ function aggregateTripStats(trips, defaultTimezone = 'America/Toronto', resolveS
   let windowStart = null;
   let windowEnd = null;
 
+  const labelOf = routeLabeler(trips);
+
   trips.forEach((trip) => {
-    const route = trip.route || 'Unknown';
+    const route = labelOf(trip) || 'Unknown';
     const dur = trip.duration || 0;
     ['boarding', 'exit'].forEach((side) => {
       const stop = label(trip, side);

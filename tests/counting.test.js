@@ -12,6 +12,8 @@ import {
     isHistoryTrip,
     isUnreadableText,
     ridingStreaks,
+    routeCounts,
+    routeKey,
     totalTripHours,
     tripAgency,
     tripLocalDay,
@@ -24,6 +26,7 @@ import {
     COUNT_UNREADABLE_TEXTS,
 } from '../js/shared/trip-stats.js';
 import { Stats } from '../js/stats.js';
+import routeCases from './fixtures/route-keys.json';
 import { PredictionEngine } from '../js/predict.js';
 
 // ASK runs the generated CommonJS copies inside the Cloud Functions.
@@ -150,14 +153,13 @@ describe('canonical agency names', () => {
 });
 
 describe('route labels', () => {
-    const trips = ['510A', '510a', '510a', '510B', '510b', '510', '510 Short TURN', '510 short turn', '510 Shuttle', 'Line 1', 'line 1', 'Line 1', '', null]
-        .map(route => ({ route }));
+    it.each(routeCases.cases)('$agency "$route" counts as $key', ({ agency, route, key }) => {
+        expect(routeKey(route, agency)).toBe(key);
+    });
 
-    it('counts labels that differ only by case as one route, keeping branches and wording apart', () => {
-        expect(tripsByRoute(trips)).toEqual({
-            counts: [['510A', 3], ['Line 1', 3], ['510B', 2], ['510 Short TURN', 2], ['510', 1], ['510 Shuttle', 1]],
-            withoutRoute: 2,
-        });
+    it.each(routeCases.counts)('counts a list of rides by route', ({ rides, expected }) => {
+        expect(routeCounts(rides)).toEqual(expected);
+        expect(tripsByRoute(rides).withoutRoute).toBe(rides.filter(ride => !ride.route).length);
     });
 });
 

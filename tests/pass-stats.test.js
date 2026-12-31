@@ -12,11 +12,11 @@ import {
     mergedRoutes,
     passFacts,
     pickHabit,
-    routeKey,
     seasonTotals,
     shortRouteName,
     sunTimes,
 } from '../js/shared/pass-stats.js';
+import { routeKey } from '../js/shared/trip-stats.js';
 
 // Times are written in Toronto's UTC offset: -4 in summer (EDT), -5 in winter (EST).
 const at = (iso, extra = {}) => ({ startTime: new Date(iso), agency: 'TTC', route: '510', ...extra });

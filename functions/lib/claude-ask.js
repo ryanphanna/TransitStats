@@ -96,7 +96,8 @@ const QUERY_TOOLS = [
       start_date: filterInput('First day, YYYY-MM-DD'),
       end_date: filterInput('Last day, YYYY-MM-DD (inclusive)'),
       agency: filterInput('Agency name (e.g. "TTC")'),
-      route: filterInput('Route; a plain number includes its branches ("510" also finds 510A and 510 Shuttle; see top_routes)'),
+      route: filterInput('Route; a plain number includes its branches, shuttles and short turns ("510" also finds 510A and 510 Shuttle); ' +
+        '"510A" finds only rides saved as 510A'),
       stop: filterInput('Part of a stop name, at either end of the ride'),
       start_stop: filterInput('Part of the boarding stop name'),
       end_stop: filterInput('Part of the exit stop name; rides with no exit recorded cannot match'),
@@ -121,7 +122,9 @@ const QUERY_TOOLS = [
     name: 'get_all_time_route_stats',
     description: 'Get the number of different routes and the most-ridden routes (up to 50) with their ' +
       'trip counts across all time. Each route is listed with its agency, ' +
-      'e.g. "1 (TTC)" and "1 (STM)"; route_count counts a number two agencies share once. Call this for all-time route frequency questions.',
+      'e.g. "1 (TTC)" and "1 (STM)"; route_count counts a number two agencies share once. ' +
+      'Branches, shuttles and short turns count as one route (510A and "510 Shuttle" are 510), except where an agency\'s letters are ' +
+      'separate routes (PRT 61A, 61B). To count one branch, use find_rides with route "510A". Call this for all-time route frequency questions.',
   },
   {
     name: 'get_monthly_trip_counts',
@@ -178,7 +181,8 @@ const QUERY_TOOLS = [
     name: 'get_route_stats_for_period',
     description: 'Get trip counts per route between two dates, or across all time with both dates null, ' +
       'optionally for one agency. Each route is listed with its agency, ' +
-      'e.g. "1 (TTC)" and "1 (STM)". Trips with no route recorded are left out. ' +
+      'e.g. "1 (TTC)" and "1 (STM)". Branches, shuttles and short turns count as one route (510A is 510), except separate lettered ' +
+      'routes such as PRT 61A. Trips with no route recorded are left out. ' +
       'Call this for questions like "how often did I take the 505 this month?" or ' +
       '"what routes did I use in February?".',
     input_schema: toolInput({
@@ -226,7 +230,7 @@ const QUERY_TOOLS = [
     input_schema: toolInput({
       route: {
         type: ['string', 'null'],
-        description: 'Route to filter by (e.g. "505", which includes 505A; see routes_counted), or null for all routes',
+        description: 'Route to filter by (e.g. "505", which includes 505A; "505A" counts alone; see routes_counted for the saved labels included), or null for all routes',
       },
       agency: { type: ['string', 'null'], description: 'Agency name (e.g. "TTC"), or null for all' },
     }),
@@ -346,12 +350,16 @@ function firstAndLastDay(trips, options) {
 const onAgency = (agency) => (trip) =>
   !agency || (!!tripAgency(trip) && sameAgency(tripAgency(trip), agency));
 
-/** Whether a ride was on the asked route. A plain number takes in its branches: "510" covers 510A and "510 Shuttle", not 5100. */
+/**
+ * Whether a ride was on the asked route. A plain number takes in its branches: "510" covers 510A and "510 Shuttle",
+ * not 5100. A branch ("510A") counts alone. "Line 1" and "1" are the same.
+ */
 const onRoute = (asked) => {
-  const wanted = String(asked || '').trim().toUpperCase();
+  const bare = (route) => String(route ?? '').trim().toUpperCase().replace(/^LINE\s+(?=\d)/, '');
+  const wanted = bare(asked);
   return (trip) => {
     if (!wanted) return true;
-    const route = String(trip.route ?? '').trim().toUpperCase();
+    const route = bare(trip.route);
     return route === wanted || (/^\d+$/.test(wanted) && route.startsWith(wanted) && !/\d/.test(route.charAt(wanted.length)));
   };
 };
@@ -372,6 +380,19 @@ function routesByAgency(trips) {
   return [...groups].flatMap(([agency, group]) =>
     tripsByRoute(group).counts.map(([route, count]) => [`${route} (${agency})`, count]))
     .sort((a, b) => b[1] - a[1]);
+}
+
+/** Trips per route label as saved (capitals aside), so a route filter's answer can say which branches it took in. */
+function savedRouteLabels(trips) {
+  const groups = new Map();
+  trips.forEach((trip) => {
+    const route = String(trip.route ?? '').trim();
+    if (!route) return;
+    const label = `${route} (${tripAgency(trip) || 'no agency'})`;
+    const [shown, count] = groups.get(label.toUpperCase()) || [label, 0];
+    groups.set(label.toUpperCase(), [shown, count + 1]);
+  });
+  return [...groups.values()].sort((a, b) => b[1] - a[1]);
 }
 
 function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, stopsLibrary } = {}) {
@@ -620,7 +641,7 @@ function buildQueryToolExecutors(db, userId, timezone, { countUnreadableTexts, s
         shortest_trips: shortest.slice(0, 5).map(named),
         timed_trips: timed.count,
         total_trips: trips.length,
-        ...(route ? { routes_counted: routesByAgency(trips).slice(0, MAX_LISTED_ROUTES) } : {}),
+        ...(route ? { routes_counted: savedRouteLabels(trips).slice(0, MAX_LISTED_ROUTES) } : {}),
       };
     },
     get_stop_pair_stats: async ({ start_stop, end_stop }) => {
