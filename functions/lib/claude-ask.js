@@ -98,7 +98,8 @@ const QUERY_TOOLS = [
       end_date: filterInput('Last day, YYYY-MM-DD (inclusive)'),
       agency: filterInput('Agency name (e.g. "TTC")'),
       route: filterInput('Route; a plain number includes its branches, shuttles and short turns ("510" also finds 510A and 510 Shuttle); ' +
-        '"510A" finds only rides saved as 510A. Lettered routes that are separate (PRT 71A) are not part of the plain number'),
+        '"510A" finds only rides saved as 510A. Lettered routes that are separate (PRT 71A) are not part of the plain number. A number alone matches it at every agency, though each is a separate route: ' +
+        'pass agency, or use top_routes to split them'),
       stop: filterInput('Part of a stop name, at either end of the ride'),
       start_stop: filterInput('Part of the boarding stop name'),
       end_stop: filterInput('Part of the exit stop name; rides with no exit recorded cannot match'),
@@ -231,7 +232,7 @@ const QUERY_TOOLS = [
     input_schema: toolInput({
       route: {
         type: ['string', 'null'],
-        description: 'Route to filter by (e.g. "505", which includes 505A; "505A" counts alone; separate lettered routes such as PRT 71A are not part of "71"; see routes_counted for the saved labels included), or null for all routes',
+        description: 'Route to filter by (e.g. "505", which includes 505A; "505A" counts alone; separate lettered routes such as PRT 71A are not part of "71"). A number alone matches it at every agency, each a separate route: pass agency, or use routes_counted to split them. Null for all routes',
       },
       agency: { type: ['string', 'null'], description: 'Agency name (e.g. "TTC"), or null for all' },
     }),

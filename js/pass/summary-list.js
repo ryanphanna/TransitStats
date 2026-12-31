@@ -1,8 +1,6 @@
 // The summary screen's fallback: when any top route has no map line, the ranked routes show as a list
 // instead, so the screen never claims routes it can't draw (and a missing line never drops a route).
-import { badgeText } from './shapes.js';
-
-const tagOf = key => /^[A-Za-z]/.test(key) && key.length > 4 ? key.split(/\s+/).map(w => w[0]).join('').toUpperCase() : key;
+import { badgeText, tagOf } from './shapes.js';
 
 /** Fills the summary's picture area with the ranked list. Returns false when the map can be drawn instead. */
 export function drawSummaryList(model) {
