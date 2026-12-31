@@ -25,6 +25,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 - **Invite codes, names and shared-pass links no longer reach Google Analytics**: it now gets only a general page address, without codes, emails or sign-in links.
 - **Delete account now also removes your shared Annual Pass links, your export requests and a few other leftover records**, which used to stay behind.
+- **Times in your downloaded trips use the same time zone as your totals**, instead of your browser's when a ride had none saved.
 
 ### Texting
 
