@@ -232,6 +232,16 @@ test('parseWithClaude replaces an invalid intent and sentiment like before', asy
   }
 });
 
+test('parseWithClaude keeps a comment a comment, even when it names a stop', async () => {
+  const comment = { ...PARSED_TRIP, intent: 'OTHER', stop_name: 'Elm' };
+  const { claude, restore } = loadClaude({ replies: [textReply(JSON.stringify(comment))] });
+  try {
+    assert.equal((await claude.parseWithClaude('almost at Elm')).intent, 'OTHER');
+  } finally {
+    restore();
+  }
+});
+
 test('parseWithClaude truncates long texts to 500 characters', async () => {
   const { claude, requests, restore } = loadClaude({ replies: [textReply(JSON.stringify(PARSED_TRIP))] });
   try {

@@ -11,7 +11,7 @@
 const text = require('./sms-text');
 const { normalizeRoute } = require('./utils');
 const {
-  resolveKnownAgency, parseAgencyOverride, readEndText, isRouteToken, labelledStopCode,
+  resolveKnownAgency, parseAgencyOverride, readEndText, isEndRemark, isRouteToken, labelledStopCode,
 } = require('./parsing');
 const { isPhoneConfirmed } = require('./phone-confirmation');
 const { incompleteTripUpdate, mmsTripOptions, teachStopRoute } = require('./trip-updates');
@@ -315,7 +315,8 @@ function createPendingHandlers({
 
     await clearPendingState(phoneNumber);
     const stopInput = chosen || reply;
-    if (!chosen && !(await handlers.namesStop(user.userId, stopInput, ride.routeCandidates, ride.direction))) {
+    // "stop is closed" is never a stop, even for a new rider, whose stops can't be checked.
+    if (!chosen && (isEndRemark(reply) || !(await handlers.namesStop(user.userId, stopInput, ride.routeCandidates, ride.direction)))) {
       await handlers.askAboutStop(phoneNumber, user.userId, stopInput, ride);
       return true;
     }

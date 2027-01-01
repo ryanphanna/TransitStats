@@ -1455,3 +1455,63 @@ test('dispatcher: an unusable AI answer never becomes a ride', async () => {
     assert.match(calls.sendSmsReply[0].message, /text the route and stop/);
   }
 });
+
+// ─── What each AI answer does, and remarks that open with "end" or "stop" ────
+
+test('dispatcher: each AI intent runs its own command and no other', async () => {
+  const cases = [
+    [{ intent: 'START_TRIP', route: '12', stop_name: 'Elm' }, 'tripLog'],
+    [{ intent: 'END_TRIP', stop_name: 'Elm' }, 'end'],
+    [{ intent: 'DISCARD_TRIP' }, 'discard'],
+    [{ intent: 'INCOMPLETE_TRIP' }, 'incomplete'],
+    [{ intent: 'QUERY', question: 'top route' }, 'query'],
+    [{ intent: 'OTHER', route: '12', stop_name: 'Elm' }, null],
+  ];
+  for (const [aiResult, expected] of cases) {
+    const ran = [];
+    const { dispatch, calls } = buildHarness({
+      user: { userId: 'u_intent' },
+      aiResult,
+      handlers: {
+        handleTripLog: async () => { ran.push('tripLog'); },
+        handleEndTrip: async (_p, _u, stop) => { ran.push('end'); assert.equal(stop, 'Elm'); },
+        handleDiscard: async () => { ran.push('discard'); },
+        handleIncomplete: async () => { ran.push('incomplete'); },
+        handleQuery: async () => { ran.push('query'); },
+      },
+    });
+    await dispatch('+14165550845', 'some words about Elm', `SM_INTENT_${aiResult.intent}`);
+    assert.deepEqual(ran, expected ? [expected] : [], aiResult.intent);
+    assert.equal(calls.sendSmsReply.length, expected ? 0 : 1, aiResult.intent);
+  }
+});
+
+test('dispatcher: a remark that opens with "end" or "stop" goes to the AI and ends nothing', async () => {
+  for (const [n, body] of ['stop is closed', 'end of the line soon'].entries()) {
+    const { dispatch, calls } = buildHarness({ user: { userId: 'u_remark' }, aiResult: { intent: 'OTHER' } });
+    await dispatch('+14165550846', body, `SM_REMARK_${n}`);
+    assert.deepEqual(calls.aiTexts, [body]);
+    assert.equal(calls.handleEndTrip, 0, body);
+    assert.match(calls.sendSmsReply[0].message, /^Not sure what to do with that one/);
+  }
+});
+
+test('dispatcher: a remark while asked for a stop, or to start the new ride, ends and starts nothing', async () => {
+  const asked = [];
+  const photo = buildHarness({
+    user: { userId: 'u_photo' },
+    pendingState: askingStop(),
+    handlers: { namesStop: async () => true, askAboutStop: async (...args) => asked.push(args) },
+  });
+  await photo.dispatch('+14165557777', 'stop is closed', 'SM_REMARK_PHOTO');
+  assert.equal(asked.length, 1);
+  assert.equal(photo.calls.handleTripLog + photo.calls.handleEndTrip, 0);
+
+  const confirm = buildHarness({
+    user: { userId: 'u_confirm' },
+    pendingState: { type: 'confirm_start', activeTrip: { id: 'old', route: '12' }, newTrip: { route: '14' } },
+    handlers: { handleConfirmStart: async () => assert.fail('must not end the old ride') },
+  });
+  await confirm.dispatch('+14165557778', 'stop is closed', 'SM_REMARK_CONFIRM');
+  assert.match(confirm.calls.sendSmsReply[0].message, /^Reply END \[stop\] or START/);
+});
