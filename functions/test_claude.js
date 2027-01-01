@@ -1324,26 +1324,26 @@ test('ASK tools report short stop names without merging stops', async () => {
     const details = (await tools.get_trip_details_for_date({ date: '2026-09-12' })).trips;
     assert.deepEqual(details.map((trip) => [trip.from, trip.to]), [
       ['Finch Station', 'Union Station'],
-      ['Spadina Ave at Nassau St', 'St. Clair West Station'],
+      ['Spadina Ave / Nassau St', 'St. Clair West Station'],
       ['College Station', null],
       ['College Station', null],
-      ['Spadina Ave at Nassau St', 'Finch Station'],
+      ['Spadina Ave / Nassau St', 'Finch Station'],
     ]);
 
     const top = await tools.get_all_time_stop_stats();
     assert.deepEqual(top.topBoardingStops, [
-      ['Spadina Ave at Nassau St', 2], ['College Station', 2], ['Finch Station', 1],
+      ['Spadina Ave / Nassau St', 2], ['College Station', 2], ['Finch Station', 1],
     ]);
     const unique = await tools.get_unique_stops();
     assert.equal(unique.unique_stop_count, (await tools.get_all_time_stats()).uniqueStops);
     assert.deepEqual(unique.stops, [
       'College Station', 'Finch Station',
-      'Spadina Ave at Nassau St', 'St. Clair West Station', 'Union Station',
+      'Spadina Ave / Nassau St', 'St. Clair West Station', 'Union Station',
     ]);
 
     // The short name just given, the full saved name and a code all match.
     for (const [start, total] of [
-      ['Spadina Ave at Nassau St', 2], ['Spadina Ave at Nassau St South Side', 2], ['5555', 2],
+      ['Spadina Ave / Nassau St', 2], ['Spadina Ave at Nassau St', 2], ['Spadina Ave at Nassau St South Side', 2], ['5555', 2],
       ['Finch Station', 1], ['Finch Station - Subway Platform', 1],
       ['College Station - Northbound Platform', 2], ['College Station', 2],
     ]) {
@@ -1361,7 +1361,7 @@ test('the ASK prompt stats use short stop names and keep the same counts', async
   try {
     const stats = aggregateTripStats(SHORT_NAME_TRIPS, 'America/Toronto', await claude.loadAskStopResolver(SHORT_NAME_LIBRARY));
     assert.deepEqual(stats.allStops,
-      ['College Station', 'Finch Station', 'Spadina Ave at Nassau St', 'St. Clair West Station', 'Union Station']);
+      ['College Station', 'Finch Station', 'Spadina Ave / Nassau St', 'St. Clair West Station', 'Union Station']);
     // Counted rows count a station's two platforms as the station.
     assert.deepEqual(stats.boardingStops.find((row) => row.stop === 'College Station'), { stop: 'College Station', count: 2 });
     assert.doesNotMatch(JSON.stringify([stats.allStops, stats.boardingStops, stats.exitStops]), /Platform|Subway|South Side|St\.Clair/);
@@ -1396,10 +1396,24 @@ test('one ride reads short in trip details even when counted rows must keep the 
     ]);
     const tools = claude.buildQueryToolExecutors(db, 'user-1', 'America/Toronto');
     const details = (await tools.get_trip_details_for_date({ date: '2026-09-13' })).trips;
-    assert.deepEqual(details.map((trip) => [trip.from, trip.to]), [['Spadina Ave at Nassau St', 'Union Station']]);
+    assert.deepEqual(details.map((trip) => [trip.from, trip.to]), [['Spadina Ave / Nassau St', 'Union Station']]);
     assert.deepEqual((await tools.get_all_time_stop_stats()).topBoardingStops,
-      [['Spadina Ave at Nassau St', 1], ['Spadina Ave at Nassau St South Side', 1]]);
+      [['Spadina Ave / Nassau St', 1], ['Spadina Ave / Nassau St South Side', 1]]);
     assert.equal((await tools.get_stop_pair_stats({ start_stop: 'Spadina Ave at Nassau St', end_stop: 'Union Station' })).total, 2);
+  } finally {
+    restore();
+  }
+});
+
+test('ASK is told corners one way, and finds a stop by either the shown or the saved name', async () => {
+  const { claude, restore } = loadClaude();
+  try {
+    const { db } = fakeTripsDb([SHORT_NAME_RIDE({ startStopName: 'Carlton & Dundas', endStopName: 'Union Station' })]);
+    const tools = claude.buildQueryToolExecutors(db, 'user-1', 'America/Toronto');
+    assert.deepEqual((await tools.get_all_time_stop_stats()).topBoardingStops, [['Carlton / Dundas', 1]]);
+    for (const start of ['Carlton / Dundas', 'Carlton & Dundas', 'carlton']) {
+      assert.equal((await tools.get_stop_pair_stats({ start_stop: start, end_stop: null })).total, 1, start);
+    }
   } finally {
     restore();
   }

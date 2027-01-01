@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+    addMapPointMarkers,
     addZoomGatedPopup,
     clusterMapPoints,
     formatStopPopup,
@@ -156,7 +157,9 @@ it('shows just the escaped stop name, with no boarding or exit prefix (#406)', (
     expect(formatStopPopup('Union <Station>', { type: 'boarding' }))
         .toBe('Union &lt;Station&gt;');
     expect(formatStopPopup('Spadina & Bloor', { type: 'exiting' }))
-        .toBe('Spadina &amp; Bloor');
+        .toBe('Spadina / Bloor');
+    expect(formatStopPopup('Aga Khan Park & Museum Station', { type: 'exiting' }))
+        .toBe('Aga Khan Park &amp; Museum Station');
 });
 
 it('gives a stop used both ways the same popup on each of its markers (#406)', () => {
@@ -166,7 +169,23 @@ it('gives a stop used both ways the same popup on each of its markers (#406)', (
     ], point => point.label);
 
     const popups = grouped.map(point => [...point.labels].map(label => formatStopPopup(label, point)).join('<br>'));
-    expect(new Set(popups)).toEqual(new Set(['Hertel Avenue &amp; Main Street']));
+    expect(new Set(popups)).toEqual(new Set(['Hertel Avenue / Main Street']));
+});
+
+it('lists a corner once in a popup when its spellings differ only by the sign', () => {
+    const circleMarker = vi.fn(() => ({ setStyle: vi.fn(), on: vi.fn(), bindPopup: vi.fn() }));
+    vi.stubGlobal('L', { circleMarker });
+    const map = {
+        getZoom: () => 14, getBounds: () => ({ contains: () => true, pad: () => ({ contains: () => true }) }), on: vi.fn(), off: vi.fn(),
+    };
+    addMapPointMarkers({ map, markers: { clearLayers: vi.fn(), addLayer: vi.fn() },
+        points: [{ lat: 43.66, lng: -79.37, type: 'start', labels: ['Carlton & Dundas', 'Carlton at Dundas', 'Union Station'] }] });
+    const marker = circleMarker.mock.results[0].value;
+    marker.getLatLng = () => [43.66, -79.37];
+    marker.openPopup = vi.fn();
+    marker.on.mock.calls.find(([event]) => event === 'click')[1]();
+    expect(marker.bindPopup).toHaveBeenCalledWith('Carlton / Dundas<br>Union Station');
+    vi.unstubAllGlobals();
 });
 
 describe('estimated exits', () => {
@@ -189,7 +208,7 @@ describe('estimated exits', () => {
 
     it('labels an estimated exit in the popup and escapes the stop name', () => {
         expect(formatStopPopup('Spadina & Bloor', { type: 'exiting', estimated: true }))
-            .toBe('Estimated exit (no exit recorded): Spadina &amp; Bloor');
+            .toBe('Estimated exit (no exit recorded): Spadina / Bloor');
     });
 });
 

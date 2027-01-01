@@ -156,4 +156,72 @@ function normalCaps(name) {
   });
 }
 
-module.exports = { normalizeStopName, buildStopNameIndex, stopNameIndex, canonicalStopName, stationBaseName, isPlatformRecord, withoutSubwayTag, stopGroupName, AGENCY_CAPITALS, normalCaps };
+const wordSet = text => new Set(text.split(' '));
+const STREET_TYPES = wordSet('st street av ave avenue rd road dr drive drwy driveway bl blvd boulevard way wy pkwy pky parkway ln lane cres crescent ct crt court cir circle pl place ter terr terrace tr trl trail hwy highway gate line');
+// Words that make a side a building, a station or a lot, not a street.
+const PLACE_WORDS = wordSet('station sta stn terminal platform layover loop garage lot entrance exit walkway access bart max metro go lines trolley airport mall plaza shops shopping outlet centre center market marketplace store variety bar bank casino hotel inn hospital medical clinic school elementary academy college university campus library museum church arena stadium cemetery hall community recreation apartments apts building office offices');
+const SIDE_WORDS = wordSet('the n s e w ne nw se sw nb sb eb wb north south east west northbound southbound eastbound westbound side');
+// "Park & Ride", "P&R", "The Shops at Montebello", "Airport Rd s/of Queen St", "between A & B", "opp A".
+const NOT_A_CORNER = /(?:^|[\s/&@+])(?:opp|opposite|near|between|btwn|block|[nsew]\/of|park\s*(?:&|\+|and)\s*ride|p\s*(?:&|\+|and)\s*r|shop(?:pe)?s\s+at)(?=\s|$)/i;
+const CORNER_SIGN = /\s+(?:at|and)\s+|\s*[/&@+]\s*/gi;
+
+const withoutBrackets = text => text.replace(/\([^)]*\)?/g, ' ');
+const nameWords = text => text.toLowerCase().split(/[^\p{L}\p{N}'\u2019]+/u).filter(Boolean);
+
+/** "Kipling Station", "Sheridan College"; not "Airport Rd", nor "Market" or "The East Mall", which are streets. */
+function isPlace(side) {
+  const words = nameWords(side).filter(word => !SIDE_WORDS.has(word));
+  if (words.length === 1) return false;
+  let place = false;
+  for (const word of words) {
+    if (STREET_TYPES.has(word)) place = false;
+    else if (PLACE_WORDS.has(word)) place = true;
+  }
+  return place;
+}
+
+/** One side of "A/B" with no spaces, where the slash is often part of a name ("OMSI/SE Water", "15/15A"). */
+function isPlainStreet(side) {
+  const words = nameWords(side.replace(/-/g, ''));
+  if (words.some(word => STREET_TYPES.has(word))) return true;
+  return words.length === 1 && /^[^\d]{3,}$/.test(words[0]) && !PLACE_WORDS.has(words[0]);
+}
+
+function cornerPart(part) {
+  if (NOT_A_CORNER.test(withoutBrackets(part))) return part;
+  // Signs inside brackets are notes: "Main St (K & L Wings)".
+  const signs = [...part.matchAll(CORNER_SIGN)].filter(found => {
+    const before = part.slice(0, found.index);
+    return before.split('(').length <= before.split(')').length;
+  });
+  if (signs.length !== 1) return part;
+  const sign = signs[0][0];
+  const first = part.slice(0, signs[0].index);
+  const second = part.slice(signs[0].index + sign.length);
+  const left = withoutBrackets(first);
+  const right = withoutBrackets(second);
+  // A side with no letters, or a street number: "1 and 3 Concorde Pl", "Carlton St + 321 Carlton St".
+  if (!/\p{L}/u.test(left) || !/\p{L}/u.test(right) || /^\s*\d{3,}\s/.test(right)) return part;
+  if (isPlace(left) || isPlace(right)) return part;
+  if (sign === '/' && !(isPlainStreet(left) && isPlainStreet(right))) return part;
+  // "M&T Bank", "D&L": initials.
+  if (sign.length === 1 && (/(?:^|[^\p{L}\p{N}])[\p{L}\p{N}]$/u.test(left) || /^[\p{L}\p{N}](?:[^\p{L}\p{N}]|$)/u.test(right))) return part;
+  return `${first} / ${second.replace(/^the(?=\s)/, 'The')}`;
+}
+
+/**
+ * A street corner as riders see it: "Carlton / Dundas", whichever sign the source used ("/", "&",
+ * "@", "+", "at", "and"). For showing only: never save, match or group by the result. A name where
+ * the sign may not be a corner ("Park & Ride", "Kipling Ave at Kipling Station") is returned
+ * unchanged, as is a part with two signs. Each part around a spaced dash is judged by itself, so
+ * "College St at Yonge St - College Station" keeps its station. Shorten and clean a name first
+ * (stationBaseName); run normalCaps after.
+ * tests/fixtures/corner-names.json holds examples every copy of this rule must pass.
+ */
+function cornerName(name) {
+  if (typeof name !== 'string') return name;
+  return name.split(/(\s+[-\u2013\u2014]\s+)/)
+    .map((part, i) => (i % 2 ? part : cornerPart(part))).join('');
+}
+
+module.exports = { normalizeStopName, buildStopNameIndex, stopNameIndex, canonicalStopName, stationBaseName, isPlatformRecord, withoutSubwayTag, stopGroupName, AGENCY_CAPITALS, normalCaps, cornerName };

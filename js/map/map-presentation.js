@@ -1,4 +1,5 @@
 import { Utils } from '../utils.js';
+import { cornerName } from '../shared/stop-names.js';
 import { getUsageMarkerStyle } from '../shared/map-dots.js';
 
 export { getUsageMarkerStyle };
@@ -172,11 +173,11 @@ export function clusterMapPoints(points = [], map, { zoom = map?.getZoom?.() } =
 
 export function formatStopPopup(value, point = {}) {
     if (point.type === 'exiting' && point.estimated) {
-        return `Estimated exit (no exit recorded): ${Utils.hide(String(value ?? ''))}`;
+        return `Estimated exit (no exit recorded): ${Utils.hide(cornerName(String(value ?? '')))}`;
     }
     // Just the stop name: the map's boarding/exiting filter already says
     // which way the stop was used, and a stop can be both (#406).
-    return Utils.hide(String(value ?? ''));
+    return Utils.hide(cornerName(String(value ?? '')));
 }
 
 export function addMapPointMarkers({
@@ -217,7 +218,7 @@ export function addMapPointMarkers({
             if (map?._transitStatsSelectedMarkerKey === marker._transitStatsPointKey) {
                 marker.setStyle({ color: '#045337', weight: 3, fillOpacity: 0.95 });
             }
-            const popup = [...point.labels].map(value => formatPopup(value, point)).filter(Boolean).join('<br>');
+            const popup = [...new Set([...point.labels].map(value => formatPopup(value, point)).filter(Boolean))].join('<br>');
             if (map) addZoomGatedPopup(marker, map, popup);
             markers.addLayer(marker);
         };

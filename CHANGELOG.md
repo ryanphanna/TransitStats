@@ -10,6 +10,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Map
 
+- **Street corners now read one way everywhere a stop is shown**, "Carlton / Dundas", whichever sign the agency or your text used. Saved rides and stop matching are unchanged.
 - **No more thin light lines across the map** at some browser zoom levels, where the edges of map tiles met.
 
 ### Counting

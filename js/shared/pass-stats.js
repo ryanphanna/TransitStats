@@ -2,6 +2,7 @@
 // Everything is worked out from the rider's own trips, each placed in its own time zone.
 import { agencyKey } from './agency-aliases.js';
 import { agencyInfo, sunPointForZone } from './agency-timezones.js';
+import { cornerName } from './stop-names.js';
 import {
     DAY_NAMES,
     agencyCounts,
@@ -470,7 +471,7 @@ export function habitStat(facts, pick, routeLabel) {
         case 'transferring': return route
             ? [b(rides(h.count)), t(' were part of a transfer, most on '), b(route), t('.')]
             : [b(rides(h.count)), t(' were part of a transfer.')];
-        default: if (facts.topStops?.length) return [b(rides(facts.total)), t(', '), b(String(facts.topStops[0].count)), t(' at '), b(facts.topStops[0].name), t('.')];
+        default: if (facts.topStops?.length) return [b(rides(facts.total)), t(', '), b(String(facts.topStops[0].count)), t(' at '), b(cornerName(facts.topStops[0].name)), t('.')];
             return route
             ? [b(rides(facts.total)), t(', most on '), b(route), t('.')]
             : [b(rides(facts.total)), t('.')];

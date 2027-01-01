@@ -1196,7 +1196,7 @@ test('handleMmsTrip: multi-route prompt names the stop when the photo only gave 
 
   assert.equal(calls.setPendingState[0].type, 'confirm_mms_route');
   assert.equal(calls.setPendingState[0].stopInput, '127');
-  assert.match(calls.sendSmsReply[0].message, /^Multiple routes at Bathurst St at Dundas St West:\n\n1\. Route 511/);
+  assert.match(calls.sendSmsReply[0].message, /^Multiple routes at Bathurst St \/ Dundas St West:\n\n1\. Route 511/);
 });
 
 test('handleMmsTrip: single-route snap-to-start preserves startTime/source metadata', async () => {
