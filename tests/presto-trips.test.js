@@ -164,6 +164,24 @@ describe('buildPrestoTrips GO rides charged at both ends', () => {
         expect(pairs([usage(1, -100, 'A'), history(2, -250, 'B')])).toEqual(apart);
     });
 
+    it.each([['missing', undefined], ['null', null], ['zero', 0], ['unreadable', 'nope']])('never pairs rows whose time is %s', (_, key) => {
+        const undated = record => {
+            const copy = { ...record, occurredAtSortKey: key };
+            if (key === undefined) delete copy.occurredAtSortKey;
+            return copy;
+        };
+        const charges = ['A', 'B', 'C', 'D'].map(place => undated(usage(1, -100, place)));
+        expect(pairs(charges)).toEqual([['A', null], ['B', null], ['C', null], ['D', null]]);
+        // The older refund, zero and no-amount exits need a time too.
+        expect(pairs([undated(usage(1, -500, 'A')), undated(usage(1, 200, 'B')), undated(usage(1, 0, 'C')), undated(go(1, undefined, 'D'))]))
+            .toEqual([['A', null], ['B', null], ['C', null], ['D', null]]);
+        // Mixed in with dated rows (one early enough to sit near zero), they change none of the dated pairs.
+        const dated = [usage(1, -100, 'E'), usage(2, -250, 'F'), usage(20, -500, 'G'), usage(21, 200, 'H')];
+        const mixed = pairs([undated(usage(1, 200, 'A')), dated[0], undated(usage(1, -100, 'B')), dated[1], dated[2], undated(usage(1, 0, 'C')), dated[3]]);
+        expect(mixed).toHaveLength(5);
+        expect(mixed).toEqual(expect.arrayContaining([['A', null], ['B', null], ['C', null], ['E', 'F'], ['G', 'H']]));
+    });
+
     it('leaves nothing extra when the same ride was also logged', () => {
         const at = (hour, minute) => Date.UTC(2026, 0, 6, hour, minute) / H;
         const logged = [{ agency: 'GO Transit', startTime: new Date('2026-01-06T09:02:00-05:00') }];

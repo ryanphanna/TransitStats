@@ -40,8 +40,10 @@ function placeOf(record) {
     return /^0*$/.test(place) ? '' : place;
 }
 
-function sortKey(record) {
-    return Number(record?.occurredAtSortKey) || 0;
+// A tap's time, or null when the row has none (missing, unreadable or zero).
+function timeOf(record) {
+    const time = Number(record?.occurredAtSortKey);
+    return Number.isFinite(time) && time > 0 ? time : null;
 }
 
 // GO can take a base fare at tap-on and the rest at tap-off, so in the Usage Report a second
@@ -53,7 +55,7 @@ function isChargedExit(open, record, next) {
     const to = placeOf(record);
     if (!from || !to || from === to) return false;
     const nextIsRefund = next && looksLikeExit(next) && next.amountCents > 0
-        && sortKey(next) - sortKey(record) <= GO_MAX_TRIP_GAP_MS;
+        && timeOf(next) - timeOf(record) <= GO_MAX_TRIP_GAP_MS;
     return !nextIsRefund;
 }
 
@@ -62,7 +64,8 @@ function isChargedExit(open, record, next) {
  * GO taps on and off, so its rows are paired in time order: an exit row
  * completes the open boarding only if it comes within GO_MAX_TRIP_GAP_MS and
  * is not itself a new boarding. This way one missed tap-off leaves that single
- * trip boarding-only instead of shifting every later pair.
+ * trip boarding-only instead of shifting every later pair. A GO row with no
+ * time can't be put in order, so it stays its own ride and is never paired.
  */
 function buildPrestoTrips(records = []) {
     const trips = [];
@@ -70,14 +73,14 @@ function buildPrestoTrips(records = []) {
 
     for (const record of records) {
         if (record?.type !== 'fare_payment') continue;
-        if (isGoTransitRecord(record)) {
+        if (isGoTransitRecord(record) && timeOf(record) !== null) {
             goRecords.push(record);
         } else {
             trips.push({ source: 'presto', agency: record.agency, startRecord: record, endRecord: null });
         }
     }
 
-    goRecords.sort((a, b) => sortKey(a) - sortKey(b));
+    goRecords.sort((a, b) => timeOf(a) - timeOf(b));
 
     let open = null;
     const close = (startRecord, endRecord = null) => {
@@ -95,7 +98,7 @@ function buildPrestoTrips(records = []) {
             continue;
         }
 
-        const gap = sortKey(record) - sortKey(open);
+        const gap = timeOf(record) - timeOf(open);
         if (gap <= GO_MAX_TRIP_GAP_MS && (looksLikeExit(record) || isChargedExit(open, record, goRecords[index + 1]))) {
             close(open, record);
             open = null;
