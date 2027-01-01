@@ -3,6 +3,7 @@
  * instead of loading every trip, PRESTO ride and stop. Same saved copy as the public profile, plus
  * stop names and guessed exits, which stay out of the public answer. Acts only on the uid in the
  * caller's verified ID token. fresh=1 (right after an import) counts again instead of using the saved copy.
+ * periods=1 (the iPhone app) adds totals for all time and each year (lib/ride-periods.js).
  */
 const { onRequest } = require('firebase-functions/v2/https');
 const { getAuth } = require('firebase-admin/auth');
@@ -49,6 +50,7 @@ function createMyMapHandler({ verifyIdToken, load, log = logger }) {
           countries: data.countries,
         },
         points: data.points,
+        ...(req.query?.periods === '1' ? { periods: data.periods } : {}),
       });
     } catch (error) {
       log.error('Loading a rider map failed', { uid, error: error.message });

@@ -46,3 +46,12 @@ test('my-map skips the saved copy only when asked to right after an import', asy
   await call({ authorization: 'Bearer good' }, { load, query: { fresh: '1' } });
   assert.deepEqual(seen, [false, true]);
 });
+
+test('my-map sends the yearly totals only with periods=1', async () => {
+  const periods = { all: { trips: 3 }, 2026: { trips: 3 } };
+  const load = async () => ({ ...data, periods });
+  const plain = (await call({ authorization: 'Bearer good' }, { load })).res.body;
+  assert.deepEqual(Object.keys(plain), ['stats', 'points']);
+  const asked = (await call({ authorization: 'Bearer good' }, { load, query: { periods: '1' } })).res.body;
+  assert.deepEqual(asked, { ...plain, periods });
+});

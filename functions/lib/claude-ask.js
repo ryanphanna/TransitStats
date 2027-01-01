@@ -6,6 +6,7 @@ const { ASK_FAILED } = require('./sms-text');
 const { buildPrestoTrips } = require('./presto-trips');
 const { sameAgency } = require('./agency-aliases');
 const { askStopNames, spaced } = require('./stop-display');
+const { stopResolverFor } = require('./stop-resolver');
 const {
   boardingStop,
   countAgencies,
@@ -16,7 +17,6 @@ const {
   finishedTrips,
   ridingStreaks,
   sortedCounts,
-  stopIdentityResolver,
   storedTripTimeZone,
   totalTripHours,
   tripAgency,
@@ -304,12 +304,7 @@ function loadAskStopResolver(stopsLibrary) {
       logger.error('ASK stops library read failed; counting stops as typed', { error: error.message });
       return [];
     })
-    .then((library) => {
-      const { PredictionEngine } = require('./predict');
-      const engine = Object.create(PredictionEngine);
-      engine.stopsLibrary = library;
-      return stopIdentityResolver(library, (name, agency) => engine._canonicalizeStop(name, agency));
-    });
+    .then(stopResolverFor);
 }
 
 /**

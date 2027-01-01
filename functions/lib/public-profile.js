@@ -17,6 +17,8 @@ const logger = require('./logger');
 const { getMapStopMode } = require('./profile-fields');
 const { unmatchedImportedRides, projectPrestoTripsForStats } = require('./ride-merge');
 const { buildPrestoTrips } = require('./presto-trips');
+const { ridePeriods } = require('./ride-periods');
+const { stopResolverFor } = require('./stop-resolver');
 const {
   activeTripWindowMs,
   countedTrips,
@@ -205,7 +207,7 @@ function periodRange(period, now = Date.now(), timeZone = DEFAULT_PERIOD_TIME_ZO
 /**
  * The rides a public profile counts and its totals. The same list as the
  * dashboard and ASK (countedRides in trip-stats), with the merge run once:
- * prestoTrips are the imported rides the rider did not also log.
+ * prestoTrips are the imported rides the rider did not also log, and statTrips is every counted ride.
  *
  * Also returns what a saved copy needs to stay exact as time passes:
  * recentStarts (start times of counted rides from the last 31 days, so the
@@ -251,7 +253,7 @@ function publicProfileRides(tripDocs, prestoRecords, { now = Date.now(), countUn
   const rideDays = statTrips.map(trip => tripLocalDay(trip)?.dayKey).filter(Boolean).sort();
   const firstTripAt = rideDays.length ? Date.parse(`${rideDays[0]}T00:00:00Z`) : null;
   const lastTripAt = rideDays.length ? Date.parse(`${rideDays[rideDays.length - 1]}T00:00:00Z`) : null;
-  return { historyTrips, prestoTrips, stats, recentStarts, validUntil, firstTripAt, lastTripAt };
+  return { historyTrips, prestoTrips, statTrips, stats, recentStarts, validUntil, firstTripAt, lastTripAt };
 }
 
 // Read a little past each end of a period, so a ride logged and imported a few minutes
@@ -296,7 +298,7 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
     .map(doc => doc.data())
     .filter(record => record.type === 'fare_payment');
   const stops = stopsSnap.docs.map(doc => doc.data());
-  const { historyTrips, prestoTrips, stats, recentStarts, validUntil, firstTripAt, lastTripAt } =
+  const { historyTrips, prestoTrips, statTrips, stats, recentStarts, validUntil, firstTripAt, lastTripAt } =
     publicProfileRides(tripDocs, prestoRecords, { now, range });
 
   const pointsByStop = new Map();
@@ -372,6 +374,8 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
       lastTripAt,
       recentStarts,
       points: [...pointsByStop.values()],
+      // Names stops, so only the rider's own answer (my-map.js) may carry it, never the public one.
+      ...(range || !resolveStops ? {} : { periods: ridePeriods(statTrips, stopResolverFor(stops)) }),
     },
     validUntil,
   };

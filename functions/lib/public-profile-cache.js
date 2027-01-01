@@ -1,6 +1,6 @@
 /**
- * Saved copy of the heavy part of a rider's public profile and own dashboard (totals and map points), so a
- * profile view is one small document read instead of reading every trip,
+ * Saved copy of the heavy part of a rider's public profile and own dashboard (totals, yearly totals
+ * and map points), so a profile view is one small document read instead of reading every trip,
  * PRESTO row and stop and recomputing (several seconds for a rider with
  * thousands of trips).
  *
@@ -13,7 +13,7 @@
  *                 turning six hours old) (ms)
  *   dirty/dirtyAt set by the trips/prestoTransactions triggers on any change
  *
- * Only the counts and points are saved. Name, emoji, privacy and the username
+ * Only the counts, points and yearly totals are saved. Name, emoji, privacy and the username
  * check are read live on every request, so turning a profile private or
  * releasing a username takes effect immediately.
  *
@@ -25,7 +25,7 @@
  */
 
 const COLLECTION = 'publicProfileCache';
-const CACHE_VERSION = 9; // 9: a GO tap-off that was charged ends its ride instead of counting as another
+const CACHE_VERSION = 10; // 10: totals for each year (periods)
 // The stop library can gain names or coordinates without any trip changing;
 // a week bounds how long a map point can lag behind that.
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
