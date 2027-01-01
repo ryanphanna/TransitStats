@@ -126,6 +126,23 @@ describe('PRESTO import write', () => {
         expect(store.size).toBe(3);
     });
 
+    it('counts a GO ride charged at both ends once, and its late tap-off as no new ride', async () => {
+        const on = fare('1/5/2026 8:00:00 AM', '$-1.00', 'GO Transit', 'Oakville GO');
+        const off = fare('1/5/2026 9:00:00 AM', '$-2.50', 'GO Transit', 'Union Station Rail');
+        await chooseFile(dom, csv(on, off));
+        expect(dom.count()).toMatch(/^1\b/);
+
+        dom = setupDom('user_2');
+        await chooseFile(dom, csv(on));
+        await runImport(dom);
+        dom = setupDom('user_2');
+        await chooseFile(dom, csv(on, off));
+        expect(dom.importButton.textContent).toBe('Add these taps');
+        await runImport(dom);
+        expect(store.size).toBe(2);
+        expect(importedNoteText([...store.values()])).toMatch(/^1 ride imported/);
+    });
+
     it('two riders importing identical rows get separate documents', async () => {
         const text = csv(fare('1/1/2026 8:00:00 AM'));
         await chooseFile(dom, text);

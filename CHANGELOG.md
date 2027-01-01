@@ -18,6 +18,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **The countries total now covers Belgium and many more agencies**, which had no country before, and a San Diego ferry is no longer counted as Canada.
 - **Rides at more agencies outside Toronto use local time and local sunset**, instead of falling back to Toronto's.
 - **An imported GO tap-on that cost $0.00 is its own ride again**, instead of being taken as the end of the ride before it.
+- **A GO ride charged partly at tap-on and partly at tap-off now counts once**, with its exit stop on the map. Imported Transit Usage Reports counted it as two rides.
 - **"This month" and "This year" on a profile, and its first and last dates, go by each ride's own local date**, so late-evening rides no longer land in the wrong month.
 - **A current streak no longer reads zero** when your latest ride is already dated tomorrow where you're looking from.
 - **One agency typed with different capitals now counts once.**

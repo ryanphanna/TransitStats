@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildPrestoTrips, GO_MAX_TRIP_GAP_MS } from '../js/shared/presto-trips.js';
+import { unmatchedImportedRides } from '../js/shared/ride-merge.js';
 import { SHARED_MODULES, generated } from '../scripts/sync-shared.mjs';
 
 const H = 60 * 60 * 1000;
@@ -101,5 +102,73 @@ describe('buildPrestoTrips Transaction History rows', () => {
         const trips = buildPrestoTrips([row(1, 0, 'Tap On'), row(2, 264, 'Fare Payment')]);
         expect(trips).toHaveLength(1);
         expect(trips[0].endRecord).not.toBeNull();
+    });
+});
+
+describe('buildPrestoTrips GO rides charged at both ends', () => {
+    const usage = (hours, amountCents, label) => ({ ...go(hours, amountCents, label), raw: { Type: 'Fare Payment' } });
+    const history = (hours, amountCents, label, Type = 'Tap On') => ({
+        ...go(hours, amountCents, label), raw: { Type, 'Service Provider Name': 'GO Transit' },
+    });
+    const pairs = records => buildPrestoTrips(records).map(t => [t.startRecord.location, t.endRecord?.location ?? null]);
+
+    it('ends the ride with a second charge at another station', () => {
+        expect(pairs([usage(1, -100, 'A'), usage(2, -250, 'B')])).toEqual([['A', 'B']]);
+    });
+
+    it('pairs a day of there and back within four hours as two rides', () => {
+        expect(pairs([usage(1, -100, 'A'), usage(2, -250, 'B'), usage(2.5, -100, 'B'), usage(3.5, -250, 'A')]))
+            .toEqual([['A', 'B'], ['B', 'A']]);
+    });
+
+    it.each([
+        ['the same station', 'A Station', 'a  station'],
+        ['no place on the second', 'A', null],
+        ['no place on the first', '', 'B'],
+        ['an all-zero code', 'A', '00000'],
+    ])('keeps two charges as two rides with %s', (_, from, to) => {
+        const trips = buildPrestoTrips([usage(1, -100, from), usage(2, -250, to)]);
+        expect(trips).toHaveLength(2);
+        expect(trips.every(t => t.endRecord === null)).toBe(true);
+    });
+
+    it('pairs at exactly the longest trip time and not past it', () => {
+        const longest = GO_MAX_TRIP_GAP_MS / H;
+        expect(pairs([usage(1, -100, 'A'), usage(1 + longest, -250, 'B')])).toEqual([['A', 'B']]);
+        expect(pairs([usage(1, -100, 'A'), usage(1.01 + longest, -250, 'B')])).toEqual([['A', null], ['B', null]]);
+    });
+
+    it('reads a missed tap-off then a boarding elsewhere as one ride, and recovers after the gap', () => {
+        // Really A (no tap-off), then C to D: the rows can't tell, so C ends the first ride.
+        expect(pairs([usage(1, -100, 'A'), usage(2, -100, 'C'), usage(3, -250, 'D'), usage(20, -100, 'E'), usage(21, -250, 'F')]))
+            .toEqual([['A', 'C'], ['D', null], ['E', 'F']]);
+    });
+
+    it('treats the second charge as a boarding when money comes back at the next tap', () => {
+        expect(pairs([usage(1, -500, 'A'), usage(2, -500, 'C'), usage(3, 200, 'D')])).toEqual([['A', null], ['C', 'D']]);
+        // Too late to belong to the second charge.
+        expect(pairs([usage(1, -500, 'A'), usage(2, -500, 'C'), usage(9, 200, 'D')])).toEqual([['A', 'C'], ['D', null]]);
+    });
+
+    it('does not end a ride that began with an uncharged row', () => {
+        expect(pairs([usage(1, 0, 'A'), usage(2, -250, 'B')])).toEqual([['A', null], ['B', null]]);
+    });
+
+    it('leaves Transaction History rows as they were, alone or mixed', () => {
+        const apart = [['A', null], ['B', null]];
+        expect(pairs([history(1, -100, 'A'), history(2, -250, 'B')])).toEqual(apart);
+        expect(pairs([history(1, -100, 'A', 'Fare Payment'), history(2, -250, 'B', 'Fare Payment')])).toEqual(apart);
+        const contactless = (hours, label) => ({ ...go(hours, -100, label), raw: { Type: 'Fare Payment', TransactionDateTime: 'x' } });
+        expect(pairs([contactless(1, 'A'), contactless(2, 'B')])).toEqual(apart);
+        expect(pairs([history(1, -100, 'A'), usage(2, -250, 'B')])).toEqual(apart);
+        expect(pairs([usage(1, -100, 'A'), history(2, -250, 'B')])).toEqual(apart);
+    });
+
+    it('leaves nothing extra when the same ride was also logged', () => {
+        const at = (hour, minute) => Date.UTC(2026, 0, 6, hour, minute) / H;
+        const logged = [{ agency: 'GO Transit', startTime: new Date('2026-01-06T09:02:00-05:00') }];
+        const imported = buildPrestoTrips([usage(at(9, 0), -100, 'A'), usage(at(10, 15), -250, 'B')]);
+        expect(imported).toHaveLength(1);
+        expect(unmatchedImportedRides(logged, imported)).toEqual([]);
     });
 });

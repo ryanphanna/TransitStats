@@ -14,19 +14,53 @@ function isGoTransitRecord(record) {
 // have their own type, which the import leaves out, and a tap-on can cost $0.00.
 const BOARDING_TYPES = new Set(['Transit Pass Tap', 'Free Transfer', 'Tap On']);
 
-// In the Usage Report, GO taps on (a charge, negative) and off (an adjustment, zero or
-// positive). A row is only treated as a new boarding when it is clearly another charge
-// or a boarding by type; a row with no amount is assumed to be an exit.
+// In the Usage Report, GO taps on (a charge, negative) and off (usually an adjustment, zero
+// or positive; see isChargedExit for the other kind). A row with no amount is assumed to be
+// an exit.
 function looksLikeExit(record) {
     if (BOARDING_TYPES.has(record?.raw?.Type)) return false;
     return !(Number.isFinite(record?.amountCents) && record.amountCents < 0);
+}
+
+// Transaction History rows, by the columns only that export has (it has "Fare Payment" rows too).
+function isHistoryRow(record) {
+    const raw = record?.raw || {};
+    return 'Service Provider Name' in raw || 'TransactionDateTime' in raw;
+}
+
+function isUsageReportCharge(record) {
+    return record?.raw?.Type === 'Fare Payment' && !isHistoryRow(record)
+        && Number.isFinite(record.amountCents) && record.amountCents < 0;
+}
+
+// Where a tap was, for comparing two taps; empty when PRESTO gave no place (blank or all zeros).
+function placeOf(record) {
+    const place = String(record?.location || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    return /^0*$/.test(place) ? '' : place;
+}
+
+function sortKey(record) {
+    return Number(record?.occurredAtSortKey) || 0;
+}
+
+// GO can take a base fare at tap-on and the rest at tap-off, so in the Usage Report a second
+// charge at a different place ends the open ride. It is a boarding after all when the next row
+// gives money back in time: only a tap-off does that, so the charge before it was the tap-on.
+function isChargedExit(open, record, next) {
+    if (!isUsageReportCharge(open) || !isUsageReportCharge(record)) return false;
+    const from = placeOf(open);
+    const to = placeOf(record);
+    if (!from || !to || from === to) return false;
+    const nextIsRefund = next && looksLikeExit(next) && next.amountCents > 0
+        && sortKey(next) - sortKey(record) <= GO_MAX_TRIP_GAP_MS;
+    return !nextIsRefund;
 }
 
 /**
  * PRESTO lists every tap as its own row. Non-GO agencies tap once per trip.
  * GO taps on and off, so its rows are paired in time order: an exit row
  * completes the open boarding only if it comes within GO_MAX_TRIP_GAP_MS and
- * is not itself a new charge. This way one missed tap-off leaves that single
+ * is not itself a new boarding. This way one missed tap-off leaves that single
  * trip boarding-only instead of shifting every later pair.
  */
 export function buildPrestoTrips(records = []) {
@@ -42,14 +76,14 @@ export function buildPrestoTrips(records = []) {
         }
     }
 
-    goRecords.sort((a, b) => (Number(a.occurredAtSortKey) || 0) - (Number(b.occurredAtSortKey) || 0));
+    goRecords.sort((a, b) => sortKey(a) - sortKey(b));
 
     let open = null;
     const close = (startRecord, endRecord = null) => {
         trips.push({ source: 'presto', agency: startRecord.agency, startRecord, endRecord });
     };
 
-    for (const record of goRecords) {
+    for (const [index, record] of goRecords.entries()) {
         if (!open) {
             // An exit with no boarding still happened as a trip; keep it.
             if (looksLikeExit(record) && Number.isFinite(record.amountCents) && record.amountCents > 0) {
@@ -60,8 +94,8 @@ export function buildPrestoTrips(records = []) {
             continue;
         }
 
-        const gap = (Number(record.occurredAtSortKey) || 0) - (Number(open.occurredAtSortKey) || 0);
-        if (gap <= GO_MAX_TRIP_GAP_MS && looksLikeExit(record)) {
+        const gap = sortKey(record) - sortKey(open);
+        if (gap <= GO_MAX_TRIP_GAP_MS && (looksLikeExit(record) || isChargedExit(open, record, goRecords[index + 1]))) {
             close(open, record);
             open = null;
         } else {

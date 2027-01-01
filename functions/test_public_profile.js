@@ -326,6 +326,33 @@ test('publicProfile pairs GO tap-in/tap-out rows into one trip with boarding and
   assert.deepEqual(res.body.points.map(point => point.type).sort(), ['end', 'start']);
 });
 
+test('publicProfile counts a GO ride charged at both ends once and maps its exit', async () => {
+  const charge = (location, amountCents, hour) => ({ data: () => ({
+    type: 'fare_payment', agency: 'GO Transit', location, locationLabel: location, amountCents,
+    occurredAtSortKey: Date.UTC(2026, 0, 6, hour), raw: { Type: 'Fare Payment' },
+  }) });
+  const handler = loadPublicProfile({
+    docs: { usernames: { 'train-taco-panda': { exists: true, data: () => ({ uid: 'u1' }) } } },
+    profile: { isPublic: true, displayName: 'Test', username: 'train-taco-panda' },
+    tripsSnap: { size: 0, forEach: () => {} },
+    prestoTransactionsSnap: {
+      size: 2,
+      docs: [charge('Union Station Bus Terminal', -100, 9), charge('Oakville GO Station Rail', -250, 10)],
+    },
+    stopsSnap: {
+      size: 2,
+      docs: [
+        { data: () => ({ agency: 'GO Transit', name: 'Union Station Bus Terminal', code: '102300', lat: 43.644, lng: -79.377 }) },
+        { data: () => ({ agency: 'GO Transit', name: 'Oakville GO Station Rail', code: '102400', lat: 43.451, lng: -79.688 }) },
+      ],
+    },
+  });
+  const res = mockRes();
+  await handler({ method: 'GET', query: { user: 'train-taco-panda' } }, res);
+  assert.equal(res.body.totalTrips, 1);
+  assert.deepEqual(res.body.points.map(point => point.type).sort(), ['end', 'start']);
+});
+
 test('publicProfile does not double count a PRESTO ride the user also logged as a trip', async () => {
   const loggedStart = new Date('2026-01-02T13:05:00Z'); // 8:05 Toronto
   const handler = loadPublicProfile({

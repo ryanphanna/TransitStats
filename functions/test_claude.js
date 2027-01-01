@@ -1418,3 +1418,24 @@ test('ASK is told corners one way, and finds a stop by either the shown or the s
     restore();
   }
 });
+
+test('ASK reads enough of each PRESTO row to pair a GO ride charged at both ends', () => {
+  const { restore } = loadClaude();
+  try {
+    const { ASK_PRESTO_FIELDS } = require('./lib/claude-ask');
+    const { buildPrestoTrips } = require('./lib/presto-trips');
+    const row = (hour, amountCents, location, extra = {}) => {
+      const full = {
+        type: 'fare_payment', agency: 'GO Transit', amountCents, location,
+        occurredAtSortKey: Date.UTC(2026, 0, 6, hour), raw: { Type: 'Fare Payment', ...extra },
+      };
+      // Only the fields the query asks for, as Firestore returns them.
+      return Object.fromEntries(Object.entries(full).filter(([key]) => ASK_PRESTO_FIELDS.includes(key)));
+    };
+    assert.equal(buildPrestoTrips([row(9, -100, 'A'), row(10, -250, 'B')]).length, 1);
+    const history = { 'Service Provider Name': 'GO Transit' };
+    assert.equal(buildPrestoTrips([row(9, -100, 'A', history), row(10, -250, 'B', history)]).length, 2);
+  } finally {
+    restore();
+  }
+});

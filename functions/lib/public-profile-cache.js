@@ -25,7 +25,7 @@
  */
 
 const COLLECTION = 'publicProfileCache';
-const CACHE_VERSION = 8; // 8: more agencies have a country; GO pass-file tap-ons stay separate rides; dates by each ride's own zone; map stops found under every agency label
+const CACHE_VERSION = 9; // 9: a GO tap-off that was charged ends its ride instead of counting as another
 // The stop library can gain names or coordinates without any trip changing;
 // a week bounds how long a map point can lag behind that.
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
