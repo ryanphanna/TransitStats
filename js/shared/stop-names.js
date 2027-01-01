@@ -160,8 +160,8 @@ const STREET_TYPES = wordSet('st street av ave avenue rd road dr drive drwy driv
 // Words that make a side a building, a station or a lot, not a street.
 const PLACE_WORDS = wordSet('station sta stn terminal platform layover loop garage lot entrance exit walkway access bart max metro go lines trolley airport mall plaza shops shopping outlet centre center market marketplace store variety bar bank casino hotel inn hospital medical clinic school elementary academy college university campus library museum church arena stadium cemetery hall community recreation apartments apts building office offices');
 const SIDE_WORDS = wordSet('the n s e w ne nw se sw nb sb eb wb north south east west northbound southbound eastbound westbound side');
-// "Park & Ride", "P&R", "The Shops at Montebello", "Airport Rd s/of Queen St", "between A & B", "opp A".
-const NOT_A_CORNER = /(?:^|[\s/&@+])(?:opp|opposite|near|between|btwn|block|[nsew]\/of|park\s*(?:&|\+|and)\s*ride|p\s*(?:&|\+|and)\s*r|shop(?:pe)?s\s+at)(?=\s|$)/i;
+// "Park & Ride", "P&R", "The Shops at Montebello", "Airport Rd s/of Queen St", "between A & B", "opp A", "Walkway to A".
+const NOT_A_CORNER = /(?:^|[\s/&@+])(?:opp|opposite|near|between|btwn|block|to|[nsew]\/of|park\s*(?:&|\+|and)\s*ride|p\s*(?:&|\+|and)\s*r|shop(?:pe)?s\s+at)(?=\s|$)/i;
 const CORNER_SIGN = /\s+(?:at|and)\s+|\s*[/&@+]\s*/gi;
 
 const withoutBrackets = text => text.replace(/\([^)]*\)?/g, ' ');
@@ -200,7 +200,7 @@ function cornerPart(part) {
   const left = withoutBrackets(first);
   const right = withoutBrackets(second);
   // A side with no letters, or a street number: "1 and 3 Concorde Pl", "Carlton St + 321 Carlton St".
-  if (!/\p{L}/u.test(left) || !/\p{L}/u.test(right) || /^\s*\d{3,}\s/.test(right)) return part;
+  if (!/\p{L}/u.test(left) || !/\p{L}/u.test(right) || /^\s*\d+\s/.test(right)) return part;
   if (isPlace(left) || isPlace(right)) return part;
   if (sign === '/' && !(isPlainStreet(left) && isPlainStreet(right))) return part;
   // "M&T Bank", "D&L": initials.
