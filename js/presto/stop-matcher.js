@@ -1,13 +1,7 @@
 import { normalizeStopLibraryLabel, stopBelongsToAgency } from '../stops/library-match.js';
 import { projectPrestoTripsForStats } from '../shared/ride-merge.js';
 import { buildPrestoTrips } from '../shared/presto-trips.js';
-
-function validLocation(stop) {
-    const lat = Number(stop?.lat);
-    const lng = Number(stop?.lng ?? stop?.lon);
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat === 0 || lng === 0) return null;
-    return { lat, lng };
-}
+import { validLocation } from '../shared/stop-locator.js';
 
 function stopLabels(stop) {
     return [stop?.code, stop?.name, ...(stop?.aliases || [])]
