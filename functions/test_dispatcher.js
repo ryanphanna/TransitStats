@@ -22,6 +22,7 @@ function buildHarness({
   stopCheck = async (code) => (code ? { status: 'found', stop: { stopCode: code, hubId: null } } : { status: 'notFound', stop: null }),
   aiResult = null,
   codeEmailFails = false,
+  realParsing = false,
 } = {}) {
   const calls = {
     checkIdempotency: 0,
@@ -30,6 +31,8 @@ function buildHarness({
     endTripStops: [],
     handleEndTrip: 0,
     handleTripLog: 0,
+    aiTexts: [],
+    savedForReview: [],
     handleQuery: 0,
     handleAddNotes: [],
     handleMmsTrip: [],
@@ -108,7 +111,7 @@ function buildHarness({
         update: (ref, data) => ref.update(data),
       }),
       collection: (name) => ({
-        add: async () => {},
+        add: async (data) => { if (data.needs_review) calls.savedForReview.push(data); },
         doc: (id) => ({
           get: async () => (name === 'trips' && tripDocs[id]
             ? { exists: true, id, data: () => ({ ...tripDocs[id] }) }
@@ -141,17 +144,18 @@ function buildHarness({
   };
 
   const gemini = {
-    constructStopInput: () => null,
+    constructStopInput: result => result?.stop_id || result?.stop_name || null,
   };
 
   const claude = {
-    parseWithClaude: async () => aiResult,
+    parseWithClaude: async (body) => { calls.aiTexts.push(body); return aiResult; },
   };
 
-  const parsing = {
+  const parsing = realParsing ? require('./lib/parsing') : {
     parseMultiLineTripFormat: (body) => { calls.parsedRide = body; return null; },
     parseSingleLineTripFormat: () => singleLineTrip,
     parseCasualTripFormat: () => null,
+    routeReadsAsSentence: require('./lib/parsing').routeReadsAsSentence,
     readEndText: body => parseEndTripResult || require('./lib/parsing').readEndText(body),
   };
 
@@ -1322,4 +1326,132 @@ test('dispatcher: a place described over two lines is one stop reply, not a new 
   const { dispatch, calls } = buildHarness({ user: { userId: 'u_photo' }, pendingState: askingStop() });
   await dispatch('+14165557777', 'Elm Mall\ngreen entrance', 'SM_TWO_LINES');
   assert.equal(calls.handleTripLogArgs[0][2], 'Elm Mall green entrance');
+});
+
+// ─── Sentences go to the AI reader, strict formats don't ─────────────────────
+
+// [text, route, stop, direction] as read without the AI.
+const QUICK_RIDES = [
+  ['506 Main / Elm West', '506', 'Main / Elm', 'Westbound'],
+  ['510a Elm NB', '510A', 'Elm', 'Northbound'],
+  ['B12 Oak Station South', 'B12', 'Oak Station', 'Southbound'],
+  ['7 Elm Mall In', '7', 'Elm Mall', 'Inbound'],
+  ['P1 Harbour Outbound', 'P1', 'Harbour', 'Outbound'],
+  ['Route 7 Elm Mall Inbound', '7', 'Elm Mall', 'Inbound'],
+  ['START 7 Elm Mall Inbound', '7', 'Elm Mall', 'Inbound'],
+  ['Line 1 Elm Station North', 'Line 1', 'Elm Station', 'Northbound'],
+  ['1 Line Elm Station North', '1', 'Elm Station', 'Northbound'],
+  ['Blue Downtown North', 'Blue', 'Downtown', 'Northbound'],
+  ['Blue Line Downtown North', 'Blue Line', 'Downtown', 'Northbound'],
+  ['Lakeshore West Harbour East', 'Lakeshore West', 'Harbour', 'Eastbound'],
+  ['A 59 St North', 'A', '59 St', 'Northbound'],
+  ['K Elm South', 'K', 'Elm', 'Southbound'],
+  ['501 The Arches West', '501', 'The Arches', 'Westbound'],
+  ['501 On The Park West', '501', 'On The Park', 'Westbound'],
+  ['501 Ontario St West', '501', 'Ontario St', 'Westbound'],
+  ['501 Main St at Elm St West', '501', 'Main St At Elm St', 'Westbound'],
+  ['506\nMain / Elm\nWest', '506', 'Main / Elm', 'Westbound'],
+  ['506\nWest\nMain / Elm', '506', 'Main / Elm', 'Westbound'],
+  ['506\nThe Arches', '506', 'The Arches', null],
+  ...['Purple', 'Silver', 'LSW', 'Link', 'SMART', 'COR', 'K', 'Stouffville', 'Pacific Surfliner',
+    'Monongahela Incline', 'On Demand', 'The Tide', 'No. 7'].map(name => [`${name}\nElm Station\nNorth`, name, 'Elm Station', 'Northbound']),
+  ['I\'m on the 510 from Aspen and Poplar', '510', 'Aspen & Poplar', null],
+];
+
+const FOR_THE_AI = [
+  // Getting on
+  'Getting on the 506 at Main & Elm headed westbound',
+  'on the 506 at Main westbound',
+  'just hopped on the 510 from Elm going north',
+  'I\'m on the 510 from Elm north',
+  'I’m on the 510 at Elm north',
+  'Im on the blue line at Elm heading south',
+  'The 506 at Main westbound',
+  'Packed 504 from Main west',
+  'Took the Purple line from Elm north',
+  'Back on the 7 at Oak inbound',
+  'Waiting for the 29 at Elm south',
+  'hey its the 506 from Main west',
+  'Main and Elm on the 506 west',
+  '506 from Main headed west',
+  '506 at Main westbound',
+  '506 Main heading west',
+  '506 on the corner of Main west',
+  '506 westbound at Main heading west',
+  'A streetcar at Main finally came in',
+  'Getting\nOn the 506 at Main headed westbound',
+  'On the 506\nMain\nWest',
+  'The 506\nMain',
+  '506 at Main\nwestbound',
+  '506\nheaded west from Main',
+  '506\nMain\nso packed today',
+  'Hey\n506\nMain',
+  'Take the 506\nMain',
+  'Catch the 506\nMain',
+  '506 near Main west',
+  // Getting off
+  'Off the 506\nMain',
+  'Off 506\nMain',
+  '506 off at Main west',
+  'got off the 506 at Main',
+  'got off the 506 at Main west',
+  'getting off at Main',
+  'just got to Main',
+  'Hopped off at Elm Station South',
+  // Chat and questions
+  'what a day to be out',
+  'this bus smells, windows are out',
+  'u coming out',
+  'r u coming in',
+  'red hot out',
+  'blue sky out',
+  '2nd time today going north',
+  '3 stops out',
+  '506 is not running west',
+  'Good morning\nfriends',
+  'how many times have I gone north',
+  'Which route do I ride west',
+  'did I take the 506 in',
+];
+
+test('dispatcher: the strict formats are read without the AI', async () => {
+  for (const [n, [body, route, stop, direction]] of QUICK_RIDES.entries()) {
+    const { dispatch, calls } = buildHarness({ user: { userId: 'u_quick' }, realParsing: true });
+    await dispatch('+14165550845', body, `SM_QUICK_${n}`);
+    assert.deepEqual(calls.aiTexts, [], body);
+    assert.equal(calls.handleTripLogArgs.length, 1, body);
+    const args = calls.handleTripLogArgs[0];
+    assert.deepEqual([args[3], args[2], args[4], args[5]], [route, stop, direction, 'TTC'], body);
+  }
+});
+
+test('dispatcher: every other sentence goes to the AI, and is kept for review with a reply when the AI is down', async () => {
+  for (const [n, body] of FOR_THE_AI.entries()) {
+    const { dispatch, calls } = buildHarness({ user: { userId: 'u_sentence' }, realParsing: true });
+    await dispatch('+14165550846', body, `SM_SENTENCE_${n}`);
+    assert.deepEqual(calls.aiTexts, [body], body);
+    assert.equal(calls.handleTripLog + calls.handleEndTrip, 0, body);
+    // A question is answered; anything else gets the "text the route and stop" reply.
+    if (calls.handleQuery) continue;
+    assert.deepEqual(calls.savedForReview.map(trip => trip.raw_text), [body]);
+    assert.match(calls.sendSmsReply[0].message, /ext the route and stop/, body);
+  }
+});
+
+test('dispatcher: a sentence the AI reads is saved with its route, stop and direction', async () => {
+  const aiResult = { intent: 'START_TRIP', route: '506', stop_name: 'Main & Elm', direction: 'Westbound' };
+  const { dispatch, calls } = buildHarness({ user: { userId: 'u_ai' }, realParsing: true, aiResult });
+  await dispatch('+14165550847', 'Getting on the 506 at Main & Elm headed westbound', 'SM_AI_START');
+  assert.deepEqual(calls.handleTripLogArgs[0].slice(2, 5), ['Main & Elm', '506', 'Westbound']);
+});
+
+test('dispatcher: an unusable AI answer never becomes a ride', async () => {
+  const start = { intent: 'START_TRIP', route: '506', stop_name: 'Main', direction: 'Westbound' };
+  for (const [n, change] of [{ route: 'Getting' }, { route: 'On the 506' }, { route: null }, { stop_name: null }].entries()) {
+    const { dispatch, calls } = buildHarness({ user: { userId: 'u_ai_bad' }, realParsing: true, aiResult: { ...start, ...change } });
+    await dispatch('+14165550848', 'Getting on the 506 at Main headed westbound', `SM_AI_BAD_${n}`);
+    assert.equal(calls.handleTripLog, 0);
+    assert.equal(calls.savedForReview.length, 1);
+    assert.match(calls.sendSmsReply[0].message, /text the route and stop/);
+  }
 });
