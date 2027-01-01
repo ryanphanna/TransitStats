@@ -158,8 +158,9 @@ export function normalCaps(name) {
 const wordSet = text => new Set(text.split(' '));
 const STREET_TYPES = wordSet('st street av ave avenue rd road dr drive drwy driveway bl blvd boulevard way wy pkwy pky parkway ln lane cres crescent ct crt court cir circle pl place ter terr terrace tr trl trail hwy highway gate line');
 // Words that make a side a building, a station or a lot, not a street.
-const PLACE_WORDS = wordSet('station sta stn terminal platform layover loop garage lot entrance exit walkway access bart max metro go lines trolley airport mall plaza shops shopping outlet centre center market marketplace store variety bar bank casino hotel inn hospital medical clinic school elementary academy college university campus library museum church arena stadium cemetery hall community recreation apartments apts building office offices');
+const PLACE_WORDS = wordSet('station sta stn terminal platform layover loop garage lot entrance exit walkway access bart max metro go lines trolley airport mall plaza shops shopping outlet centre center market marketplace store variety bar bank casino hotel inn hospital medical clinic school elementary academy college university campus library museum arena stadium cemetery hall community recreation apartments apts building office offices');
 const SIDE_WORDS = wordSet('the n s e w ne nw se sw nb sb eb wb north south east west northbound southbound eastbound westbound side');
+const DIRECTIONS = wordSet('n s e w north south east west');
 // "Park & Ride", "P&R", "The Shops at Montebello", "Airport Rd s/of Queen St", "between A & B", "opp A", "Walkway to A".
 const NOT_A_CORNER = /(?:^|[\s/&@+])(?:opp|opposite|near|between|btwn|block|to|[nsew]\/of|park\s*(?:&|\+|and)\s*ride|p\s*(?:&|\+|and)\s*r|shop(?:pe)?s\s+at)(?=\s|$)/i;
 const CORNER_SIGN = /\s+(?:at|and)\s+|\s*[/&@+]\s*/gi;
@@ -179,11 +180,19 @@ function isPlace(side) {
   return place;
 }
 
-/** One side of "A/B" with no spaces, where the slash is often part of a name ("OMSI/SE Water", "15/15A"). */
+/**
+ * One side of "A/B" with no spaces, where the slash is often part of a name ("OMSI/SE Water",
+ * "15/15A"): it has a street word, or is one word ("College"), or a short name and then a direction
+ * ("Queens Quay E"). A direction in front ("SE Water") doesn't count.
+ */
 function isPlainStreet(side) {
   const words = nameWords(side.replace(/-/g, ''));
   if (words.some(word => STREET_TYPES.has(word))) return true;
-  return words.length === 1 && /^[^\d]{3,}$/.test(words[0]) && !PLACE_WORDS.has(words[0]);
+  const withDirection = words.length > 1 && DIRECTIONS.has(words[words.length - 1]);
+  if (withDirection) words.pop();
+  if (words.length > 1 && (words[0] === 'lower' || words[0] === 'upper')) words.shift();
+  return words.length > 0 && words.length <= (withDirection ? 2 : 1)
+    && words.every(word => /^[^\d]{3,}$/.test(word));
 }
 
 function cornerPart(part) {
@@ -204,7 +213,7 @@ function cornerPart(part) {
   if (isPlace(left) || isPlace(right)) return part;
   if (sign === '/' && !(isPlainStreet(left) && isPlainStreet(right))) return part;
   // "M&T Bank", "D&L": initials.
-  if (sign.length === 1 && (/(?:^|[^\p{L}\p{N}])[\p{L}\p{N}]$/u.test(left) || /^[\p{L}\p{N}](?:[^\p{L}\p{N}]|$)/u.test(right))) return part;
+  if (sign.length === 1 && sign !== '/' && (/(?:^|[^\p{L}\p{N}])[\p{L}\p{N}]$/u.test(left) || /^[\p{L}\p{N}](?:[^\p{L}\p{N}]|$)/u.test(right))) return part;
   return `${first} / ${second.replace(/^the(?=\s)/, 'The')}`;
 }
 
