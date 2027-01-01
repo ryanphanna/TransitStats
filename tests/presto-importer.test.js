@@ -209,6 +209,15 @@ describe('refunds and skipped row types', () => {
         expect(marked.some(r => r.refunded)).toBe(false);
     });
 
+    it('treats GO, GO Transit and Metrolinx as one agency, as the rest of the app does', () => {
+        const refunded = agency => markRefundedFares(records([
+            mk('1/1/2026 8:00:00 AM', 'Fare Payment', '$-5.25', 'GO Transit'),
+            mk('1/2/2026 9:00:00 AM', 'Refund', '$5.25', agency),
+        ]))[0].refunded === true;
+        expect(['GO Transit', 'go transit', 'GO', 'Metrolinx'].map(refunded)).toEqual([true, true, true, true]);
+        expect(['Toronto Transit Commission', 'UP Express', ''].map(refunded)).toEqual([false, false, false]);
+    });
+
     it('one refund cancels at most one fare', () => {
         const marked = markRefundedFares(records([
             mk('1/1/2026 8:00:00 AM', 'Fare Payment', '$-3.30'),
