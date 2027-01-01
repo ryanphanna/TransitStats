@@ -4,6 +4,7 @@
  * stop names and guessed exits, which stay out of the public answer. Acts only on the uid in the
  * caller's verified ID token. fresh=1 (right after an import) counts again instead of using the saved copy.
  * periods=1 (the iPhone app) adds totals for all time and each year (lib/ride-periods.js).
+ * rides=1 (the iPhone app) adds each logged ride's stops, named and placed as on the map (lib/ride-stops.js).
  */
 const { onRequest } = require('firebase-functions/v2/https');
 const { getAuth } = require('firebase-admin/auth');
@@ -51,6 +52,7 @@ function createMyMapHandler({ verifyIdToken, load, log = logger }) {
         },
         points: data.points,
         ...(req.query?.periods === '1' ? { periods: data.periods } : {}),
+        ...(req.query?.rides === '1' ? { rideStops: data.rideStops } : {}),
       });
     } catch (error) {
       log.error('Loading a rider map failed', { uid, error: error.message });

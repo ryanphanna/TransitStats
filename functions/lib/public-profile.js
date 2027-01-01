@@ -8,17 +8,17 @@
  * for the map.
  */
 
-const { withCanonicalStops } = require('./trip-stop-identity');
 const { onRequest } = require('firebase-functions/v2/https');
 const { db, getUserProfile } = require('./db');
-const { buildStopIndex, resolveStopLocation, validLocation, isFarApart } = require('./stop-locator');
-const { stopGroupName, normalCaps } = require('./stop-names');
+const { buildStopIndex, resolveStopLocation } = require('./stop-locator');
+const { normalCaps } = require('./stop-names');
 const logger = require('./logger');
 const { getMapStopMode } = require('./profile-fields');
 const { unmatchedImportedRides, projectPrestoTripsForStats } = require('./ride-merge');
 const { buildPrestoTrips } = require('./presto-trips');
 const { ridePeriods } = require('./ride-periods');
 const { stopResolverFor } = require('./stop-resolver');
+const { normalizeStopLabel, validStopLocation, savedLocation, atStation, tripEnds, rideStops } = require('./ride-stops');
 const {
   activeTripWindowMs,
   countedTrips,
@@ -38,22 +38,6 @@ const {
 // recentStarts keeps a day more than the 30-day window needs.
 const RECENT_WINDOW_MS = 31 * 24 * 60 * 60 * 1000;
 const { stopBelongsToAgency } = require('./agency-aliases');
-
-function normalizeStopLabel(value) {
-  return String(value || '')
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '')
-    .trim();
-}
-
-function validStopLocation(stop) {
-  const lat = Number(stop?.lat);
-  const lng = Number(stop?.lng ?? stop?.lon);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat === 0 || lng === 0) return null;
-  return { lat, lng };
-}
 
 /**
  * Stops by normalized code/name/alias, in library order, so matching a PRESTO
@@ -111,39 +95,9 @@ function prestoStop(record, labelIndex) {
   return candidates.length === 1 ? candidates[0] : null;
 }
 
-/**
- * A platform's dot is its station's: same agency, at the station record's position. A platform with
- * no station record near it keeps its own place.
- */
-function atStation(location, name, agency, labelIndex) {
-  const station = name ? stopGroupName(name) : name;
-  if (!location || !agency || station === name) return { location, name };
-  const wanted = normalizeStopLabel(station);
-  // The index also lists aliases and codes: only the station's own name counts.
-  const record = (labelIndex.get(wanted) || []).find(stop => normalizeStopLabel(stop.name) === wanted
-    && stopBelongsToAgency(stop, agency) && validStopLocation(stop) && !isFarApart(validStopLocation(stop), location));
-  return record ? { location: validStopLocation(record), name: station } : { location, name };
-}
-
 /** What a public answer may carry: no guesses, and no names of the stops a rider typed. */
 function publicPoints(points) {
   return (points || []).filter(point => !point.estimated).map(({ labels, ...point }) => point);
-}
-
-function savedLocation(location) {
-  const point = validLocation(location);
-  return point && Math.abs(point.lat) <= 90 && Math.abs(point.lng) <= 180 ? point : null;
-}
-
-/**
- * Where a ride started ('boarding') or ended ('exiting'): the stop library first, by the dashboard's own
- * lookup (it gets corrected), then as the stop the trip is known to mean, then what was saved on the trip.
- */
-function locateTripStop(trip, canonicalTrip, side, stopIndex) {
-  const saved = side === 'boarding' ? (trip.boardingLocation || trip.boardLocation) : trip.exitLocation;
-  return (stopIndex && (resolveStopLocation(trip, side, stopIndex).location
-    || resolveStopLocation(canonicalTrip, side, stopIndex).location))
-    || savedLocation(saved);
 }
 
 const PERIODS = ['all', 'year', 'month'];
@@ -293,7 +247,12 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
     db.collection('stops').get(),
   ]);
   const tripDocs = [];
-  tripsSnap.forEach((doc) => { tripDocs.push(doc.data()); });
+  const tripIds = new Map(); // kept apart, so the ids reach nothing but rideStops
+  tripsSnap.forEach((doc) => {
+    const trip = doc.data();
+    tripDocs.push(trip);
+    tripIds.set(trip, doc.id);
+  });
   const prestoRecords = prestoSnap.docs
     .map(doc => doc.data())
     .filter(record => record.type === 'fare_payment');
@@ -330,18 +289,18 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
       ...(estimated ? { estimated: true } : {}),
     });
   };
-  for (const rawTrip of historyTrips) {
-    // Typed stops linked by code (or spelled like a library name or alias) find their stop.
-    const trip = withCanonicalStops(rawTrip, stops);
-    const boardingLocation = locateTripStop(rawTrip, trip, 'boarding', stopIndex);
-    const exitLocation = locateTripStop(rawTrip, trip, 'exiting', stopIndex);
-    const boarding = atStation(boardingLocation, trip.startStopName || trip.startStop || null, trip.agency, labelIndex);
-    const exit = atStation(exitLocation, trip.endStopName || trip.endStop || null, trip.agency, labelIndex);
-    addPoint(boarding.location, 'start', null, { label: boarding.name });
-    addPoint(exit.location, 'end', null, { label: exit.name });
+  // Worked out once per ride, for the points and for rideStops. rideStops and periods name stops, so only
+  // the rider's own answer (my-map.js) may carry them, never the public one.
+  const ownAnswer = !range && resolveStops;
+  const endsOf = new Map((ownAnswer ? tripDocs : historyTrips)
+    .map(trip => [trip, tripEnds(trip, { stops, stopIndex, labelIndex })]));
+  for (const trip of historyTrips) {
+    const { start, end } = endsOf.get(trip);
+    addPoint(start.location, 'start', null, { label: start.name });
+    addPoint(end.location, 'end', null, { label: end.name });
     // A confident guess for a ride with no exit: for the rider's own map, never public.
-    if (!exitLocation && stopIndex) {
-      const guess = resolveStopLocation(rawTrip, 'exiting', stopIndex, { allowPredicted: true });
+    if (!end.location && stopIndex) {
+      const guess = resolveStopLocation(trip, 'exiting', stopIndex, { allowPredicted: true });
       if (guess.estimated) {
         const guessed = atStation(guess.location, guess.label, trip.agency, labelIndex);
         addPoint(guessed.location, 'end', null, { label: guessed.name, estimated: true });
@@ -374,8 +333,10 @@ async function computePublicProfileData(userId, { resolveStops = true, now = Dat
       lastTripAt,
       recentStarts,
       points: [...pointsByStop.values()],
-      // Names stops, so only the rider's own answer (my-map.js) may carry it, never the public one.
-      ...(range || !resolveStops ? {} : { periods: ridePeriods(statTrips, stopResolverFor(stops)) }),
+      ...(ownAnswer ? {
+        periods: ridePeriods(statTrips, stopResolverFor(stops)),
+        rideStops: rideStops(tripDocs.map(trip => ({ id: tripIds.get(trip), trip, ends: endsOf.get(trip) }))),
+      } : {}),
     },
     validUntil,
   };

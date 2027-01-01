@@ -55,3 +55,16 @@ test('my-map sends the yearly totals only with periods=1', async () => {
   const asked = (await call({ authorization: 'Bearer good' }, { load, query: { periods: '1' } })).res.body;
   assert.deepEqual(asked, { ...plain, periods });
 });
+
+test('my-map sends each ride\'s stops only with rides=1, alone or with the yearly totals', async () => {
+  const periods = { all: { trips: 3 } };
+  const rideStops = { places: [['Maple Station', 1, 2]], rides: { a: [0, null] } };
+  const load = async () => ({ ...data, periods, rideStops });
+  const ask = async query => (await call({ authorization: 'Bearer good' }, { load, query })).res.body;
+  const plain = await ask({});
+  assert.deepEqual(Object.keys(plain), ['stats', 'points']);
+  assert.deepEqual(await ask({ rides: '0' }), plain);
+  assert.deepEqual(await ask({ periods: '1' }), { ...plain, periods });
+  assert.deepEqual(await ask({ rides: '1' }), { ...plain, rideStops });
+  assert.deepEqual(await ask({ periods: '1', rides: '1' }), { ...plain, periods, rideStops });
+});

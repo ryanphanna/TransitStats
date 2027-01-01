@@ -415,3 +415,30 @@ test('yearly totals are the same fresh and saved, and the public answer never ha
   const range = mod.periodRange('year');
   assert.ok(!('periods' in (await mod.computePublicProfileData('u1', { range })).data));
 });
+
+test('rides\' stops are the same fresh and saved, and the public answer has no ride id or typed name', async () => {
+  const db = fakeDb({
+    ...seed(trip('SecretRideId', 2 * DAY, { startStopName: 'Mapel Stn', endStopName: 'Typed Corner' })),
+    'stops/s1': { name: 'Maple Station', aliases: ['Mapel Stn'], agency: 'TTC', lat: 43.6, lng: -79.4 },
+  });
+  const mod = loadPublicProfile(db, { u1: { isPublic: true, username: 'r' } });
+  const fresh = await mod.loadRideData('u1');
+  const saved = await mod.loadRideData('u1');
+  assert.equal(tripQueries(db), 1);
+  assert.deepEqual(saved, fresh);
+  assert.deepEqual(fresh.rideStops, {
+    places: [['Maple Station', 43.6, -79.4], ['Typed Corner', 43.7, -79.3]],
+    rides: { SecretRideId: [0, 1] },
+  });
+
+  const fromSaved = await get(mod, 'r', { rides: '1' });
+  db.docs.delete('publicProfileCache/u1');
+  const computed = await get(mod, 'r', { rides: '1' });
+  assert.equal(fromSaved.body.points.length, 2);
+  assert.deepEqual(computed.body, fromSaved.body);
+  const answers = [fromSaved, computed, await get(mod, 'r', { period: 'year' }), await get(mod, 'r', { resolveStops: '0' })];
+  for (const { statusCode, body } of answers) {
+    assert.equal(statusCode, 200);
+    assert.doesNotMatch(JSON.stringify(body), /rideStops|SecretRideId|Mapel|Maple|Typed/);
+  }
+});
