@@ -28,6 +28,16 @@ function resolveKnownAgency(text) {
   return key ? KNOWN_AGENCY_NAMES.get(key) || null : null;
 }
 
+// The words that can close a one-line ride.
+const DIRECTION_WORDS = new Set([
+  'N', 'NB', 'NORTH', 'NORTHBOUND', 'NORTHWARD',
+  'S', 'SB', 'SOUTH', 'SOUTHBOUND', 'SOUTHWARD',
+  'E', 'EB', 'EAST', 'EASTBOUND', 'EASTWARD',
+  'W', 'WB', 'WEST', 'WESTBOUND', 'WESTWARD',
+  'CW', 'CLOCKWISE', 'CCW', 'COUNTERCLOCKWISE',
+  'IB', 'IN', 'INBOUND', 'OB', 'OUT', 'OUTBOUND',
+]);
+
 // Direction-like words that are not compass bounds but are never an agency.
 const EXTRA_DIRECTION_WORDS = new Map([['downtown', 'Downtown'], ['uptown', 'Uptown']]);
 
@@ -71,6 +81,58 @@ function looseDirection(text) {
     if (word.length >= 5 && editDistance(word, candidate) <= 1) return direction;
   }
   return null;
+}
+
+// The quick readers save a ride only from the strict formats. Anything that reads like a sentence is
+// left to the AI reader, so these words only ever hand a text over; they never decide what it means.
+const SENTENCE_WORDS = new RegExp(`\\b(?:${[
+  'headed', 'heading', 'going', 'gonna', 'getting', 'got', 'get', 'hopped', 'hopping', 'jumped', 'boarded', 'boarding',
+  'taking', 'took', 'riding', 'rode', 'catching', 'caught', 'waiting', 'waited', 'leaving', 'arrived', 'arriving',
+  'went', 'missed', 'switched', 'transferred', 'transferring', 'towards?',
+  'im', 'i[\'’]?m', 'i[\'’]ve', 'i am', 'my', 'we', 'you', 'it', 'its', 'it[\'’]s', 'this', 'that',
+  'is', 'isnt', 'isn[\'’]t', 'was', 'wasnt', 'wasn[\'’]t', 'are', 'were', 'been', 'has', 'have', 'had', 'do', 'does', 'did',
+  'just', 'now', 'finally', 'currently', 'not', 'never', 'because', 'but', 'then', 'please', 'thanks', 'lol', 'haha',
+  'how', 'what', 'when', 'where', 'which', 'who', 'why', 'late', 'delayed', 'packed', 'crowded', 'stuck',
+].join('|')})(?![\\w'’])|\\?`, 'i');
+
+/** True when a typed stop (or any line after the route) holds the words of a sentence, not just a place. */
+function stopReadsAsSentence(text) {
+  const typed = String(text || '').trim();
+  return SENTENCE_WORDS.test(typed) ||
+    /\b(?:from|to)\s/i.test(typed) ||
+    /^(?:at|in|off|for|and|(?:north|south|east|west|in|out)bound)\s/i.test(typed) ||
+    // A capital tells a name ("On The Park") from "on the corner".
+    /^(?:on|near)\s/.test(typed);
+}
+
+/** True when a typed route is the start of a sentence ("Getting", "On the 506", "506 at Main"), not a route's name. */
+function routeReadsAsSentence(text) {
+  const typed = String(text || '').trim();
+  return SENTENCE_WORDS.test(typed) ||
+    /\b(?:at|from)\b/i.test(typed) ||
+    /\bon(?:\s+(?:the|a|route|line|bus)\b|\s+\d|$)/i.test(typed) ||
+    /\bthe\s+\w*\d/i.test(typed) ||
+    /^(?:i|off|hey|hi|hello|yo|ok|okay|yes|yeah|no(?!\.?\s*\d)|nope|sorry|thank|thx|good\s+(?:morning|afternoon|evening|night))\b/i.test(typed);
+}
+
+// Route names clear enough to open a one-line ride. Any other name needs its own line, or the AI reader.
+const NAMED_ROUTE = /^(?:(?:red|orange|yellow|green|blue|purple|pink|brown|silver|gold|expo|[a-z])\s+line|line\s+(?:\d{1,2}|[a-z])|lakeshore\s+(?:west|east)|up\s+express|lsw|lse|red|orange|yellow|green|blue|purple|pink|brown|silver|gold)(?=\s)/i;
+const NUMBERED_ROUTE = /^[a-z]{0,3}\d{1,4}[a-z]{0,2}(?=\s)/i;
+// "2nd", "10am": numbers that are not routes, and "3 stops", "5 mins": counts of something.
+const NOT_A_ROUTE_NUMBER = /^\d+(?:st|nd|rd|th|am|pm)\s|^\d+\s+(?:more|of|stops|min|mins|minutes|hours?|hrs?|days|weeks|months|years|times|trips|rides|people|buses|trains|streetcars)\s/i;
+
+/** The route a one-line ride opens with and the text after it, or null when it isn't clearly a route. */
+function readLeadingRoute(line) {
+  const typed = line.replace(/^route\s+(?=\S*\d)/i, '');
+  if (NOT_A_ROUTE_NUMBER.test(typed)) return null;
+  const match = typed.match(NAMED_ROUTE) || typed.match(NUMBERED_ROUTE) ||
+    typed.match(/^UP(?=\s)/) ||
+    // A lettered line. "I" and "U" are pronouns, and "A" is a line only before a name or number ("A 59 St").
+    typed.match(/^(?:[b-hj-tv-z](?=\s)|a(?=\s+\d))/i) || typed.match(/^A(?=\s+[A-Z])/);
+  if (!match) return null;
+  // "1 Line Elm North": the word belongs to the route, not the stop.
+  const rest = typed.slice(match[0].length).trim().replace(/^line\s+/i, '');
+  return { route: normalizeRoute(match[0]), rest };
 }
 
 /**
@@ -125,6 +187,9 @@ function parseMultiLineTripFormat(body, defaultAgency) {
   if (['END', 'STATUS', 'DISCARD', 'INFO', '?', 'HELP', 'STOP'].includes(firstLineUpper)) {
     return null;
   }
+
+  // On separate lines any short route name will do, but not a sentence split over lines.
+  if (routeReadsAsSentence(lines[0]) || lines.slice(1).some(stopReadsAsSentence)) return null;
 
   const route = normalizeRoute(lines[0]);
   let vehicle = null;
@@ -250,6 +315,8 @@ function parseCasualTripFormat(body, defaultAgency) {
     /^(?:i\s*(?:'m|am)\s+on\s+(?:the\s+)?)((?:[a-z]{1,2}\d+[a-z]?|\d+[a-z]?))\s+from\s+(.{1,100})$/i
   );
   if (!match) return null;
+  // A direction at the end would be saved as part of the stop.
+  if (stopReadsAsSentence(match[2]) || DIRECTION_WORDS.has(match[2].split(/\s+/).pop().toUpperCase())) return null;
 
   const route = normalizeRoute(match[1]);
   const stop = toTitleCase(match[2]);
@@ -413,7 +480,8 @@ function isHeuristicLogValid(stopCodeRaw, routeRaw) {
 }
 
 /**
- * Parse single-line trip format: "[route] [stop] [direction]"
+ * Parse single-line trip format: "[route] [stop] [direction]". Anything else, sentences included,
+ * is null and goes to the AI reader.
  * e.g. "510 Spadina/College North" or "47 Lansdowne / Dupont South"
  * @param {string} body - Message body (must be a single line)
  * @param {string} defaultAgency - User's default agency
@@ -428,31 +496,25 @@ function parseSingleLineTripFormat(body, defaultAgency) {
   const lines = trimmed.split('\n').map((l) => l.trim()).filter((l) => l.length > 0);
   if (lines.length !== 1) return null;
 
-  const DIRECTION_WORDS = new Set([
-    'N', 'NB', 'NORTH', 'NORTHBOUND', 'NORTHWARD',
-    'S', 'SB', 'SOUTH', 'SOUTHBOUND', 'SOUTHWARD',
-    'E', 'EB', 'EAST', 'EASTBOUND', 'EASTWARD',
-    'W', 'WB', 'WEST', 'WESTBOUND', 'WESTWARD',
-    'CW', 'CLOCKWISE', 'CCW', 'COUNTERCLOCKWISE',
-    'IB', 'IN', 'INBOUND', 'OB', 'OUT', 'OUTBOUND',
-  ]);
-
-  const words = trimmed.split(/\s+/);
-  if (words.length < 3) return null; // Need at least route + stop + direction
-
-  // First word is the route
-  const route = normalizeRoute(words[0]);
-  if (!route) return null;
+  // It must open with something that is clearly a route
+  const lead = readLeadingRoute(trimmed);
+  if (!lead) return null;
+  const { route } = lead;
+  const words = lead.rest.split(/\s+/);
+  if (words.length < 2) return null; // Need at least stop + direction
 
   // Last word must be a direction — without it we can't distinguish from other formats
   const lastWord = words[words.length - 1].toUpperCase();
   if (!DIRECTION_WORDS.has(lastWord)) return null;
 
-  const direction = normalizeDirection(words[words.length - 1]);
-  const stopWords = words.slice(1, -1);
-  if (stopWords.length === 0) return null;
+  // "Blue sky out": after a colour or letter, a bare "in" or "out" is more likely chat.
+  if (/^(?:IN|OUT)$/.test(lastWord) && !/\d/.test(route)) return null;
 
-  let stop = toTitleCase(stopWords.join(' '));
+  const direction = normalizeDirection(words[words.length - 1]);
+  const typedStop = words.slice(0, -1).join(' ');
+  if (stopReadsAsSentence(typedStop)) return null;
+
+  let stop = toTitleCase(typedStop);
   // Check for vehicle info in single-line stop text
   const inlineV = extractVehicleFromStop(stop);
   stop = inlineV.cleanStop;
@@ -463,7 +525,7 @@ function parseSingleLineTripFormat(body, defaultAgency) {
   // A spelled-out compass word can also end a real stop name ("St Clair West"). Hand the full text
   // along so the trip handler can prefer the full name when it matches a known stop.
   const nameWithDirection = /^(NORTH|SOUTH|EAST|WEST)$/.test(lastWord)
-    ? extractVehicleFromStop(toTitleCase(words.slice(1).join(' '))).cleanStop
+    ? extractVehicleFromStop(toTitleCase(words.join(' '))).cleanStop
     : null;
 
   return { route, stop, direction, agency: defaultAgency, agencyExplicit: false, vehicle, nameWithDirection };
@@ -482,4 +544,5 @@ module.exports = {
   resolveKnownAgency,
   isHeuristicLogValid,
   looseDirection,
+  routeReadsAsSentence,
 };
