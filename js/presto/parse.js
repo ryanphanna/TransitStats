@@ -1,4 +1,5 @@
 // PRESTO usage-report CSV: parsing, classifying and summarising rows. Pure code, no Firebase.
+import { sameAgency } from '../shared/agency-aliases.js';
 
 const AGENCY_ALIASES = new Map([
     ['Toronto Transit Commission', 'TTC'],
@@ -221,9 +222,7 @@ export function assertDatesReadable(records) {
     throw new Error(`We couldn't read the dates in this file (for example "${sample}"). The importer expects dates like ${DATE_FORMAT_EXAMPLE}. Export the Transit Usage Report as CSV straight from PRESTO without opening and re-saving it.`);
 }
 
-function sameAgency(a, b) {
-    return String(a.agency || a.agencySource || '').toLowerCase() === String(b.agency || b.agencySource || '').toLowerCase();
-}
+const agencyOf = record => record.agency || record.agencySource;
 
 /**
  * A refund row that exactly reverses an earlier fare (same agency, same
@@ -239,7 +238,7 @@ export function markRefundedFares(records) {
         .sort((a, b) => a.occurredAtSortKey - b.occurredAtSortKey)
         .forEach(refund => {
             const target = fares
-                .filter(fare => !fare.refunded && sameAgency(fare, refund)
+                .filter(fare => !fare.refunded && sameAgency(agencyOf(fare), agencyOf(refund))
                     && fare.amountCents === -refund.amountCents
                     && fare.occurredAtSortKey <= refund.occurredAtSortKey)
                 .sort((a, b) => b.occurredAtSortKey - a.occurredAtSortKey)[0];
