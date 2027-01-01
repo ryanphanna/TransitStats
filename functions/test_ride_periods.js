@@ -98,12 +98,12 @@ test('a PRESTO ride that was also logged counts once; one that was not joins in'
 
 test('longest and first rides, and a rider with none', () => {
   const { all } = periodsOf([
-    ride('2026-05-03T12:00:00Z', { duration: 90, route: '510a', startStopName: 'Maple Stn' }),
-    ride('2026-05-02T12:00:00Z', { duration: 90, route: '510a', startStopName: 'Maple Stn' }),
+    ride('2026-05-03T12:00:00Z', { duration: 90.4, route: '510a', startStopName: 'Maple Stn' }),
+    ride('2026-05-02T12:00:00Z', { duration: 90.4, route: '510a', startStopName: 'Maple Stn' }),
     ride('2026-05-01T12:00:00Z', { duration: null, route: '  ', agency: null, startStopName: null }),
   ]);
-  // Equal lengths: the earlier one. The ride keeps its route as saved.
-  assert.deepEqual(all.longest, { route: '510a', agency: 'TTC', stop: 'Maple Station', startMs: Date.parse('2026-05-02T12:00:00Z'), minutes: 90 });
+  // Equal lengths: the earlier one. The route is named as in `routes`, and minutes are whole.
+  assert.deepEqual(all.longest, { route: '510', agency: 'TTC', stop: 'Maple Station', startMs: Date.parse('2026-05-02T12:00:00Z'), minutes: 90 });
   assert.deepEqual(all.first, { route: null, agency: null, stop: null, startMs: Date.parse('2026-05-01T12:00:00Z'), minutes: null });
   assert.equal(all.hours, 3);
   assert.deepEqual(periodsOf([]), {

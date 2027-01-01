@@ -36,13 +36,14 @@ function periodTotals(rides, resolveStop) {
   const summary = computeSummaryStats(rides);
   const stops = tripsByStop(rides, resolveStop).all;
   const label = stopLabeler(rides, resolveStop);
-  // One ride keeps its route as saved; only totals merge branches (see routeKey).
+  const groups = routeGroups(rides);
+  // The route is named as it is in `routes`, like the Annual Pass's longest and first rides.
   const describe = ride => ride && {
-    route: String(ride.route ?? '').trim() || null,
+    route: groups.of(ride)?.name ?? null,
     agency: tripAgency(ride),
     stop: label(ride, 'boarding')?.label ?? null,
     startMs: startMs(ride),
-    minutes: finishedTrips([ride])[0]?.duration ?? null,
+    minutes: ride.duration > 0 ? Math.round(ride.duration) : null,
   };
   const dated = rides.filter(tripStartDate);
   const earliest = (a, b) => startMs(a) - startMs(b);
@@ -51,7 +52,7 @@ function periodTotals(rides, resolveStop) {
     days: summary.daysRidden,
     agencies: summary.agencies,
     hours: summary.totalHours,
-    routes: routeGroups(rides).routes,
+    routes: groups.routes,
     stops: stops.length,
     topStops: stops.slice(0, TOP_STOPS).map(([name, count]) => ({ name, count })),
     longest: describe(firstBy(finishedTrips(dated), (a, b) => b.duration - a.duration || earliest(a, b))),
