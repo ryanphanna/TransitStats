@@ -68,14 +68,12 @@ test('a ride counts in the year it happened in its own time zone', () => {
 test('an undated ride counts only in all, and an active ride nowhere', () => {
   const periods = periodsOf([
     ride('2026-05-01T12:00:00Z', { startStopName: 'Maple Station' }),
-    ride('2026-05-01T12:00:00Z', { startTime: null, duration: 500, startStopName: 'Undated Stop' }),
+    ride('2026-05-01T12:00:00Z', { startTime: null, startStopName: 'Undated Stop' }),
     ride('2027-03-01T16:00:00Z', { endTime: null, duration: null, startStopName: 'Active Stop' }),
   ]);
   assert.deepEqual(Object.keys(periods).sort(), ['2026', 'all']);
   assert.deepEqual([periods.all.trips, periods.all.days, periods.all.stops], [2, 1, 2]);
   assert.equal(periods['2026'].trips, 1);
-  // With no start time it can't be shown as the longest or first ride.
-  assert.equal(periods.all.longest.stop, 'Maple Station');
   assert.equal(periods.all.first.stop, 'Maple Station');
 });
 
@@ -92,20 +90,47 @@ test('a PRESTO ride that was also logged counts once; one that was not joins in'
   );
   assert.equal(all.trips, 2);
   assert.deepEqual(all.topStops, [{ name: 'Maple Station', count: 2 }]);
-  assert.deepEqual([all.first.route, all.first.agency, all.first.stop, all.first.minutes], [null, 'TTC', 'Maple Station', null]);
+  // An imported ride has no route, so the logged one is first.
+  assert.equal(all.first.startMs, logged);
   assert.deepEqual(year, all);
 });
 
-test('longest and first rides, and a rider with none', () => {
+const day = n => `2026-05-${String(n).padStart(2, '0')}T12:00:00Z`;
+// Ten finished rides on the 510, 20 to 29 minutes, on 1 to 10 May.
+const TEN = Array.from({ length: 10 }, (_, i) => ride(day(i + 1), { route: '510a', duration: 20 + i, startStopName: 'Maple Stn' }));
+
+test('the longest ride needs ten finished rides in the period', () => {
+  assert.equal(periodsOf(TEN.slice(1)).all.longest, null);
+  assert.deepEqual(periodsOf(TEN).all.longest,
+    { route: '510', agency: 'TTC', stop: 'Maple Station', startMs: Date.parse(day(10)), minutes: 29 });
+  // Ten over two years: enough for all, not for either year.
+  const split = periodsOf([...TEN.slice(1), ride('2025-05-01T12:00:00Z', { duration: 40.4, route: '7' })]);
+  assert.equal(split.all.longest.minutes, 40);
+  assert.equal(split['2026'].longest, null);
+  assert.equal(split['2025'].longest, null);
+});
+
+test('a late END, a ride over 6 hours and a ride with no route are never the longest', () => {
   const { all } = periodsOf([
-    ride('2026-05-03T12:00:00Z', { duration: 90.4, route: '510a', startStopName: 'Maple Stn' }),
-    ride('2026-05-02T12:00:00Z', { duration: 90.4, route: '510a', startStopName: 'Maple Stn' }),
-    ride('2026-05-01T12:00:00Z', { duration: null, route: '  ', agency: null, startStopName: null }),
+    ...TEN,
+    ride(day(11), { route: '510', duration: 150 }), // the 510 usually takes about 25 minutes
+    ride(day(12), { route: '504', duration: 9 * 60 }),
+    ride(day(13), { route: null, duration: 200 }),
   ]);
-  // Equal lengths: the earlier one. The route is named as in `routes`, and minutes are whole.
-  assert.deepEqual(all.longest, { route: '510', agency: 'TTC', stop: 'Maple Station', startMs: Date.parse('2026-05-02T12:00:00Z'), minutes: 90 });
-  assert.deepEqual(all.first, { route: null, agency: null, stop: null, startMs: Date.parse('2026-05-01T12:00:00Z'), minutes: null });
-  assert.equal(all.hours, 3);
+  assert.equal(all.longest.minutes, 29);
+});
+
+test('the first ride is the earliest one with a route, finished or not', () => {
+  const { all } = periodsOf([
+    ride(day(3)),
+    ride(day(2), { duration: null, agency: null, startStopName: null }),
+    ride(day(1), { route: null }),
+  ]);
+  assert.deepEqual(all.first, { route: '1', agency: null, stop: null, startMs: Date.parse(day(2)), minutes: null });
+  assert.equal(periodsOf([ride(day(1), { route: '  ' })]).all.first, null);
+});
+
+test('a rider with no rides', () => {
   assert.deepEqual(periodsOf([]), {
     all: { trips: 0, days: 0, agencies: 0, hours: 0, routes: [], stops: 0, topStops: [], longest: null, first: null },
   });

@@ -5,7 +5,8 @@
  */
 const {
   computeSummaryStats,
-  finishedTrips,
+  firstTrip,
+  longestTrip,
   routeGroups,
   stopLabeler,
   tripAgency,
@@ -26,12 +27,6 @@ function rememberStops(resolveStop) {
   };
 }
 
-const startMs = trip => tripStartDate(trip).getTime();
-
-/** The ride that comes first by compare, or null. */
-const firstBy = (rides, compare) =>
-  rides.reduce((best, ride) => (best === null || compare(ride, best) < 0 ? ride : best), null);
-
 function periodTotals(rides, resolveStop) {
   const summary = computeSummaryStats(rides);
   const stops = tripsByStop(rides, resolveStop).all;
@@ -42,11 +37,9 @@ function periodTotals(rides, resolveStop) {
     route: groups.of(ride)?.name ?? null,
     agency: tripAgency(ride),
     stop: label(ride, 'boarding')?.label ?? null,
-    startMs: startMs(ride),
+    startMs: tripStartDate(ride).getTime(),
     minutes: ride.duration > 0 ? Math.round(ride.duration) : null,
   };
-  const dated = rides.filter(tripStartDate);
-  const earliest = (a, b) => startMs(a) - startMs(b);
   return {
     trips: summary.totalTrips,
     days: summary.daysRidden,
@@ -55,8 +48,9 @@ function periodTotals(rides, resolveStop) {
     routes: groups.routes,
     stops: stops.length,
     topStops: stops.slice(0, TOP_STOPS).map(([name, count]) => ({ name, count })),
-    longest: describe(firstBy(finishedTrips(dated), (a, b) => b.duration - a.duration || earliest(a, b))),
-    first: describe(firstBy(dated, earliest)),
+    // Only dated rides, so the answer always has a start time.
+    longest: describe(longestTrip(rides.filter(tripStartDate))),
+    first: describe(firstTrip(rides)),
   };
 }
 
