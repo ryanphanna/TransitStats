@@ -196,7 +196,7 @@ test('replies that show a stop name drop platform suffixes (#449)', () => {
   }
   assert.match(smsText.tripEnded('1 Northbound', full, '', 5, ''), /^Ended 1 Northbound at Queen's Park Station \(5 min trip\)/);
   // Ordinary stop names are untouched.
-  assert.match(smsText.tripStarted('504 King', 'King St West at Bay St', ''), /from King St West at Bay St\./);
+  assert.match(smsText.tripStarted('504 King', 'King St West', ''), /from King St West\./);
 });
 
 test('a choice list keeps full names when stripping would make two lines identical', () => {
@@ -218,10 +218,10 @@ test('a stop spelled "St.Clair West Station" in the library reads "St. Clair Wes
 test('end-stop choices drop the street-side qualifier (#516)', () => {
   assert.match(
     smsText.endStopPrompt(['Spadina Ave at Nassau St South Side']),
-    /Heading to Spadina Ave at Nassau St\? END 1 to end\./
+    /Heading to Spadina Ave \/ Nassau St\? END 1 to end\./
   );
   const list = smsText.endStopPrompt(['Spadina Ave at Nassau St South Side', 'Spadina Ave at College St South Side']);
-  assert.match(list, /Where to\?\n1\. Spadina Ave at Nassau St\n2\. Spadina Ave at College St\n\nEND 1, or END 2 to end\./);
+  assert.match(list, /Where to\?\n1\. Spadina Ave \/ Nassau St\n2\. Spadina Ave \/ College St\n\nEND 1, or END 2 to end\./);
   assert.doesNotMatch(list, /Side/);
 });
 
@@ -229,9 +229,9 @@ test('end-stop choices keep the qualifier when dropping it would make two choice
   const list = smsText.endStopPrompt([
     'Spadina Ave at Nassau St South Side', 'Spadina Ave at Nassau St North Side', 'Spadina Ave at College St South Side',
   ]);
-  assert.match(list, /1\. Spadina Ave at Nassau St South Side\n2\. Spadina Ave at Nassau St North Side\n3\. Spadina Ave at College St\n/);
+  assert.match(list, /1\. Spadina Ave \/ Nassau St South Side\n2\. Spadina Ave \/ Nassau St North Side\n3\. Spadina Ave \/ College St\n/);
   // A single stop name has nothing to be told apart from.
-  assert.match(smsText.tripStarted('510', 'Spadina Ave at Nassau St South Side', ''), /from Spadina Ave at Nassau St\./);
+  assert.match(smsText.tripStarted('510', 'Spadina Ave at Nassau St South Side', ''), /from Spadina Ave \/ Nassau St\./);
 });
 
 test('end-stop suggestions drop a trailing "- Subway" after a station name (#528)', () => {
@@ -253,7 +253,7 @@ test('end-stop choices keep the full name when dropping "- Subway" would make tw
 });
 
 test('"Subway" that is part of a stop name, and a directional platform, read as before (#528)', () => {
-  for (const name of ['Subway Rd at Main St', 'Main St Subway', 'Main St - Subway', 'Station St at Subway Rd']) {
+  for (const name of ['Subway Rd / Main St', 'Main St Subway', 'Main St - Subway', 'Station St / Subway Rd']) {
     assert.ok(smsText.endStopPrompt([name]).includes(`Heading to ${name}?`), name);
   }
   assert.match(
@@ -296,7 +296,8 @@ test('every reply shortens a stop name the same way (#529)', () => {
     ['Finch Station - Northbound Platform', 'Finch Station'],
     ['Finch Station - Subway Platform', 'Finch Station'],
     ['Finch Station - Subway', 'Finch Station'],
-    ['Spadina Ave at Nassau St South Side', 'Spadina Ave at Nassau St'],
+    ['Spadina Ave at Nassau St South Side', 'Spadina Ave / Nassau St'],
+    ['Carlton & Dundas', 'Carlton / Dundas'],
     ['St.Clair West Station', 'St. Clair West Station'],
   ];
   for (const [full, short] of cases) {
@@ -317,4 +318,10 @@ test('both choice lists tell apart two platforms of one station, and keep their 
   assert.match(matches, /Northbound Platform \(1\)\n2\. Union Station \(2\)/);
   // Names that are identical even in full stay, one line each.
   assert.match(smsText.endStopPrompt(['Union Station', 'Union Station']), /1\. Union Station\n2\. Union Station\n/);
+});
+
+test('numbered choices write corners one way, and two that differ only by the sign keep their own', () => {
+  assert.match(smsText.endStopPrompt(['Carlton & Dundas', 'King St at Bay St', 'Kipling Ave at Kipling Station']),
+    /1\. Carlton \/ Dundas\n2\. King St \/ Bay St\n3\. Kipling Ave at Kipling Station\n/);
+  assert.match(smsText.endStopPrompt(['Carlton & Dundas', 'Carlton @ Dundas']), /1\. Carlton & Dundas\n2\. Carlton @ Dundas\n/);
 });

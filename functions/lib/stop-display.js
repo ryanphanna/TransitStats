@@ -3,7 +3,7 @@
  * gemini.js). Display only: nothing here changes what is saved, matched or counted.
  */
 
-const { stationBaseName, withoutSubwayTag, normalCaps } = require('./stop-names');
+const { stationBaseName, withoutSubwayTag, normalCaps, cornerName } = require('./stop-names');
 const { stopLabeler, tripAgency } = require('./trip-stats');
 
 // "Spadina Ave at Nassau St South Side": the side of the street is noise in a text (#516).
@@ -17,24 +17,33 @@ function spaced(name) {
 
 /**
  * A stop name as a rider reads it in a text: no platform or direction suffix, subway tag or side
- * of street ("Queen's Park Station - Northbound Platform" -> "Queen's Park Station"). Display only,
+ * of street ("Queen's Park Station - Northbound Platform" -> "Queen's Park Station"), and a corner
+ * written "Carlton / Dundas". Display only,
  * and kept here rather than in stationBaseName, which stop matching shares; the saved trip keeps
  * the exact platform. Every text reply and ASK tool result that shows a stop name goes
  * through this (#449, #529, #530).
  */
 function shown(name) {
   if (typeof name !== 'string') return name;
-  return spaced(withoutSubwayTag(stationBaseName(name).replace(SIDE_QUALIFIER, '')).trim());
+  return spaced(cornerName(withoutSubwayTag(stationBaseName(name).replace(SIDE_QUALIFIER, '')).trim()));
 }
 
 /**
  * Stop names for a list, in the order given. Choices that would read the same when shortened keep
- * their full names, so they can be told apart.
+ * their full names, and ones that differ only by the sign at a corner keep their own sign, so they
+ * can be told apart.
  */
 function shownChoices(names, shorten = shown) {
   const short = names.map(name => shorten(name));
-  const keys = short.map(label => String(label).toLowerCase());
-  return names.map((name, i) => (keys.indexOf(keys[i]) === keys.lastIndexOf(keys[i]) ? short[i] : spaced(name)));
+  const full = names.map(name => spaced(cornerName(name)));
+  const alone = (labels, i) => {
+    const key = String(labels[i]).toLowerCase();
+    return labels.filter(label => String(label).toLowerCase() === key).length === 1;
+  };
+  return names.map((name, i) => {
+    if (alone(short, i)) return short[i];
+    return alone(full, i) ? full[i] : spaced(name);
+  });
 }
 
 /**

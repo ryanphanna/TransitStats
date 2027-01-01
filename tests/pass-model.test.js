@@ -243,6 +243,13 @@ describe('a year that came from a PRESTO file', () => {
         expect(m.nickname.text).toBe('The Spadina Raccoon');
         expect(m.listPic).toContain('<b>Spadina Station</b> came out on top');
     });
+    it('writes a street corner one way, whichever sign the ride has', () => {
+        const m = buildYear([...Array.from({ length: 8 }, (_, i) => imported(i, 'Carlton & Dundas')), ...Array.from({ length: 4 }, (_, i) => imported(i + 8, 'Union Station'))]);
+        expect(m.top5.map(r => r.name)).toEqual(['Carlton / Dundas', 'Union Station']);
+        expect(m.stationName).toBe('Carlton / Dundas');
+        expect(m.nickname.text).toBe('The Carlton Raccoon');
+        expect(everyWord(m)).not.toContain('&amp;');
+    });
     it('counts a station used on two agencies once', () => {
         const both = [...trips, { ...imported(3, 'Spadina Station'), agency: 'GO Transit' }];
         expect(passFacts(both, { resolveStop: (t, side) => { const r = resolveStop(t, side); return r && { ...r, key: `${t.agency}${r.key}` }; } }).topStops[0]).toEqual({ name: 'Spadina Station', count: 9 });

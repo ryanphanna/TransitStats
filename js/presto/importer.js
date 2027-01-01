@@ -8,6 +8,7 @@ import {
     assertDatesReadable, classifyType, fingerprint, isRecordUsable, markRefundedFares, money, parseAmountCents, parseCsv, parseDate,
     summarize, toRecord, withoutCrossExportDuplicates,
 } from './parse.js';
+import { cornerName } from '../shared/stop-names.js';
 import { track } from '../shared/track.js';
 
 function show(element, visible) {
@@ -443,7 +444,7 @@ export function initPrestoImporter({ user, onScreen }) {
             const ll = [stop.location.lat, stop.location.lng];
             latLngs.push(ll);
             window.L.circleMarker(ll, { radius: isNew ? 5 : 3.5, weight: 0, fillOpacity: isNew ? 0.95 : 0.5, fillColor: isNew ? accent : muted })
-                .bindTooltip(Utils.hide(stop.name || ''), { direction: 'top' })
+                .bindTooltip(Utils.hide(cornerName(stop.name || '')), { direction: 'top' })
                 .addTo(previewMap);
         });
         previewMap.fitBounds(latLngs, { padding: [16, 16], maxZoom: 14 });

@@ -12,6 +12,7 @@ import {
     shortRouteName,
     shortStopName,
 } from '../shared/pass-stats.js';
+import { cornerName } from '../shared/stop-names.js';
 import { NEUTRAL_ROUTE } from './ctx.js';
 
 const FLAVOUR_EMOJI = { Raccoon: '🦝', Bagel: '🥯', Bodega: '🏪', Sourdough: '🍞', Umbrella: '☂️', Bean: '🫘', Tulip: '🌷', Espresso: '☕', Omelette: '🍳', Caesar: '🍹' };
@@ -63,7 +64,7 @@ export function buildModel({ W, facts, name, route, forFriend = false }) {
     const byStop = !!facts.byStop;
     const topRoutes = byStop ? [] : facts.top5;
     const order = topRoutes.map(r => r.id);
-    const top5 = byStop ? facts.topStops.map(s => ({ key: '', name: s.name, count: s.count, color: NEUTRAL_ROUTE, hasShape: false })) : topRoutes.map(r => ({
+    const top5 = byStop ? facts.topStops.map(s => ({ key: '', name: cornerName(s.name), count: s.count, color: NEUTRAL_ROUTE, hasShape: false })) : topRoutes.map(r => ({
         key: r.id, // files the line and its colour; shown through tagOf
         count: r.count,
         name: boardRouteName(names[r.id]) || (/^[A-Za-z]/.test(r.key) ? r.key : ''),
@@ -76,7 +77,7 @@ export function buildModel({ W, facts, name, route, forFriend = false }) {
     const pick = pickHabit(facts);
     // Only cities on our list get a flavour word; anywhere else uses the plain names (Night Owl, Explorer).
     const city = knowsCity(facts.mainAgency) ? cityOfAgency(facts.mainAgency) : { city: null, flavour: null };
-    const placeWord = byStop ? (facts.topStops.length ? shortStopName(facts.topStops[0].name) : null) : pick.place ? (shortRouteName(names[pick.place.id]) || pick.place.key) : null;
+    const placeWord = byStop ? (facts.topStops.length ? shortStopName(cornerName(facts.topStops[0].name)) : null) : pick.place ? (shortRouteName(names[pick.place.id]) || pick.place.key) : null;
     const nickname = formatNickname({ habit: pick.habit, placeWord, city });
     const stat = habitStat(facts, pick, routeLabel);
 
@@ -118,7 +119,7 @@ export function buildModel({ W, facts, name, route, forFriend = false }) {
     const ads = [
         L && { kicker: 'Longest ride', big: longTime, foot: `${plainRoute(L)}. Worth every minute.` },
         D && { kicker: 'Busiest day', big: `${D.count} rides`, foot: `${shortDay(D.dayKey)}. Who needs a car?` },
-        F && { kicker: `First ride of ${YEAR}`, big: shortDay(F.dayKey), foot: `${byStop ? F.name : plainRoute(F)}. Where it all started.` },
+        F && { kicker: `First ride of ${YEAR}`, big: shortDay(F.dayKey), foot: `${byStop ? cornerName(F.name) : plainRoute(F)}. Where it all started.` },
     ].filter(Boolean);
     const sumSay = sumText(false);
     // The ranked-list share picture: different numbers from the summary picture, so the two don't repeat.
@@ -129,7 +130,7 @@ export function buildModel({ W, facts, name, route, forFriend = false }) {
         avg > 0 ? `<b>${count(avg, 'minute', 'minutes')}</b> a ride on average.` : '',
         W.busiestMonth.count > 0 ? `<b>${MONTH_NAMES[BUSY]}</b> was the busiest month.` : '',
         top && facts.routes.length > 1 ? `And ${topShown !== top.key ? `<b>${esc(topShown)}</b>` : `the <b>${esc(routeLabel(top).replace(/^the /, ''))}</b>`} came out on top.` : '',
-        byStop && facts.stopCount > 1 ? `And <b>${esc(facts.topStops[0].name)}</b> came out on top.` : '',
+        byStop && facts.stopCount > 1 ? `And <b>${esc(cornerName(facts.topStops[0].name))}</b> came out on top.` : '',
     ].filter(Boolean).join(' ');
 
     // Seasons: winter is Dec-Feb, so December's rides count toward it too.
@@ -177,7 +178,7 @@ export function buildModel({ W, facts, name, route, forFriend = false }) {
 
     return {
         mascot: city.flavour || null,
-        stationName: (byStop ? facts.topStops[0] : facts.topStop)?.name || null,
+        stationName: cornerName((byStop ? facts.topStops[0] : facts.topStop)?.name || null),
         rankedBy: byStop ? 'stops' : 'routes', // what the board, the last screen and the pictures rank
         YEAR, NAME, total: W.trips, night: N, months: m, BUSY,
         order, top5, rideCounts, stripeKey, stripeColor, shapes,
