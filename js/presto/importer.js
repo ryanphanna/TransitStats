@@ -1,19 +1,15 @@
-import { db, serverTimestamp } from '../firebase.js';
-import { prestoMatchFields } from './stop-matcher.js';
 import { Utils } from '../utils.js';
-import { markMyMapChanged } from '../map/my-map.js';
 import { loadPrestoStops } from './rematch.js';
-import { buildPrestoTrips } from '../shared/presto-trips.js';
-import {
-    assertDatesReadable, classifyType, fingerprint, isRecordUsable, markRefundedFares, money, parseAmountCents, parseCsv, parseDate,
-    summarize, toRecord, withoutCrossExportDuplicates,
-} from './parse.js';
-import { cornerName } from '../shared/stop-names.js';
 import { track } from '../shared/track.js';
+import {
+    countRides, importResult, importedNoteText, noRidesText, placedText, plural, previewFares, rangeLabel, readFiles,
+    readSavedRows, rowsToSave, saveRows, usableFares, withoutSavedFares,
+} from './import-rides.js';
+import { createImportSteps } from './import-steps.js';
+import { createPreviewMap } from './preview-map.js';
+import { show } from './show.js';
 
-function show(element, visible) {
-    element?.classList.toggle('hidden', !visible);
-}
+export { importedNoteText, placedText };
 
 function status(element, message, type = '') {
     if (!element) return;
@@ -60,55 +56,7 @@ export const IMPORT_SOURCES = [
 const STEP_LABELS = ['Card', 'Get file', 'Review', 'Done'];
 // Finished steps are buttons that go back to these screens.
 const STEP_SCREENS = ['source', 'file'];
-const OUTCOME_SCREENS = ['review', 'saving', 'done'];
-// "file" is the choice of how to get the file; "get" is that way's cards, with where to add it.
-const STEP_FOR_SCREEN = { source: 0, file: 1, get: 1, review: 2, saving: 2, done: 3 };
 const COPY_LABEL = 'Copy instructions for your AI';
-
-function monthLabel(sortKey) {
-    if (!Number.isFinite(sortKey)) return null;
-    return new Date(sortKey).toLocaleDateString('en-CA', { month: 'short', year: 'numeric', timeZone: 'UTC' });
-}
-
-function rangeLabel(records) {
-    const keys = records.map(record => record.occurredAtSortKey).filter(Number.isFinite);
-    if (!keys.length) return null;
-    const first = monthLabel(Math.min(...keys));
-    const last = monthLabel(Math.max(...keys));
-    return first === last ? first : `${first} to ${last}`;
-}
-
-function plural(count, word) {
-    return `${count.toLocaleString('en-CA')} ${word}${count === 1 ? '' : 's'}`;
-}
-
-// The page counts rides, not rows (GO Transit taps on and off), paired as the dashboard pairs them.
-// What `records` add is the difference they make to the saved rides, so the parts add up: a tap-off
-// for a tap-on that's already saved completes that ride and adds none.
-function countRides(saved, records) {
-    const before = buildPrestoTrips(saved).length;
-    const rides = buildPrestoTrips([...saved, ...records]);
-    const added = Math.max(0, rides.length - before);
-    // A new ride shows on the map if either of its taps was matched to a stop.
-    const old = new Set(saved);
-    const matched = rides.filter(ride => {
-        const taps = [ride.startRecord, ride.endRecord].filter(Boolean);
-        return !taps.some(tap => old.has(tap)) && taps.some(tap => tap.stopMatchStatus === 'matched');
-    }).length;
-    return { added, total: rides.length, placed: Math.min(added, matched) };
-}
-
-// How many of these rides show on the map; the rest are saved and retried daily (rematch.js).
-export function placedText(placed, total, { saved = false } = {}) {
-    const missing = total - placed;
-    const count = placed.toLocaleString('en-CA');
-    if (!placed) return "We can't place these on the map yet, but we'll keep trying.";
-    const first = saved
-        ? `${missing ? count : total === 1 ? 'It' : `All ${count}`} ${placed === 1 ? 'is' : 'are'} on your map.`
-        : `${missing ? count : total === 1 ? 'It' : `All ${count}`} will go on your map.`;
-    if (!missing) return first;
-    return `${first} We'll keep trying to place the other ${missing === 1 ? 'one' : missing.toLocaleString('en-CA')}.`;
-}
 
 function sourceCardMarkup(source) {
     const live = source.status === 'live';
@@ -232,11 +180,7 @@ function importerMarkup() {
         </div>`;
 }
 
-const PRESTO_PATH = '/import/presto';
-let onPopState = null;
-
-// Each step is a browser history entry, so Back goes back a step, and
-// /import/presto opens on the PRESTO steps.
+// Fills the /import page's import group: shows each step, and runs the review and the save.
 export function initPrestoImporter({ user, onScreen }) {
     const group = document.getElementById('presto-import-group');
     if (!group) return;
@@ -248,21 +192,9 @@ export function initPrestoImporter({ user, onScreen }) {
     const importButton = $('#presto-import-button');
     const statusElement = $('#presto-import-status');
     const drop = $('[data-drop]');
-    let pendingRecords = [];
+    const page = group.closest('.import-page');
     let fareRecords = [];
     let newRides = 0;
-
-    let screenName = null;
-    let drawn = null;
-    let way = 'file'; // how they're getting the file: 'manual', 'ai', or 'file' when they have it
-    const updateAddress = name => {
-        // Saving isn't a step to come back to; "done" takes the review step's place.
-        if (name === 'saving') return;
-        const current = window.history.state?.importStep;
-        const method = !current || current === name || name === 'done' ? 'replaceState' : 'pushState';
-        const state = { importStep: name, ...(name === 'get' && { way }) };
-        window.history[method](state, '', name === 'source' ? '/import' : PRESTO_PATH);
-    };
 
     let copiedTimer = null;
     const resetCopyButton = () => {
@@ -270,68 +202,24 @@ export function initPrestoImporter({ user, onScreen }) {
         $('[data-copy-ai]').textContent = COPY_LABEL;
     };
 
-    // Where the keyboard and screen readers land on arriving at a screen: its heading, not a button.
-    // Done has its own, or focus would stay where saving left it and say nothing.
-    const focusTarget = name => {
-        if (name === 'done') return '[data-done-text]';
-        return OUTCOME_SCREENS.includes(name) ? '.presto-big' : `[data-screen="${name}"] .presto-title`;
-    };
-
-    const drawScreen = name => {
-        group.querySelectorAll('.presto-screen').forEach(screen => show(screen, screen.dataset.screen === name));
-        show($('[data-outcome]'), OUTCOME_SCREENS.includes(name));
-        const stepIndex = STEP_FOR_SCREEN[name];
-        group.querySelectorAll('.presto-steps li').forEach(item => {
-            const index = Number(item.dataset.step);
-            item.classList.toggle('is-current', index === stepIndex);
-            item.classList.toggle('is-done', index < stepIndex);
-            // No going back while rides are saving, or once they're saved.
-            const button = item.querySelector('button');
-            // On a way's screen, "Get file" goes back to the choice.
-            const reachable = index < stepIndex || (name === 'get' && index === stepIndex);
-            if (button) button.disabled = !reachable || name === 'saving' || name === 'done';
-        });
-        show(statusElement, false);
-        if (name === 'get') {
-            show($('[data-screen="get"] .is-steps'), way === 'manual');
-            show($('[data-screen="get"] .is-ai'), way === 'ai');
-            $('[data-drop-title]').textContent = way === 'file' ? 'Add your file' : 'Then add your file';
-            resetCopyButton();
-        }
-        const from = drawn;
-        drawn = name;
-        // Not on the page's first screen: nobody has asked to move yet.
-        if (from && from !== name) $(focusTarget(name))?.focus({ preventScroll: true });
-        if (!OUTCOME_SCREENS.includes(name)) clearPreviewMap();
-        if (name === 'source') refreshImported();
-        onScreen?.(name);
-    };
-
-    // Resolves once the screen is showing. On /import the old cards clear first, then the new
-    // ones arrive (import.css); review, saving and done share a card, so they change in place.
-    const page = group.closest('.import-page');
-    const showScreen = async (name, { fromAddress = false, skipMotion = false, way: picked } = {}) => {
-        if (picked) way = picked;
-        const inPlace = OUTCOME_SCREENS.includes(screenName) && OUTCOME_SCREENS.includes(name);
-        const animates = page && !skipMotion && screenName && screenName !== name && !inPlace
-            && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        screenName = name;
-        if (!fromAddress) updateAddress(name);
-        if (animates) {
-            page.classList.add('is-clearing');
-            await new Promise(resolve => { setTimeout(resolve, 130); });
-        }
-        page?.classList.remove('is-clearing');
-        drawScreen(screenName); // the latest one asked for, if there was a second click meanwhile
-        if (animates) window.scrollTo(0, 0);
-    };
+    const previewMap = createPreviewMap(group);
+    const steps = createImportSteps({
+        group,
+        page,
+        hasRides: () => fareRecords.length > 0,
+        resetCopyButton,
+        onDrawn: name => {
+            if (!steps.isOnOutcome()) previewMap.clear();
+            if (name === 'source') refreshImported();
+            onScreen?.(name);
+        },
+    });
 
     // A muted line on the PRESTO card: what's already imported, or nothing.
     const refreshImported = async () => {
         const line = $('[data-source-note="presto"]');
         try {
-            const snap = await db.collection('prestoTransactions').where('userId', '==', user.uid).get();
-            const text = importedNoteText(snap.docs.map(doc => doc.data()));
+            const text = importedNoteText(await readSavedRows(user.uid));
             line.textContent = text;
             show(line, Boolean(text));
         } catch {
@@ -365,10 +253,10 @@ export function initPrestoImporter({ user, onScreen }) {
     const pickWay = async picked => {
         input.value = '';
         const copying = picked === 'ai' ? copyInstructions() : null;
-        await showScreen('get', { way: picked });
+        await steps.showScreen('get', { way: picked });
         if (!copying) return;
         const copied = await copying;
-        if (screenName === 'get' && way === 'ai') showCopyResult(copied);
+        if (steps.isOn('get', 'ai')) showCopyResult(copied);
     };
 
     group.addEventListener('click', event => {
@@ -376,7 +264,7 @@ export function initPrestoImporter({ user, onScreen }) {
         if (source && !source.disabled) {
             // PRESTO is the only live source; a new one would pick its own screen here.
             input.value = '';
-            showScreen('file');
+            steps.showScreen('file');
             return;
         }
         const choice = event.target.closest('[data-way]');
@@ -391,7 +279,7 @@ export function initPrestoImporter({ user, onScreen }) {
         const go = event.target.closest('[data-go]');
         if (go) {
             input.value = '';
-            showScreen(go.dataset.go);
+            steps.showScreen(go.dataset.go);
         }
     });
 
@@ -403,120 +291,46 @@ export function initPrestoImporter({ user, onScreen }) {
     });
     input.addEventListener('change', () => { if (input.files.length) review([...input.files]); });
 
-    let previewMap = null;
-    const clearPreviewMap = () => {
-        if (previewMap) previewMap.remove();
-        previewMap = null;
+    const showReview = ({ added, placed, matchedStops }, stopsLoaded) => {
+        showCount(added, 'new ride', 'to add');
+        const facts = [
+            rangeLabel(fareRecords),
+            stopsLoaded && added ? placedText(placed, added) : null,
+        ];
+        $('[data-review-facts]').innerHTML = facts.filter(Boolean).map(fact => `<li>${Utils.hide(fact)}</li>`).join('');
+        // Only the other tap of rides already saved: nothing new to count, but still worth saving.
+        importButton.textContent = added ? `Add ${plural(added, 'ride')}` : 'Add these taps';
+        // Hold the map's place from the start, so it doesn't pop in after the cards.
+        show($('[data-review-map]'), matchedStops.length > 0 && typeof window.L !== 'undefined');
+        return steps.showScreen('review');
     };
-    // A small map of the stops this file adds; stops not already on the
-    // rider's map are highlighted. Skipped if Leaflet
-    // didn't load.
-    async function drawPreviewMap(matchedStops, savedRows) {
-        const container = $('[data-review-map]');
-        const points = matchedStops.filter(stop => Number.isFinite(stop?.location?.lat) && Number.isFinite(stop?.location?.lng));
-        if (typeof window.L === 'undefined' || !points.length) return show(container, false);
-        const known = new Set();
-        const keyOf = loc => `${loc.lat.toFixed(3)},${loc.lng.toFixed(3)}`;
-        try {
-            savedRows.forEach(row => { const loc = row.matchedStop?.location; if (Number.isFinite(loc?.lat)) known.add(keyOf(loc)); });
-            const { MapEngine } = await import('../map/map-engine.js');
-            MapEngine.points.forEach(point => known.add(keyOf(point)));
-        } catch { /* no comparison: every stop shows as new */ }
-        const unique = new Map();
-        points.forEach(stop => unique.set(keyOf(stop.location), stop));
-        const fresh = [...unique.keys()].filter(key => !known.has(key)).length;
-        show(container, true);
-        clearPreviewMap();
-        previewMap = window.L.map(container, { zoomControl: false, scrollWheelZoom: false });
-        previewMap.attributionControl.setPrefix(false);
-        window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19,
-            opacity: 0.58,
-            className: 'minimal-basemap',
-            attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>',
-        }).addTo(previewMap);
-        const style = getComputedStyle(group);
-        const accent = style.getPropertyValue('--accent').trim() || '#16a34a';
-        const muted = style.getPropertyValue('--text-secondary').trim() || '#888';
-        const latLngs = [];
-        unique.forEach((stop, key) => {
-            const isNew = !known.has(key); // on a first import, that's all of them
-            const ll = [stop.location.lat, stop.location.lng];
-            latLngs.push(ll);
-            window.L.circleMarker(ll, { radius: isNew ? 5 : 3.5, weight: 0, fillOpacity: isNew ? 0.95 : 0.5, fillColor: isNew ? accent : muted })
-                .bindTooltip(Utils.hide(cornerName(stop.name || '')), { direction: 'top' })
-                .addTo(previewMap);
-        });
-        previewMap.fitBounds(latLngs, { padding: [16, 16], maxZoom: 14 });
-        if (known.size && fresh) {
-            const facts = $('[data-review-facts]');
-            facts.insertAdjacentHTML('beforeend', `<li><strong>${Utils.hide(plural(fresh, 'new stop'))}</strong> on your map, shown in colour</li>`);
-        }
-    }
 
     async function review(files) {
         status(statusElement, `Reading ${files.length === 1 ? files[0].name : `${files.length} files`}…`, 'info');
-        let matched;
+        let preview;
         let saved;
         track('import_file_picked');
         // Why the file couldn't be read, from this fixed list; null once it has been read.
         let unreadable = 'unreadable';
         try {
-            const recordsByFile = await Promise.all(files.map(async file => {
-                const rows = parseCsv(await file.text());
-                return rows.map((row, index) => toRecord(row, index + 2, file.name));
-            }));
-            pendingRecords = markRefundedFares(recordsByFile.flat());
-            assertDatesReadable(pendingRecords);
-            fareRecords = pendingRecords.filter(record => record.type === 'fare_payment' && !record.refunded && isRecordUsable(record));
+            const records = await readFiles(files);
+            fareRecords = usableFares(records);
             if (!fareRecords.length) {
-                const summary = summarize(pendingRecords);
-                const skipped = Object.entries(summary.skipped).map(([label, count]) => `${count} ${label}`).join(', ');
                 unreadable = 'no_rides';
-                throw new Error(`No rides to import in this file${skipped ? ` (it has ${skipped})` : ''}. Check it's the right export.`);
+                throw new Error(noRidesText(records));
             }
             unreadable = null;
             // Without the saved rides there's no way to skip fares already imported
             // from the other PRESTO export, so a failed read stops the review.
-            saved = await db.collection('prestoTransactions').where('userId', '==', user.uid).get()
-                .then(snap => snap.docs.map(doc => doc.data()))
+            saved = await readSavedRows(user.uid)
                 .catch(() => { throw new Error("Couldn't check which rides are already on your map. Try again in a moment."); });
-            // Rides already saved (same ride from this export, or the same paid
-            // fare from the other export) aren't counted or written again.
-            const savedFingerprints = new Set(saved.map(row => row.fingerprint).filter(Boolean));
-            const fingerprints = await Promise.all(fareRecords.map(record => fingerprint(record)));
-            // PRESTO's Transaction History can list the same ride twice (same
-            // time, place and balance); it saves as one ride, so count it once.
-            const seen = new Set();
-            fareRecords = withoutCrossExportDuplicates(
-                fareRecords.filter((record, index) => {
-                    const key = fingerprints[index];
-                    if (savedFingerprints.has(key) || seen.has(key)) return false;
-                    seen.add(key);
-                    return true;
-                }),
-                saved,
-            );
+            fareRecords = await withoutSavedFares(fareRecords, saved);
             if (!fareRecords.length) throw new Error('Every ride in this file is already on your map.');
             const stops = await loadPrestoStops(fareRecords).catch(() => null);
-            const fields = stops ? fareRecords.map(record => prestoMatchFields(record, stops)) : [];
-            matched = fields.filter(field => field.stopMatchStatus === 'matched');
-            const counts = countRides(saved, fareRecords.map((record, index) => ({ ...record, ...fields[index] })));
-            newRides = counts.added;
-
-            showCount(newRides, 'new ride', 'to add');
-            const facts = [
-                rangeLabel(fareRecords),
-                stops && newRides ? placedText(counts.placed, newRides) : null,
-            ];
-            $('[data-review-facts]').innerHTML = facts.filter(Boolean).map(fact => `<li>${Utils.hide(fact)}</li>`).join('');
-            // Only the other tap of rides already saved: nothing new to count, but still worth saving.
-            importButton.textContent = newRides ? `Add ${plural(newRides, 'ride')}` : 'Add these taps';
-            // Hold the map's place from the start, so it doesn't pop in after the cards.
-            show($('[data-review-map]'), matched.length > 0 && typeof window.L !== 'undefined');
-            await showScreen('review');
+            preview = previewFares(saved, fareRecords, stops);
+            newRides = preview.added;
+            await showReview(preview, Boolean(stops));
         } catch (error) {
-            pendingRecords = [];
             fareRecords = [];
             input.value = '';
             status(statusElement, error.message || 'Could not read this PRESTO file.');
@@ -526,14 +340,14 @@ export function initPrestoImporter({ user, onScreen }) {
         // Drawing the map is heavy enough to freeze the cards while they arrive, so it waits for them.
         if (page) {
             await new Promise(resolve => { setTimeout(resolve, 520); });
-            if (!OUTCOME_SCREENS.includes(screenName)) return; // they've gone back meanwhile
+            if (!steps.isOnOutcome()) return; // they've gone back meanwhile
         }
         // The map is a nice-to-have: if it fails, hide it and keep the import.
         try {
-            await drawPreviewMap(matched.map(fields => fields.matchedStop), saved);
+            await previewMap.draw(preview.matchedStops, saved);
         } catch (error) {
             console.warn('PRESTO preview map skipped:', error);
-            clearPreviewMap();
+            previewMap.clear();
             show($('[data-review-map]'), false);
         }
     }
@@ -543,86 +357,37 @@ export function initPrestoImporter({ user, onScreen }) {
         importButton.disabled = true;
         const progress = $('.presto-progress');
         const savingText = $('[data-saving-text]');
-        showScreen('saving');
+        steps.showScreen('saving');
         try {
             savingText.textContent = 'Matching rides to stops…';
             progress.removeAttribute('value');
             const stops = await loadPrestoStops(fareRecords).catch(() => null);
-            const records = await Promise.all(fareRecords.map(async record => ({
-                ...record,
-                ...(stops ? prestoMatchFields(record, stops) : {}),
-                fingerprint: await fingerprint(record),
-                userId: user.uid,
-                importedAt: serverTimestamp(),
-            })));
-            const before = await db.collection('prestoTransactions').where('userId', '==', user.uid).get();
-            const savedRows = before.docs.map(doc => doc.data());
-            const toSave = countRides(savedRows, records).added;
-            for (let start = 0; start < records.length; start += 400) {
-                if (start) progress.value = start / records.length;
+            const rows = await rowsToSave(user.uid, fareRecords, stops);
+            const before = await readSavedRows(user.uid);
+            const toSave = countRides(before, rows).added;
+            await saveRows(user.uid, rows, start => {
+                if (start) progress.value = start / rows.length;
                 savingText.textContent = start
-                    ? `Saved ${countRides(savedRows, records.slice(0, start)).added.toLocaleString('en-CA')} of ${toSave.toLocaleString('en-CA')}`
+                    ? `Saved ${countRides(before, rows.slice(0, start)).added.toLocaleString('en-CA')} of ${toSave.toLocaleString('en-CA')}`
                     : 'Saving your rides…';
-                const batch = db.batch();
-                records.slice(start, start + 400).forEach(record => {
-                    // Doc ids are uid + content fingerprint: one user's re-imports
-                    // overwrite instead of duplicating, and two riders with an
-                    // identical fare never collide on the same document.
-                    const ref = db.collection('prestoTransactions').doc(`${user.uid}_${record.fingerprint}`);
-                    batch.set(ref, record, { merge: true });
-                });
-                await batch.commit();
-                markMyMapChanged(user.uid);
-            }
+            });
             track('import_done'); // every batch is saved
             progress.value = 1;
-            const after = await db.collection('prestoTransactions').where('userId', '==', user.uid).get();
-            const afterRows = after.docs.map(doc => doc.data());
-            const total = buildPrestoTrips(afterRows).length;
-            const added = Math.max(0, total - buildPrestoTrips(savedRows).length);
-            const { placed } = countRides(savedRows, records);
-            // Rows another tab saved between the review and now.
-            const repeats = records.length > after.size - before.size ? Math.max(0, buildPrestoTrips(records).length - added) : 0;
-            $('[data-done-text]').textContent = added > 0
-                ? [
-                    stops ? placedText(Math.min(placed, added), added, { saved: true }) : "We'll place them on your map soon.",
-                    repeats > 0 ? `${plural(repeats, 'ride')} ${repeats === 1 ? 'was' : 'were'} already imported.` : '',
-                    total > added ? `You now have ${plural(total, 'PRESTO ride')} in all.` : '',
-                ].filter(Boolean).join(' ')
-                : `Every ride in this file was already imported. You have ${plural(total, 'PRESTO ride')} in all.`;
+            const after = await readSavedRows(user.uid);
+            const { added, text } = importResult({ before, after, rows, stopsLoaded: Boolean(stops) });
+            $('[data-done-text]').textContent = text;
             showCount(added, added > 0 ? 'ride' : 'new ride', 'added');
-            pendingRecords = [];
             fareRecords = [];
-            showScreen('done');
+            steps.showScreen('done');
         } catch (error) {
             console.error('PRESTO import failed:', error);
             showCount(newRides, 'new ride', 'to add');
-            await showScreen('review');
+            await steps.showScreen('review');
             status(statusElement, "Something went wrong partway through. It's safe to try again: rides already saved won't be added twice.");
         } finally {
             importButton.disabled = false;
         }
     });
 
-    if (onPopState) window.removeEventListener('popstate', onPopState);
-    const stepFromAddress = () => (window.location.pathname === PRESTO_PATH ? 'file' : 'source');
-    onPopState = event => {
-        if (screenName === 'saving') return;
-        let name = event.state?.importStep || stepFromAddress();
-        // Review and done only make sense while this page still has their rides.
-        if (name === 'done' || (name === 'review' && !fareRecords.length)) name = 'get';
-        if (name === 'get' || name === 'file') input.value = '';
-        // Some browsers slide the page themselves on a back swipe.
-        showScreen(name, { fromAddress: true, skipMotion: Boolean(event.hasUAVisualTransition), way: event.state?.way });
-    };
-    window.addEventListener('popstate', onPopState);
-    window.history.replaceState(null, '', window.location.pathname);
-    showScreen(stepFromAddress());
-}
-
-export function importedNoteText(rows) {
-    if (!rows?.length) return '';
-    const range = rangeLabel(rows);
-    const rides = buildPrestoTrips(rows).length;
-    return `${plural(rides, 'ride')} imported${range ? ` · ${range}` : ''}`;
+    steps.start();
 }
