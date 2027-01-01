@@ -72,7 +72,7 @@ There is also a shared graph per route, `networkGraph/global_{agency}_{route}`, 
 |---|---|
 | `functions/lib/network.js` | Engine: observe, load, filterCandidates |
 | `functions/lib/predict_v3.js` | Combines topology/GTFS constraints with NetworkEngine reachability in `_preFilterCandidatesByTopology` |
-| `functions/lib/handlers-trip.js`, `functions/lib/handlers-intelligence.js` | Call `NetworkEngine.load()` |
+| `functions/lib/trip-start-predictions.js`, `functions/lib/handlers-trip.js`, `functions/lib/handlers-intelligence.js` | Call `NetworkEngine.load()` |
 | `functions/lib/finalization.js` | Calls `NetworkEngine.observe()` when a trip is finalized |
 
 Future work for network learning lives in [NEXTGEN.md](./roadmap/NEXTGEN.md).
