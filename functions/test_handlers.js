@@ -15,6 +15,7 @@ function loadHandlers(overrides = {}) {
     require.resolve('./lib/handlers-commands'),
     require.resolve('./lib/handlers-trip'),
     require.resolve('./lib/trip-predictions'),
+    require.resolve('./lib/trip-start-predictions'),
     require.resolve('./lib/trip-staleness'),
     require.resolve('./lib/stop-suggestion'),
     require.resolve('./lib/primary-agency-update'),
@@ -3131,4 +3132,326 @@ test('route numbers pick a station or street stop only at the TTC', async () => 
   const names = async agency => (await narrowStopCandidates(candidates, '1', null, agency)).map(c => c.stopName);
   assert.deepEqual(await names('TTC'), ['Elm Station']);
   assert.deepEqual(await names('LA Metro'), ['Elm Station', 'Elm St at Oak Ave']);
+});
+
+// --- handleTripLog, step by step: what it reads, saves and sends on each path, and in which order ---
+
+// The rider's usual stop here is a typed name that the library knows by a code, so the stop as
+// typed and the stop as saved read differently in replies.
+const ELM = { id: 'stop_elm', stopCode: '1001', stopName: 'Elm Station', source: 'gtfs' };
+const STEP_ENGINE = {
+  stopsLibrary: [], networkGraph: null,
+  guessEndStop: () => ({ stop: 'Oak Station', confidence: 70 }),
+  guessTopEndStops: () => [{ stop: 'Oak Station', confidence: 70 }, { stop: 'Pine Station', confidence: 60 }],
+  getEndStopConstraint: () => ({ source: 'topology', legalStops: null }),
+  _stopMatch: () => false,
+};
+const STEP_HABIT = {
+  VERSION: '2.0.0',
+  load: async () => [],
+  match: (habits, stop) => ({ stop, route: '510', direction: 'Westbound', endStop: 'Cedar Station', confidence: 0.8, count: 4 }),
+  rebuild: async () => [],
+};
+const STEP_HABIT_SAVED = {
+  stop: 'Elm Station', route: '510', direction: 'Westbound', endStop: 'Cedar Station', confidence: 0.8, count: 4, version: 'habit_v2',
+};
+const PLAIN_PROMPT = '\n\nEND [stop] to finish. FORGOT if forgot to end.';
+const fails = message => async () => { throw new Error(message); };
+
+/** Runs handleTripLog and returns one list of everything it did, in order, plus what it saved and sent. */
+async function tripLogSteps({
+  user = { userId: 'u1', email: 'rider@example.com' }, stop = 'Elm', route = '510', direction = 'Westbound', agency = 'TTC',
+  options = { agencyExplicit: true }, admin = false, dbModule = {}, engine = {}, habit = { match: () => null }, network = {},
+  twilio = {}, timezone = async () => 'America/Toronto', stopWrite = async () => {}, constants = {}, overrides = {},
+} = {}) {
+  const steps = [];
+  const errors = [];
+  const step = (name, fn) => (...args) => { steps.push(name); return fn(...args); };
+  const { handlers, calls, restore } = loadHandlers({
+    ...overrides,
+    dbModule: {
+      getActiveTrip: step('active trip', dbModule.getActiveTrip || (async () => null)),
+      lookupStop: step('stop', dbModule.lookupStop || (async () => ELM)),
+      getRecentCompletedTrips: step('history', dbModule.getRecentCompletedTrips || (async () => [])),
+      getStopsLibrary: step('stops library', async () => []),
+      getUserProfile: step('profile', dbModule.getUserProfile || (async () => ({ defaultAgency: 'TTC' }))),
+      isEmailAdmin: step('admin', async () => admin),
+      getRouteStops: step('route stops', dbModule.getRouteStops || (async () => [])),
+      getRoutesAtStop: step('routes at stop', dbModule.getRoutesAtStop || (async () => null)),
+      getTripCount: step('trip count', dbModule.getTripCount || (async () => 7)),
+      setPendingState: step('question', dbModule.setPendingState || (async (_phone, state) => { calls.setPendingState.push(state); })),
+      createTrip: step('save', dbModule.createTrip || (async (trip) => { calls.createTrip.push(trip); return 'trip_1'; })),
+      db: {
+        collection: name => ({
+          doc: id => ({ update: (fields) => { steps.push('teach'); calls.docUpdates.push({ name, id, fields }); return stopWrite(); } }),
+        }),
+      },
+    },
+    twilio: {
+      sendSmsReply: step('send', async (phone, message, sendOptions) => {
+        calls.sendSmsReply.push({ phone, message, options: sendOptions });
+        if (twilio.fails) throw new Error('send failed');
+      }),
+    },
+    claude: { lookupAgencyTimezone: step('time zone', timezone) },
+    habit: { HabitEngine: { ...STEP_HABIT, ...habit } },
+    network: { NetworkEngine: { load: step('network', async () => null), ...network } },
+    predict: { PredictionEngine: { ...STEP_ENGINE, ...engine } },
+    constants: { PREDICTION_HISTORY_LIMIT: 500, ELIGIBILITY_HISTORY_LIMIT: 100, ML_ENDSTOP_LIVE: false, ...constants },
+  });
+  const originalError = console.error;
+  console.error = (...args) => { errors.push(args[0]); };
+  let thrown = null;
+  try {
+    await handlers.handleTripLog('+14165550900', user, stop, route, direction, agency, options, 'trace');
+  } catch (err) {
+    thrown = err.message;
+  } finally {
+    console.error = originalError;
+    restore();
+  }
+  return {
+    steps, errors, thrown, trip: calls.createTrip[0], trips: calls.createTrip, questions: calls.setPendingState,
+    sent: calls.sendSmsReply.map(({ message, options: sendOptions }) => ({ message, options: sendOptions })), taught: calls.docUpdates,
+  };
+}
+
+/** The whole trip a start saves when nothing was predicted; `over` is what differs. */
+const savedTrip = (over = {}) => ({
+  userId: 'u1', route: '510', direction: 'Westbound', startStopCode: '1001', startStopName: 'Elm Station', stop_matched: true,
+  sourcePhone: phoneTag('+14165550900'), agency: 'TTC', sentiment: null, tags: [], parsed_by: 'manual', vehicle: null,
+  startTime: null, source: null, timing_reliability: null, habitPrediction: null,
+  endStopPrediction: null, endStopPredictions: null, endStopPredictionV4: null, endStopPredictionV5: null,
+  endStopConstraintSource: 'none', provisionalTransfer: false, provisionalPrevTripId: null, provisionalJourneyConfidence: null,
+  needs_review: null, ...over,
+});
+const OAK = { stop: 'Oak Station', confidence: 70 };
+const PINE = { stop: 'Pine Station', confidence: 60 };
+// The first profile read is the agency check; the 'history' read after these is the transfer check.
+const FIRST_READS = ['active trip', 'profile', 'stop'];
+const PREDICTION_READS = ['history', 'stops library', 'profile', 'network', 'admin'];
+const ELM_TAUGHT = [{ name: 'stops', id: 'stop_elm', fields: { routes: { _op: 'arrayUnion', vals: ['510'] }, source: 'verified' } }];
+
+test('trip start steps: an open ride asks first, saves nothing and predicts nothing', async () => {
+  const startTime = { toDate: () => new Date(Date.now() - 10 * 60000) };
+  const activeTrip = { id: 'old', route: '504', direction: 'Eastbound', startStopName: 'Birch', startTime, agency: 'TTC', userId: 'u1' };
+  const options = { agencyExplicit: true, sentiment: 'POSITIVE', tags: ['busy'], parsed_by: 'ai', vehicle: '4400' };
+  const run = over => tripLogSteps({ options, ...over, dbModule: { getActiveTrip: async () => activeTrip, ...over?.dbModule } });
+
+  const r = await run();
+  assert.deepEqual(r.steps, [...FIRST_READS, 'teach', 'network', 'question', 'send']);
+  assert.deepEqual(r.questions, [{
+    type: 'confirm_start',
+    activeTrip: {
+      id: 'old', route: '504', direction: 'Eastbound', startStopCode: null, startStopName: 'Birch', startStop: null, startTime, agency: 'TTC',
+    },
+    newTrip: {
+      stopCode: '1001', stopName: 'Elm Station', route: '510', direction: 'Westbound', agency: 'TTC', stopMatched: true,
+      sentiment: 'POSITIVE', tags: ['busy'], parsed_by: 'ai', vehicle: '4400',
+    },
+  }]);
+  assert.deepEqual(r.sent, [{
+    message: 'You didn\'t end your 504 Eastbound from Birch (started 10 min ago).\n\n' +
+      'END [stop] if you know where you got off, or START to skip that. Both start your 510 Westbound from Elm.\n\n' +
+      'DISCARD to cancel the 510 Westbound.',
+    options: { rideNotSaved: true },
+  }]);
+  assert.deepEqual(r.taught, ELM_TAUGHT);
+
+  const unmatched = await run({ dbModule: { lookupStop: async () => null } });
+  assert.deepEqual(unmatched.steps, [...FIRST_READS, 'network', 'question', 'send']);
+  assert.equal(unmatched.questions[0].newTrip.stopMatched, false);
+  assert.equal(unmatched.questions[0].newTrip.stopName, 'Elm');
+
+  const notSaved = await run({ dbModule: { setPendingState: fails('question not saved') } });
+  assert.equal(notSaved.thrown, 'question not saved');
+  assert.deepEqual(notSaved.sent, []);
+});
+
+test('trip start steps: a normal start, for an admin and for everyone else', async () => {
+  const before = [...FIRST_READS, ...PREDICTION_READS, 'history'];
+  const rider = await tripLogSteps({ dbModule: { getTripCount: async () => 100 } });
+  assert.deepEqual(rider.steps, [...before, 'teach', 'save', 'time zone', 'trip count', 'send']);
+  assert.deepEqual(rider.trip, savedTrip({ endStopPrediction: OAK, endStopConstraintSource: 'topology' }));
+  const note = require('./lib/sms-text').achievementNote(100);
+  assert.ok(note);
+  assert.deepEqual(rider.sent, [{ message: `Started 510 Westbound from 1001.${PLAIN_PROMPT}${note}`, options: undefined }]);
+  assert.deepEqual(rider.taught, ELM_TAUGHT);
+
+  const admin = await tripLogSteps({ admin: true, habit: {} });
+  assert.deepEqual(admin.steps, [...before, 'teach', 'save', 'time zone', 'trip count', 'send']);
+  assert.deepEqual(admin.trip, savedTrip({
+    habitPrediction: STEP_HABIT_SAVED, endStopPrediction: OAK, endStopPredictions: [OAK, PINE], endStopConstraintSource: 'topology',
+  }));
+  assert.deepEqual(admin.sent, [{
+    message: `Started 510 Westbound from 1001.\n\nWhere to?\n1. Cedar Station\n2. Oak Station\n\nEND 1, or END 2 to end.${PLAIN_PROMPT}`,
+    options: { endButtons: 2 },
+  }]);
+});
+
+test('trip start steps: an unconfirmed number reads nothing of the owner\'s', async () => {
+  const r = await tripLogSteps({ user: LOCKED_USER, admin: true, habit: {}, dbModule: { lookupStop: async () => null } });
+  assert.deepEqual(r.steps, ['active trip', 'stop', 'save', 'time zone', 'send']);
+  assert.deepEqual(r.trip, savedTrip({ startStopCode: null, startStopName: 'Elm', stop_matched: false }));
+  assert.deepEqual(r.sent, [{ message: `Started 510 Westbound from Elm.${PLAIN_PROMPT}`, options: undefined }]);
+});
+
+// What was worked out before a prediction step fails is still saved and still shapes the reply.
+test('trip start steps: predictions failing partway keep everything found before the failure', async () => {
+  // A GO ride by a TTC rider: "via GO Transit" shows that their usual agency was already known.
+  const go = { agency: 'GO Transit', admin: true, habit: {} };
+  const started = 'Started 510 Westbound from 1001';
+  const habitOnly = `\n\nHeading to Cedar Station? END 1 to end.${PLAIN_PROMPT}`;
+  const habitPrediction = STEP_HABIT_SAVED;
+  const cases = [
+    ['the first reads', { dbModule: { getRecentCompletedTrips: fails('x') } },
+      {}, `${started}.${PLAIN_PROMPT}`],
+    ['the habit', { habit: { match: () => { throw new Error('x'); } } },
+      {}, `${started} via GO Transit.${PLAIN_PROMPT}`],
+    ['the line\'s stops', { engine: { getEndStopConstraint: () => { throw new Error('x'); } } },
+      { habitPrediction }, `${started} via GO Transit.${habitOnly}`],
+    ['the end-stop guess', { engine: { guessEndStop: () => { throw new Error('x'); } } },
+      { habitPrediction, endStopConstraintSource: 'topology' }, `${started} via GO Transit.${habitOnly}`],
+    ['the top guesses', { engine: { guessTopEndStops: () => { throw new Error('x'); } } },
+      { habitPrediction, endStopConstraintSource: 'topology' }, `${started} via GO Transit.${habitOnly}`],
+  ];
+  for (const [name, broken, fields, message] of cases) {
+    const r = await tripLogSteps({ ...go, ...broken, dbModule: { getRouteStops: async () => [{ stopName: 'Oak Station' }], ...broken.dbModule } });
+    assert.equal(r.thrown, null, name);
+    assert.deepEqual(r.errors, ['Error generating prediction at trip start:'], name);
+    assert.deepEqual(r.trip, savedTrip({ agency: 'GO Transit', ...fields }), name);
+    assert.deepEqual(r.sent, [{ message, options: fields.habitPrediction ? { endButtons: 1 } : undefined }], name);
+    assert.deepEqual(r.steps.slice(-5), ['teach', 'save', 'time zone', 'trip count', 'send'], name);
+  }
+});
+
+test('trip start steps: a transfer and model guesses found before the V3 guess fails are still saved', async () => {
+  const last = { id: 'leg1', route: '504', agency: 'TTC', endTime: new Date(), endStopName: 'Elm Station' };
+  const spies = mlSpies();
+  const r = await tripLogSteps({
+    dbModule: { getRecentCompletedTrips: async () => [last] },
+    engine: { guessEndStop: () => { throw new Error('x'); } },
+    constants: { ML_ENDSTOP_LIVE: true },
+    overrides: {
+      transfer: { TransferEngine: { score: () => 0.9 } }, eligibility: ML_ELIGIBLE, predictV4: spies.predictV4, predictV5: spies.predictV5,
+    },
+  });
+  assert.deepEqual(r.errors, ['Error generating prediction at trip start:']);
+  assert.equal(r.trip.endStopPredictionV4.stop, 'Bathurst');
+  assert.equal(r.trip.endStopPredictionV5.stop, 'Strachan');
+  const { endStopPredictionV4, endStopPredictionV5 } = r.trip;
+  assert.deepEqual(r.trip, savedTrip({
+    endStopConstraintSource: 'topology', endStopPredictionV4, endStopPredictionV5,
+    provisionalTransfer: true, provisionalPrevTripId: 'leg1', provisionalJourneyConfidence: 0.9,
+  }));
+});
+
+// A route typo ("51" for 510) at a stop where the rider always takes the 510.
+const typoStart = ({ dbModule, ...over } = {}) => tripLogSteps({
+  route: '51', direction: null, admin: true, engine: { _stopMatch: (a, b) => a === b },
+  dbModule: {
+    getRecentCompletedTrips: async () => routeTypoHistory().map(trip => ({ ...trip, startStopName: 'Elm Station' })),
+    getRoutesAtStop: async () => ['510'], ...dbModule,
+  },
+  ...over,
+});
+
+test('trip start steps: the route typo question', async () => {
+  const r = await typoStart();
+  assert.deepEqual(r.steps, [
+    ...FIRST_READS, ...PREDICTION_READS, 'history', 'routes at stop', 'save', 'time zone', 'question', 'trip count', 'send',
+  ]);
+  assert.deepEqual(r.trip, savedTrip({
+    route: '51', direction: null, endStopPrediction: OAK, endStopPredictions: [OAK, PINE], endStopConstraintSource: 'topology', routeTypoQuestion: true,
+  }));
+  assert.deepEqual(r.questions, [{
+    type: 'confirm_route', tripId: 'trip_1', routeOptions: ['510', '51'], textedRoute: '51', direction: null, agency: 'TTC',
+    stopId: 'stop_elm', stopSource: 'gtfs',
+  }]);
+  assert.deepEqual(r.sent, [{
+    message: 'Started 51 from 1001.\n\nDid you mean 510?\n1. Route 510\n2. Route 51\nReply with a number to set the route, or ignore to keep 51.',
+    options: undefined,
+  }]);
+  assert.deepEqual(r.taught, []);
+
+  // With no trip id there is nothing the question could change, so the normal reply goes out.
+  const noId = await typoStart({ dbModule: { createTrip: async () => null } });
+  assert.deepEqual(noId.questions, []);
+  assert.match(noId.sent[0].message, /^Started 51 from 1001\.\n\nWhere to\?\n1\. Oak Station/);
+});
+
+test('trip start steps: a failed read of the stop\'s routes drops only the typo question', async () => {
+  const r = await typoStart({ dbModule: { getRoutesAtStop: fails('x') } });
+  assert.deepEqual(r.errors, ['Error generating prediction at trip start:']);
+  assert.deepEqual(r.questions, []);
+  assert.equal(r.trip.routeTypoQuestion, undefined);
+  assert.deepEqual(r.trip.endStopPredictions, [OAK, PINE]);
+  assert.deepEqual(r.sent[0].options, { endButtons: 2 });
+  assert.equal(r.taught.length, 1, 'with no question open, the stop learns the route');
+});
+
+// Two stops spelled equally close: only the rider's own rides can pick one.
+const TWIN_STOPS = [
+  { id: 'twin_1', stopCode: '501', stopName: 'Maple St at Willow St' },
+  { id: 'twin_2', stopCode: '502', stopName: 'Maple St at Willow St' },
+];
+const twinRides = [1, 2, 3].map(() => ({ route: '510', agency: 'TTC', startStopCode: '502' }));
+
+test('trip start steps: the stop typo question, using rides already read even when predictions failed after that', async () => {
+  const before = [...FIRST_READS, ...PREDICTION_READS];
+  const after = ['route stops', 'save', 'time zone', 'question', 'trip count', 'send'];
+  for (const [habit, reads, fields] of [
+    [{ match: () => null }, [...before, 'history', ...after], { endStopPrediction: OAK, endStopConstraintSource: 'topology' }],
+    [{ match: () => { throw new Error('x'); } }, [...before, ...after], {}],
+  ]) {
+    const r = await tripLogSteps({
+      stop: 'Maple / Wilow', habit,
+      dbModule: { lookupStop: async () => null, getRecentCompletedTrips: async () => twinRides, getRouteStops: async () => TWIN_STOPS },
+    });
+    assert.deepEqual(r.steps, reads);
+    assert.deepEqual(r.trip, savedTrip({ startStopCode: null, startStopName: 'Maple / Wilow', stop_matched: false, stopTypoQuestion: true, ...fields }));
+    assert.deepEqual(r.questions, [{
+      type: 'confirm_stop_typo', tripId: 'trip_1', field: 'start', typedStop: 'Maple / Wilow',
+      stop: { stopCode: '502', stopName: 'Maple St at Willow St', id: 'twin_2', source: null, hubId: null },
+      route: '510', direction: 'Westbound', agency: 'TTC',
+    }]);
+    assert.equal(r.sent.length, 1);
+    assert.match(r.sent[0].message, /^Started 510 Westbound from Maple \/ Wilow\.\n\nDid you mean .+\? Reply 1 to use it\.\n\nEND \[stop\] to finish\. FORGOT if forgot to end\.$/);
+    assert.equal(r.sent[0].options, undefined);
+  }
+});
+
+test('trip start steps: a ride that can\'t be saved says so once and asks nothing', async () => {
+  for (const start of [tripLogSteps, typoStart]) {
+    const r = await start({ dbModule: { createTrip: fails('x') } });
+    assert.equal(r.steps.at(-2), 'save');
+    assert.equal(r.steps.at(-1), 'send');
+    assert.ok(!r.steps.includes('time zone') && !r.steps.includes('trip count'));
+    assert.deepEqual(r.errors, ['createTrip failed']);
+    assert.deepEqual(r.questions, []);
+    assert.deepEqual(r.sent, [{ message: 'Could not start your trip. Please try again.', options: { rideNotSaved: true } }]);
+  }
+});
+
+test('trip start steps: background work never holds up or breaks the reply, and a failed send is only logged', { timeout: 30000 }, async () => {
+  const never = () => new Promise(() => {});
+  for (const background of [never, fails('x')]) {
+    const r = await tripLogSteps({ timezone: background, stopWrite: background });
+    assert.equal(r.thrown, null);
+    assert.equal(r.sent.length, 1);
+    assert.deepEqual(r.errors, []);
+  }
+  for (const start of [tripLogSteps, typoStart]) {
+    const r = await start({ twilio: { fails: true } });
+    assert.equal(r.thrown, null);
+    assert.equal(r.sent.length, 1);
+    assert.deepEqual(r.errors, ['sendSmsReply failed after createTrip — trip created but user not notified']);
+  }
+});
+
+test('trip start steps: a question that can\'t be saved after the ride fails the same way, with no reply', async () => {
+  const r = await typoStart({ dbModule: { setPendingState: fails('question not saved') } });
+  assert.equal(r.thrown, 'question not saved');
+  assert.equal(r.trips.length, 1);
+  assert.deepEqual(r.sent, []);
 });

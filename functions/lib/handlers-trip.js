@@ -28,7 +28,6 @@ const { findStopSuggestion } = require('./stop-suggestion');
 const { recomputeAndUpdatePrimaryAgency } = require('./primary-agency-update');
 const { PredictionEngineV3 } = require('./predict_v3');
 const { NetworkEngine } = require('./network.js');
-const { HabitEngine } = require('./habit');
 const { isPhoneConfirmed, phoneTag, tripStartedByPhone } = require('./phone-confirmation');
 const text = require('./sms-text');
 const { incompleteTripUpdate, endedEarlierUpdate, teachStopRoute, tripDetailFields } = require('./trip-updates');
@@ -52,10 +51,9 @@ const { parseStopInput } = require('./parsing');
 // V3 votes over a longer window (3.5.0): the eval showed the 100-trip window was V3's main
 // coverage gap. V4/V5 eligibility keeps its original 100-trip window.
 const { PREDICTION_HISTORY_LIMIT } = require('./constants');
-const { buildEndStopContext } = require('./endstop-context');
-const { suggestRouteCorrection } = require('./route-typo');
 const { correctTrip, stopLinkFor } = require('./trip-correction');
 const { withCanonicalStops } = require('./trip-stop-identity');
+const { gatherTripStartPredictions } = require('./trip-start-predictions');
 const {
   requestEngine,
   replyDefaultAgency,
@@ -98,6 +96,91 @@ function replyAfterTripCreated(phoneNumber, body, options) {
   return sendSmsReply(phoneNumber, body, options).catch(err => {
     console.error('sendSmsReply failed after createTrip — trip created but user not notified', err.message);
   });
+}
+
+/** A ride is already open: keep the new one in a question until the rider says what to do with the old. */
+async function askAboutOpenTrip(phoneNumber, user, activeTrip, newTrip, newStopDisplay) {
+  const activeTripRouteDisplay = getRouteDisplay(activeTrip.route, activeTrip.direction);
+  const newTripRouteDisplay = getRouteDisplay(newTrip.route, newTrip.direction);
+  const { elapsedMin } = await determineStaleness(db, user.userId, activeTrip);
+
+  await setPendingState(phoneNumber, {
+    type: 'confirm_start',
+    activeTrip: {
+      id: activeTrip.id,
+      route: activeTrip.route,
+      direction: activeTrip.direction || null,
+      startStopCode: activeTrip.startStopCode || null,
+      startStopName: activeTrip.startStopName || null,
+      startStop: activeTrip.startStop || null,
+      startTime: activeTrip.startTime,
+      agency: activeTrip.agency || null,
+    },
+    newTrip,
+  });
+
+  const activeTripStopDisplay = getStopDisplay(activeTrip.startStopCode, activeTrip.startStopName, activeTrip.startStop);
+  const message = text.activeTripConflict(
+    activeTripRouteDisplay, activeTripStopDisplay, elapsedMin, newTripRouteDisplay, newStopDisplay
+  );
+
+  await sendSmsReply(phoneNumber, message, { rideNotSaved: true });
+}
+
+/** The trip-started reply when the route looks like a typo: asks which route, in place of the end-stop list. */
+async function replyRouteTypo(phoneNumber, user, started, routeSuggestion) {
+  const { tripId, route, direction, agency, stopData, routeDisplay, stopDisplay, defaultAgency } = started;
+  // The trip is already saved with the texted route; the question only offers to change it.
+  // It replaces the end-stop list, whose END 1/2/3 numbers would clash with these.
+  const routeOptions = [routeSuggestion.route, route];
+  await setPendingState(phoneNumber, {
+    type: 'confirm_route',
+    tripId,
+    routeOptions,
+    textedRoute: route,
+    direction: direction || null,
+    agency,
+    stopId: stopData?.id || null,
+    stopSource: stopData?.source || null,
+  });
+  let typoReply = text.routeTypoPrompt(
+    routeDisplay, stopDisplay, agencySuffix(agency, defaultAgency), routeOptions
+  );
+  typoReply += await getAchievementNote(user.userId);
+  await replyAfterTripCreated(phoneNumber, typoReply);
+}
+
+/** The trip-started reply when the stop matched nothing but one on the route is close. */
+async function replyStopTypo(phoneNumber, user, started, typedStop, stopSuggestion) {
+  const { tripId, route, direction, agency, routeDisplay, stopDisplay, defaultAgency } = started;
+  // The trip is saved with the typed stop; "1" switches it to the suggested one. The end-stop
+  // list is left out (it was guessed from the typed stop, and its END 1 would read like "1").
+  await setPendingState(phoneNumber, stopTypoState({
+    tripId, field: 'start', typedStop, stop: stopSuggestion, route, direction, agency,
+  }));
+  let stopTypoReply = text.tripStarted(routeDisplay, stopDisplay, agencySuffix(agency, defaultAgency)) +
+    text.stopTypoQuestion(stopSuggestion.stopName) + getPredictionPrompt(null);
+  stopTypoReply += await getAchievementNote(user.userId);
+  await replyAfterTripCreated(phoneNumber, stopTypoReply);
+}
+
+/** The usual trip-started reply. */
+async function replyTripStarted(phoneNumber, user, started, { isAdmin, predictions, habitPrediction }) {
+  const { agency, routeDisplay, stopDisplay, defaultAgency } = started;
+  let replyBody = text.tripStarted(routeDisplay, stopDisplay, agencySuffix(agency, defaultAgency));
+  // End-stop suggestions are admin-only; non-admins always get the plain END/FORGOT prompt.
+  // On a habit trip the usual end stop leads the list; END n in handleEndTrip uses the same list.
+  // The same list sets the RCS END n buttons (switched off unless config/rcsButtons enables it).
+  const shownChoices = isAdmin ? getShownEndStopChoices(predictions.endStopPredictions, habitPrediction) : [];
+  replyBody += isAdmin
+    ? formatPredictionPrompt(shownChoices)
+    : getPredictionPrompt(null);
+
+  // Add achievement note if applicable
+  if (isPhoneConfirmed(user)) replyBody += await getAchievementNote(user.userId);
+
+  const startReplyOptions = shownChoices?.length ? { endButtons: shownChoices.length } : undefined;
+  await replyAfterTripCreated(phoneNumber, replyBody, startReplyOptions);
 }
 
 /**
@@ -178,141 +261,23 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
 
   if (activeTrip) {
     teachStop();
-    const activeTripRouteDisplay = getRouteDisplay(activeTrip.route, activeTrip.direction);
-    const newTripRouteDisplay = getRouteDisplay(route, direction);
-    const { elapsedMin } = await determineStaleness(db, user.userId, activeTrip);
-
-    await setPendingState(phoneNumber, {
-      type: 'confirm_start',
-      activeTrip: {
-        id: activeTrip.id,
-        route: activeTrip.route,
-        direction: activeTrip.direction || null,
-        startStopCode: activeTrip.startStopCode || null,
-        startStopName: activeTrip.startStopName || null,
-        startStop: activeTrip.startStop || null,
-        startTime: activeTrip.startTime,
-        agency: activeTrip.agency || null,
-      },
-      newTrip: {
-        stopCode: startStopCode,
-        stopName: startStopName,
-        route,
-        direction,
-        agency: resolvedAgency,
-        stopMatched,
-        ...tripDetailFields(options),
-      },
-    });
-
-    const activeTripStopDisplay = getStopDisplay(activeTrip.startStopCode, activeTrip.startStopName, activeTrip.startStop);
-    const message = text.activeTripConflict(
-      activeTripRouteDisplay, activeTripStopDisplay, elapsedMin, newTripRouteDisplay, stopDisplay
-    );
-
-    await sendSmsReply(phoneNumber, message, { rideNotSaved: true });
+    await askAboutOpenTrip(phoneNumber, user, activeTrip, {
+      stopCode: startStopCode,
+      stopName: startStopName,
+      route,
+      direction,
+      agency: resolvedAgency,
+      stopMatched,
+      ...tripDetailFields(options),
+    }, stopDisplay);
     return;
   }
 
   // No active trip - generate predictions before creating trip
-  let habitPrediction = null;
-  const predictions = { endStopConstraintSource: 'none' };
-  let isAdmin = false;
-  let defaultAgency = null;
-  let routeSuggestion = null;
-  let startHistory = null;
-  // Predictions read the owner's history, so an unconfirmed number skips them.
-  if (!unconfirmed) try {
-    const [history, stopsLibrary, profile, networkGraph, habits, adminStatus, experimentalIntelligence] = await Promise.all([
-      getRecentCompletedTrips(user.userId, PREDICTION_HISTORY_LIMIT),
-      getStopsLibrary(),
-      getUserProfile(user.userId),
-      NetworkEngine.load(db, user.userId, resolvedAgency, route),
-      HabitEngine.load(db, user.userId),
-      isEmailAdmin(user.email),
-      isExperimentalIntelligenceEnabled(user.email),
-    ]);
-    const engine = requestEngine(stopsLibrary, networkGraph);
-    startHistory = history;
-    isAdmin = adminStatus;
-    defaultAgency = replyDefaultAgency(profile, history, resolvedAgency);
-    const { eligibility, mlEndStopReady, mlReady } = await getMlReadiness(
-      user, history, resolvedAgency, experimentalIntelligence
-    );
-    const now = new Date();
-    logger.info('Prediction eligibility', {
-      agency: resolvedAgency,
-      cleanTripCount: eligibility.cleanTripCount,
-      endStopEligible: eligibility.endStopEligible,
-      endStopArtifactReady: mlEndStopReady,
-      traceId,
-    }, traceId);
-    const habitMatch = HabitEngine.match(habits, startStopName, now, { route, direction, agency: resolvedAgency });
-    habitPrediction = habitMatch ? {
-      stop: habitMatch.stop,
-      route: habitMatch.route,
-      direction: habitMatch.direction,
-      endStop: habitMatch.endStop || null,
-      confidence: habitMatch.confidence,
-      count: habitMatch.count,
-      version: `habit_v${HabitEngine.VERSION.split('.')[0]}`,
-    } : null;
-    // Shared with the weekly V4/V5 grading replay (scripts/weekly-shadow-grade.js), so both build
-    // the same inputs.
-    const endStopContext = buildEndStopContext({
-      route,
-      startStopName,
-      direction,
-      now,
-      history,
-      agency: resolvedAgency,
-      primaryAgency: defaultAgency,
-      stopsLibrary,
-      networkGraph,
-    });
-    predictions.endStopConstraintSource = getLoggedEndStopConstraint(
-      engine, endStopContext, 'Trip-start', traceId
-    ).source;
-    predictions.provisionalTransfer = await detectLoggedTransfer('Trip-start', {
-      userId: user.userId, route, startStopName, agency: resolvedAgency, stopsLibrary, now, traceId,
-    });
-
-    // V3 end-stop guesses always run and are stored, even when a habit fires, so live
-    // predictionStats stay complete and comparable. Only the SMS reply changes.
-    // Route guesses are not made: the route arrives in the texted message.
-    // V4/V5 only run when ML_ENDSTOP_LIVE is on, after the clean-history and artifact coverage checks.
-    if (mlReady) {
-      const { v4, v5 } = await guessMlEndStops(endStopContext);
-      predictions.endStopPredictionV4 = v4;
-      predictions.endStopPredictionV5 = v5;
-    }
-    const v3 = guessV3EndStops(engine, history, endStopContext, isAdmin);
-    predictions.endStopPrediction = v3.prediction;
-    predictions.endStopPredictions = v3.predictions;
-    // The numbered choices (and the habit's usual stop) must be stops this route serves (#515).
-    if (isAdmin) {
-      const verified = await verifyEndStopChoices({
-        predictions: v3.predictions,
-        habitEndStop: habitPrediction?.endStop || null,
-        agency: resolvedAgency,
-        route,
-        constraintSource: predictions.endStopConstraintSource,
-      });
-      predictions.endStopPredictions = verified.predictions;
-      if (habitPrediction) habitPrediction.endStop = verified.habitEndStop;
-    }
-    // Route typo check (RYN-42): admin-only for now, like end-stop suggestions. GTFS routes
-    // at the stop are read only when the rider's history already points at a likely typo.
-    if (isAdmin && isValidRoute(route)) {
-      const typoArgs = { engine, history, startStopName, agency: resolvedAgency, route, now };
-      if (suggestRouteCorrection(typoArgs)) {
-        const routesAtStop = startStopCode ? await getRoutesAtStop(startStopCode, resolvedAgency) : null;
-        routeSuggestion = suggestRouteCorrection({ ...typoArgs, routesAtStop });
-      }
-    }
-  } catch (err) {
-    console.error('Error generating prediction at trip start:', err);
-  }
+  const tripStart = await gatherTripStartPredictions({
+    user, unconfirmed, route, direction, agency: resolvedAgency, startStopCode, startStopName, traceId,
+  });
+  const { habitPrediction, predictions, routeSuggestion, startHistory } = tripStart;
   if (!routeSuggestion) teachStop();
 
   // Stop typo check (RYN-840): a typed stop name that matched nothing may be autocorrect. The
@@ -355,61 +320,31 @@ async function handleTripLog(phoneNumber, user, stopInput, route, direction, age
     return;
   }
 
-  const routeDisplay = getRouteDisplay(route, direction);
-  const finalStopDisplay = getStopDisplay(startStopCode, startStopName);
+  const started = {
+    tripId,
+    route,
+    direction,
+    agency: resolvedAgency,
+    stopData,
+    routeDisplay: getRouteDisplay(route, direction),
+    stopDisplay: getStopDisplay(startStopCode, startStopName),
+    defaultAgency: tripStart.defaultAgency,
+  };
 
   // Warm agency timezone cache in background — never blocks trip confirmation
   if (resolvedAgency) lookupAgencyTimezone(resolvedAgency, traceId).catch(() => {});
 
   if (routeSuggestion && tripId) {
-    // The trip is already saved with the texted route; the question only offers to change it.
-    // It replaces the end-stop list, whose END 1/2/3 numbers would clash with these.
-    const routeOptions = [routeSuggestion.route, route];
-    await setPendingState(phoneNumber, {
-      type: 'confirm_route',
-      tripId,
-      routeOptions,
-      textedRoute: route,
-      direction: direction || null,
-      agency: resolvedAgency,
-      stopId: stopData?.id || null,
-      stopSource: stopData?.source || null,
-    });
-    let typoReply = text.routeTypoPrompt(
-      routeDisplay, finalStopDisplay, agencySuffix(resolvedAgency, defaultAgency), routeOptions
-    );
-    typoReply += await getAchievementNote(user.userId);
-    await replyAfterTripCreated(phoneNumber, typoReply);
+    await replyRouteTypo(phoneNumber, user, started, routeSuggestion);
     return;
   }
 
   if (stopSuggestion && tripId) {
-    // The trip is saved with the typed stop; "1" switches it to the suggested one. The end-stop
-    // list is left out (it was guessed from the typed stop, and its END 1 would read like "1").
-    await setPendingState(phoneNumber, stopTypoState({
-      tripId, field: 'start', typedStop: parsedStop.stopName, stop: stopSuggestion, route, direction, agency: resolvedAgency,
-    }));
-    let stopTypoReply = text.tripStarted(routeDisplay, finalStopDisplay, agencySuffix(resolvedAgency, defaultAgency)) +
-      text.stopTypoQuestion(stopSuggestion.stopName) + getPredictionPrompt(null);
-    stopTypoReply += await getAchievementNote(user.userId);
-    await replyAfterTripCreated(phoneNumber, stopTypoReply);
+    await replyStopTypo(phoneNumber, user, started, parsedStop.stopName, stopSuggestion);
     return;
   }
 
-  let replyBody = text.tripStarted(routeDisplay, finalStopDisplay, agencySuffix(resolvedAgency, defaultAgency));
-  // End-stop suggestions are admin-only; non-admins always get the plain END/FORGOT prompt.
-  // On a habit trip the usual end stop leads the list; END n in handleEndTrip uses the same list.
-  // The same list sets the RCS END n buttons (switched off unless config/rcsButtons enables it).
-  const shownChoices = isAdmin ? getShownEndStopChoices(predictions.endStopPredictions, habitPrediction) : [];
-  replyBody += isAdmin
-    ? formatPredictionPrompt(shownChoices)
-    : getPredictionPrompt(null);
-
-  // Add achievement note if applicable
-  if (!unconfirmed) replyBody += await getAchievementNote(user.userId);
-
-  const startReplyOptions = shownChoices?.length ? { endButtons: shownChoices.length } : undefined;
-  await replyAfterTripCreated(phoneNumber, replyBody, startReplyOptions);
+  await replyTripStarted(phoneNumber, user, started, tripStart);
 }
 
 /**
