@@ -37,7 +37,7 @@ const {
 const { sendSmsReply, getTwilioPhoneNumber } = require('./twilio');
 const { constructStopInput } = require('./gemini');
 const { parseWithClaude } = require('./claude');
-const { parseMultiLineTripFormat, parseSingleLineTripFormat, parseCasualTripFormat, readEndText } = require('./parsing');
+const { parseMultiLineTripFormat, parseSingleLineTripFormat, parseCasualTripFormat, readEndText, routeReadsAsSentence } = require('./parsing');
 const { isValidRoute, normalizeDirection, getRouteDisplay, getStopDisplay, normalizeAgency, generateVerificationCode } = require('./utils');
 const { getConfiguredPrimaryAgency } = require('./primary-agency');
 const handlers = require('./handlers');
@@ -478,7 +478,7 @@ async function handleAIIntent(phoneNumber, user, body, receivedAt = Date.now(), 
   switch (aiResult.intent) {
   case 'START_TRIP': {
     const startStop = constructStopInput(aiResult);
-    if (aiResult.route && startStop && isValidRoute(aiResult.route)) {
+    if (aiResult.route && startStop && isValidRoute(aiResult.route) && !routeReadsAsSentence(aiResult.route)) {
       const CANONICAL_DIRECTIONS = new Set([
         'Northbound', 'Southbound', 'Eastbound', 'Westbound',
         'Clockwise', 'Counterclockwise', 'Inbound', 'Outbound',
