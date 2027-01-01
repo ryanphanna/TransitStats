@@ -60,7 +60,7 @@ test('a misspelling, a stop number, a platform and the station itself are one pl
 test('every place with a position is a point on the map, under the same name', async () => {
   const data = await dataFor({
     a: ride({ startStopName: 'Mapel Stn', endStopName: 'Birch Ave at Cedar St' }),
-    b: ride({ startStopName: 'Somewhere Else', boardingLocation: { lat: 43.123456789, lng: -79.987654321 }, endStopName: 'Maple Station - Northbound Platform' }),
+    b: ride({ startStopName: 'Somewhere Else ', boardingLocation: { lat: 43.123456789, lng: -79.987654321 }, endStopName: 'Maple Station - Northbound Platform' }),
   });
   const drawn = data.points.flatMap(point => point.labels.map(label => [label, point.lat, point.lng]));
   const key = place => JSON.stringify(place);

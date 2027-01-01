@@ -80,7 +80,7 @@ function rideStops(rides) {
   const places = [];
   const placeIndex = new Map();
   const indexOf = ({ location, name }, code) => {
-    const label = String(normalCaps(name) || (code ?? '')).trim();
+    const label = name ? String(normalCaps(name)) : String(code ?? '').trim();
     if (!label) return null;
     const place = [label, location?.lat ?? null, location?.lng ?? null];
     const key = JSON.stringify(place);
