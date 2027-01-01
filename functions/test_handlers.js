@@ -15,6 +15,7 @@ function loadHandlers(overrides = {}) {
     require.resolve('./lib/handlers-commands'),
     require.resolve('./lib/handlers-trip'),
     require.resolve('./lib/trip-predictions'),
+    require.resolve('./lib/trip-start-predictions'),
     require.resolve('./lib/trip-staleness'),
     require.resolve('./lib/stop-suggestion'),
     require.resolve('./lib/primary-agency-update'),
@@ -3432,7 +3433,7 @@ test('trip start steps: a ride that can\'t be saved says so once and asks nothin
   }
 });
 
-test('trip start steps: background work never holds up or breaks the reply, and a failed send is only logged', async () => {
+test('trip start steps: background work never holds up or breaks the reply, and a failed send is only logged', { timeout: 30000 }, async () => {
   const never = () => new Promise(() => {});
   for (const background of [never, fails('x')]) {
     const r = await tripLogSteps({ timezone: background, stopWrite: background });
