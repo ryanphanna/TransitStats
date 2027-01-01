@@ -11,6 +11,7 @@ const {
   parseSingleLineTripFormat,
   parseCasualTripFormat,
   parseEndTripFormat,
+  readEndText,
   isHeuristicLogValid,
   labelledStopCode,
 } = require('./lib/parsing');
@@ -316,4 +317,37 @@ test('labelled stop code: anything else is not one', () => {
     assert.equal(labelledStopCode(typed), null, typed);
   }
   assert.equal(labelledStopCode(`stop${' '.repeat(50000)}x`), null);
+});
+
+// ─── readEndText: a command, or a remark that opens with "end" or "stop" ─────
+
+test('END/STOP and a place still end the ride, read exactly as typed', () => {
+  const places = [
+    'Union', 'Dundas West', '1', '506 Union', 'at Union', 'College / Spadina', 'the Queensway', 'N Going & Port Center Way',
+    'Now Colorado', 'Cais do Sodre', 'My Dinh', 'I St & 8th St', 'I-90 Park', 'Coming St / George St', 'Union?', '12345',
+    'N/S of Elm Is W of Oak', 'We Are One Church', 'Saint-Canut / Lepage',
+  ];
+  for (const place of places) {
+    for (const typed of [`END ${place}`, `STOP ${place}`, `end ${place.toLowerCase()}`]) {
+      assert.equal(readEndText(typed)?.stop, typed.replace(/^\w+ /, ''), typed);
+    }
+  }
+  for (const typed of ['END', 'end trip', 'end my ride please', 'stop it', 'stop the bus', 'end now']) {
+    assert.deepEqual(readEndText(typed), { stop: null, route: null, notes: null }, typed);
+  }
+});
+
+test('a remark that opens with "end" or "stop" is not read as the command', () => {
+  const remarks = [
+    'stop is closed', 'Stop was moved', 'stop isn’t announced', 'stop requested', 'stop coming up', 'stop has no shelter',
+    'stop announcements are broken', 'stop texting me', 'end of the line soon', 'end of the line', 'end doors wont open',
+    'end station is closed', 'stop i got off at Elm', 'end i\'m at Elm',
+  ];
+  for (const typed of remarks) assert.equal(readEndText(typed), null, typed);
+  assert.equal(readEndText(`stop ${' '.repeat(50000)}is`), null);
+});
+
+test('a stop on its own line after END is always the command, notes included', () => {
+  assert.deepEqual(readEndText('END\nElm\nbus was packed'), { stop: 'Elm', route: null, notes: 'bus was packed' });
+  assert.equal(readEndText('END\nbeen there').stop, 'been there');
 });

@@ -121,12 +121,25 @@ async function parseWithClaude(text, traceId = null) {
     Text: "${truncatedText}"
     
     Possible Intents:
-    - START_TRIP: User is starting a new trip (requires route and stop).
-    - END_TRIP: User is ending the current trip (extract stop if present).
-    - DISCARD_TRIP: User wants to cancel/delete the active trip.
-    - INCOMPLETE_TRIP: User forgot to end the trip earlier.
-    - QUERY: User is asking a question about their history.
-    - OTHER: Not a transit command.
+    - START_TRIP: The rider is on a vehicle they just boarded, is boarding or changing to one now, or gives a
+      route and a stop as a log entry ("12 from Elm"). Not when they are still waiting for it, missed it, or
+      it never came.
+    - END_TRIP: The rider's own ride is over. They say they got off or were put off, left the vehicle ("left the
+      12 at Elm"), are walking now, or have reached a place ("I'm here, Elm", "here at Elm", "reached Elm").
+      Short forms count, with or without a stop ("off", "off at Elm"). So does a text that opens with END or
+      STOP as a command and then names a place, whatever else it says. Extract the stop if present.
+    - DISCARD_TRIP: The rider wants the active trip cancelled or deleted. Not when a bus or train was cancelled.
+    - INCOMPLETE_TRIP: The rider forgot to end their trip earlier.
+    - QUERY: The rider is asking a question about their history.
+    - OTHER: Everything else, including comments about a ride: how it is going, what the vehicle, the driver
+      or other people did, waiting, a closed stop, something left behind on board, and getting off or arriving that is still to come
+      ("almost", "soon", "next", "about to", "going to").
+
+    Go by what the rider themselves did; a text that names nobody is about the rider. If they got on or got
+    off, that decides the intent, even when the text also complains, explains why, or says how long they waited.
+    If they only describe the ride, the vehicle or the stop, it is a comment (OTHER), even when it names a route
+    or a stop. END_TRIP closes the rider's trip at once, so if they are still on board, or you can't tell
+    whether they are off yet, choose OTHER.
 
     Extraction Rules:
     - Direction: Normalize: "Northbound", "Southbound", "Eastbound", "Westbound", "Inbound", "Outbound", "Clockwise", "Counterclockwise", "Up Valley", "Down Valley".
@@ -146,8 +159,18 @@ async function parseWithClaude(text, traceId = null) {
     Examples:
     - "Just boarded Route 1 NB" -> intent: "START_TRIP", route: "1", direction: "Northbound"
     - "B Line Wilshire/Vermont LA Metro" -> intent: "START_TRIP", route: "B", stop_name: "Wilshire/Vermont", agency: "LA Metro"
-    - "Packed 504 from King" -> intent: "START_TRIP", route: "504", tags: ["crowded"]
+    - "Crammed 12 from Elm" -> intent: "START_TRIP", route: "12", stop_name: "Elm", tags: ["crowded"]
+    - "Changing to the 12 at Elm, what a slow day" -> intent: "START_TRIP", route: "12", stop_name: "Elm"
+    - "On the 12 from Elm headed westbound" -> intent: "START_TRIP", route: "12", stop_name: "Elm", direction: "Westbound"
     - "Boarded 510 from Spadina (Vehicle 4412)" -> intent: "START_TRIP", route: "510", stop_name: "Spadina", vehicle: "4412"
+    - "Hopped out at Elm" -> intent: "END_TRIP", stop_name: "Elm"
+    - "Operator made us all leave at Elm so I'm on foot" -> intent: "END_TRIP", stop_name: "Elm"
+    - "Here at Elm station" -> intent: "END_TRIP", stop_name: "Elm station"
+    - "Nearly at Elm" -> intent: "OTHER"
+    - "Going to get out at Elm" -> intent: "OTHER"
+    - "12 turned back early at Elm" -> intent: "OTHER"
+    - "Driver made everybody leave the bus" -> intent: "OTHER"
+    - "Still waiting on the 12 at Elm" -> intent: "OTHER"
     - "How many trips have I taken in total ever?" -> intent: "QUERY", question: "How many trips have I taken in total ever?"
     - "How many trips have I taken in 2026 so far?" -> intent: "QUERY", question: "How many trips have I taken in 2026 so far?"
     - "How many trips have I made between Queens Park and York University?" -> intent: "QUERY", question: "How many trips have I made between Queens Park and York University?"

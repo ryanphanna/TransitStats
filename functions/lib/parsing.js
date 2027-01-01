@@ -394,11 +394,32 @@ function isEndFiller(stopInput) {
   return words.length > 0 && words.every(w => END_FILLER_WORDS.has(w));
 }
 
+// What makes the words after END or STOP a remark, not a place: "stop is closed", "end of the line soon",
+// "stop i got off at Elm". SENTENCE_WORDS is too wide here: real stop names hold "Going", "We" and "My", and
+// "END at Union" is a command. Checked against every stop name in Atlas (so "is N of Elm" stays a place).
+// Like SENTENCE_WORDS, it only hands a text over to the AI reader.
+const NEGATED = '(?:is|are|was|were|has|have|had|do|does|did|wo|could|should)n[\'’]?t|can[\'’]t';
+const END_REMARK_START = new RegExp(`^(?:${[
+  'is', 'was', 'are', 'were', 'has', 'had', 'should', 'will be', 'looks', 'seems', 'got', 'of',
+  'i (?:got|just|am|was|have|left|want|need)',
+  'closed', 'moved', 'requested', 'skipped', 'coming up', 'asking', 'sending', 'texting',
+].join('|')})(?![\\w'’/&-])`, 'i');
+const END_REMARK_WORD = new RegExp(`\\b(?:${[
+  NEGATED, 'i[\'’]m', 'i[\'’]ve', 'it[\'’]s', 'that[\'’]s', 'been', 'never',
+  'finally', 'almost', 'soon', 'stuck', 'packed', 'crowded', 'delayed', 'lol', 'haha',
+].join('|')})(?![\\w'’])|\\s(?:is|was|are|were)\\s+(?!(?:sof|one)\\b)[a-z]{2}`, 'i');
+
+/** True for one line that opens with END/STOP but is a remark ("stop is closed"), not the command. */
+function isEndRemark(body) {
+  const after = String(body || '').match(/^(?:END|STOP)[^\S\n]+(\S.*)$/i)?.[1];
+  return !!after && !isEndFiller(after) && (END_REMARK_START.test(after) || END_REMARK_WORD.test(after));
+}
+
 /** A text that ends a ride, on one line ("END Union") or several: { stop, route, notes }, or null for anything else. */
 function readEndText(body) {
   const lines = parseEndTripFormat(body);
   const oneLine = String(body || '').match(/^(END|STOP)\s+(\S.*)$/i);
-  if (!lines && !oneLine) return null;
+  if ((!lines && !oneLine) || isEndRemark(body)) return null;
   const stop = oneLine ? oneLine[2] : lines.stop;
   return { stop: isEndFiller(stop) ? null : stop, route: lines?.route || null, notes: lines?.notes || null };
 }
@@ -540,6 +561,7 @@ module.exports = {
   parseCasualTripFormat,
   parseEndTripFormat,
   readEndText,
+  isEndRemark,
   parseAgencyOverride,
   resolveKnownAgency,
   isHeuristicLogValid,

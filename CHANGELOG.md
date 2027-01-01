@@ -42,6 +42,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 - **A ride on another agency is no longer saved under your usual one** when the stop or your past rides show otherwise; when a stop code could be either, you're asked.
 - **A photo's caption is now read**, so a route, direction or stop named there is used instead of being asked for again.
 - **A reply that isn't a stop is no longer saved as your boarding stop**: you're asked again, and can still use it as typed.
+- **A comment about your ride no longer ends it or starts one**: "almost at Main", "the 12 short turned at Elm", "waiting for the 12" and "stop is closed" were taken as commands. Texting that you got off, or END and the stop, works as before.
 - **Fixed a ride texted as a sentence being saved under a route called "Getting"**: "Getting on the 506 at Main headed westbound" is now read as a sentence instead of taking its first word as the route.
 
 ### Joining
