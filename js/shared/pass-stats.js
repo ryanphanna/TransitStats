@@ -9,6 +9,8 @@ import {
     boardingStop,
     exitStop,
     finishedTrips,
+    firstTrip,
+    longestTrip,
     routeGroups,
     storedTripTimeZone,
     tripAgency,
@@ -187,8 +189,7 @@ const topRoute = (trips, routeOf) => mergedRoutes(trips, routeOf)[0] || null;
 
 /** The year's first ride with a route: its route and local day ("2026-01-01"). */
 export function firstRide(trips, routeOf = passRoutes(trips)) {
-    const first = (trips || []).filter(t => routeOf(t) && tripStartDate(t))
-        .sort((a, b) => tripStartDate(a) - tripStartDate(b))[0];
+    const first = firstTrip(trips);
     const day = first && tripLocalDay(first);
     return day ? { ...routeOf(first), dayKey: day.dayKey } : null;
 }
@@ -206,22 +207,9 @@ export function busiestDay(trips) {
 
 // ---- Longest ride -------------------------------------------------------------------------
 
-export const LONGEST_MIN_RIDES = 10, LONGEST_MAX_MINUTES = 6 * 60;
-const median = list => { const s = [...list].sort((a, b) => a - b), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
-/**
- * The rider's longest ride by time. Only rides with an end count (Forgot and imported rides have no
- * duration). An END texted hours late would look like a long ride, so a ride is skipped when it took
- * more than twice the rider's usual time on that route (once they've ridden it 3 or more times), and
- * anything over 6 hours is skipped outright. Too few ended rides and there's no answer.
- */
+/** The rider's longest ride by time (longestTrip in trip-stats says which rides are fair to count). */
 export function longestRide(trips, resolveStop = null, routeOf = passRoutes(trips)) {
-    const finished = (trips || []).filter(t => t.duration > 0 && t.duration <= LONGEST_MAX_MINUTES && routeOf(t));
-    if (finished.length < LONGEST_MIN_RIDES) return null;
-    const byRoute = new Map();
-    finished.forEach(t => { const k = routeOf(t).id; if (!byRoute.has(k)) byRoute.set(k, []); byRoute.get(k).push(t.duration); });
-    const usual = new Map([...byRoute].filter(([, d]) => d.length >= 3).map(([k, d]) => [k, median(d)]));
-    const fair = finished.filter(t => { const u = usual.get(routeOf(t).id); return u === undefined || t.duration <= u * 2; });
-    const best = fair.sort((a, b) => b.duration - a.duration)[0];
+    const best = longestTrip(trips);
     if (!best) return null;
     const name = side => (resolveStop && resolveStop(best, side)?.name) || null;
     return { ...routeOf(best), minutes: Math.round(best.duration), from: name('boarding'), to: name('exit') };

@@ -388,3 +388,30 @@ test('index: every exported function is mapped and no scheduled function remains
     'onTripFinalized', 'passPage', 'passPreview', 'publicProfile', 'publicProfileOg', 'publicProfilePage', 'sms',
   ]);
 });
+
+test('yearly totals are the same fresh and saved, and the public answer never has them or a stop name', async () => {
+  const db = fakeDb({
+    ...seed(trip('t1', 2 * DAY, { startStopName: 'Maple Station', endStopName: 'Birch Ave' }), trip('t2', 400 * DAY, { startStopName: 'Maple Stn' })),
+    'stops/s1': { name: 'Maple Station', aliases: ['Maple Stn'], agency: 'TTC', lat: 43.6, lng: -79.4 },
+  });
+  const mod = loadPublicProfile(db, { u1: { isPublic: true, username: 'r' } });
+  const fresh = await mod.loadRideData('u1');
+  const saved = await mod.loadRideData('u1');
+  assert.equal(tripQueries(db), 1);
+  assert.deepEqual(saved.periods, fresh.periods);
+  assert.equal(fresh.periods.all.trips, 2);
+  assert.deepEqual(fresh.periods.all.topStops[0], { name: 'Maple Station', count: 2 });
+
+  const fromSaved = await get(mod, 'r');
+  await mod.loadRideData('u1', { fresh: true });
+  db.docs.delete('publicProfileCache/u1');
+  const answers = [fromSaved, await get(mod, 'r'), await get(mod, 'r', { period: 'year' }), await get(mod, 'r', { resolveStops: '0' })];
+  for (const { statusCode, body } of answers) {
+    assert.equal(statusCode, 200);
+    assert.ok(!('periods' in body));
+    assert.doesNotMatch(JSON.stringify(body), /Maple|Birch|topStops/);
+  }
+  // A picture for one year or month does none of this work.
+  const range = mod.periodRange('year');
+  assert.ok(!('periods' in (await mod.computePublicProfileData('u1', { range })).data));
+});

@@ -607,6 +607,32 @@ export function durationSummary(trips) {
     };
 }
 
+const LONGEST_MIN_RIDES = 10;
+const LONGEST_MAX_MINUTES = 6 * 60;
+const median = list => { const s = [...list].sort((a, b) => a - b), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
+
+/**
+ * The longest trip by time, or null. Only trips with an end count (Forgot and imported rides have no
+ * duration). An END texted hours late would look like a long ride, so a trip is skipped when it took
+ * more than twice the rider's usual time on that route (once they've ridden it 3 or more times), and
+ * anything over 6 hours is skipped outright. Too few ended trips and there's no answer.
+ */
+export function longestTrip(trips) {
+    const finished = finishedTrips(trips).filter(trip => trip.duration <= LONGEST_MAX_MINUTES && routeId(trip));
+    if (finished.length < LONGEST_MIN_RIDES) return null;
+    const byRoute = new Map();
+    finished.forEach(trip => { const id = routeId(trip); if (!byRoute.has(id)) byRoute.set(id, []); byRoute.get(id).push(trip.duration); });
+    const usual = new Map([...byRoute].filter(([, d]) => d.length >= 3).map(([id, d]) => [id, median(d)]));
+    const fair = finished.filter(trip => { const u = usual.get(routeId(trip)); return u === undefined || trip.duration <= u * 2; });
+    return fair.sort((a, b) => b.duration - a.duration)[0] || null;
+}
+
+/** The earliest trip with a route and a start time, or null. */
+export function firstTrip(trips) {
+    return (trips || []).filter(trip => routeId(trip) && tripStartDate(trip))
+        .sort((a, b) => tripStartDate(a) - tripStartDate(b))[0] || null;
+}
+
 export function totalTripHours(trips) {
     const minutes = durationSummary(trips).minutes.reduce((sum, duration) => sum + duration, 0);
     return Math.round((minutes / 60) * 10) / 10;
