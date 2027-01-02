@@ -101,6 +101,15 @@ test('lookupStop: a stop published with "+" is found by other corner spellings (
   }
 });
 
+test('lookupStop: a texted route confirms a "+" corner stop only when the stop serves it (PLA-1390)', async () => {
+  const { lookupStop } = loadStopsModule({
+    stops: [{ id: 'corner', data: { name: 'ELM ST + OAK AVE', code: '100', agencies: ['TTC'] } }],
+    stopRoutes: { TTC_100: ['52'] },
+  });
+  assert.equal((await lookupStop(null, 'Elm St at Oak Ave', 'TTC', '52'))?.id, 'corner');
+  assert.equal(await lookupStop(null, 'Elm St at Oak Ave', 'TTC', '7'), null);
+});
+
 test('lookupStop: prefers candidate whose stopRoutes serves the requested route', async () => {
   const { lookupStop } = loadStopsModule({
     stops: [

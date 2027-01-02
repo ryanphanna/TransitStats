@@ -10,12 +10,11 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Map
 
-- **Street corners now read one way everywhere a stop is shown**, "Carlton / Dundas", whichever sign the agency or your text used. Saved rides and stop matching are unchanged.
+- **Street corners now read one way everywhere a stop is shown**, "Carlton / Dundas", whichever sign the agency or your text used. Saved rides are unchanged.
 - **No more thin light lines across the map** at some browser zoom levels, where the edges of map tiles met.
 
 ### Counting
 
-- **A corner your agency writes with a "+" is now found however you text it**, such as with "at" or with the streets the other way round.
 - **The countries total now covers Belgium and many more agencies**, which had no country before, and a San Diego ferry is no longer counted as Canada.
 - **Rides at more agencies outside Toronto use local time and local sunset**, instead of falling back to Toronto's.
 - **An imported GO tap-on that cost $0.00 is its own ride again**, instead of being taken as the end of the ride before it.
@@ -39,6 +38,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Texting
 
+- **A corner your agency writes with a "+" is now found when you text it with "at" or with the streets the other way round**, as long as we know the stop serves your route or no route is given.
 - **A stop photo no longer asks about routes that aren't running**, such as an overnight route in the afternoon.
 - **A ride on another agency is no longer saved under your usual one** when the stop or your past rides show otherwise; when a stop code could be either, you're asked.
 - **A photo's caption is now read**, so a route, direction or stop named there is used instead of being asked for again.
