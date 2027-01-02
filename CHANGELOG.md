@@ -15,6 +15,7 @@ See [CHANGELOG_ARCHIVE.md](CHANGELOG_ARCHIVE.md) for earlier history.
 
 ### Counting
 
+- **A corner your agency writes with a "+" is now found however you text it**, such as with "at" or with the streets the other way round.
 - **The countries total now covers Belgium and many more agencies**, which had no country before, and a San Diego ferry is no longer counted as Canada.
 - **Rides at more agencies outside Toronto use local time and local sunset**, instead of falling back to Toronto's.
 - **An imported GO tap-on that cost $0.00 is its own ride again**, instead of being taken as the end of the ride before it.

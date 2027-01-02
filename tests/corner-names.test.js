@@ -8,8 +8,8 @@ describe('cornerName', () => {
   it.each(cases.map(({ name, shown }) => [name, shown]))('%s', (name, shown) => {
     expect(cornerName(name)).toBe(shown);
     expect(cornerName(shown)).toBe(shown);
-    // Still the same stop to name matching, which knows every sign but "+".
-    if (!name.includes('+')) expect(normalizeStopName(shown)).toBe(normalizeStopName(name));
+    // Still the same stop to name matching.
+    expect(normalizeStopName(shown)).toBe(normalizeStopName(name));
   });
 
   it('works with normalCaps after it, and leaves values that are not text alone', () => {

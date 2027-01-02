@@ -6,7 +6,8 @@
     {"name": "Maple Station Bus Plaza", "agency": "LA Metro", "aliases": ["Maple Station"]},
     {"name": "Maple Station", "agency": "TTC", "agencies": ["GO Transit"], "aliases": ["Maple Stn", "MAPLE STATION", null]},
     {"name": "Pine Loop", "agency": "TTC", "aliases": ["Pine"]},
-    {"name": "Birch & Cedar", "agency": "TTC"}
+    {"name": "Birch & Cedar", "agency": "TTC"},
+    {"name": "ELM ST + OAK AVE", "agency": "TTC"}
   ],
   "examples": [
     {"why": "shared name, trip agency listed second", "name": "Maple Station", "agency": "TTC", "expected": "maple station"},
@@ -17,6 +18,10 @@
     {"why": "unknown agency: first entry", "name": "Maple Station", "agency": "Nowhere Transit", "expected": "maple station bus plaza"},
     {"why": "alias", "name": "Maple Stn", "agency": "TTC", "expected": "maple station"},
     {"why": "alias on a stop at another agency", "name": "Pine", "agency": "MiWay", "expected": "pine loop"},
+    {"why": "'+' stop typed with '/'", "name": "Elm St / Oak Ave", "agency": "TTC", "expected": "elm st/oak ave"},
+    {"why": "'+' stop typed with 'at'", "name": "Elm St at Oak Ave", "agency": "TTC", "expected": "elm st/oak ave"},
+    {"why": "'+' joiner", "name": "Birch + Cedar", "agency": "TTC", "expected": "birch/cedar"},
+    {"why": "'+' joiner, no spaces", "name": "Birch+Cedar", "agency": "TTC", "expected": "birch/cedar"},
     {"why": "'and' joiner", "name": "Birch and Cedar", "agency": "TTC", "expected": "birch/cedar"},
     {"why": "'&' joiner", "name": "Birch & Cedar", "agency": "TTC", "expected": "birch/cedar"},
     {"why": "'@' joiner", "name": "Birch@Cedar", "agency": "TTC", "expected": "birch/cedar"},

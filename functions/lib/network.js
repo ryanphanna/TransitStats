@@ -651,7 +651,7 @@ const NetworkEngine = {
     if (!stop) return '';
     let val = stop.toString().toLowerCase().trim()
       .replace(/\s+(and|at)\s+/g, '/')
-      .replace(/\s*[/&@]\s*/g, '/')
+      .replace(/\s*[/&@+]\s*/g, '/')
       .replace(/\s+/g, ' ');
     if (val.endsWith(' station')) {
       val = val.slice(0, -8).trim();

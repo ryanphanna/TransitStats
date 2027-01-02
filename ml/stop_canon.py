@@ -54,7 +54,7 @@ def ml_norm(s):
     and live grading (RYN-541). Keep the steps identical to the JS."""
     s = str(s).strip().lower()
     s = re.sub(r"\s+and\s+", "/", s)
-    s = re.sub(r"\s*[/&@]\s*", "/", s)
+    s = re.sub(r"\s*[/&@+]\s*", "/", s)
     return re.sub(r"\s+at\s+", "/", s)
 
 

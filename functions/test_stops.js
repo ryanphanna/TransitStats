@@ -92,6 +92,15 @@ function loadStopsModule({ stops = [], stopRoutes = {}, failQueries = false, sca
   }
 }
 
+test('lookupStop: a stop published with "+" is found by other corner spellings (PLA-1390)', async () => {
+  const { lookupStop } = loadStopsModule({
+    stops: [{ id: 'corner', data: { name: 'ELM ST + OAK AVE', code: '100', agencies: ['TTC'] } }],
+  });
+  for (const typed of ['Elm St / Oak Ave', 'Elm St at Oak Ave', 'Oak / Elm']) {
+    assert.equal((await lookupStop(null, typed, 'TTC'))?.id, 'corner', typed);
+  }
+});
+
 test('lookupStop: prefers candidate whose stopRoutes serves the requested route', async () => {
   const { lookupStop } = loadStopsModule({
     stops: [
